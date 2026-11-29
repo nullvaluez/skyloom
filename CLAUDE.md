@@ -1,5 +1,7 @@
 # SkyTracker ADSB Application - Comprehensive Analysis & Action Plan
 
+> **November 29 fidelity review.** The six lounge, cockpit, cadence and world switches default off. The RTX 5080 missed the 1440p High release target on a physical 59.951 Hz display. The review record contains the capture protocol, per-route results, three benchmark decks and rollback switches. [Lounge, cockpits and 60 FPS](FLY_LOUNGE_COCKPITS_60FPS.md#evidence)
+
 > **⚠️ CURRENT STATE — READ FIRST (2026-10-06): the "True Earth" browser pass
 > is IN PROGRESS on `main`. [TRUE_EARTH_PASS.md](TRUE_EARTH_PASS.md) is both its
 > plan and its record** (status, flags, the owner's run list).

@@ -113,4 +113,115 @@ Each comparison uses the same seat or pilot eye, camera angle, focal length, tim
 
 ### Evidence
 
-The November 26 figures above are historical. Add measurements from this branch with their route, revision, renderer, capture settings and duration.
+The review branch starts at `1ae5ebf3`. Four Opus builders worked on frame pacing, the lounge, the cockpits and the world. Fable integrated and reviewed the changes. The first visual pairs, building-shadow trace and physical display runs used `88208a4f`, served build `kymawFl4qLv5b3ZMb_ufO`. The repeated route matrix uses `28806b52`, served build `jKL6n9x3RdOBuiB1eEIFZ`, with the completed-draw measurement correction. Each source report names its served build. Chrome 158.0.8127.38 reported an NVIDIA GeForce RTX 5080 through ANGLE D3D11. The November 26 figures above come from a separate review.
+
+The local artifact directory is `.graphics-review/fidelity-pass/` in the main checkout. `index.html` opens the gallery, `baseline.html` contains the one-page baseline and `measurements.json` indexes the source reports. The gallery can be regenerated with `node scripts/review-fidelity-report.cjs <capture-root> <flight-throughput-root>`.
+
+On a running review build, open `/?flags=CADENCE_TRUTH,LOUNGE_SMOOTH,LOUNGE_FIDELITY,COCKPIT_CRAFT,CITY_THRIFT,SKY_DEPTH` to enable the complete comparison for one page load. For the Columbus daylight view, append `&sunUtc=2026-06-21T17%3A00%3A00Z&weather=baseline`, choose **Watch an Airport**, then search **KCMH**. A plain reload of the base URL uses the original defaults. The gallery's per-route reports retain the full URL, actual rendering settings and camera data. The fixed screenshots also use the scripted movements in `scripts/review-fidelity-lounge.cjs`, `scripts/verify-fleet-cockpits.cjs` and `scripts/review-flight-throughput.cjs`.
+
+#### Lounge and aircraft
+
+| Check | Measured result |
+|---|---|
+| Pier room, including fixtures and dressing | 14 draws, 159,338 triangles, 23.96 MiB of textures and 32 practical lights. Original and revised geometry each loaded the matching ambient-occlusion bake in both room variants. |
+| Columbus exterior and room together | At noon, the largest revised seat snapshot was the upper reading nook at 288 draws and 1,678,886 triangles. The settled window used 281 draws and 1,638,226 triangles. The room passes its own limits. The upper-nook sample exceeds the historical whole-scene reference of 284 draws and 1.67 million triangles. |
+| Binocular acquisition | All 87 recorded tracks remained active through the eight seats. Both versions acquired the same aircraft at 20×. The clear area scales with projected span. Controls retain wheel and pinch anchoring, presets, continuous zoom and follow easing. |
+| Bright-cloud contrast | On the first revision, median linear-luminance contrast at the fuselage fell from 0.286 to 0.252. A whole-field midtone correction in the existing display pass raised it from 0.313 with the correction disabled to 0.372 after restoring it in the same session. The report records both cloud probes and the fuselage coordinates. The sample covers one aircraft and daylight condition. |
+| Cockpit rollback | SHA-256 hashes of the active optical-camera mesh attributes and indices match the original build for all 13 aircraft with the flags off. With the flags on, the Stratoliner, Mustang and F-35A change. The other ten hashes match the originals. |
+| Cockpit construction | The transport gains connected coaming, screen recesses and console edges. The Mustang uses recessed gauge surrounds and hand-contact wear. The F-35A keeps its panoramic display and gains coaming, sidewall and textile detail. Meshes and vertex finishes are first-party. Source and bake provenance are in the asset manifest and credits. |
+
+The lounge's seat, glass and selected-aircraft audio use the existing traffic and visibility state. Parked aircraft and service equipment remain scenery. The revised cockpit assemblies use the existing near-depth camera, staged deck, live instruments and control pivots.
+
+The seat review produced 160 revised images across Columbus, Heathrow, JFK, Innsbruck and Sydney. Every airport has all eight seats at noon, dusk, night and in rain. The same 32 Columbus views were captured with the switches off. All 48 rain images have a recorded rain state and precipitation intensity above 0.1. The gallery includes a four-condition window comparison for each airport and individual views for both floors.
+
+At Sydney, two noon visits and one dusk visit reached the three-minute entry limit with the room still waiting for terrain. In the instrumented dusk run the terrain under the seat was at tile zoom 11, no tiles were downloading and the room required zoom 12. Both the terrain provider and the rendered mesh agreed on the missing detail. With `LOUNGE_SMOOTH` enabled, the terrain engine now requests that detail within 64 m of the selected seat until the room validates. Normal flight arrivals retain priority. On production build `8PIA4CL09dSy0hBbeCeep` (game revision `41d09710`), Sydney opened in 43.6 seconds at noon, 40.1 at dusk, 41.6 at night and 39.9 in rain. All four entries validated at zoom 12 in both terrain readings and reached all eight seats. The original failure screenshots and the per-condition placement reports are in the gallery.
+
+The gallery includes original and revised head-turn footage for all 13 decks at noon and night. The three benchmark decks also have matched dusk views. The value check used 36 sets of fixed 11 × 11 pixel patches across the three benchmark cockpits, three head angles, two lighting conditions and both switch settings. Looking ahead at night, the revised instrument and coaming measured 0.1095 and 0.0012 in the Stratoliner, 0.0383 and 0.0041 in the Mustang, and 0.0649 and 0.0008 in the F-35A on a 0–1 linear luminance scale. These are local measurements. The motion clips show what can be read through a head turn.
+
+The first on-screen optical draw linked zero programs and allocated zero textures for the selected Stratoliner and Mustang. Each uploaded one instrument-atlas update. The isolated optical draw took 4.9 ms and 1.1 ms of CPU time respectively. The whole game also streams the exterior during entry. Its transition time and frame distribution are recorded separately.
+
+#### Phone controls and compact flight decks
+
+Chromium touch emulation reproduced a corrective-tap failure with the six flags off and on. After a near miss, the second tap reached the Motion button. Its click enabled phone aiming and released aircraft follow. The lounge director then ended the manual watch and lowered the glasses on its next tick. With `LOUNGE_FIDELITY` on, the director now leaves them raised when motion look takes over. Production build `73AlUQ657tJySQsD0Lwge` (game revision `262cc038`) passed the timed touch sequence. The two touches landed 29 CSS pixels apart and 180 ms apart. The selection, raised glasses and active motion look survived the handoff. Completed watch sessions retain their previous teardown.
+
+The full production phone suite passed 259 of 272 checks with flags off, 260 on the earlier flagged build, and 261 on the final flagged build, with zero browser errors in all three runs. All eleven remaining failures also occurred with flags off. Four concerned first-visit coach marks and their layout, four a previously expanded spotter sheet and Back behaviour, one focus-wheel DOM writes at steady zoom, and two the seat-menu close button's backdrop blur. Pinch and continuous zoom, the walk-stick interaction, aircraft picking, and portrait/landscape rotation were exercised. The compact flight-deck comparison photographed all 13 selected aircraft in both orientations at noon and night. These measurements used Chromium touch emulation on Windows.
+
+#### World cost and cadence
+
+At fixed High, 2560 × 1440, the 24-second moving Paris profile sampled median building-shadow submissions of 2,366,903 triangles with the switches off and 1,109,084 with them on. Median total submissions fell from 4,227,903 to 3,150,576. Peaks were 5,032,881 and 4,067,801. The revised profile still exceeds the 2.2 million High budget. CPU and GPU profiling ran separately from the timing trials. Shadow culling retains casters outside the camera when their shadows can reach a visible receiver. The geometry test exercised 11,520 such cases at 48 light and camera configurations.
+
+The main scene pass fell from 14.5 to 13.7 ms of median CPU time and from 10.33 to 9.08 ms in the GPU timer queries. The remaining largest geometry submissions were building shadows at 1.11 million, visible buildings at 1.01 million and stand-ins at 640,164 median triangles. The main scene pass was also the most expensive sampled GPU pass on both arms. The raw profiling rollup is `render-costs.json`.
+
+Five matched pilot-eye views cover the Paris approach, an urban turn over Paris, Paris looking into the sunset, Innsbruck and a night arrival at JFK. Across those views, all 905 common terrain tile keys matched on position, index, normal and UV hashes. Position and field of view matched in every pair. The largest camera rotation difference was 0.000002 degrees. The complete revision changed between 3.74% and 6.66% of whole-frame pixels by more than eight channel values out of 255. Traffic and streaming can also change pixels between independent launches.
+
+In fixed patches on either side of the Paris skyline, the absolute difference in linear luminance rose from 0.0817 to 0.0877 at noon and from 0.1459 to 0.1542 looking toward sunset. Each route has original and revised motion footage and stills at four requested quality settings. In this fixed-scale review, High and Ultra selected the same internal tier and DPR. The adaptive route trials record the scale an ordinary launch actually used.
+
+With only `CITY_THRIFT` enabled, all 736 common terrain tiles matched across four poses. In a fixed 417 × 99 exterior window, the share of pixels changing by more than 8/255 was 19.97% on the Paris approach, 30.48% on the urban turn, 10.61% at Paris sunset and 8.05% at Innsbruck. Repeating the original Paris approach against itself produced 24.30%. Independent launches therefore do not establish pixel-identical shadows. The caster geometry check and submission counts provide separate evidence for the culling change.
+
+The cadence display reports the requested target, policy target, reason, initial probe and observed world draws. An early review reproduced a 30 Hz probe alongside a 48 Hz governor estimate. The corrected controller keeps the requested target through that disagreement. A corroborated low cap requires a steady, lightly loaded sample. Explicit Battery Saver and saved preferences retain precedence.
+
+The final sampler advances only when the composer has finished another world image. A held image during shader preparation lengthens the next visible interval. Entering an on-demand menu resets the flight sample. The controlled test produced 15 observed draws/s from a 60 Hz simulation completing one image every four ticks. On the final moving 1440p High route, the first 24-second trial recorded 31.12 draws/s, the last rolling observation read 32.5, and the target stayed at 60 with a 30 Hz initial probe and a 48 Hz governor estimate.
+
+The foreground physical display ran at a Windows-reported 59.951 Hz for three clean-profile Paris approaches, with 16.7 ms unloaded animation-frame intervals. The independent game counter measured 32.07, 31.98 and 30.94 draws/s. Median p95 was 47.7 ms, median p99 was 65.0 ms, the worst interval was 90.2 ms, and 83.93% of intervals exceeded 25 ms. At the original 120 Hz setting, an additional approach reached 54.16 draws/s with p95 33.1 ms. Windows returned to 120 Hz after testing. At the requested resolution the display advertised 59, 60, 120 and 240 Hz. The true 30 Hz case has logic-test coverage only. The PID-scoped PresentMon attempt returned no displayed-swap trace. Physical iPhone Safari and its thermal behaviour remain unmeasured.
+
+#### Capture-free route results
+
+Each row covers three independent production launches in headless Chrome with hardware acceleration. The Paris moving windows lasted 24 seconds each. Fixed High replayed 66 recorded aircraft with refreshed poll timestamps. Adaptive launches used a fresh player profile and the live feed. Columbus replayed 87 recorded aircraft and included the first binocular raise and the move to the reading nook. FPS, p95 and p99 are medians of the three runs. Worst is the largest individual interval. Percentages and per-minute rates use every measured interval in the row.
+
+The November 26 fixed-High baseline recorded 77.6 draws/s with an empty traffic fixture. This matrix measures the same recorded traffic load on both sides. Its flags-off rows are the controls for assessing the cost of this revision.
+
+| Route | Flags | Draws/s | p95 ms | p99 ms | Worst ms | Over 25 ms | Over 100 ms per minute |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Paris High 2560 × 1440 | Off | 31.4 | 48.4 | 68.3 | 96.7 | 60.7% | 0.0 |
+| Paris High 2560 × 1440 | On | 31.1 | 50.2 | 67.9 | 106.2 | 87.1% | 0.8 |
+| Paris adaptive 2560 × 1440 | Off | 30.5 | 46.4 | 58.9 | 136.7 | 88.8% | 1.7 |
+| Paris adaptive 2560 × 1440 | On | 29.5 | 48.0 | 59.1 | 431.9 | 59.4% | 0.8 |
+| Paris High 1440 × 900 | Off | 32.0 | 46.4 | 66.3 | 103.9 | 61.6% | 0.8 |
+| Paris High 1440 × 900 | On | 32.0 | 46.5 | 63.3 | 87.5 | 67.5% | 0.0 |
+| Paris adaptive 1440 × 900 | Off | 29.6 | 47.0 | 59.9 | 459.8 | 95.4% | 1.7 |
+| Paris adaptive 1440 × 900 | On | 29.7 | 47.4 | 58.4 | 432.3 | 92.5% | 1.7 |
+| Columbus 1920 × 1080 | Off | 36.0 | 46.5 | 79.5 | 1184.8 | 48.8% | 9.4 |
+| Columbus 1920 × 1080 | On | 35.2 | 49.6 | 86.4 | 1598.0 | 48.3% | 12.9 |
+
+The three slowest repeated control windows, ranked by the median of the worst frame from each boot, were first binocular use at Columbus (1,106.7 ms), staging the Mustang in the hangar (675.7 ms) and entering the Stratoliner (471.4 ms). The baseline page lists each range. The capture-free trials establish when these delays occurred. The historical 771 ms interval has no surviving trace. In a separate revised Columbus diagnostics run the classifier tagged 29 long intervals for worker finalization, five for heap collection, two for programs and two for uploads. Four of the 42 remained unattributed.
+
+Two further traces aligned real completed draws with Chrome Long Animation Frames and the app's program, upload and terrain counters. During the move to the reading nook, a 308 ms original interval and a 311 ms revised interval each overlapped the vendored three-tile terrain worker's message handler and its promise continuations for 271 ms and 269 ms respectively. Both recorded zero synchronous program-first-use or upload time in the overlapping app intervals. For the revised first binocular raise, a 363 ms interval overlapped a 322 ms browser long frame with no named JavaScript contribution. A road-finalization marker was present. The 1,598 ms maximum occurred in a capture-free run and remains unattributed.
+
+#### Airfield height sampling
+
+The CPU profile also identified work in the local airfield height grid. With `LOUNGE_SMOOTH` enabled, edge sampling can skip portions of a coarse terrain triangle that fall outside this grid. The remaining samples retain their original coordinates and indices. An automated coarse-edge case reduced calls to the grid from 3,714,326 to 1,653 while preserving the complete height and tile-zoom fields. On production build `rSLl1WOv7chy0rWSMpOfz` (game revision `2d189f89`), all 1,089 geographic height probes at Columbus agreed to the stored precision in separate original-range and clipped-range runs.
+
+A second experiment rebuilt the exact same 60 live Columbus terrain buffers in one browser task using the development airfield hook. At both the window seat and reading nook, clipping reduced sample calls from 318,154 to 275,436. All 96,444 height and tile-zoom pairs matched on each of seven alternating rebuild pairs per seat. After two warm-up pairs, the median complete rebuild at the window took 55.9 ms with the original range and 54.4 ms with clipping. The reading-nook medians were 58.2 and 56.9 ms. Those durations cover a full rebuild. The game spreads that work across frames.
+
+Each row below covers three further clean production launches with the same six review features and 87 recorded aircraft. Only the terrain-edge range changes. The comparison did not establish a route-level frame-rate gain.
+
+| Columbus edge sampling | Draws/s | p95 ms | p99 ms | Worst ms | Over 25 ms | Over 100 ms per minute |
+|---|---:|---:|---:|---:|---:|---:|
+| Original range | 36.47 | 47.4 | 80.8 | 1,442.8 | 47.25% | 12.15 |
+| Clipped to the grid | 36.31 | 49.7 | 82.0 | 1,482.7 | 47.14% | 11.15 |
+
+#### Twenty-minute Columbus walk
+
+The first revised build completed 20 minutes 20 seconds of continuous exercise, travelled 467 m inside the lounge, visited every seat and used binoculars upstairs. It then joined live aircraft `a28786` and verified moving flight. The browser stayed visible throughout. Peak submissions were 223 draws and 1,303,540 triangles as the adaptive governor used rungs 5–7.
+
+Two tier changes occurred in the first 41 seconds of the recorded lounge samples. The governor stayed at rung 7 and both step counters remained fixed for the final 19 minutes 44 seconds of the walk. Those stable quality settings still produced the frame-time distribution below.
+
+The independent composer clock recorded 43,550 intervals across 20 minutes 30 seconds including the opening dwell. It measured **35.4 draws/s, p95 45.9 ms, p99 81.3 ms and worst 1,423.8 ms**. Of those intervals, 54.81% exceeded 25 ms and 160 exceeded 100 ms (7.80 per minute). The legacy frame-stat counter measured a 390.5 ms maximum and missed the 1.42-second completed-image gap. The existing frame-budget gate and the sustained desktop release target both failed. The floor, stair, seat, binocular, visibility, return-to-flight, resource and error checks passed.
+
+The final production build `8PIA4CL09dSy0hBbeCeep` repeated the exercise with screenshots disabled. It covered 467.3 m in 20 minutes 21 seconds, made 33 visits across all eight seats, used binoculars on both floors and returned to moving flight with live aircraft `02013d`. The build identity matched throughout, the browser stayed visible and there were zero page or browser-console errors. The local server logged intermittent upstream traffic and weather timeouts during review and invoked its existing provider fallbacks. Peak submissions were 213 draws and 1,304,015 triangles.
+
+Across 42,639 independently measured intervals, the final walk delivered **34.65 draws/s, p95 45.8 ms, p99 81.1 ms and worst 1,413.2 ms**. There were 24,533 intervals over 25 ms (57.54%) and 165 over 100 ms (8.04 per minute). The frame-budget check again failed. The walk, seat, stair, binocular, resource and live-flight checks passed. The similar distributions across the two walks leave the sustained frame-time issue open.
+
+#### Regression checks
+
+The 31-test lounge suite and all 13 source-suite runners passed. The frame-policy, optics, cockpit-construction, world, shadow-receiver, look-grade, import, TRUE EARTH flag, operations and audio checks passed. The director gate passed 25 checks, including the three motion-look handoff cases and the original automatic end-of-watch behaviour. Production compilation completed. The existing ship-light gate still has two historical terrain shader checks failing identically on the original and review revisions. Changed-file lint has the same eleven React diagnostics on both revisions. The checks keep their original thresholds.
+
+The existing strict 90-second Powell flight recorded p95 33.9 ms, p99 48.5 ms and a 90.2 ms worst interval. It failed its limits of six stalls per minute (measured 18) and 33 ms p99. Program count stayed flat and the measured rate over 100 ms was zero. No resize occurred, so this particular flight could not test resize behaviour.
+
+The terrain regression suite passed all 20 checks, including the Sydney seat refinement and its release after placement. The final gallery verification checked 192 seat views, 156 desktop cockpit images, 52 head-turn clips, 52 compact cockpit views, 18 additional dusk benchmark views, 40 exterior quality comparisons and 10 exterior motion clips. It also checked every local link in the gallery and baseline.
+
+### Rollout decision
+
+Keep all six review flags off by default. Both High and fresh-profile adaptive desktop flight missed the sustained standard. Several first-use transitions also exceeded 100 ms. The physical A17 Pro Safari and thermal runs are open. The three benchmark cockpits are available for art review. Extending the new construction to the other ten decks is held at the benchmark acceptance gate in Phase 3. The full fleet remains playable.
+
+For physical phone review, open the review build in Safari at its normal gameplay resolution. Record the device, iOS version, Low Power Mode, requested cadence, effective target, drawing buffer and starting preset. Repeat the Columbus seat-to-binocular-to-nook walk and the Paris cockpit approach with the review flags off and on. Rotate once in each direction while tracking an aircraft. Continue the lounge walk for 20 minutes, then join a moving aircraft. Record completed draws/s, p95, p99, worst interval, the fraction over 25 ms and the number over 100 ms per minute. Keep each capture separate from its timing run.
