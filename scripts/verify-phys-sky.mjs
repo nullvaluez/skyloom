@@ -53,6 +53,7 @@ if (legArg) {
   const leg = legArg.slice(6);
   const pins = {};
   pins.__flyPhysSkyOverride = { enabled: leg !== 'off' };
+  pins.__flySkyDepthOverride = { enabled: false }; // compare the underlying shader variants byte for byte
   pins.__flyTwilightFixOverride = { enabled: false };
   pins.__flyHdrGuardOverride = { enabled: false };
   pins.__flyTrueScaleOverride = { enabled: leg === 'on-ts' };

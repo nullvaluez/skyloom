@@ -24,7 +24,12 @@
  * Run: node scripts/verify-twilight.mjs
  */
 import { register } from 'node:module';
-globalThis.window={__flyTwilightFixOverride:{enabled:false},__flyPhysSkyOverride:{enabled:false}};
+// Compare the unwrapped legacy shader before any independent sky pass runs.
+globalThis.window={
+  __flyTwilightFixOverride:{enabled:false},
+  __flyPhysSkyOverride:{enabled:false},
+  __flySkyDepthOverride:{enabled:false},
+};
 register('./_node-resolve.mjs', import.meta.url);
 const sky = await import('../lib/fly/cinema-sky.js');
 const { createCinemaEnvironment, evaluateCinemaEnvironment } = await import('../lib/fly/cinema-environment.js');
