@@ -272,6 +272,47 @@ check('height field: tight over the terrain between vertices', () => {
   assert.ok(p50 < 0.4, `median over-lift ${p50.toFixed(3)} m`);
   console.log(`  over-lift p01 ${p01.toFixed(3)} m, median ${p50.toFixed(3)} m`);
 });
+check('lounge height work skips off-grid probes and reproduces every height, zoom and version', () => {
+  const bounds = {x0:-96,z0:-112,nx:19,nz:23,step:16};
+  const positions = [], indices = [];
+  function triangle(a,b,c) {
+    indices.push(positions.length/3,positions.length/3+1,positions.length/3+2);
+    positions.push(...a,...b,...c);
+  }
+  triangle([-50000,-45000,100],[60000,-32000,102],[1000,65000,104]);
+  // Horizontal, vertical, reversed and grazing edges, plus thin, raised creases.
+  triangle([-40000,-112,103],[40000,-112,110],[0,240,105]);
+  triangle([-96,50000,103],[-96,-40000,107],[192,240,106]);
+  triangle([193,-40000,104],[193,60000,110],[194,65000,103]);
+  let seed=3571;
+  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/0x100000000;};
+  for (let i=0;i<90;i++) {
+    const vertex=()=>[(rand()-.5)*70000,(rand()-.5)*70000,103+rand()*20];
+    triangle(vertex(),vertex(),vertex());
+  }
+  const source={position:new Float64Array(positions),index:new Uint32Array(indices),zoom:8,
+    skirtBelow:-Infinity,m:[1,0,0,0,0,1,0,0,0,0,1,0]};
+  function counted() {
+    const field=new H.AirfieldHeightField(bounds);
+    const lift=field._lift.bind(field);
+    field.visits=0;
+    field._lift=(...args)=>{field.visits++;return lift(...args);};
+    return field;
+  }
+  const original=counted(), clipped=counted();
+  for (const sources of [[source],[source],[{...source,zoom:12,m:[.83,.27,0,2,-.27,.83,0,-9,0,0,1,.5]}]]) {
+    for (const [field,clipEdges] of [[original,false],[clipped,true]]) {
+      const job=field.rebuild(sources,{eps:CFG.terrain.eps,clipEdges});
+      while (!job.next().done) { /* drain each terrain slice */ }
+    }
+    assert.deepEqual(clipped.data,original.data);
+    assert.deepEqual(clipped.zoom,original.zoom);
+    assert.deepEqual(clipped.stats,original.stats);
+    assert.equal(clipped.version,original.version);
+  }
+  assert.ok(clipped.visits < original.visits / 10);
+  console.log('  identical fields; lift calls '+original.visits+' → '+clipped.visits);
+});
 check('height field: deterministic, and a refined terrain replaces the old surface', () => {
   const again = new H.AirfieldHeightField(grid);
   run(again, [t1.source]);
