@@ -66,6 +66,11 @@ try {
   const reasonsM = pace.match(/export const CADENCE_REASONS = Object\.freeze\((\[[^\]]*\])\)/);
   const reasons = reasonsM ? JSON.parse(reasonsM[1].replace(/'/g, '"')) : [];
   const verdict = new Function(`${extract(pace, 'cadenceVerdict')}; return cadenceVerdict;`)();
+  const corroborate = new Function(`${extract(pace, 'capIsCorroborated')}; return capIsCorroborated;`)();
+  check(!corroborate(30,48,null,32,false,1,1,4), 'a 30 Hz boot probe contradicted by a 48 Hz governor stays advisory');
+  check(!corroborate(30,30,null,30,false,0.3,1,4), 'a busy CPU cannot establish an OS cap');
+  check(!corroborate(30,30,null,30,false,1,0.5,4), 'an uneven 30 fps workload cannot establish an OS cap');
+  check(corroborate(30,30,null,30,false,1,1,4) && !corroborate(30,30,30,30,true,1,1,4), 'a quiet real cap is honoured, a self-imposed 30 fps pump is excluded');
   const obsMk = new Function(`${extract(pace, 'createObservedCadence')}; return createObservedCadence;`)();
   const cases = [
     [{ probeHz: 30 }, 60, 'probe-advisory'],

@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { cadenceVerdict, createObservedCadence, estimateDisplayHz, markFrameEnd } from '@/lib/fly/pace-adapt';
+import { cadenceVerdict, capIsCorroborated, createObservedCadence, estimateDisplayHz, lastWorkMs, markFrameEnd } from '@/lib/fly/pace-adapt';
 import { cadenceState, cadenceTruthState, frameCadence, governorHolds, noteCadence, noteCadenceTruth, setFrameCadence, subscribeFrameCadence } from '@/lib/fly/frame-api';
 import { setCinemaEffectFloor } from '@/lib/fly/cinema-policy';
 import { deviceFeature } from '@/lib/fly/device-policy';
@@ -93,6 +93,7 @@ function createTruth(cfg) {
   const obs = createObservedCadence(n);
   let agree = 0;
   let since = 0;
+  let lastFrame = 0, quietFrames = 0, steadyFrames = 0;
   const verdict = () => {
     const s = cadenceTruthState();
     noteCadenceTruth(cadenceVerdict({ mode: frameCadence(), requested, probeHz: s.probeHz, capHz: s.capHz, policy: s.policy, presentFps: s.presentFps, capBelowHz: below }));
@@ -105,7 +106,8 @@ function createTruth(cfg) {
       if (capHz == null && s.probeHz > 0 && s.probeHz < below) {
         // A 30 presentation pump (Battery saver) would corroborate anything at 30.
         const pumped = frameCadence() === '30' || (s.presentFps > 0 && s.presentFps <= s.probeHz + tol);
-        agree = !pumped && Math.abs(observedHz - s.probeHz) <= tol ? agree + 1 : 0;
+        const confirmed = capIsCorroborated(s.probeHz, s.govHz, cadenceState().locked, observedHz, pumped, quietFrames / n, steadyFrames / n, tol);
+        agree = confirmed ? agree + 1 : 0;
         if (agree >= windows) {
           capHz = s.probeHz;
           noteCadenceTruth({ capHz });
@@ -126,9 +128,17 @@ function createTruth(cfg) {
   return {
     frame(now) {
       obs.push(now);
+      const probeHz = cadenceTruthState().probeHz;
+      if (lastFrame && probeHz > 0 && probeHz < below) {
+        const interval = now - lastFrame, expected = 1000 / probeHz, work = lastWorkMs();
+        if (Number.isFinite(work) && work <= expected * 0.45) quietFrames++;
+        if (Math.abs(interval - expected) <= 2) steadyFrames++;
+      }
+      lastFrame = now;
       if (++since >= n) {
         since = 0;
         evaluate();
+        quietFrames = 0; steadyFrames = 0;
       }
     },
     probed(hz) {
@@ -145,6 +155,7 @@ function createTruth(cfg) {
       obs.reset();
       agree = 0;
       since = 0;
+      lastFrame = 0; quietFrames = 0; steadyFrames = 0;
     },
   };
 }
