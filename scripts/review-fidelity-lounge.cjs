@@ -5,6 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { replayPoll } = require('./fidelity-traffic-replay.cjs');
+const { flightBuildId } = require('./fidelity-run-meta.cjs');
 
 const [base, output, mode, airport = 'KCMH', light = 'noon'] = process.argv.slice(2);
 assert.ok(base && output && ['timing', 'views'].includes(mode), 'Supply a URL, output directory and timing or views');
@@ -45,18 +47,25 @@ async function run() {
     page.on('console', message => {
       if (message.type() === 'error' && /Shader Error|WebGLProgram|context lost/i.test(message.text())) report.errors.push(message.text());
     });
-    await page.addInitScript(rain => {
+    if (process.env.FLY_RECORDED_TRAFFIC) {
+      const feed = JSON.parse(fs.readFileSync(process.env.FLY_RECORDED_TRAFFIC, 'utf8'));
+      assert.ok(Array.isArray(feed.ac ?? feed.aircraft));
+      report.trafficReplay = (feed.ac ?? feed.aircraft).length;
+      await page.route('**/api/aircraft?*', route => route.fulfill({ json: replayPoll(feed) }));
+    }
+    await page.addInitScript(({rain, views}) => {
       localStorage.setItem('fly-controls-seen', '1');
       localStorage.setItem('fly-sound-on', '0');
+      if (views) {
+        localStorage.setItem('fly-quality-tier', 'high');
+        window.__flyGovPin = 'hold';
+        window.__flyCloudFreeze = true;
+      }
       if (rain) window.__flyWeatherOverride = { cloudCoverPct: 100, visM: 7500, precip: 'rain', tempC: 12, windDirDeg: 230, windMps: 8 };
-    }, light === 'rain');
+    }, {rain: light === 'rain', views: mode === 'views'});
     const response = await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120000 });
     assert.ok(response?.ok(), 'The game document did not load');
-    const chunks = [];
-    for (const match of (await response.text()).matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)) {
-      try { chunks.push(JSON.parse(match[1])); } catch { /* A non-Flight string. */ }
-    }
-    report.buildId = chunks.join('').match(/"b":"([^"\n]+)"/)?.[1] ?? null;
+    report.buildId = flightBuildId(await response.text());
     await page.getByTestId('title-screen').getByTestId('watch-airport').click({ timeout: 120000 });
     await page.locator('#airport-search').fill(airport);
     await page.getByTestId('airport-result-' + airport).click();
@@ -102,13 +111,16 @@ async function run() {
     const raise = async () => {
       return page.evaluate(() => {
         const w = window.__fly.airportWatch;
-        const subject = w.snapshot().find(row => row.inFront && row.stale === 0 && row.category !== 'ground');
+        const rows = w.snapshot().filter(row => row.inFront && row.stale === 0 && row.category !== 'ground');
+        const visible = w.observatory?.snapshot().contacts ?? [];
+        const subject = rows.find(row => visible.some(contact => contact.hex === row.hex && contact.visibility === 'verified-airfield')) ?? rows[0];
         if (subject) w.select(subject.hex);
         w.binoculars(true, { acquire: Boolean(subject) }); w.setMagnification(20);
         return { selected: w.selected, available: !!subject };
       });
     };
     if (mode === 'views') {
+      await page.waitForTimeout(5000);
       const seats = await page.evaluate(() => window.__fly.airportWatch.seats.map(s => s.id));
       for (const id of seats) {
         await sit(id);
@@ -120,6 +132,13 @@ async function run() {
           await state('binocular');
         }
       }
+      // Revisit after streaming, keeping the cold first view as its own image.
+      await sit('window');
+      await page.waitForTimeout(2000);
+      await state('window-settled');
+      report.settledSubject = await raise();
+      await page.waitForTimeout(2500);
+      await state('binocular-settled');
     } else {
       // Mark intervals by their ending draw. The first frame across each action
       // stays in the distribution, including long transitions and first raises.

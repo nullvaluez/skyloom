@@ -61,11 +61,16 @@ async function runFlight(browser, base, out, mobile) {
       const fixture = await attachFixture(context);
       await context.addInitScript(pin=>{window.__flyTileFixture=pin;},fixturePin(fixture.url));
     }
-    await context.addInitScript(()=>{
+    await context.addInitScript(matched=>{
       localStorage.setItem('fly-controls-seen','1');
       localStorage.setItem('fly-sound-on','0');
+      if (matched) {
+        localStorage.setItem('fly-quality-tier','high');
+        window.__flyGovPin='hold';
+        window.__flyCloudFreeze=true;
+      }
       localStorage.setItem('fly-explorer-preferences-v1',JSON.stringify({version:1,settings:{tutorial:'done'}}));
-    });
+    },artReview);
     const page = await context.newPage();
     page.on('pageerror',err=>{errors.push(err.message); console.error(err.message);});
     page.on('console',msg=>{

@@ -136,7 +136,16 @@ await check('safe join transfers to existing Escort and supplies return address'
 await check('return releases Escort and restores observation without a reward',async()=>{await watch.enter(useFlyStore.getState().airportReturn.id);assert.equal(runtime.escort,null);assert.equal(runtime.autopilot.mode,'off');assert.ok(watch.active);assert.equal(useFlyStore.getState().airportReturn,null);assert.equal(watch.binocular,false);assert.equal(watch.selected,null);});
 await check('cancelled airport request cannot replace the current view',async()=>{const pending=watch.enter('KJFK');watch.cancelPending();assert.equal(await pending,false);assert.equal(watch.airport.id,'KCMH');});
 await check('saved flight setup is untouched by observing or joining',()=>{assert.equal(saved.has('fly-last-setup-v1'),false);assert.equal(saved.has('fly-departure'),false);});
-await check('only a validated observer can leave the local terrain hold',()=>{const rt={airportWatch:{active:true,validated:true},terraStats:{sharp:false,camTileZ:18,targetZ:18}};assert.equal(worldReadiness(rt,SCENERY_HOLD_MS).parts.terrain,true);assert.equal(worldReadiness(rt,0).parts.terrain,false);rt.airportWatch.validated=false;assert.equal(worldReadiness(rt,SCENERY_HOLD_MS).parts.terrain,false);rt.airportWatch.active=false;rt.airportWatch.validated=true;assert.equal(worldReadiness(rt,SCENERY_HOLD_MS).parts.terrain,false);});
+await check('a resident local tile releases terrain even while the horizon is loading', () => {
+  const rt = {airportWatch:{active:true,validated:true}, terraStats:{sharp:false,camTileZ:14,targetZ:18}};
+  for (const flags of [{active:true,validated:true}, {active:true,validated:false}, {active:false,validated:true}]) {
+    Object.assign(rt.airportWatch, flags);
+    rt.terraStats.camTileZ = 14;
+    assert.equal(worldReadiness(rt, SCENERY_HOLD_MS).parts.terrain, false);
+    rt.terraStats.camTileZ = 15;
+    assert.equal(worldReadiness(rt, 0).parts.terrain, true);
+  }
+});
 await check('exit to title clears the lounge return address',async()=>{const {exitToTitle}=await import('../lib/fly/front-door.js');useFlyStore.setState({airportReturn:{id:'KCMH',view:'deck'}});assert.equal(exitToTitle({}),true);assert.equal(useFlyStore.getState().airportReturn,null);});
 await check('dispose removes runtime actions and transient state',()=>{dispose();assert.equal(runtime.airportWatch,undefined);assert.equal(getRuntimeAction('joinAirportContact'),null);assert.equal(useFlyStore.getState().airportWatch,null);});
 console.log(`AIRPORT LIFECYCLE: ${checks}/${checks}`);

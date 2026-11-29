@@ -58,7 +58,7 @@ check(/pinned\(SKY_DEPTH, '__flySkyDepthOverride'\)/.test(depth) && /export cons
 
 console.log('CITY_THRIFT (near-city shadow submission)');
 check(/import \{ cityThriftOn \} from '\.\/city-thrift\.js';/.test(adr), 'architecture-draw-range imports cityThriftOn');
-check(/regions\?\.length&&cityThriftOn\(\)&&!shadowUnionInView\(shadowCamera,regions\)\)\{[\s\S]{0,400}?geometry\.setDrawRange\(0,0\);\s*\}else if\(renderer&&shadowCamera&&regions\?\.length\)\{/.test(adr),
+check(/const thrift = cityThriftOn\(\);/.test(adr) && /regions\?\.length&&thrift&&!shadowUnionInView\(shadowCamera,regions\)\)\{[\s\S]{0,400}?geometry\.setDrawRange\(0,0\);\s*\}else if\(renderer&&shadowCamera&&regions\?\.length\)\{/.test(adr),
   'thrift branch is a guarded prefix; the original region walk is the else-if (flag off: same path)');
 check(count(adr, 'drawRegions(renderer,null,shadowCamera,material,regions,false)') === 1, 'shadow region walk unchanged');
 check(count(adr, 'drawRegions(renderer,scene,camera,material,regions,true)') === 1, 'colour pass untouched (coverage/roofs)');

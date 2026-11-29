@@ -47,11 +47,13 @@ try {
   check('warm and late extra scenes are adopted before their compile dispatch', () => {
     const source = fs.readFileSync(new URL('../lib/fly/prewarm.js', import.meta.url), 'utf8');
     assert.match(source, /for \(const transparent of \[false, true\]\)\s*\{\s*const m = new MeshStandardMaterial\(\{ transparent, side: FrontSide \}\)/);
-    for (const name of ['warmScene', 'extra']) {
-      const adopt = source.indexOf(`adoptWarmScene?.(${name})`);
-      const compile = source.indexOf(`gl.compileAsync(${name}, camera`, adopt);
+    const bootSource = source.slice(source.indexOf('export async function runPrewarm('));
+    for (const name of ['owner', 'extra']) {
+      const adopt = bootSource.indexOf(`adoptWarmScene?.(${name})`);
+      const compile = bootSource.indexOf(`gl.compileAsync(${name}, camera`, adopt);
       assert.ok(adopt >= 0 && compile > adopt);
     }
+    assert.match(bootSource, /const owner = buildMaterials\(\);\s*queueWarmSceneSlices\('generic-materials'/);
     const component = fs.readFileSync(new URL('../components/fly/PrewarmRig.jsx', import.meta.url), 'utf8');
     assert.match(component, /adoptWarmScene:\s*\(object\)\s*=>\s*runtime\.adoptCinematicWarmScene\?\.\(object\)/);
   });

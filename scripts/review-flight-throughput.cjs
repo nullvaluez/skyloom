@@ -4,6 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { replayPoll } = require('./fidelity-traffic-replay.cjs');
+const { flightBuildId } = require('./fidelity-run-meta.cjs');
 const [origin, label, preset='high', kind='timing', size='1440x900'] = process.argv.slice(2);
 assert.ok(/^[\w-]+$/.test(label) && ['ultra','high'].includes(preset) && ['timing','profile','pixels','adaptive','player'].includes(kind));
 const dimensions = /^(\d{3,4})x(\d{3,4})$/.exec(size);
@@ -159,6 +161,8 @@ function setup({preset,kind,playerProfile,playerHold}){
             drawingBuffer:[gl.drawingBufferWidth,gl.drawingBufferHeight],
             target:gov?.targetFps,refresh:gov?.refresh,emaFps:gov?.emaFps,longFrac:gov?.longFrac,
             cadence:{...window.__flyFrame?.cadenceState?.()},
+            cadenceTruth:window.__flyFrame?.cadenceTruthState ? {...window.__flyFrame.cadenceTruthState()} : null,
+            activeTracks:r?.traffic?.size,
             layers:census?.rows,
             calls:renderer.info.autoReset?undefined:renderer.info.render.calls,
             triangles:renderer.info.autoReset?undefined:renderer.info.render.triangles});
@@ -198,12 +202,13 @@ function setup({preset,kind,playerProfile,playerHold}){
       const feed=recording ? JSON.parse(fs.readFileSync(recording,'utf8')) : {ac:[],now:1782046800};
       assert.ok(Array.isArray(feed.ac ?? feed.aircraft), 'Traffic recording requires an aircraft list');
       traffic.push({source:recording?'recording':'empty control',count:(feed.ac ?? feed.aircraft).length});
-      await page.route('**/api/aircraft?*',route=>route.fulfill({json:feed}));
+      await page.route('**/api/aircraft?*',route=>route.fulfill({json:recording ? replayPoll(feed) : feed}));
     }
     // FLY_REVIEW_FLAGS=-FRAME_LEAN (or any ?flags= list) measures one arm of a flag on the same build.
     const reviewFlags=/^[-A-Za-z0-9_,]+$/.test(process.env.FLY_REVIEW_FLAGS||'')?'flags='+process.env.FLY_REVIEW_FLAGS+'&':'';
     const query=(kind==='player'?'':'graphicsReview=1&')+reviewFlags;
-    await page.goto(origin+'/?'+query+'at=48.889,2.246,2072&aircraft=airliner&sunUtc=2026-06-21T13:00:00Z&weather=baseline',{waitUntil:'domcontentloaded',timeout:100000});
+    const response=await page.goto(origin+'/?'+query+'at=48.889,2.246,2072&aircraft=airliner&sunUtc=2026-06-21T13:00:00Z&weather=baseline',{waitUntil:'domcontentloaded',timeout:100000});
+    const buildId=flightBuildId(await response.text());
     if(kind==='player'){
       await page.waitForFunction(()=>window.__flyBoot?.pct===100&&window.__flyDeepLink?.state==='launched'&&
         document.querySelector('[data-testid="flight-stats-strip"]')&&!document.querySelector('[data-testid="warp-hold"]')&&
@@ -261,16 +266,7 @@ function setup({preset,kind,playerProfile,playerHold}){
     }
     assert.deepEqual(errors,[]);
     if(kind!=='adaptive'&&kind!=='player')assert.ok(data.rows.filter(x=>x.phase==='stationary'||x.phase==='moving').every(x=>x.governor===0));
-    const buildFile=path.join(process.env.FLY_BUILD_DIR || '.next','BUILD_ID');
-    const localBuild=fs.existsSync(buildFile) ? fs.readFileSync(buildFile,'utf8').trim() : null;
-    const served=await page.evaluate(async candidate=>{
-      let buildId=null;
-      if(candidate){
-        const manifest=await fetch('/_next/static/'+encodeURIComponent(candidate)+'/_buildManifest.js');
-        if(manifest.ok && (await manifest.text()).includes('__BUILD_MANIFEST')) buildId=candidate;
-      }
-      return {buildId,devicePixelRatio,userAgent:navigator.userAgent};
-    },localBuild);
+    const served=await page.evaluate(buildId=>({buildId,devicePixelRatio,userAgent:navigator.userAgent}),buildId);
     fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({...data,summary,errors,traffic,
       viewport,browser:browser.version(),served,url:page.url(),preset,kind,playerCounters}));
     console.log(JSON.stringify({label,preset,kind,summary,gpu:data.gpu,timer:data.timer}));

@@ -26,12 +26,26 @@ const { planAirportSet, sampleRoute } = await import('../lib/fly/airport-set/pla
 const { buildSetGeometry, setGeometryStats } = await import('../lib/fly/airport-set/index.js');
 const { atlasEntries, planAtlas } = await import('../lib/fly/airport-set/atlas.js');
 const { GSE_KIT } = await import('../lib/fly/airport-set/gse.js');
+const { MeshWriter } = await import('../lib/fly/airport-set/mesh-writer.js');
 const { LOUNGE_ROOM, LOUNGE_BUDGETS, AIRFIELD } = await import('../lib/fly/observation-config.js');
 const { AIRPORT_LANDMARKS } = await import('../lib/fly/airport-landmarks.js');
 const { airportSetRetirement } = await import('../lib/fly/operations-scenery.js');
 
 let checks = 0;
 const check = (name, fn) => { fn(); checks++; console.log('PASS ' + name); };
+
+check('a loaded service tyre rests on a flat patch with the original triangle count', () => {
+  const original = new MeshWriter().wheel(0, 0.4, 0, 0.4, 0.2, 8);
+  const loaded = new MeshWriter().wheel(0, 0.4, 0, 0.4, 0.2, 8, true);
+  assert.equal(loaded.triangles, original.triangles);
+  const contact = new Set();
+  for (let i = 0; i < loaded.pos.length; i += 3) {
+    const y = loaded.pos[i + 1];
+    assert.ok(y >= -1e-6, 'wheel penetrates the apron');
+    if (Math.abs(y) < 1e-6) contact.add(loaded.pos[i + 2].toFixed(3));
+  }
+  assert.equal(contact.size, 2);
+});
 
 // --- catalog loading (same rules as runway-catalog.js, from public/) ----------------
 const index = JSON.parse(fs.readFileSync('public/data/runways/v1/index.json', 'utf8')).runways;
@@ -300,7 +314,7 @@ check('scenery retirement collapses buildings in the footprint and restores them
   const pos = new Float32Array([100, 0, 100, 102, 5, 100, 100, 5, 104, outside.x - cx, 0, outside.z - cz, outside.x - cx + 2, 5, outside.z - cz, outside.x - cx, 5, outside.z - cz + 3]);
   const anchor = new Float32Array([101, 101, 101, 101, 101, 101, outside.x - cx + 1, outside.z - cz + 1, outside.x - cx + 1, outside.z - cz + 1, outside.x - cx + 1, outside.z - cz + 1]);
   const original = pos.slice();
-  const attr = (array, itemSize) => ({ array, count: array.length / itemSize, needsUpdate: false, clearUpdateRanges() {} });
+  const attr = (array, itemSize) => ({ array, itemSize, count: array.length / itemSize, needsUpdate: false, clearUpdateRanges() {} });
   const geometry = { attrs: { position: attr(pos, 3), aBendAnchor: attr(anchor, 2) }, getAttribute(k) { return this.attrs[k]; }, boundingSphere: { center: { x: 0, z: 0 }, radius: 50000 }, computeBoundingSphere() {} };
   const engine = { chunks: new Map([['t', { state: 'ready', mesh: { geometry, position: { x: cx, z: cz } } }]]) };
   const r = airportSetRetirement(site, plan.footprint);
