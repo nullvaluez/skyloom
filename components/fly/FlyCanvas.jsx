@@ -41,7 +41,8 @@ import { CensusRig } from './CensusRig';
 // SHIP PASS FRAME (FR-5, FR-9; PACE_ADAPT): the presentation cadence.
 import { shipPassOn } from '@/lib/fly/ship-pass';
 import { presentationFps } from '@/lib/fly/pace-adapt';
-import { cadenceState, frameCadence, subscribeCadence, subscribeFrameCadence } from '@/lib/fly/frame-api';
+import { cadenceState, frameCadence, noteCadenceTruth, subscribeCadence, subscribeFrameCadence } from '@/lib/fly/frame-api';
+import { cadenceTruthOn } from '@/lib/fly/cadence-truth';
 import { PaceClock } from './PaceClock';
 import { StreamPaceRig } from './StreamPaceRig';
 import { streamPaceOn } from '@/lib/fly/stream-pace';
@@ -166,6 +167,10 @@ export function FlyCanvas({ runtime }) {
   const qualityPreset=useFlyStore(s=>PACE_ON?s.qualityPreset:null);
   const paceFps=presentationFps({paceOn:PACE_ON,mode:PACE_ON?frameCadence():'60',always:frameloop==='always',mobile:mobileFlight,observing,displayHz:cadenceState().displayHz,heavy:qualityPreset==='ultra'});
   const budgetedFrames=paceFps!=null;
+  // CADENCE_TRUTH (flag): the display policy and the pumped cadence feed
+  // PaceClock's advisory-probe verdict (frame-api cadenceTruthState()).
+  const truthPolicy=mobileFlight||observing;
+  useEffect(()=>{if(cadenceTruthOn())noteCadenceTruth({policy:truthPolicy,presentFps:paceFps});},[truthPolicy,paceFps]);
   const [dpr, setDpr] = useState(initialDpr);
   // R24 A (STEP_SAFE): resolved once at mount — the pin is set before Fly mode
   // mounts and never moves mid-session.

@@ -7,6 +7,49 @@ const { chromium } = require('playwright');
 const { attachFixture, fixtureEnabled, fixturePin } = require('./_fixture');
 
 const airframes = ['fighter','military','warbird-jet','warbird-prop','prop','glider','bizjet','airliner','cargo','flying-wing','f35','c17','concorde'];
+const artReview = process.argv[4] === 'fidelity';
+
+async function matchedDeckViews(page, out, id) {
+  // Fixed Paris approach for image comparisons only. Run all the ordinary
+  // controls and the real pilot/interior cameras after placing the aircraft.
+  await page.evaluate(() => {
+    const flight = window.__fly.flight;
+    if (window.__fidelityFixedFlight === flight) return;
+    window.__fidelityFixedFlight = flight;
+    const step = flight.step.bind(flight);
+    const x = 6378137 * 2.246 * Math.PI / 180;
+    const z = -6378137 * Math.asinh(Math.tan(48.889 * Math.PI / 180));
+    flight.step = (dt, controls) => {
+      step(dt, controls);
+      flight.pos.set(x, 2072 * .3048, z);
+      flight.heading = 37 * Math.PI / 180; flight.pitch = -.055;
+      flight.bank = 0; flight.turnRate = 0; flight.pitchRate = 0; flight.speed = 399 / 1.94384449;
+    };
+  });
+  const angles = ['airliner','warbird-prop','f35'].includes(id) ? [['forward',0],['left',-.56],['right',.56]] : [['forward',0]];
+  const states = [];
+  for (const [look, yaw] of angles) {
+    // Start at a repeatable head stop, then drive a fixed input delta. The
+    // input must be consumed by a real pilot frame before taking the image.
+    await page.evaluate(() => Object.assign(window.__fly.input.freeLook, { active:true, dx:-2, dy:2 }));
+    await page.waitForFunction(() => window.__fly.input.freeLook.dx === 0);
+    await page.evaluate(yaw => Object.assign(window.__fly.input.freeLook, {active:true, dx:(1.56+yaw)/2.8, dy:-.7/1.9}), yaw);
+    await page.waitForFunction(() => window.__fly.input.freeLook.dx === 0);
+    await page.waitForTimeout(600);
+    const file = id + (look === 'forward' ? '' : '-' + look) + '.png';
+    const data = await page.evaluate(() => {
+      const r = window.__fly, camera = r.camera;
+      const layers = window.__flyStats?.census?.layers;
+      return { pose:r.flight.pos.toArray(), heading:r.flight.heading, camera:camera?.quaternion.toArray(), fov:camera?.fov,
+        dpr:window.__flyComposer.renderer.getPixelRatio(), preparation:r.cockpitPreparation,
+        layerTotals:layers ? {calls:layers.calls,triangles:layers.triangles,rows:layers.rows} : null };
+    });
+    await page.screenshot({path:path.join(out,file)});
+    states.push({file,look,yaw,...data});
+  }
+  await page.evaluate(() => { window.__fly.input.freeLook.active = false; });
+  fs.writeFileSync(path.join(out,id+'-views.json'),JSON.stringify(states,null,2));
+}
 
 async function runFlight(browser, base, out, mobile) {
   const viewport = mobile ? {width:844,height:390} : {width:1400,height:840};
@@ -34,8 +77,8 @@ async function runFlight(browser, base, out, mobile) {
     });
     const url = new URL(base);
     url.searchParams.set('graphicsReview','1');
-    url.searchParams.set('at','48.835,2.305,4920');
-    url.searchParams.set('sunUtc','2026-06-21T14:00:00Z');
+    url.searchParams.set('at',artReview?'48.889,2.246,2072':'48.835,2.305,4920');
+    if (!artReview || !url.searchParams.has('sunUtc')) url.searchParams.set('sunUtc','2026-06-21T14:00:00Z');
     url.searchParams.set('weather','baseline');
     url.searchParams.set('aircraft',mobile?'concorde':'fighter');
     const launch = async () => {
@@ -86,7 +129,8 @@ async function runFlight(browser, base, out, mobile) {
         await page.waitForFunction(id=>window.__fly.flight.aircraftVisual?.id===id,id);
         await seat(true);
         await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-        if(out) await page.screenshot({path:path.join(out,id+'.png')});
+        if(out && artReview) await matchedDeckViews(page,out,id);
+        else if(out) await page.screenshot({path:path.join(out,id+'.png')});
         await page.keyboard.press('4'); await seat(false);
         await page.keyboard.press('4'); await seat(true);
         console.log(id+' cockpit → outside → cockpit');

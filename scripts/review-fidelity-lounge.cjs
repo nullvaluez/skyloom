@@ -1,0 +1,174 @@
+// Exercise the shipping lounge entry and optics. Visual and timing modes run in
+// separate browser processes. Example: node scripts/review-fidelity-lounge.cjs
+// <url-with-flags> <output-directory> timing|views [airport] [noon|dusk|night|rain]
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const [base, output, mode, airport = 'KCMH', light = 'noon'] = process.argv.slice(2);
+assert.ok(base && output && ['timing', 'views'].includes(mode), 'Supply a URL, output directory and timing or views');
+const airportHours = {
+  KCMH: [17, 0, 5], KJFK: [16, 0, 4], EGLL: [12, 20, 0], LOWI: [11, 19, 0], YSSY: [2, 7, 13],
+};
+const hours = airportHours[airport];
+assert.ok(hours && ['noon', 'dusk', 'night', 'rain'].includes(light));
+const url = new URL(base);
+url.searchParams.set('graphicsReview', '1');
+const hour = hours[light === 'dusk' ? 1 : light === 'night' ? 2 : 0];
+url.searchParams.set('sunUtc', new Date(Date.UTC(2026, 5, 21, hour)).toISOString());
+url.searchParams.set('weather', light === 'rain' ? 'overcast' : 'baseline');
+
+function summarize(intervals) {
+  if (!intervals.length) return null;
+  const sorted = intervals.slice().sort((a, b) => a - b);
+  const n = sorted.length, ms = sorted.reduce((total, value) => total + value, 0);
+  const p = fraction => sorted[Math.min(n - 1, Math.floor(n * fraction))];
+  const over25 = sorted.filter(value => value > 25).length;
+  const over100 = sorted.filter(value => value > 100).length;
+  return { intervals: n, durationMs: ms, fps: n * 1000 / ms, p50: p(.5), p95: p(.95), p99: p(.99),
+    worst: sorted.at(-1), over25, over25Pct: 100 * over25 / n, over100, over100PerMinute: 60000 * over100 / ms };
+}
+
+async function run() {
+  fs.mkdirSync(output, { recursive: true });
+  const args = ['--use-angle=d3d11', '--ignore-gpu-blocklist'];
+  // The throughput harness uses the same player counter path. WebDriver would
+  // otherwise enable the diagnostic per-draw census in a capture-free run.
+  if (mode === 'timing') args.push('--disable-blink-features=AutomationControlled');
+  const browser = await chromium.launch({ channel: 'chrome', args });
+  const report = { airport, light, mode, url: url.href, browser: browser.version(), shots: [], errors: [], states: [] };
+  const save = () => fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
+  try {
+    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+    page.on('pageerror', error => report.errors.push(error.message));
+    page.on('console', message => {
+      if (message.type() === 'error' && /Shader Error|WebGLProgram|context lost/i.test(message.text())) report.errors.push(message.text());
+    });
+    await page.addInitScript(rain => {
+      localStorage.setItem('fly-controls-seen', '1');
+      localStorage.setItem('fly-sound-on', '0');
+      if (rain) window.__flyWeatherOverride = { cloudCoverPct: 100, visM: 7500, precip: 'rain', tempC: 12, windDirDeg: 230, windMps: 8 };
+    }, light === 'rain');
+    const response = await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120000 });
+    assert.ok(response?.ok(), 'The game document did not load');
+    const chunks = [];
+    for (const match of (await response.text()).matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)) {
+      try { chunks.push(JSON.parse(match[1])); } catch { /* A non-Flight string. */ }
+    }
+    report.buildId = chunks.join('').match(/"b":"([^"\n]+)"/)?.[1] ?? null;
+    await page.getByTestId('title-screen').getByTestId('watch-airport').click({ timeout: 120000 });
+    await page.locator('#airport-search').fill(airport);
+    await page.getByTestId('airport-result-' + airport).click();
+    const enteredAt = Date.now();
+    await page.waitForFunction(() => window.__fly?.airportWatch?.validated && window.__flyBoot?.pct === 100 &&
+      !window.__fly.worldLoading && window.__flyComposer?.renderer, null, { timeout: 180000 });
+    report.readyMs = Date.now() - enteredAt;
+    report.hardware = await page.evaluate(() => {
+      const renderer = window.__flyComposer.renderer, gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
+      return { renderer: info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : null,
+        viewport: [innerWidth, innerHeight], buffer: [gl.drawingBufferWidth, gl.drawingBufferHeight],
+        dpr: renderer.getPixelRatio(), preset: window.__flyStore.getState().qualityTier, governor: window.__flyGov?.state?.(),
+        cadence: window.__flyFrame?.cadenceState?.(), requested: window.__flyFrame?.frameCadence?.() };
+    });
+    const state = async label => {
+      const current = await page.evaluate(() => {
+        const r = window.__fly, w = r.airportWatch, renderer = window.__flyComposer.renderer;
+        return { seat: w.seatId, eye: { ...w.eyeLocal }, yaw: w.yaw, pitch: w.pitch, mag: w.optics?.mag, binocular: w.binocular,
+          exposureStops: r.loungeExposureStops, verifiedSubject: !!w.observatory?.selectedIsVisible,
+          cadence: window.__flyFrame?.cadenceTruthState?.() ?? null,
+          selected: w.selected, tracking: w.tracking, traffic: r.traffic?.tracks?.size, room: r.loungeStats,
+          calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, dpr: renderer.getPixelRatio() };
+      });
+      report.states.push({ label, ...current });
+      if (mode === 'views') {
+        const file = airport + '-' + light + '-' + label + '.png';
+        await page.screenshot({ path: path.join(output, file) });
+        report.shots.push(file);
+      }
+      save();
+    };
+    const sit = async id => {
+      await page.evaluate(id => {
+        const w = window.__fly.airportWatch;
+        w.binoculars(false); w.clearSelection(); w.sit(id);
+      }, id);
+      await page.waitForFunction(id => {
+        const w = window.__fly.airportWatch;
+        return w.posture === 'seated' && w.seatId === id;
+      }, id, { timeout: 90000 });
+      await page.evaluate(() => window.__fly.airportWatch.resetLook());
+    };
+    const raise = async () => {
+      return page.evaluate(() => {
+        const w = window.__fly.airportWatch;
+        const subject = w.snapshot().find(row => row.inFront && row.stale === 0 && row.category !== 'ground');
+        if (subject) w.select(subject.hex);
+        w.binoculars(true, { acquire: Boolean(subject) }); w.setMagnification(20);
+        return { selected: w.selected, available: !!subject };
+      });
+    };
+    if (mode === 'views') {
+      const seats = await page.evaluate(() => window.__fly.airportWatch.seats.map(s => s.id));
+      for (const id of seats) {
+        await sit(id);
+        await page.waitForTimeout(800);
+        await state(id);
+        if (id === 'window') {
+          report.subject = await raise();
+          await page.waitForTimeout(1400);
+          await state('binocular');
+        }
+      }
+    } else {
+      // Mark intervals by their ending draw. The first frame across each action
+      // stays in the distribution, including long transitions and first raises.
+      await page.evaluate(() => {
+        const composer = window.__flyComposer, original = composer.render;
+        const meter = window.__fidelityLoungeMeter = { phase: 'wide', rows: [], hidden: false };
+        composer.render = function (...args) {
+          const result = original.apply(this, args);
+          meter.rows.push([performance.now(), meter.phase]);
+          if (document.hidden) meter.hidden = true;
+          return result;
+        };
+        meter.restore = () => { composer.render = original; };
+      });
+      const phase = name => page.evaluate(name => { window.__fidelityLoungeMeter.phase = name; }, name);
+      await page.waitForTimeout(22000);
+      await phase('first-binocular');
+      report.subject = await raise();
+      await page.waitForTimeout(22000);
+      await phase('seat-transition');
+      await sit('upper-nook');
+      await phase('reading-nook');
+      await page.waitForTimeout(22000);
+      const sample = await page.evaluate(() => {
+        const meter = window.__fidelityLoungeMeter;
+        meter.restore();
+        return { rows: meter.rows, hidden: meter.hidden };
+      });
+      assert.ok(!sample.hidden && sample.rows.length > 20, 'The timing window lost visibility or the main composer');
+      const byPhase = {}, all = [];
+      for (let i = 1; i < sample.rows.length; i++) {
+        const [now, label] = sample.rows[i], dt = now - sample.rows[i - 1][0];
+        (byPhase[label] ??= []).push(dt);
+        all.push(dt);
+      }
+      report.frames = summarize(all);
+      report.phases = Object.fromEntries(Object.entries(byPhase).map(([label, values]) => [label, summarize(values)]));
+      report.raw = sample.rows;
+      await state('end');
+      console.log(JSON.stringify({ airport, frames: report.frames, subject: report.subject }));
+    }
+    if (mode === 'views') report.ledger = await page.evaluate(() => window.__flyFrameLedger?.() ?? window.__flyStats?.census?.stalls?.summary?.() ?? null);
+    assert.deepEqual(report.errors, []);
+  } catch (e) {
+    report.failure = e.message;
+    throw e;
+  } finally {
+    save();
+    await browser.close();
+  }
+}
+run().catch(error => { console.error(error.message); process.exitCode = 1; });

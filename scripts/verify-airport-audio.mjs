@@ -229,6 +229,32 @@ await check('directional listening supplements the glass path and releases witho
   assert.equal(a.microphone.gain.value,0);assert.equal(b.microphone.gain.value,0);
   delete watch.observatory;
 });
+await check('fidelity follows an audible real aircraft and opens the exterior mix near the glass',()=>{
+  const previousWindow=globalThis.window;
+  globalThis.window={...previousWindow,__flyLoungeFidelityOverride:{enabled:true}};
+  try {
+    watch.site.variant='pier';
+    watch.eyeLocal={x:0,y:1.5,z:7};
+    const busy=Array.from({length:32},(_,i)=>track('busy-'+i,160+i*12,100,{ground:false,y:540,vE:70}));
+    const focus=track('focused',1800,100,{ground:false,y:500,vE:55});
+    const scenery={...track('display',30,0),scenery:true};
+    runtime.traffic.items=[...busy,focus,scenery];
+    watch.tracking=true;watch.selected=focus.hex;
+    step(16);
+    const row=runtime.airportAudioStats.heard.find(contact=>contact.hex===focus.hex);
+    assert.ok(row && row.delayS>4,'tracked aircraft retains acoustic travel time');
+    assert.ok(!audio.history.has(scenery.hex));
+    const centre=audio.graph.glass.frequency.value;
+    watch.eyeLocal={x:0,y:1.5,z:0};
+    step(.5);
+    assert.ok(audio.graph.glass.frequency.value>centre);
+    runtime.traffic.items=[];step(7);
+    assert.equal(runtime.airportAudioStats.heard.length,0);
+  } finally {
+    if(previousWindow===undefined)delete globalThis.window;else globalThis.window=previousWindow;
+    delete watch.tracking;delete watch.selected;delete watch.eyeLocal;delete watch.site.variant;
+  }
+});
 await check('pause silences every lounge bus, resuming restores the room',()=>{
   state.phase='paused';step(.5);assert.equal(audio.graph.bus.gain.value,0);
   state.phase='flying';step(.5);assert.equal(audio.graph.bus.gain.value,1);

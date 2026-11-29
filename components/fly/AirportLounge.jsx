@@ -30,6 +30,7 @@ import { registerSkyOverlay } from '@/lib/fly/sky-overlay-pass';
 import { getR25Sky } from '@/lib/fly/r25-sky';
 import { toSceneDir } from '@/lib/fly/true-scale';
 import { ROOM_LOOK } from '@/lib/fly/observation-config';
+import { binocularMeterStops, loungeFidelity, loungeFidelityOn } from '@/lib/fly/lounge-fidelity';
 import { cinemaOn } from '@/lib/fly/cinema-policy';
 import { isMobileGraphicsClass } from '@/lib/fly/device-class';
 import { reachableCinemaCascades } from '@/lib/fly/cinema-profile-prewarm';
@@ -40,6 +41,7 @@ import { compileSceneAsync } from '@/lib/fly/compile-scene-safe';
 const _key = new Vector3();
 const _view = new Vector3();
 const _eye = new Vector3();
+const glassMeter = loungeFidelityOn() ? loungeFidelity() : null;
 const ease = (from, to, dt, sec) => from + (to - from) * (1 - Math.exp(-Math.max(0, dt) / sec));
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -266,7 +268,8 @@ function Room({ runtime, variant }) {
     // bright (SessionRecovery applies runtime.loungeExposureStops).
     const X = ROOM_LOOK.exposure;
     // (the bias is for reading the room: through the binoculars it eases out)
-    const target = !w.validated ? 0 : (X.night + (X.day - X.night) * shade.day - (X.day - X.golden) * shade.golden * shade.day) * (1 - fade);
+    const roomBias = !w.validated ? 0 : (X.night + (X.day - X.night) * shade.day - (X.day - X.golden) * shade.golden * shade.day) * (1 - fade);
+    const target = glassMeter && fade > 0 ? roomBias + binocularMeterStops(w, shade.day, camera.getWorldDirection(_view).y, fade, glassMeter) : roomBias;
     s.exposure = ease(s.exposure, target, dt, X.easeSec);
     runtime.loungeExposureStops = s.exposure;
 

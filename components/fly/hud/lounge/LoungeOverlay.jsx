@@ -12,6 +12,7 @@ import { DEG, clamp, pickRadius, wingspanFor, smoothstep, prefersReducedMotion }
 import { contactLabel, typeNameFor } from '@/lib/fly/airport-watch-board.mjs';
 import { playPassOn, playPassBlock } from '@/lib/fly/play-pass';
 import { skyMarker, countdown } from '@/lib/fly/airport-watch-director.mjs';
+import { loungeFidelity, loungeFidelityOn } from '@/lib/fly/lounge-fidelity';
 
 /*
  * The lounge's in-view layer, drawn once per GL frame (HUD_SYNC: from
@@ -38,6 +39,19 @@ import { skyMarker, countdown } from '@/lib/fly/airport-watch-director.mjs';
  * while the aircraft itself is out of sight.
  */
 const DIRECTOR = playPassOn('LOUNGE_DIRECTOR') ? playPassBlock('LOUNGE_DIRECTOR') : null;
+// LOUNGE_FIDELITY (null while the flag is off; every use is guarded by it):
+// the reticle's open centre spans the selected aircraft at the current
+// magnification instead of a fixed gap.
+const FIDELITY = loungeFidelityOn() ? loungeFidelity() : null;
+
+/** FIDELITY: the reticle's half-opening (px) for the selection, or null (the fixed gap). */
+// `minGap`: the layout's own fixed gap (desktop 46, phone reticleFor), never narrowed.
+function reticleOpening(hit, R, minGap) {
+  if (!FIDELITY || !hit) return null;
+  const step = FIDELITY.reticleStepPx || 2;
+  const want = Math.max(minGap ?? FIDELITY.reticleMinGapPx ?? 46, hit.half + (FIDELITY.reticleMarginPx ?? 10));
+  return Math.round(Math.min(want, R * (FIDELITY.reticleMaxFrac ?? 0.55)) / step) * step;
+}
 
 const C = {
   ice: '238,245,255',
@@ -189,7 +203,8 @@ const fmtKm = (m) => (m < 9500 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m
 /** The twin-lens mask, vignette and reticle for raise amount `a` (0..1). */
 // `posts` (0..1, DIRECTOR): the reticle's strength — it fades while steady
 // binoculars frame a locked aircraft, which the lock box then frames instead.
-function drawMask(ctx, w, h, a, posts = 1) {
+// `open` (FIDELITY, px or null): the reticle's half-opening; null keeps the fixed gap.
+function drawMask(ctx, w, h, a, posts = 1, open = null) {
   ctx.clearRect(0, 0, w, h);
   if (a <= 0.001) return;
   const up = 1 - Math.pow(1 - a, 3); // ease-out raise
@@ -236,7 +251,7 @@ function drawMask(ctx, w, h, a, posts = 1) {
   }
   // Fine post reticle: four posts that FRAME the centre (a locked aircraft
   // sits in the open middle, never under a line) with mil ticks.
-  const x = w / 2, ra = up * 0.6 * posts, gap = 46, reach = 150;
+  const x = w / 2, ra = up * 0.6 * posts, gap = open ?? 46, reach = open == null ? 150 : open + 104;
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -273,7 +288,7 @@ function drawMask(ctx, w, h, a, posts = 1) {
  *  - the post reticle scaled from the lens radius, centred on the optical
  *    axis (the screen centre), faded by `posts` like the desktop's.
  */
-function drawPhoneMask(ctx, w, h, a, posts, fig) {
+function drawPhoneMask(ctx, w, h, a, posts, fig, open = null) {
   ctx.clearRect(0, 0, w, h);
   if (a <= 0.001 || !fig) return;
   const up = 1 - Math.pow(1 - a, 3); // ease-out raise, as on desktop
@@ -338,7 +353,9 @@ function drawPhoneMask(ctx, w, h, a, posts, fig) {
     ctx.restore();
   }
   // The post reticle on the optical axis, scaled from the lens radius.
-  const { gap, reach, step, ticks } = reticleFor(fig.R);
+  const fixed = reticleFor(fig.R), { step, ticks } = fixed;
+  // FIDELITY: a wider opening carries the posts and ticks outward with it.
+  const gap = open ?? fixed.gap, reach = open == null ? fixed.reach : open + (fixed.reach - fixed.gap);
   const x = w / 2, cy = h / 2, ra = up * 0.62 * posts;
   if (ra < 0.01) return;
   ctx.beginPath();
@@ -741,11 +758,14 @@ export function LoungeOverlay({ runtime, picker, binoLayout = 'desktop', insets 
       }
 
       // --- the binocular mask (only redrawn when it changes) ------------------
-      const key = `${Math.round(amount * 400)}|${W}x${H}` + (DIRECTOR ? `|${Math.round(posts * 24)}` : '') + (figure ? `|${mode}|${Math.round(figure.R)}` : '');
+      // FIDELITY: the opening follows the selection's projected span (hit.half
+      // is already at the current magnification: focal comes from camera.fov).
+      const open = FIDELITY ? reticleOpening(selectedHit, figure ? figure.R : H * 0.47, figure ? reticleFor(figure.R).gap : 46) : null;
+      const key = `${Math.round(amount * 400)}|${W}x${H}` + (DIRECTOR ? `|${Math.round(posts * 24)}` : '') + (figure ? `|${mode}|${Math.round(figure.R)}` : '') + (FIDELITY ? `|o${open ?? '-'}` : '');
       if (key !== maskKey) {
         maskKey = key;
         if (figure) {
-          drawPhoneMask(mctx, W, H, amount, DIRECTOR ? Math.round(posts * 24) / 24 : 1, figure);
+          drawPhoneMask(mctx, W, H, amount, DIRECTOR ? Math.round(posts * 24) / 24 : 1, figure, open);
           // The map credit (AttributionBar, under the lounge) stays readable
           // through the dark: its strip is left clear (licensing).
           const credit = document.querySelector('[data-zone="attribution"] > div')?.getBoundingClientRect();
@@ -754,7 +774,7 @@ export function LoungeOverlay({ runtime, picker, binoLayout = 'desktop', insets 
           // The figure the mask was drawn with, for the readouts' probes.
           mask.dataset.figure = JSON.stringify({ mode, R: Math.round(figure.R), lenses: figure.lenses.map((l) => [Math.round(l.cx), Math.round(l.cy)]) });
         } else {
-          drawMask(mctx, W, H, amount, DIRECTOR ? Math.round(posts * 24) / 24 : 1);
+          drawMask(mctx, W, H, amount, DIRECTOR ? Math.round(posts * 24) / 24 : 1, open);
           if (mask.dataset.figure) delete mask.dataset.figure;
         }
       }

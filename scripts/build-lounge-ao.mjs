@@ -1,7 +1,7 @@
 /**
  * Observation lounge — offline ambient-occlusion bake (first-party).
  *
- *   node scripts/build-lounge-ao.mjs [--rays 48] [--floor-rays 64] [--out <file>]
+ *   node scripts/build-lounge-ao.mjs [--pier] [--fidelity] [--rays 48] [--floor-rays 64] [--out <file>]
  *
  * Builds the room exactly as the game does (lib/fly/lounge/room-build.js),
  * raycasts the real triangles through a BVH and writes
@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildLoungeRoom } from '../lib/fly/lounge/room-build.js';
-import { BAKE_BUCKETS, FLOOR_RECT, UPPER_FLOOR_RECT, encodeBake, geometrySignature, skipsVertexAO } from '../lib/fly/lounge/room-ao.js';
+import { BAKE_BUCKETS, FLOOR_RECT, UPPER_FLOOR_RECT, encodeBake, geometrySignature, roomBakeUrl, skipsVertexAO } from '../lib/fly/lounge/room-ao.js';
 import { buildTriBvh } from './_tri-bvh.mjs';
 
 const arg = (name, fallback) => {
@@ -31,10 +31,12 @@ const OBJECT_RANGE = 0.42; // metres: crevices and contact
 const FLOOR_RANGE = 0.85; // metres: the soft pool under a seat or table
 
 const variant = process.argv.includes('--pier') ? 'pier' : 'classic';
+const fidelity = process.argv.includes('--fidelity');
+if (fidelity) globalThis.window = { __flyLoungeFidelityOverride: { enabled: true } };
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // --out writes elsewhere (scripts/verify-lounge-walk.mjs --bake compares a fresh bake with the shipped file).
 const outArg = process.argv.indexOf('--out');
-const out = outArg > 0 && process.argv[outArg + 1] ? path.resolve(process.argv[outArg + 1]) : path.join(root, variant === 'pier' ? 'public/models/lounge-ao-pier-v1.bin' : 'public/models/lounge-ao-v1.bin');
+const out = outArg > 0 && process.argv[outArg + 1] ? path.resolve(process.argv[outArg + 1]) : path.join(root, 'public', roomBakeUrl(variant, fidelity));
 
 const t0 = performance.now();
 const room = buildLoungeRoom({ variant });

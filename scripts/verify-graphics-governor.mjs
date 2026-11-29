@@ -13,6 +13,7 @@ const { resolveCinemaProfile } = await import('../lib/fly/cinema-profile.js');
 const { ladderOrderOn } = await import('../lib/fly/device-tiers.js');
 const paceAdapt = await import('../lib/fly/pace-adapt.js');
 const frameApi = await import('../lib/fly/frame-api.js');
+const cadenceTruth = await import('../lib/fly/cadence-truth.js');
 
 const read = name => fs.readFileSync(new URL(`../lib/fly/${name}.js`, import.meta.url), 'utf8');
 const plain = source => source.replace(/^import[\s\S]*?;\r?\n/gm, '').replace(/^export /gm, '');
@@ -38,7 +39,7 @@ function environment({ cinematic = true, style = 'satellite' } = {}) {
     initialRenderDpr: () => 1, ultraSupersampleScale: () => null,
     menuOpen: s => !!s.hangarOpen || s.screen === 'title',
     shipPassOn: () => false, shipPassBlock: () => null, deviceFeature: () => ({ allowed: false, budget: {} }),
-    ...paceAdapt, ...frameApi,
+    ...paceAdapt, ...frameApi, ...cadenceTruth,
   });
   for (const name of ['satellite-visuals', 'step-safe', 'perf-governor'])
     vm.runInContext(plain(read(name)), ctx, { filename: `${name}.js` });

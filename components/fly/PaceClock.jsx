@@ -1,11 +1,12 @@
 'use client';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { estimateDisplayHz, markFrameEnd } from '@/lib/fly/pace-adapt';
-import { cadenceState, frameCadence, governorHolds, noteCadence, setFrameCadence, subscribeFrameCadence } from '@/lib/fly/frame-api';
+import { cadenceVerdict, createObservedCadence, estimateDisplayHz, markFrameEnd } from '@/lib/fly/pace-adapt';
+import { cadenceState, cadenceTruthState, frameCadence, governorHolds, noteCadence, noteCadenceTruth, setFrameCadence, subscribeFrameCadence } from '@/lib/fly/frame-api';
 import { setCinemaEffectFloor } from '@/lib/fly/cinema-policy';
 import { deviceFeature } from '@/lib/fly/device-policy';
 import { shipPassBlock } from '@/lib/fly/ship-pass';
+import { cadenceTruth, cadenceTruthOn } from '@/lib/fly/cadence-truth';
 import { useFlyStore } from '@/stores/fly-store';
 
 /**
@@ -18,14 +19,27 @@ import { useFlyStore } from '@/stores/fly-store';
  *    cadenceState().displayHz, which FlyCanvas's presentation cadence reads;
  *  - applies Battery saver's phone-lean floor where deviceFeature('BATTERY_SAVER')
  *    allows it (touch devices), and mirrors the mode into the store.
+ *
+ * CADENCE_TRUTH (flag): the probe is ADVISORY. A reading at or above
+ * capBelowHz publishes as before; a lower reading is held back until the
+ * observed cadence of completed world draws (priority-1000 stamps, a rolling
+ * window) corroborates it for corroborateWindows windows. The verdict
+ * (requested / inForce / reason / observedHz) lives in frame-api
+ * cadenceTruthState(). Flag off: the probe publishes verbatim, as today.
  */
 export function PaceClock() {
   const mode = useSyncExternalStore(subscribeFrameCadence, frameCadence, () => '60');
-  useFrame(() => markFrameEnd(), 1000);
+  const truthRef = useRef(null);
+  useFrame(() => {
+    markFrameEnd();
+    if (truthRef.current) truthRef.current.frame(performance.now());
+  }, 1000);
 
   // The owner's console and the harnesses: window.__flyFrame (PACE_ADAPT on only).
   useEffect(() => {
-    window.__flyFrame = { setFrameCadence, frameCadence, cadenceState, governorHolds };
+    window.__flyFrame = cadenceTruthOn()
+      ? { setFrameCadence, frameCadence, cadenceState, governorHolds, cadenceTruthState }
+      : { setFrameCadence, frameCadence, cadenceState, governorHolds };
     return () => {
       delete window.__flyFrame;
     };
@@ -34,9 +48,14 @@ export function PaceClock() {
   useEffect(() => {
     const block = shipPassBlock('PACE_ADAPT') ?? {};
     let live = true;
+    const tcfg = cadenceTruthOn() ? cadenceTruth() : null;
+    if (tcfg) truthRef.current = createTruth(tcfg);
     const probe = () => {
+      truthRef.current?.reset();
       estimateDisplayHz(block.refreshSnap ?? [30, 48, 50, 60, 90, 120, 144], block.displayProbeMs ?? 1000).then((hz) => {
-        if (live && hz) noteCadence({ displayHz: hz });
+        if (!live || !hz) return;
+        if (truthRef.current) truthRef.current.probed(hz);
+        else noteCadence({ displayHz: hz });
       });
     };
     probe();
@@ -46,6 +65,8 @@ export function PaceClock() {
     document.addEventListener('visibilitychange', onVis);
     return () => {
       live = false;
+      truthRef.current = null;
+      if (tcfg) noteCadenceTruth({ enabled: false });
       document.removeEventListener('visibilitychange', onVis);
     };
   }, []);
@@ -59,4 +80,71 @@ export function PaceClock() {
   }, [mode]);
 
   return null;
+}
+
+/** CADENCE_TRUTH controller: the advisory probe plus the observed corroboration. */
+function createTruth(cfg) {
+  const n = cfg.observeFrames ?? 120;
+  const below = cfg.capBelowHz ?? 55;
+  const tol = cfg.tolHz ?? 4;
+  const windows = cfg.corroborateWindows ?? 2;
+  const lift = cfg.liftHz ?? 8;
+  const requested = cfg.requestedHz ?? 60;
+  const obs = createObservedCadence(n);
+  let agree = 0;
+  let since = 0;
+  const verdict = () => {
+    const s = cadenceTruthState();
+    noteCadenceTruth(cadenceVerdict({ mode: frameCadence(), requested, probeHz: s.probeHz, capHz: s.capHz, policy: s.policy, presentFps: s.presentFps, capBelowHz: below }));
+  };
+  const evaluate = () => {
+    const s = cadenceTruthState();
+    const observedHz = obs.hz();
+    let capHz = s.capHz;
+    if (observedHz != null) {
+      if (capHz == null && s.probeHz > 0 && s.probeHz < below) {
+        // A 30 presentation pump (Battery saver) would corroborate anything at 30.
+        const pumped = frameCadence() === '30' || (s.presentFps > 0 && s.presentFps <= s.probeHz + tol);
+        agree = !pumped && Math.abs(observedHz - s.probeHz) <= tol ? agree + 1 : 0;
+        if (agree >= windows) {
+          capHz = s.probeHz;
+          noteCadenceTruth({ capHz });
+          noteCadence({ displayHz: capHz });
+        }
+      } else if (capHz != null && observedHz > capHz + lift) {
+        capHz = null;
+        agree = 0;
+        noteCadenceTruth({ capHz: null });
+        noteCadence({ displayHz: null });
+      }
+    }
+    noteCadenceTruth({ observedHz: observedHz == null ? null : Math.round(observedHz * 10) / 10, capHz });
+    verdict();
+  };
+  noteCadenceTruth({ enabled: true, requested, inForce: requested, reason: 'probe-pending', observedHz: null, probeHz: null, capHz: null });
+  verdict();
+  return {
+    frame(now) {
+      obs.push(now);
+      if (++since >= n) {
+        since = 0;
+        evaluate();
+      }
+    },
+    probed(hz) {
+      noteCadenceTruth({ probeHz: hz });
+      if (hz >= below) {
+        // Never a lowering: publish as today, and a higher reading ends any cap.
+        noteCadenceTruth({ capHz: null });
+        agree = 0;
+        noteCadence({ displayHz: hz });
+      }
+      verdict();
+    },
+    reset() {
+      obs.reset();
+      agree = 0;
+      since = 0;
+    },
+  };
 }

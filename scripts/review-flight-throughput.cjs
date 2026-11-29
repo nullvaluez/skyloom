@@ -4,8 +4,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const [origin, label, preset='high', kind='timing'] = process.argv.slice(2);
+const [origin, label, preset='high', kind='timing', size='1440x900'] = process.argv.slice(2);
 assert.ok(/^[\w-]+$/.test(label) && ['ultra','high'].includes(preset) && ['timing','profile','pixels','adaptive','player'].includes(kind));
+const dimensions = /^(\d{3,4})x(\d{3,4})$/.exec(size);
+assert.ok(dimensions, 'Expected a viewport such as 2560x1440');
+const viewport = {width: Number(dimensions[1]), height: Number(dimensions[2])};
 const out=path.resolve('.graphics-review/flight-throughput',label,preset,kind);
 fs.mkdirSync(out,{recursive:true});
 function setup({preset,kind,playerProfile,playerHold}){
@@ -87,7 +90,7 @@ function setup({preset,kind,playerProfile,playerHold}){
     if(c && c!==composer){
       composer=c;
       const renderer=c.renderer, gl=renderer.getContext(), device=gl.getExtension('WEBGL_debug_renderer_info');
-      s.gpu=gl.getParameter(device.UNMASKED_RENDERER_WEBGL);
+      s.gpu=device ? gl.getParameter(device.UNMASKED_RENDERER_WEBGL) : null;
       const timer=kind==='profile'&&gl.getExtension('EXT_disjoint_timer_query_webgl2');
       s.timer=!!timer;
       const pending=[],wrapped=new WeakSet();
@@ -149,11 +152,14 @@ function setup({preset,kind,playerProfile,playerHold}){
         if(now-previousRow>=950){
           const b=r?.satBuildings?.stats,sky=r?.satSkyline?.stats;
           const sh=r?.cinemaShadows,gov=window.__flyGov?.state?.();
+          const census=kind==='profile'||kind==='pixels' ? window.__flyStats?.census?.layers : null;
           s.rows.push({phase:s.phase,t:now,columns:b?.columns,near:b?.ready,far:sky?.ready,
             photos:r?.satSkyline?._photos?.stat?.fetched,dpr:renderer.getPixelRatio(),
             lights:sh?.cascades,shadowSize:sh?.size,governor:gov?.rung,
+            drawingBuffer:[gl.drawingBufferWidth,gl.drawingBufferHeight],
             target:gov?.targetFps,refresh:gov?.refresh,emaFps:gov?.emaFps,longFrac:gov?.longFrac,
-            cadence:window.__flyFrame?.cadenceState?.(),
+            cadence:{...window.__flyFrame?.cadenceState?.()},
+            layers:census?.rows,
             calls:renderer.info.autoReset?undefined:renderer.info.render.calls,
             triangles:renderer.info.autoReset?undefined:renderer.info.render.triangles});
           previousRow=now;
@@ -169,10 +175,11 @@ function setup({preset,kind,playerProfile,playerHold}){
   const args=['--use-angle=d3d11','--ignore-gpu-blocklist'];
   // Use the same production code paths as a player. Skyloom explicitly
   // installs an extra per-draw diagnostic census in WebDriver sessions.
-  if(kind==='player')args.push('--disable-blink-features=AutomationControlled');
+  const playerCounters=kind==='player'||process.env.FLY_CLEAN_TIMING==='1';
+  if(playerCounters)args.push('--disable-blink-features=AutomationControlled');
   const browser=await chromium.launch({channel:'chrome',args});
   try{
-    const page=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:1});
+    const page=await browser.newPage({viewport,deviceScaleFactor:1});
     const errors=[],traffic=[];
     page.on('pageerror',e=>errors.push(String(e)));
     page.on('console',m=>{if(m.type()==='error'&&/WebGLProgram|shader error|context lost/i.test(m.text()))errors.push(m.text());});
@@ -187,7 +194,11 @@ function setup({preset,kind,playerProfile,playerHold}){
         }catch{}
       });
     }else{
-      await page.route('**/api/aircraft?*',route=>route.fulfill({json:{ac:[],now:1782046800}}));
+      const recording=process.env.FLY_RECORDED_TRAFFIC;
+      const feed=recording ? JSON.parse(fs.readFileSync(recording,'utf8')) : {ac:[],now:1782046800};
+      assert.ok(Array.isArray(feed.ac ?? feed.aircraft), 'Traffic recording requires an aircraft list');
+      traffic.push({source:recording?'recording':'empty control',count:(feed.ac ?? feed.aircraft).length});
+      await page.route('**/api/aircraft?*',route=>route.fulfill({json:feed}));
     }
     // FLY_REVIEW_FLAGS=-FRAME_LEAN (or any ?flags= list) measures one arm of a flag on the same build.
     const reviewFlags=/^[-A-Za-z0-9_,]+$/.test(process.env.FLY_REVIEW_FLAGS||'')?'flags='+process.env.FLY_REVIEW_FLAGS+'&':'';
@@ -240,13 +251,28 @@ function setup({preset,kind,playerProfile,playerHold}){
       const times=data.times.filter(row=>row[0]===phase).map(row=>row[1]);
       assert.ok(times.length>40,'No flight draws in '+phase);
       const dt=times.slice(1).map((t,i)=>t-times[i]).sort((a,b)=>a-b);
-      summary[phase]={fps:+((times.length-1)*1000/(times.at(-1)-times[0])).toFixed(2),
+      const durationMs=times.at(-1)-times[0];
+      const over25=dt.filter(t=>t>25).length, over100=dt.filter(t=>t>100).length;
+      summary[phase]={fps:+((times.length-1)*1000/durationMs).toFixed(2),
         p50:dt[Math.floor(dt.length*.5)],p95:dt[Math.floor(dt.length*.95)],p99:dt[Math.floor(dt.length*.99)],
+        worst:dt.at(-1), intervals:dt.length, durationMs, over25, over25Pct:100*over25/dt.length,
+        over100, over100PerMinute:60000*over100/durationMs,
         over50:dt.filter(t=>t>50).length,draws:times.length};
     }
     assert.deepEqual(errors,[]);
     if(kind!=='adaptive'&&kind!=='player')assert.ok(data.rows.filter(x=>x.phase==='stationary'||x.phase==='moving').every(x=>x.governor===0));
-    fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({...data,summary,errors,traffic}));
+    const buildFile=path.join(process.env.FLY_BUILD_DIR || '.next','BUILD_ID');
+    const localBuild=fs.existsSync(buildFile) ? fs.readFileSync(buildFile,'utf8').trim() : null;
+    const served=await page.evaluate(async candidate=>{
+      let buildId=null;
+      if(candidate){
+        const manifest=await fetch('/_next/static/'+encodeURIComponent(candidate)+'/_buildManifest.js');
+        if(manifest.ok && (await manifest.text()).includes('__BUILD_MANIFEST')) buildId=candidate;
+      }
+      return {buildId,devicePixelRatio,userAgent:navigator.userAgent};
+    },localBuild);
+    fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({...data,summary,errors,traffic,
+      viewport,browser:browser.version(),served,url:page.url(),preset,kind,playerCounters}));
     console.log(JSON.stringify({label,preset,kind,summary,gpu:data.gpu,timer:data.timer}));
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

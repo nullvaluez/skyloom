@@ -28,7 +28,7 @@ import { GLASS_ON, GlassField, GlassToggle } from './LivingGlass';
 import { CALM, HUD_MODES, hudModeLabel, hudModeNote, saveHudMode } from './calm-hud';
 // SHIP PASS FRAME rows imports begin
 import { useSyncExternalStore } from 'react';
-import { frameCadence, setFrameCadence, subscribeFrameCadence } from '@/lib/fly/frame-api';
+import { cadenceReadout, frameCadence, setFrameCadence, subscribeCadenceTruth, subscribeFrameCadence } from '@/lib/fly/frame-api';
 import { shipPassOn } from '@/lib/fly/ship-pass';
 import { deviceFeature } from '@/lib/fly/device-policy';
 // FR-9: the rows exist only with PACE_ADAPT on (resolved once per page load).
@@ -422,9 +422,11 @@ export function SettingsRows({ sheet = false, includeConditions = true }) {
   };
   const batterySaver = FRAME_ROWS_ON && deviceFeature('BATTERY_SAVER').allowed;
   const matchDisplay = FRAME_ROWS_ON && deviceFeature('MATCH_DISPLAY').allowed;
-  const frameNote = batterySaver
+  const measuredCadence = useSyncExternalStore(subscribeCadenceTruth, cadenceReadout, () => '');
+  const policyNote = batterySaver
     ? 'Caps the frame rate at 30 and lightens the sky and shadows. Longer battery, cooler phone.'
     : 'Match display follows your monitor (half rate on Ultra above 100 Hz).';
+  const frameNote = measuredCadence ? policyNote + ' ' + measuredCadence : policyNote;
   const frameRows = !FRAME_ROWS_ON ? null : batterySaver ? (
     GLASS_ON ? (
       <GlassToggle
