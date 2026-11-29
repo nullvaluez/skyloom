@@ -63,7 +63,9 @@ const arg = (name, fallback) => {
   return i > 0 && process.argv[i + 1] != null ? process.argv[i + 1] : fallback;
 };
 const has = (name) => process.argv.includes('--' + name);
-const URL_ = process.env.FLY_URL || 'http://localhost:3421/';
+const reviewUrl = new URL(process.env.FLY_URL || 'http://localhost:3421/');
+reviewUrl.searchParams.set('graphicsReview', '1');
+const URL_ = reviewUrl.href;
 const out = path.resolve(arg('out', '.graphics-review/lounge-mobile'));
 const only = arg('only', null);
 const dpr = Number(arg('dpr', 2));

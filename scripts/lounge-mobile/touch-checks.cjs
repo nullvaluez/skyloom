@@ -443,13 +443,48 @@ module.exports = {
         const relocked = await lockHeld(h);
         h.info('portrait: binoculars up on QAL101 again (set up directly)', { relocked });
         const miss = await nearMiss(h, 'binocular-motion');
+        let eventTargets = [];
         if (miss) {
-          await touch.run([[0, 'touchStart', [{ x: miss.glass[0], y: miss.glass[1] }]], [50, 'touchEnd', []], [170, 'touchStart', [{ x: miss.control[0], y: miss.control[1] }]], [220, 'touchEnd', []]]);
+          const nativeTiming = process.env.FLY_REVIEW_NATIVE_GESTURE_TIMING === '1';
+          const trace = await h.page.evaluateHandle(() => {
+            const events = [];
+            const types = ['pointerdown','pointerup','click'];
+            const watch = window.__fly.airportWatch;
+            const binoculars = watch.binoculars;
+            watch.binoculars = function (...args) {
+              events.push({type:'binocular command', up:args[0], delivered:performance.now(), caller:new Error().stack?.split('\n').slice(2,5)});
+              return binoculars.apply(this,args);
+            };
+            const record = e => events.push({ type:e.type, target:e.target.closest?.('[data-testid]')?.dataset.testid,
+              x:e.clientX, y:e.clientY, timestamp:e.timeStamp, delivered:performance.now(), binocular:window.__fly.airportWatch.binocular });
+            for (const type of types) document.addEventListener(type,record,true);
+            return { finish() {
+              for (const type of types) document.removeEventListener(type,record,true);
+              watch.binoculars = binoculars;
+              return events;
+            } };
+          });
+          const events = [[0,'touchStart',miss.glass],[50,'touchEnd'],[170,'touchStart',miss.control],[220,'touchEnd']];
+          if (nativeTiming) {
+            // On a hardware browser, let Chromium deliver and finish each tap
+            // at its own timestamp, with the real delay of a corrective tap.
+            const start = performance.now();
+            for (const [offset,type,point] of events) {
+              const remaining = start + offset - performance.now();
+              if (remaining > 0) await h.wait(remaining);
+              const touchPoints = point ? [{x:point[0],y:point[1],id:0,radiusX:6,radiusY:6,force:1}] : [];
+              await h.cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+            }
+          } else {
+            await touch.run(events.map(([offset,type,point]) => [offset,type,point ? [{x:point[0],y:point[1]}] : []]));
+          }
           await h.until(() => window.__fly.airportWatch.motionLook?.active, undefined, 15000);
           await h.wait(800);
+          eventTargets = await trace.evaluate(probe => probe.finish());
+          await trace.dispose();
         }
         const m = await h.page.evaluate(() => ({ binocular: window.__fly.airportWatch.binocular, motion: !!window.__fly.airportWatch.motionLook?.active }));
-        h.check('portrait: a quick corrective re-tap on a binocular control after a near miss on the glass is the control\'s (motion look on, the glasses stay up), not a double-tap', !!miss && m.binocular && m.motion, { ...miss, ...m });
+        h.check('portrait: a quick corrective re-tap on a binocular control after a near miss on the glass is the control\'s (motion look on, the glasses stay up), not a double-tap', !!miss && m.binocular && m.motion, { ...miss, ...m, eventTargets });
         await h.page.evaluate(() => window.__fly.airportWatch.motionLook?.disable?.());
 
         // A double-tap on the locked aircraft itself lowers them too (the gesture table).
