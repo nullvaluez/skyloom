@@ -44,6 +44,10 @@ async function run() {
   const save = () => fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
   try {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+    if (process.env.FLY_REVIEW_CLIP_EDGES === '0') {
+      await page.addInitScript(() => { window.__flyLoungeSmoothOverride = { enabled:true, clipAirfieldEdges:false }; });
+      report.airfieldEdges = 'original sample range, with the other lounge smoothing changes enabled';
+    }
     page.on('pageerror', error => report.errors.push(error.message));
     page.on('console', message => {
       if (message.type() === 'error' && /Shader Error|WebGLProgram|context lost/i.test(message.text())) report.errors.push(message.text());
@@ -84,7 +88,9 @@ async function run() {
     const state = async label => {
       const current = await page.evaluate(() => {
         const r = window.__fly, w = r.airportWatch, renderer = window.__flyComposer.renderer;
+        const weather = r.weather?.wx;
         return { seat: w.seatId, eye: { ...w.eyeLocal }, yaw: w.yaw, pitch: w.pitch, mag: w.optics?.mag, binocular: w.binocular,
+          weather: weather ? { sky:weather.state, precipitation:weather.precip, intensity:weather.precipT } : null,
           exposureStops: r.loungeExposureStops, verifiedSubject: !!w.observatory?.selectedIsVisible,
           opticDensity: window.__flyComposer.passes.flatMap(pass=>pass.effects??[]).find(effect=>effect.uniforms?.has('opticDensity'))?.uniforms.get('opticDensity').value ?? 0,
           cadence: window.__flyFrame?.cadenceTruthState?.() ?? null,
@@ -122,6 +128,10 @@ async function run() {
       });
     };
     if (mode === 'views') {
+      if (light === 'rain') await page.waitForFunction(() => {
+        const weather = window.__fly?.weather?.wx;
+        return weather?.precip === 'rain' && weather.precipT > 0.1;
+      }, null, { timeout: 90000 });
       await page.waitForTimeout(5000);
       const seats = await page.evaluate(() => window.__fly.airportWatch.seats.map(s => s.id));
       for (const id of seats) {
@@ -240,6 +250,18 @@ async function run() {
             longFrames:sample.longFrames?.filter(e=>overlaps(e.start,e.end))}];
         }));
         report.firstUsePrograms = sample.programs;
+        report.airfieldHeights = await page.evaluate(() => {
+          const r = window.__fly, ground = r.airfieldGround, site = r.airportWatch.site;
+          const extent = ground?.model?.extent;
+          if (!extent || !ground.ready) return null;
+          const values = [];
+          for (let j=0;j<=32;j++) for (let i=0;i<=32;i++) {
+            const x=extent.minX+(extent.maxX-extent.minX)*i/32;
+            const z=extent.minZ+(extent.maxZ-extent.minZ)*j/32;
+            values.push(ground.surfaceY(site.x+x*site.k,site.z+z*site.k));
+          }
+          return {extent,version:ground.version,values};
+        });
       }
       await state('end');
       console.log(JSON.stringify({ airport, frames: report.frames, subject: report.subject }));
