@@ -68,7 +68,8 @@ for (const id of names(out).filter(name=>name.startsWith('review-'))) {
   if (reports?.mode==='timing' && reports.frames) data.lounge.push({id,arm:id.split('-')[2],rep:Number(id.split('-')[3]),
     summary:reports.frames,phases:reports.phases,build:reports.buildId,browser:reports.browser,gpu:reports.hardware.renderer,hardware:reports.hardware,href:id+'/report.json'});
   if (id.startsWith('review-journey-')&&reports) data.journeys.push({id,arm:id.split('-')[2],events:reports.events.map(e=>({name:e.name,actionMs:e.actionMs,worst:e.worst,firstDrawMs:e.firstDrawMs})),failure:reports.failure,href:id+'/report.json'});
-  const images=fs.readdirSync(dir).filter(file=>/\.(png|mp4)$/.test(file));
+  const images=fs.readdirSync(dir).filter(file =>
+    /\.(png|mp4)$/.test(file) && (file !== 'entry-failure.png' || reports?.failure));
   for (const side of ['landscape','portrait']) {
     const folder=path.join(dir,side);
     if (fs.existsSync(folder)&&fs.statSync(folder).isDirectory()) images.push(...fs.readdirSync(folder).filter(file=>file.endsWith('.png')).map(file=>side+'/'+file));
@@ -145,7 +146,7 @@ const soak=p(soakPath)?read(path.join(out,soakPath)):null;
 if (soak) data.soak={checks:soak.checks,visits:(soak.visits??[]).map(v=>({airport:v.airport,exerciseMs:v.exerciseMs,completedDraws:v.completedDraws,legacyFrames:v.frames,returnToFlight:v.returnToFlight})),href:soakPath};
 const edgeSoakFile='edge-soak/report.json', edgeSoak=p(edgeSoakFile)?read(path.join(out,edgeSoakFile)):null;
 const soakRows=[];
-for (const [label,run,file] of [['Initial',soak,soakPath],['With airfield clipping',edgeSoak,edgeSoakFile]]) {
+for (const [label,run,file] of [['Initial',soak,soakPath],['Final review build',edgeSoak,edgeSoakFile]]) {
   for (const v of run?.visits??[]) {
     const s=v.completedDraws;
     if (s) soakRows.push([html(v.airport+' · '+label),f(v.exerciseMs/60000),f(s.fps),f(s.p95),f(s.p99),f(s.max),f(s.over25Pct)+'%',f(s.over100PerMinute),link(file,'Report')]);
@@ -202,7 +203,11 @@ const gestureSection = data.mobileGestures.length
   : '';
 const boards=[['review-columbus.jpg','Columbus window, reading nook and binoculars'],['review-decks.jpg','Three benchmark decks'],['review-cockpit-light.jpg','The benchmark decks at noon, dusk and night'],['review-fleet.jpg','Thirteen pilot-eye views'],['review-world.jpg','Paris, Innsbruck and JFK'],['review-seats-off.jpg','Eight original Columbus seats in four conditions'],['review-seats-on.jpg','Eight revised Columbus seats in four conditions'],['review-airports.jpg','The window at four other airports']].filter(([name])=>p(name)).map(([name,label])=>'<figure><a href="'+name+'"><img loading="lazy" src="'+name+'" alt="'+html(label)+'"></a><figcaption>'+html(label)+'</figcaption></figure>').join('');
 const other=['physical-display.json','physical-display60.json','display-modes.json',soakPath,edgeSoakFile,'review-soak/progress.json','review-optical-on/report.json','review-optical-off/report.json','review-binocular-trace-on/report.json','review-binocular-trace-off/report.json','review-seat-cpu/terrain-transition.cpuprofile','edge-trace-control/terrain-transition.cpuprofile','edge-trace-on/terrain-transition.cpuprofile','airfield-comparison.json',residentFile,'review-gestures/report.json','optics-review.json','cockpit-values.json','world-pixels.json','render-costs.json','geometry-comparison.json','final-source/checks.json','lounge-node-verified.log','fidelity-light.log','baseline-light.log','changed-lint.log','baseline-lint.log'].filter(p);
-for (const file of ['baseline-director.log','fidelity-director.log','review-frame-pace.log']) {
+for (const file of [
+  'baseline-director.log','fidelity-director.log','fidelity-living-earth.log','review-frame-pace.log','coverage-check.json',
+  'sydney-entry-original/noon-report.json','sydney-entry-original/noon-entry-failure.png',
+  'sydney-entry-original/dusk-entry-progress.json','sydney-entry-original/dusk-entry-failure.png'
+]) {
   if (p(file)) other.push(file);
 }
 const htmlDoc='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Skyloom fidelity review</title><style>'+

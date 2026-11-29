@@ -88,7 +88,7 @@ async function run() {
         seatPending:watch?.seatPending, site:watch?.site?.ident, runway:watch?.site?.runwayId,
         centre:watch?.center, ground:ground ? { zoom:ground.tileZ, elevation:ground.elev } : null,
         drawn:drawn ? { zoom:drawnTile?.z, elevation:drawn.location?.z } : null,
-        provided, terrain:runtime?.terraStats,
+        provided, terrain:runtime?.terraStats, terrainFocus:runtime?.engine?.map?.rootTile?.flyArrivalGround ?? null,
         text:document.body.innerText.slice(0,1500) };
     });
     const delayedEntry = mode === 'views' && process.env.FLY_REVIEW_ENTRY_DIAG === '1'
@@ -109,6 +109,7 @@ async function run() {
       clearTimeout(delayedEntry);
     }
     report.readyMs = Date.now() - enteredAt;
+    if (mode === 'views' && process.env.FLY_REVIEW_ENTRY_DIAG === '1') report.placement = await entryState();
     report.hardware = await page.evaluate(() => {
       const renderer = window.__flyComposer.renderer, gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
       return { renderer: info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : null,

@@ -29,6 +29,8 @@ const {DetailedTraffic}=await import('../lib/fly/detailed-traffic.js');
 const {GroundSupportView}=await import('../lib/fly/ground-support-view.js');
 const {PerspectiveCamera}=await import('three');
 const {Tile}=await import('../lib/fly/vendor/three-tile/index.js');
+const {TerrainEngine}=await import('../lib/fly/terrain-engine.js');
+const {SEAT}=await import('../lib/fly/observation-config.js');
 const {livingSkyPalette}=await import('../lib/fly/living-sky.js');
 const {immersiveLighting}=await import('../lib/fly/immersive.js');
 const {livingAirProfile,livingAirTransmission}=await import('../lib/fly/living-atmosphere.js');
@@ -77,6 +79,37 @@ check('arrival terrain refinement is local, bounded in zoom, wraps longitude and
   root.flyArrivalGround.x=world/2-1;
   assert.equal(Tile.prototype._arrivalGroundRequired.call({...tile,x:0}),true);
   root.flyArrivalGround=null;assert.equal(Tile.prototype._arrivalGroundRequired.call(tile),false);
+});
+check('a waiting Sydney lounge requests its existing ground-validation level and releases it after placement',()=>{
+  const previous = globalThis.window;
+  const site = {x:16828064.09,z:4020476.89};
+  const watch = {active:true,validated:false,seatPending:false,site,frame:{k:1.2}};
+  const rootTile = {};
+  const engine = {map:{rootTile,maxLevel:18,update(){}},_style:'satellite',_pace:{enabled:false},_tick(){},
+    _runtime:{airportWatch:watch,worldLoading:false,flight:{pos:{x:0,z:0},latDeg:0}}};
+  try {
+    globalThis.window = {...previous,__flyLoungeSmoothOverride:{enabled:false}};
+    TerrainEngine.prototype._installUpdateHook.call(engine);
+    const tick = () => { engine.map.update({}); return rootTile.flyArrivalGround; };
+    assert.equal(tick(),null);
+    window.__flyLoungeSmoothOverride = {enabled:true};
+    assert.deepEqual(tick(),{...site,radius:64*watch.frame.k,zoom:SEAT.groundMinZoom});
+    const world = 40075016.68557849;
+    for (const zoom of [11,12]) {
+      const span = world/2**zoom;
+      const tile = {_root:rootTile,z:zoom,x:Math.floor((site.x+world/2)/span),y:Math.floor((site.z+world/2)/span)};
+      assert.equal(Tile.prototype._arrivalGroundRequired.call(tile),zoom<SEAT.groundMinZoom);
+      assert.equal(Tile.prototype._arrivalGroundRequired.call({...tile,x:tile.x+2}),false);
+    }
+    watch.seatPending = true; assert.equal(tick(),null);
+    watch.seatPending = false; watch.validated = true; assert.equal(tick(),null);
+    watch.validated = false; watch.active = false; assert.equal(tick(),null);
+    engine._runtime.worldLoading = true;
+    assert.equal(tick().x,0); assert.equal(tick().zoom,15);
+  } finally {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  }
 });
 check('arrival support waits for visible terrain with normal and reversed depth, including rebases',()=>{
   for(const reversed of [false,true]){
