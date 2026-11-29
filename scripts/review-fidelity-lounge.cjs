@@ -75,8 +75,39 @@ async function run() {
     await page.locator('#airport-search').fill(airport);
     await page.getByTestId('airport-result-' + airport).click();
     const enteredAt = Date.now();
-    await page.waitForFunction(() => window.__fly?.airportWatch?.validated && window.__flyBoot?.pct === 100 &&
-      !window.__fly.worldLoading && window.__flyComposer?.renderer, null, { timeout: 180000 });
+    const entryState = () => page.evaluate(() => {
+      const runtime = window.__fly, watch = runtime?.airportWatch, state = window.__flyStore?.getState();
+      const geo = watch?.center && runtime.engine?.worldToGeo?.(watch.center);
+      const ground = geo && runtime.engine?.getGroundAt?.(geo.x,geo.y);
+      const drawn = watch?.center && runtime.engine?.getGroundInfoAtWorld?.(watch.center);
+      let drawnTile = drawn?.object;
+      while (drawnTile && !drawnTile.isTile) drawnTile = drawnTile.parent;
+      const provided = watch?.center && runtime.engine?._groundProvider?.(watch.center.x,watch.center.z);
+      return { screen:state?.screen, browserOpen:state?.airportBrowserOpen, loading:runtime?.worldLoading,
+        boot:window.__flyBoot?.pct, active:watch?.active, validated:watch?.validated, notice:watch?.notice,
+        seatPending:watch?.seatPending, site:watch?.site?.ident, runway:watch?.site?.runwayId,
+        centre:watch?.center, ground:ground ? { zoom:ground.tileZ, elevation:ground.elev } : null,
+        drawn:drawn ? { zoom:drawnTile?.z, elevation:drawn.location?.z } : null,
+        provided, terrain:runtime?.terraStats,
+        text:document.body.innerText.slice(0,1500) };
+    });
+    const delayedEntry = mode === 'views' && process.env.FLY_REVIEW_ENTRY_DIAG === '1'
+      ? setTimeout(async () => {
+        try {
+          const state = await entryState();
+          fs.writeFileSync(path.join(output,'entry-progress.json'),JSON.stringify(state,null,2));
+        } catch { /* The tab may have closed as the delayed probe started. */ }
+      }, 50000) : null;
+    try {
+      await page.waitForFunction(() => window.__fly?.airportWatch?.validated && window.__flyBoot?.pct === 100 &&
+        !window.__fly.worldLoading && window.__flyComposer?.renderer, null, { timeout: 180000 });
+    } catch (error) {
+      report.entry = await entryState();
+      if (mode === 'views') await page.screenshot({path:path.join(output,'entry-failure.png')});
+      throw error;
+    } finally {
+      clearTimeout(delayedEntry);
+    }
     report.readyMs = Date.now() - enteredAt;
     report.hardware = await page.evaluate(() => {
       const renderer = window.__flyComposer.renderer, gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
