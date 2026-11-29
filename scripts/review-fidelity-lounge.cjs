@@ -7,6 +7,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 const { replayPoll } = require('./fidelity-traffic-replay.cjs');
 const { flightBuildId } = require('./fidelity-run-meta.cjs');
+const { captureMotion } = require('./fidelity-motion.cjs');
 
 const [base, output, mode, airport = 'KCMH', light = 'noon'] = process.argv.slice(2);
 assert.ok(base && output && ['timing', 'views'].includes(mode), 'Supply a URL, output directory and timing or views');
@@ -85,6 +86,7 @@ async function run() {
         const r = window.__fly, w = r.airportWatch, renderer = window.__flyComposer.renderer;
         return { seat: w.seatId, eye: { ...w.eyeLocal }, yaw: w.yaw, pitch: w.pitch, mag: w.optics?.mag, binocular: w.binocular,
           exposureStops: r.loungeExposureStops, verifiedSubject: !!w.observatory?.selectedIsVisible,
+          opticDensity: window.__flyComposer.passes.flatMap(pass=>pass.effects??[]).find(effect=>effect.uniforms?.has('opticDensity'))?.uniforms.get('opticDensity').value ?? 0,
           cadence: window.__flyFrame?.cadenceTruthState?.() ?? null,
           selected: w.selected, tracking: w.tracking, traffic: r.traffic?.tracks?.size, room: r.loungeStats,
           calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, dpr: renderer.getPixelRatio() };
@@ -136,9 +138,34 @@ async function run() {
       await sit('window');
       await page.waitForTimeout(2000);
       await state('window-settled');
-      report.settledSubject = await raise();
-      await page.waitForTimeout(2500);
+      await captureMotion(page,output,'raise-binoculars',async () => {
+        await page.waitForTimeout(500);
+        report.settledSubject = await raise();
+        await page.waitForTimeout(2500);
+      });
       await state('binocular-settled');
+      // Capture the optical curve and its zero-weight control on one locked
+      // sightline. The original update still runs on both arms. Rendering and
+      // tracking continue during the captures and are recorded in each state.
+      if (process.env.FLY_OPTICS_CALIBRATE === '1') {
+        const found = await page.evaluate(() => {
+          const effect = window.__flyComposer.passes.flatMap(p=>p.effects??[]).find(e=>e.uniforms?.has('opticDensity'));
+          if (!effect) return false;
+          const update = effect.update;
+          effect.update = function (...args) {
+            update.apply(this,args);
+            this.uniforms.get('opticDensity').value = 0;
+          };
+          window.__restoreReviewMeter = () => { effect.update = update; };
+          return true;
+        });
+        assert.ok(found,'The optical response is absent from the served render chain');
+        await page.waitForTimeout(250);
+        await state('optics-neutral');
+        await page.evaluate(() => { window.__restoreReviewMeter(); delete window.__restoreReviewMeter; });
+        await page.waitForTimeout(250);
+        await state('optics-metered');
+      }
     } else {
       // Mark intervals by their ending draw. The first frame across each action
       // stays in the distribution, including long transitions and first raises.

@@ -5,9 +5,44 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const { attachFixture, fixtureEnabled, fixturePin } = require('./_fixture');
+const { captureMotion } = require('./fidelity-motion.cjs');
+const { flightBuildId } = require('./fidelity-run-meta.cjs');
 
 const airframes = ['fighter','military','warbird-jet','warbird-prop','prop','glider','bizjet','airliner','cargo','flying-wing','f35','c17','concorde'];
 const artReview = process.argv[4] === 'fidelity';
+const geometryReview = process.argv[4] === 'geometry' || process.env.FLY_REVIEW_MESH_HASHES === '1';
+const reviewTurns = id => process.env.FLY_REVIEW_FLEET_SIDES === '1' || ['airliner','warbird-prop','f35'].includes(id);
+
+async function hashOpticalDeck(page, id) {
+  return page.evaluate(id => new Promise((resolve, reject) => {
+    const r = window.__flyComposer.renderer, draw = r.render;
+    const timer = setTimeout(() => { r.render = draw; reject(new Error('No optical draw for ' + id)); }, 20000);
+    r.render = function (scene, camera) {
+      const result = draw.call(this, scene, camera);
+      if (camera?.near !== .016 || camera.far !== 14 || this.getScissorTest() ||
+          window.__fly.cockpitPreparations?.[id]?.status !== 'ready' || window.__fly.flight.aircraftVisual?.id !== id) return result;
+      clearTimeout(timer);
+      this.render = draw;
+      const rows = [];
+      const hex = buffer => Array.from(new Uint8Array(buffer), value=>value.toString(16).padStart(2,'0')).join('');
+      scene.traverse(mesh => {
+        if (!mesh.isMesh) return;
+        const geo = mesh.geometry, attrs = Object.entries(geo.attributes).sort(([a],[b])=>a.localeCompare(b));
+        if (geo.index) attrs.unshift(['index',geo.index]);
+        const buffers = attrs.map(async ([name,attribute]) => {
+          const array = attribute.array ?? attribute.data?.array;
+          const bytes = new Uint8Array(array.buffer,array.byteOffset,array.byteLength);
+          return [name,attribute.itemSize,attribute.normalized,array.constructor.name,hex(await crypto.subtle.digest('SHA-256',bytes))];
+        });
+        rows.push(Promise.all(buffers).then(buffers=>[mesh.name,buffers]));
+      });
+      Promise.all(rows).then(async meshes => resolve({
+        meshes:meshes.length, sha256:hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(meshes)))),
+      })).catch(reject);
+      return result;
+    };
+  }), id);
+}
 
 async function matchedDeckViews(page, out, id) {
   // Fixed Paris approach for image comparisons only. Run all the ordinary
@@ -26,7 +61,7 @@ async function matchedDeckViews(page, out, id) {
       flight.bank = 0; flight.turnRate = 0; flight.pitchRate = 0; flight.speed = 399 / 1.94384449;
     };
   });
-  const angles = ['airliner','warbird-prop','f35'].includes(id) ? [['forward',0],['left',-.56],['right',.56]] : [['forward',0]];
+  const angles = reviewTurns(id) ? [['forward',0],['left',-.56],['right',.56]] : [['forward',0]];
   const states = [];
   for (const [look, yaw] of angles) {
     // Start at a repeatable head stop, then drive a fixed input delta. The
@@ -70,7 +105,7 @@ async function runFlight(browser, base, out, mobile) {
         window.__flyCloudFreeze=true;
       }
       localStorage.setItem('fly-explorer-preferences-v1',JSON.stringify({version:1,settings:{tutorial:'done'}}));
-    },artReview);
+    },artReview || geometryReview);
     const page = await context.newPage();
     page.on('pageerror',err=>{errors.push(err.message); console.error(err.message);});
     page.on('console',msg=>{
@@ -82,12 +117,15 @@ async function runFlight(browser, base, out, mobile) {
     });
     const url = new URL(base);
     url.searchParams.set('graphicsReview','1');
-    url.searchParams.set('at',artReview?'48.889,2.246,2072':'48.835,2.305,4920');
-    if (!artReview || !url.searchParams.has('sunUtc')) url.searchParams.set('sunUtc','2026-06-21T14:00:00Z');
+    url.searchParams.set('at',artReview || geometryReview?'48.889,2.246,2072':'48.835,2.305,4920');
+    if (!(artReview || geometryReview) || !url.searchParams.has('sunUtc')) url.searchParams.set('sunUtc','2026-06-21T14:00:00Z');
     url.searchParams.set('weather','baseline');
     url.searchParams.set('aircraft',mobile?'concorde':'fighter');
     const launch = async () => {
-      await page.goto(url.href,{waitUntil:'domcontentloaded',timeout:150000});
+      const response = await page.goto(url.href,{waitUntil:'domcontentloaded',timeout:150000});
+      if (out && (artReview || geometryReview)) fs.writeFileSync(path.join(out,mobile?'touch-run.json':'desktop-run.json'), JSON.stringify({
+        url:url.href, buildId:flightBuildId(await response.text()), browser:browser.version(), viewport, mobile,
+      }, null, 2));
       await page.waitForFunction(id=>
         window.__flyBoot?.pct===100 && window.__flyStore?.getState().screen==='flight' &&
         window.__fly?.lastLaunch?.aircraftId===id && window.__fly.flight.aircraftVisual?.id===id,
@@ -129,17 +167,23 @@ async function runFlight(browser, base, out, mobile) {
       const start = await page.evaluate(()=>window.__fly.flight.pos.toArray());
       await page.waitForFunction(([x,y,z])=>window.__fly.flight.pos.distanceTo({x,y,z})>10,start);
       console.log('Desktop button switched the camera both ways');
+      const geometryHashes = {};
       for (const id of airframes) {
         await page.evaluate(id=>window.__flyStore.getState().setAircraftId(id),id);
         await page.waitForFunction(id=>window.__fly.flight.aircraftVisual?.id===id,id);
         await seat(true);
         await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-        if(out && artReview) await matchedDeckViews(page,out,id);
-        else if(out) await page.screenshot({path:path.join(out,id+'.png')});
+        if (geometryReview) geometryHashes[id] = await hashOpticalDeck(page,id);
+        if(out && artReview) {
+          if (reviewTurns(id)) await captureMotion(page,out,id+'-head-turn',()=>matchedDeckViews(page,out,id));
+          else await matchedDeckViews(page,out,id);
+        }
+        else if(out && !geometryReview) await page.screenshot({path:path.join(out,id+'.png')});
         await page.keyboard.press('4'); await seat(false);
         await page.keyboard.press('4'); await seat(true);
         console.log(id+' cockpit → outside → cockpit');
       }
+      if (geometryReview && out) fs.writeFileSync(path.join(out,'geometry-hashes.json'),JSON.stringify(geometryHashes,null,2));
       await page.keyboard.press('p');
       await page.waitForFunction(()=>window.__flyStore.getState().cameraMode==='photo' && !window.__fly.input.pilotLook);
       await page.keyboard.press('p'); await seat(true);
@@ -157,7 +201,7 @@ async function main() {
   const browser = await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=d3d11','--ignore-gpu-blocklist']});
   try {
     await runFlight(browser,base,out,false);
-    await runFlight(browser,base,out,true);
+    if (process.argv[4] !== 'geometry') await runFlight(browser,base,out,true);
   } finally { await browser.close(); }
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

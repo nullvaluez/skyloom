@@ -69,6 +69,14 @@ check(!/new (DataTexture|CanvasTexture|Texture)\b|TextureLoader/.test(room), 'ro
 (async () => {
   try {
     const url = (rel) => pathToFileURL(path.join(ROOT, rel)).href;
+    const { binocularMeterStops } = await import(url('lib/fly/lounge-fidelity.js'));
+    const lock = { validated:true, binocular:true, tracking:true, observatory:{selectedIsVisible:true}, lockError:()=>0, lockTolerance:()=>.02 };
+    const mode = { binocularHighlightStops:.45 };
+    check(binocularMeterStops(lock,1,.16,1,mode) === -.45, 'full daylight verified lock receives the bounded meter');
+    for (const state of [{validated:false},{tracking:false},{binocular:false},{observatory:{selectedIsVisible:false}},{lockError:()=>1}]) {
+      check(binocularMeterStops({...lock,...state},1,.16,1,mode) === 0, 'the meter activated without a verified and aligned selection');
+    }
+    check(binocularMeterStops(lock,0,.16,1,mode)===0 && binocularMeterStops(lock,1,-.1,1,mode)===0, 'night and ground views keep the ordinary response');
     const { buildLoungeRoom } = await import(url('lib/fly/lounge/room-build.js'));
     const { geometrySignature, roomBakeUrl, decodeBake } = await import(url('lib/fly/lounge/room-ao.js'));
     const { LOUNGE_BUDGETS } = await import(url('lib/fly/observation-config.js'));

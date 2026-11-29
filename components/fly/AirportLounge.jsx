@@ -30,7 +30,7 @@ import { registerSkyOverlay } from '@/lib/fly/sky-overlay-pass';
 import { getR25Sky } from '@/lib/fly/r25-sky';
 import { toSceneDir } from '@/lib/fly/true-scale';
 import { ROOM_LOOK } from '@/lib/fly/observation-config';
-import { binocularMeterStops, loungeFidelity, loungeFidelityOn } from '@/lib/fly/lounge-fidelity';
+import { binocularDisplay, binocularMeterStops, loungeFidelity, loungeFidelityOn } from '@/lib/fly/lounge-fidelity';
 import { cinemaOn } from '@/lib/fly/cinema-policy';
 import { isMobileGraphicsClass } from '@/lib/fly/device-class';
 import { reachableCinemaCascades } from '@/lib/fly/cinema-profile-prewarm';
@@ -162,6 +162,7 @@ function Room({ runtime, variant }) {
     return () => {
       if (runtime.loungeRoom === publish) delete runtime.loungeRoom;
       runtime.loungeExposureStops = 0;
+      if (glassMeter) binocularDisplay.density = 0;
     };
   }, [runtime, variant]);
 
@@ -173,6 +174,7 @@ function Room({ runtime, variant }) {
     if (pub) pub.instrumentMaterial = resource.materials.metal;
     if (!seat || !w.active) {
       group.visible = false;
+      if (glassMeter) binocularDisplay.density = 0;
       if (pub) { pub.active = false; pub.shown = false; pub.opacity = 0; }
       return;
     }
@@ -269,7 +271,15 @@ function Room({ runtime, variant }) {
     const X = ROOM_LOOK.exposure;
     // (the bias is for reading the room: through the binoculars it eases out)
     const roomBias = !w.validated ? 0 : (X.night + (X.day - X.night) * shade.day - (X.day - X.golden) * shade.golden * shade.day) * (1 - fade);
-    const target = glassMeter && fade > 0 ? roomBias + binocularMeterStops(w, shade.day, camera.getWorldDirection(_view).y, fade, glassMeter) : roomBias;
+    const meter = glassMeter && fade > 0 ? binocularMeterStops(w, shade.day, camera.getWorldDirection(_view).y, fade, glassMeter) : 0;
+    const target = roomBias + meter;
+    // Meter the entire optical field. The display response keeps cloud white
+    // while separating its midtones from the aircraft. Both ends of the
+    // existing curve are fixed and the naked-eye view returns to zero.
+    if (glassMeter) {
+      const density = glassMeter.binocularHighlightStops > 0 ? -meter / glassMeter.binocularHighlightStops * glassMeter.binocularMidtoneGain : 0;
+      binocularDisplay.density = fade > 0 ? ease(binocularDisplay.density, density, dt, .22) : 0;
+    }
     s.exposure = ease(s.exposure, target, dt, X.easeSec);
     runtime.loungeExposureStops = s.exposure;
 

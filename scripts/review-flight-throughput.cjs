@@ -6,6 +6,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 const { replayPoll } = require('./fidelity-traffic-replay.cjs');
 const { flightBuildId } = require('./fidelity-run-meta.cjs');
+const { captureMotion } = require('./fidelity-motion.cjs');
 const [origin, label, preset='high', kind='timing', size='1440x900'] = process.argv.slice(2);
 assert.ok(/^[\w-]+$/.test(label) && ['ultra','high'].includes(preset) && ['timing','profile','pixels','adaptive','player'].includes(kind));
 const dimensions = /^(\d{3,4})x(\d{3,4})$/.exec(size);
@@ -13,7 +14,16 @@ assert.ok(dimensions, 'Expected a viewport such as 2560x1440');
 const viewport = {width: Number(dimensions[1]), height: Number(dimensions[2])};
 const out=path.resolve('.graphics-review/flight-throughput',label,preset,kind);
 fs.mkdirSync(out,{recursive:true});
-function setup({preset,kind,playerProfile,playerHold}){
+const routes = {
+  paris: {lat:48.889, lon:2.246, feet:2072, heading:37, utc:'13:00', knots:399},
+  'paris-turn': {lat:48.855, lon:2.302, feet:2340, heading:120, utc:'13:00', knots:285, turn:3},
+  'paris-sunset': {lat:48.889, lon:2.246, feet:2072, heading:295, utc:'19:15', knots:399},
+  innsbruck: {lat:47.265, lon:11.254, feet:4100, heading:82, utc:'12:00', knots:178},
+  'jfk-night': {lat:40.673, lon:-73.854, feet:2100, heading:134, utc:'04:15', knots:161},
+};
+const routeName = process.env.FLY_REVIEW_ROUTE || 'paris', route = routes[routeName];
+assert.ok(route, 'Unknown FLY_REVIEW_ROUTE');
+function setup({preset,kind,playerProfile,playerHold,route}){
   if(kind!=='player')localStorage.setItem('fly-quality-tier',preset);
   localStorage.setItem('fly-controls-seen','1');
   localStorage.setItem('fly-sound-on','0');
@@ -73,8 +83,9 @@ function setup({preset,kind,playerProfile,playerHold}){
       }
     };
   }
-  const x=6378137*2.246*Math.PI/180,z=-6378137*Math.asinh(Math.tan(48.889*Math.PI/180));
-  const heading=37*Math.PI/180,k=1/Math.cos(48.889*Math.PI/180);
+  const x=6378137*route.lon*Math.PI/180,z=-6378137*Math.asinh(Math.tan(route.lat*Math.PI/180));
+  const heading=route.heading*Math.PI/180,k=1/Math.cos(route.lat*Math.PI/180);
+  const turn=(route.turn||0)*Math.PI/180, speed=route.knots/1.94384449;
   let flight,composer,previousRow=0,frame=0;
   function monitor(){
     const r=window.__fly, c=window.__flyComposer;
@@ -83,10 +94,13 @@ function setup({preset,kind,playerProfile,playerHold}){
       const step=flight.step.bind(flight);
       flight.step=(dt,controls)=>{
         step(dt,controls);
-        const distance=s.phase==='moving' ? Math.max(0,performance.now()-s.since)*.001*399/1.94384449 : 0;
-        flight.pos.set(x+distance*k*Math.sin(heading),2072*.3048,z-distance*k*Math.cos(heading));
-        flight.heading=heading;flight.pitch=-9*Math.PI/180;
-        flight.bank=0;flight.turnRate=0;flight.pitchRate=0;flight.speed=399/1.94384449;
+        const t=s.phase==='moving' ? Math.max(0,performance.now()-s.since)*.001 : 0;
+        const h=heading+turn*t;
+        const east=turn ? (Math.cos(heading)-Math.cos(h))/turn : t*Math.sin(h);
+        const north=turn ? (Math.sin(h)-Math.sin(heading))/turn : t*Math.cos(h);
+        flight.pos.set(x+k*speed*east,route.feet*.3048,z-k*speed*north);
+        flight.heading=h;flight.pitch=-9*Math.PI/180;
+        flight.bank=t ? Math.atan(speed*turn/9.80665) : 0;flight.turnRate=turn;flight.pitchRate=0;flight.speed=speed;
       };
     }
     if(c && c!==composer){
@@ -187,7 +201,7 @@ function setup({preset,kind,playerProfile,playerHold}){
     const errors=[],traffic=[];
     page.on('pageerror',e=>errors.push(String(e)));
     page.on('console',m=>{if(m.type()==='error'&&/WebGLProgram|shader error|context lost/i.test(m.text()))errors.push(m.text());});
-    await page.addInitScript(setup,{preset,kind,playerProfile:kind==='player'&&process.env.FLY_PLAYER_PROFILE==='1',
+    await page.addInitScript(setup,{preset,kind,route,playerProfile:kind==='player'&&process.env.FLY_PLAYER_PROFILE==='1',
       playerHold:kind==='player'&&process.env.FLY_PLAYER_HOLD==='1'});
     if(kind==='player'){
       page.on('response',async response=>{
@@ -207,7 +221,8 @@ function setup({preset,kind,playerProfile,playerHold}){
     // FLY_REVIEW_FLAGS=-FRAME_LEAN (or any ?flags= list) measures one arm of a flag on the same build.
     const reviewFlags=/^[-A-Za-z0-9_,]+$/.test(process.env.FLY_REVIEW_FLAGS||'')?'flags='+process.env.FLY_REVIEW_FLAGS+'&':'';
     const query=(kind==='player'?'':'graphicsReview=1&')+reviewFlags;
-    const response=await page.goto(origin+'/?'+query+'at=48.889,2.246,2072&aircraft=airliner&sunUtc=2026-06-21T13:00:00Z&weather=baseline',{waitUntil:'domcontentloaded',timeout:100000});
+    const coordinates=[route.lat,route.lon,route.feet].join(',');
+    const response=await page.goto(origin+'/?'+query+'at='+coordinates+'&aircraft=airliner&sunUtc=2026-06-21T'+route.utc+':00Z&weather=baseline',{waitUntil:'domcontentloaded',timeout:100000});
     const buildId=flightBuildId(await response.text());
     if(kind==='player'){
       await page.waitForFunction(()=>window.__flyBoot?.pct===100&&window.__flyDeepLink?.state==='launched'&&
@@ -215,7 +230,7 @@ function setup({preset,kind,playerProfile,playerHold}){
         window.__flyComposer?.renderer.__flyMainDraw?.frames>5,null,{timeout:120000});
       assert.equal(await page.evaluate(()=>!!window.__fly||!!navigator.webdriver),false);
     }else{
-      await page.waitForFunction(()=>{const r=window.__fly;return window.__flyStore?.getState().screen==='flight' && !r.worldLoading && r.criticalTerrain?.status==='ready' && r.cockpitPreparation?.status==='ready' && r.satBuildings?.stats?.ready>=16 && r.satSkyline?._photos?.stat?.fetched>=23;},null,{timeout:120000});
+      await page.waitForFunction(paris=>{const r=window.__fly;return window.__flyStore?.getState().screen==='flight' && !r.worldLoading && r.criticalTerrain?.status==='ready' && r.cockpitPreparation?.status==='ready' && (!paris || r.satBuildings?.stats?.ready>=16 && r.satSkyline?._photos?.stat?.fetched>=23);},routeName==='paris',{timeout:120000});
     }
     await page.waitForTimeout(3500);
     let cdp;
@@ -226,7 +241,9 @@ function setup({preset,kind,playerProfile,playerHold}){
     const phases=kind==='player'?['entry','moving']:['stationary','moving'];
     for(const phase of phases){
       await page.evaluate(phase=>{const s=window.__throughput;s.phase=phase;s.since=performance.now();},phase);
-      await page.waitForTimeout(phase==='moving'?24000:11000);
+      if (kind==='pixels' && phase==='moving' && process.env.FLY_REVIEW_MOTION==='1') {
+        await captureMotion(page,out,'approach',()=>page.waitForTimeout(6000));
+      } else await page.waitForTimeout(phase==='moving'?24000:11000);
       if(kind==='pixels' && phase==='stationary'){
         await page.screenshot({path:path.join(out,'cockpit.png')});
         const geometry=await page.evaluate(async()=>{
@@ -268,7 +285,7 @@ function setup({preset,kind,playerProfile,playerHold}){
     if(kind!=='adaptive'&&kind!=='player')assert.ok(data.rows.filter(x=>x.phase==='stationary'||x.phase==='moving').every(x=>x.governor===0));
     const served=await page.evaluate(buildId=>({buildId,devicePixelRatio,userAgent:navigator.userAgent}),buildId);
     fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({...data,summary,errors,traffic,
-      viewport,browser:browser.version(),served,url:page.url(),preset,kind,playerCounters}));
+      viewport,browser:browser.version(),served,url:page.url(),routeName,route,preset,kind,playerCounters}));
     console.log(JSON.stringify({label,preset,kind,summary,gpu:data.gpu,timer:data.timer}));
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

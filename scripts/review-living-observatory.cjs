@@ -32,6 +32,7 @@ const arg = (name, fallback) => {
 };
 const mode = arg('mode', 'cold');
 const minutes = Number(arg('minutes', mode === 'soak' ? '20' : mode === 'probe' ? '4' : '3'));
+const captureImages = mode !== 'probe' && arg('screenshots', '1') !== '0';
 if (!['cold', 'soak', 'views', 'probe'].includes(mode)) throw new Error('mode must be cold, soak, views or probe');
 if (!(minutes >= 0.5 && minutes <= 30)) throw new Error('minutes must be between 0.5 and 30');
 if (mode === 'probe' && (!(minutes >= 3 && minutes <= 5) || arg('cpu', '0') === '1')) throw new Error('The no-capture adaptive probe requires3–5minutes and no CPU profiler');
@@ -56,8 +57,6 @@ const windowSeats = ['window', 'back', 'upper-front', 'upper-back'];
 const localReviewHours = { day: { KCMH: 16, KJFK: 16, LOWI: 12, EGLL: 12, YSSY: 4 }, night: { KCMH: 4, KJFK: 4, LOWI: 22, EGLL: 22, YSSY: 14 } };
 const reviewHour = (airport) => lighting ? localReviewHours[lighting][airport] : utc;
 if (lighting && airports.some((id) => reviewHour(id) == null)) throw new Error('No local solar review hour for one of the requested airports');
-const catalog = require('../public/data/runways/v1/index.json').runways;
-const entryId = (airport) => catalog.filter((row) => row.ident === airport).sort((a, b) => (b.length || 0) - (a.length || 0))[0]?.id ?? airport;
 const out = path.resolve(arg('out', `.graphics-review/living-observatory/${mode}-${airports.join('-')}-${Date.now()}`));
 const url = new URL(arg('url', `http://localhost:${arg('port', '3347')}/`));
 url.searchParams.set('graphicsReview', '1');
@@ -123,7 +122,7 @@ const save = (file = 'progress.json') => fs.writeFileSync(path.join(out, file), 
     (report.modelSnapshots ??= []).push(name + '-model-input.json');
   };
   const screenshot = async (name) => {
-    if (mode === 'probe') return;
+    if (!captureImages) return;
     const file = name + '.png';
     await page.screenshot({ path: path.join(out, file), timeout: 30000 });
     report.shots.push(file);
@@ -287,7 +286,7 @@ const save = (file = 'progress.json') => fs.writeFileSync(path.join(out, file), 
       if (report.entryMethod === 'ui') {
         await page.getByTestId('title-screen').getByTestId('watch-airport').click({ timeout: 30000 });
         await page.locator('#airport-search').fill(airport, { timeout: 30000 });
-        await page.getByTestId(`airport-result-${entryId(airport)}`).locator('.ab-watch').click({ timeout: 30000 });
+        await page.getByTestId(`airport-result-${airport}`).click({ timeout: 30000 });
       } else await page.evaluate((id) => window.__fly.airportWatch.enter(id), airport);
       await page.waitForFunction(() => window.__fly?.airportWatch?.validated && window.__flyBoot?.pct === 100 && !window.__fly.worldLoading, undefined, { timeout: 240000 });
       report.visits.push({ airport, utc: solarHour, readyMs: Date.now() - entered, variant: await page.evaluate(() => window.__fly.airportWatch.site?.variant) });
