@@ -68,7 +68,7 @@ const out = path.resolve(arg('out', '.graphics-review/lounge-mobile'));
 const only = arg('only', null);
 const dpr = Number(arg('dpr', 2));
 fs.mkdirSync(out, { recursive: true });
-const report = { url: URL_, dpr, checks: [], info: [], errors: [], note: 'Functional headless Chromium evidence (SwiftShader, map hosts blocked): layout, gestures and state only, never fps or look.' };
+const report = { url: URL_, dpr, checks: [], info: [], errors: [], note: 'Headless Chromium phone emulation covers layout, gestures and state. Physical Safari timing and thermal behaviour require a device.' };
 const check = (name, pass, detail) => {
   report.checks.push({ name, pass: !!pass, ...(detail == null ? {} : { detail }) });
   console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail != null ? ' — ' + JSON.stringify(detail) : ''}`);
@@ -210,16 +210,17 @@ async function runPhase(m, h, phase) {
 
     const boot = Date.now();
     await page.goto(URL_, { timeout: 240000, waitUntil: 'domcontentloaded' });
-    const card = page.getByTestId('watch-airport').first();
+    const card = page.getByTestId('title-screen').getByTestId('watch-airport');
     const offered = await card.waitFor({ state: 'visible', timeout: 300000 }).then(() => true, () => false);
     check(`the ${DEVICE} title offers "Watch an airport"`, offered);
     if (!offered) throw new Error(`no lounge entry on the ${DEVICE} title`);
     await capture(page, 'title.png');
     await card.tap();
-    const featured = page.getByTestId('airport-featured-KCMH');
-    await featured.waitFor({ state: 'visible', timeout: 60000 });
+    await page.locator('#airport-search').fill('KCMH');
+    const result = page.getByTestId('airport-result-KCMH');
+    await result.waitFor({ state: 'visible', timeout: 60000 });
     await capture(page, 'browser.png');
-    await featured.tap();
+    await result.tap();
     const ready = await page.waitForFunction(() => window.__fly?.airportWatch?.validated && window.__flyBoot?.pct === 100 && !window.__fly.worldLoading, undefined, { timeout: 480000 }).then(() => true, () => false);
     check(`KCMH lounge validates on the ${DEVICE}`, ready, { seconds: Math.round((Date.now() - boot) / 1000) });
     if (!ready) throw new Error('the lounge never validated');

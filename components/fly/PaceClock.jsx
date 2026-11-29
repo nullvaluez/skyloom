@@ -30,9 +30,13 @@ import { useFlyStore } from '@/stores/fly-store';
 export function PaceClock() {
   const mode = useSyncExternalStore(subscribeFrameCadence, frameCadence, () => '60');
   const truthRef = useRef(null);
-  useFrame(() => {
+  useFrame(({ gl }) => {
     markFrameEnd();
-    if (truthRef.current) truthRef.current.frame(performance.now());
+    if (truthRef.current) {
+      const state = useFlyStore.getState();
+      const viewingWorld = state.screen === 'flight' || Boolean(state.airportWatch);
+      truthRef.current.frame(performance.now(), gl.__flyMainDraw, viewingWorld && state.phase !== 'paused' && !document.hidden);
+    }
   }, 1000);
 
   // The owner's console and the harnesses: window.__flyFrame (PACE_ADAPT on only).
@@ -94,6 +98,7 @@ function createTruth(cfg) {
   let agree = 0;
   let since = 0;
   let lastFrame = 0, quietFrames = 0, steadyFrames = 0;
+  let lastOwner = null, lastDraw = 0;
   const verdict = () => {
     const s = cadenceTruthState();
     noteCadenceTruth(cadenceVerdict({ mode: frameCadence(), requested, probeHz: s.probeHz, capHz: s.capHz, policy: s.policy, presentFps: s.presentFps, capBelowHz: below }));
@@ -126,7 +131,20 @@ function createTruth(cfg) {
   noteCadenceTruth({ enabled: true, requested, inForce: requested, reason: 'probe-pending', observedHz: null, probeHz: null, capHz: null });
   verdict();
   return {
-    frame(now) {
+    frame(now, presented, active) {
+      // The composer can hold a picture during shader preflight while R3F
+      // still runs the simulation. A held frame adds no completed draw. Its
+      // elapsed time stays in the interval leading to the next real image.
+      if (!active || !presented?.enabled) {
+        if (lastOwner) this.reset();
+        return;
+      }
+      if (lastOwner !== presented || presented.frames < lastDraw) {
+        this.reset();
+        lastOwner = presented;
+      }
+      if (!(presented.frames > lastDraw)) return;
+      lastDraw = presented.frames;
       obs.push(now);
       const probeHz = cadenceTruthState().probeHz;
       if (lastFrame && probeHz > 0 && probeHz < below) {
@@ -156,6 +174,7 @@ function createTruth(cfg) {
       agree = 0;
       since = 0;
       lastFrame = 0; quietFrames = 0; steadyFrames = 0;
+      lastOwner = null; lastDraw = 0;
     },
   };
 }

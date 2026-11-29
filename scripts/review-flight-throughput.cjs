@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { spawn } = require('node:child_process');
 const { chromium } = require('playwright');
 const { replayPoll } = require('./fidelity-traffic-replay.cjs');
 const { flightBuildId } = require('./fidelity-run-meta.cjs');
@@ -23,6 +24,32 @@ const routes = {
 };
 const routeName = process.env.FLY_REVIEW_ROUTE || 'paris', route = routes[routeName];
 assert.ok(route, 'Unknown FLY_REVIEW_ROUTE');
+
+// Optional Windows display measurement. Restrict the ETW session to this
+// browser's GPU process and let PresentMon close its own timed session.
+async function measurePresentations(browser, page) {
+  const executable = process.env.FLY_PRESENTMON;
+  if (!executable) return null;
+  const session = await browser.newBrowserCDPSession();
+  let gpu;
+  try {
+    const { processInfo } = await session.send('SystemInfo.getProcessInfo');
+    gpu = processInfo.find(p=>p.type.toLowerCase()==='gpu');
+  } finally { await session.detach(); }
+  assert.ok(gpu?.id, 'Chrome did not report its GPU process');
+  const file = path.join(out,'display.csv');
+  const log = fs.openSync(path.join(out,'display.log'),'w');
+  const metrics = await page.evaluate(()=>({screen:[screen.width,screen.height],outer:[outerWidth,outerHeight],position:[screenX,screenY],visibility:document.visibilityState}));
+  const child = spawn(executable,['--process_id',String(gpu.id),'--session_name','SkyloomReview'+process.pid,
+    '--v1_metrics','--no_track_input','--no_console_stats','--output_file',file,'--timed','19','--terminate_after_timed','--terminate_on_proc_exit'],
+  {windowsHide:true,stdio:['ignore',log,log]});
+  fs.closeSync(log);
+  const completion = new Promise(resolve=>{
+    child.on('error',e=>resolve({error:e.message}));
+    child.on('exit',(code,signal)=>resolve({code,signal}));
+  });
+  return { metrics, pid:gpu.id, file:'display.csv', completion };
+}
 function setup({preset,kind,playerProfile,playerHold,route}){
   if(kind!=='player')localStorage.setItem('fly-quality-tier',preset);
   localStorage.setItem('fly-controls-seen','1');
@@ -176,7 +203,7 @@ function setup({preset,kind,playerProfile,playerHold,route}){
             target:gov?.targetFps,refresh:gov?.refresh,emaFps:gov?.emaFps,longFrac:gov?.longFrac,
             cadence:{...window.__flyFrame?.cadenceState?.()},
             cadenceTruth:window.__flyFrame?.cadenceTruthState ? {...window.__flyFrame.cadenceTruthState()} : null,
-            activeTracks:r?.traffic?.size,
+            activeTracks:r?.traffic?.tracks?.size,
             layers:census?.rows,
             calls:renderer.info.autoReset?undefined:renderer.info.render.calls,
             triangles:renderer.info.autoReset?undefined:renderer.info.render.triangles});
@@ -195,10 +222,32 @@ function setup({preset,kind,playerProfile,playerHold,route}){
   // installs an extra per-draw diagnostic census in WebDriver sessions.
   const playerCounters=kind==='player'||process.env.FLY_CLEAN_TIMING==='1';
   if(playerCounters)args.push('--disable-blink-features=AutomationControlled');
-  const browser=await chromium.launch({channel:'chrome',args});
+  const headed=process.env.FLY_REVIEW_HEADED==='1';
+  if (headed) args.push('--window-position=0,0','--start-fullscreen');
+  const browser=await chromium.launch({channel:'chrome',headless:!headed,args});
   try{
     const page=await browser.newPage({viewport,deviceScaleFactor:1});
     const errors=[],traffic=[];
+    let emptyDisplay=null, display=null;
+    if (headed) {
+      await page.goto('about:blank');
+      const host=await page.context().newCDPSession(page);
+      try {
+        const {windowId}=await host.send('Browser.getWindowForTarget');
+        await host.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'fullscreen'}});
+      } finally { await host.detach(); }
+      await page.setContent('<canvas width="32" height="32"></canvas>');
+      await page.bringToFront();
+      emptyDisplay=await page.evaluate(()=>new Promise(resolve=>{
+        const c=document.querySelector('canvas').getContext('2d'),ticks=[];
+        function draw(now) {
+          c.fillStyle=ticks.length%2?'#444':'#555'; c.fillRect(0,0,32,32);ticks.push(now);
+          if(ticks.length<181)return requestAnimationFrame(draw);
+          const dt=ticks.slice(1).map((t,i)=>t-ticks[i]).sort((a,b)=>a-b);
+          resolve({ intervals:dt.length,medianMs:dt[Math.floor(dt.length*.5)],p95Ms:dt[Math.floor(dt.length*.95)],visible:!document.hidden });
+        }requestAnimationFrame(draw);
+      }));
+    }
     page.on('pageerror',e=>errors.push(String(e)));
     page.on('console',m=>{if(m.type()==='error'&&/WebGLProgram|shader error|context lost/i.test(m.text()))errors.push(m.text());});
     await page.addInitScript(setup,{preset,kind,route,playerProfile:kind==='player'&&process.env.FLY_PLAYER_PROFILE==='1',
@@ -241,6 +290,7 @@ function setup({preset,kind,playerProfile,playerHold,route}){
     const phases=kind==='player'?['entry','moving']:['stationary','moving'];
     for(const phase of phases){
       await page.evaluate(phase=>{const s=window.__throughput;s.phase=phase;s.since=performance.now();},phase);
+      if (headed && phase==='moving') display=await measurePresentations(browser,page);
       if (kind==='pixels' && phase==='moving' && process.env.FLY_REVIEW_MOTION==='1') {
         await captureMotion(page,out,'approach',()=>page.waitForTimeout(6000));
       } else await page.waitForTimeout(phase==='moving'?24000:11000);
@@ -267,6 +317,24 @@ function setup({preset,kind,playerProfile,playerHold,route}){
     }
     await page.evaluate(()=>window.__throughput.phase='done');
     if(cdp){const data=await cdp.send('Profiler.stop');fs.writeFileSync(path.join(out,'cpu.json'),JSON.stringify(data.profile));}
+    if (kind==='pixels' && process.env.FLY_REVIEW_QUALITY_STEPS==='1') {
+      // All four selections look through the same stationary pilot eye. The
+      // completed timing phases above are already closed.
+      const qualityViews=[];
+      for (const quality of ['high','ultra','medium','low']) {
+        await page.evaluate(quality=>window.__flyStore.getState().setQualityPreset(quality),quality);
+        await page.waitForFunction(quality=>window.__flyStore.getState().qualityPreset===quality,quality);
+        await page.waitForTimeout(3500);
+        qualityViews.push(await page.evaluate(()=>{
+          const r=window.__fly,s=window.__flyStore.getState(),gl=window.__flyComposer.renderer;
+          return {preset:s.qualityPreset,tier:s.qualityTier,dpr:gl.getPixelRatio(),buffer:[gl.domElement.width,gl.domElement.height],
+            position:r.flight.pos.toArray(), heading:r.flight.heading, camera:r.camera.quaternion.toArray(), fov:r.camera.fov,
+            governor:window.__flyGov?.state?.(),sun:r.sun?.sinEl,profile:r.cinemaProfile?.key??r.cinemaProfile?.tier};
+        }));
+        await page.screenshot({path:path.join(out,'quality-'+quality+'.png')});
+      }
+      fs.writeFileSync(path.join(out,'quality-views.json'),JSON.stringify(qualityViews,null,2));
+    }
     const data=await page.evaluate(()=>window.__throughput);
     const summary={};
     for(const phase of phases){
@@ -283,9 +351,10 @@ function setup({preset,kind,playerProfile,playerHold,route}){
     }
     assert.deepEqual(errors,[]);
     if(kind!=='adaptive'&&kind!=='player')assert.ok(data.rows.filter(x=>x.phase==='stationary'||x.phase==='moving').every(x=>x.governor===0));
+    if (display) { display.result=await display.completion; delete display.completion; }
     const served=await page.evaluate(buildId=>({buildId,devicePixelRatio,userAgent:navigator.userAgent}),buildId);
     fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({...data,summary,errors,traffic,
-      viewport,browser:browser.version(),served,url:page.url(),routeName,route,preset,kind,playerCounters}));
+      viewport,browser:browser.version(),served,url:page.url(),routeName,route,preset,kind,playerCounters,headed,emptyDisplay,display}));
     console.log(JSON.stringify({label,preset,kind,summary,gpu:data.gpu,timer:data.timer}));
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

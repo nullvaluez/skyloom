@@ -95,6 +95,22 @@ try {
   check(Math.abs(o.hz() - 60) < 0.01, 'observed: 60 Hz from 16.7 ms draws');
   o.push((t += 400));
   check(Math.abs(o.hz() - 120000 / (119 * 1000 / 60 + 400)) < 0.01, 'observed: a visible stall counts in completed-draw throughput');
+  const sampleState = {};
+  const controller = new Function('cadenceTruthState','noteCadenceTruth','createObservedCadence','cadenceVerdict','frameCadence',
+    extract(clock.replace('function createTruth(', 'export function createTruth('),'createTruth')+'; return createTruth;')(
+      ()=>sampleState, next=>Object.assign(sampleState,next), obsMk, verdict, ()=>'60')({observeFrames:4});
+  const owner={enabled:true,frames:0};
+  for (let i=0;i<48;i++) {
+    if (i%4===0) owner.frames++;
+    controller.frame(1000+i*1000/60,owner,true);
+  }
+  check(sampleState.observedHz===15,'the 60 Hz simulation with one completed image every four ticks reports 15 Hz');
+  controller.frame(9000,owner,false);
+  for (let i=1;i<=12;i++) {
+    owner.frames++;
+    controller.frame(10000+i*1000/60,owner,true);
+  }
+  check(sampleState.observedHz===60,'an on-demand menu gap is excluded when a new flight measurement begins');
   check(verdict({mode:'display', probeHz:144, presentFps:72}).inForce === 72, 'Match display shows the actual Ultra half-rate pump');
 
   const order = new Function(`${extract(lounge, 'orderTracksExact')}; return orderTracksExact;`)();
