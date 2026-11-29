@@ -290,9 +290,42 @@ const save = (file = 'progress.json') => fs.writeFileSync(path.join(out, file), 
       } else await page.evaluate((id) => window.__fly.airportWatch.enter(id), airport);
       await page.waitForFunction(() => window.__fly?.airportWatch?.validated && window.__flyBoot?.pct === 100 && !window.__fly.worldLoading, undefined, { timeout: 240000 });
       report.visits.push({ airport, utc: solarHour, readyMs: Date.now() - entered, variant: await page.evaluate(() => window.__fly.airportWatch.site?.variant) });
-      await page.evaluate(() => {
+      await page.evaluate(measureDraws => {
         const trace = window.__loungeReviewFrames = { values: [], distanceM: 0, distance3DM: 0, binocularFrames: 0, standingFrames: 0, floorFrames: {}, binocularFloorFrames: {}, lastCount: null, eye: null };
+        // The legacy timing gate reads the frame-stat publisher. Also time
+        // actual completed images for the fidelity release thresholds. A
+        // held frame during program preparation lengthens the next interval.
+        let current, remove, previousAt = null;
+        trace.drawIntervals = [];
+        trace.drawOwners = 0;
+        trace.hiddenDuringDrawWindow = document.hidden;
+        const visibility = () => { if (document.hidden) { trace.hiddenDuringDrawWindow = true; previousAt = null; } };
+        const watchComposer = () => {
+          const composer = window.__flyComposer;
+          if (!composer || composer === current) return;
+          remove?.();
+          current = composer;
+          trace.drawOwners++;
+          const original = composer.render;
+          const wrapped = function (...args) {
+            const value = original.apply(this,args);
+            if (window.__fly.airportWatch?.validated && !document.hidden) {
+              const now = performance.now();
+              if (previousAt !== null) trace.drawIntervals.push(now - previousAt);
+              previousAt = now;
+            }
+            return value;
+          };
+          composer.render = wrapped;
+          remove = () => { if (composer.render === wrapped) composer.render = original; };
+        };
+        if (measureDraws) {
+          watchComposer();
+          document.addEventListener('visibilitychange',visibility);
+          window.__stopLoungeDrawClock = () => { remove?.(); document.removeEventListener('visibilitychange',visibility); };
+        }
         const tick = () => {
+          if (measureDraws) watchComposer();
           const w = window.__fly.airportWatch, frame = window.__flyStats?.frame;
           if (w?.active && w.validated && !document.hidden) {
             // BudgetFramePump renders at 60 Hz even when headless Chrome's
@@ -317,7 +350,7 @@ const save = (file = 'progress.json') => fs.writeFileSync(path.join(out, file), 
           trace.raf = requestAnimationFrame(tick);
         };
         trace.raf = requestAnimationFrame(tick);
-      });
+      }, mode === 'soak' || mode === 'probe');
       await mark(`${airport}:first-view`);
       if (mode === 'cold') {
         await dwell(minutes * 30000);
@@ -394,9 +427,22 @@ const save = (file = 'progress.json') => fs.writeFileSync(path.join(out, file), 
         } while ((mode === 'soak' || mode === 'probe') && Date.now() - begin < minutes * 60000);
         report.visits.at(-1).exerciseMs = Date.now() - begin;
       }
-      const frames = await page.evaluate(() => { const p = window.__loungeReviewFrames; cancelAnimationFrame(p.raf); return p; });
+      const frames = await page.evaluate(() => {
+        const trace = window.__loungeReviewFrames;
+        cancelAnimationFrame(trace.raf);
+        window.__stopLoungeDrawClock?.();
+        delete window.__stopLoungeDrawClock;
+        return trace;
+      });
       const visit = report.visits.at(-1);
       visit.frames = summary(frames.values);
+      if (frames.drawIntervals.length) {
+        const values = frames.drawIntervals, durationMs = values.reduce((sum,v) => sum+v,0);
+        const over25 = values.filter(v=>v>25).length;
+        visit.completedDraws = { ...summary(values), durationMs, fps:1000*values.length/durationMs,
+          over25, over25Pct:100*over25/values.length, over100PerMinute:60000*values.filter(v=>v>100).length/durationMs,
+          owners:frames.drawOwners, hidden:frames.hiddenDuringDrawWindow };
+      }
       visit.walkDistanceM = frames.distanceM;
       visit.walkDistance3DM = frames.distance3DM;
       visit.binocularFrames = frames.binocularFrames;
@@ -426,7 +472,27 @@ const save = (file = 'progress.json') => fs.writeFileSync(path.join(out, file), 
         } catch (error) { report.postWindowMemory.error = String(error); }
       }
       await mark(`${airport}:leave`);
-      await page.evaluate(() => window.__fly.airportWatch.leave());
+      if (mode === 'soak') {
+        // Finish the walk through the same action as the spotter card. Each
+        // candidate is live traffic and still passes the normal join checks.
+        visit.returnToFlight = await page.evaluate(() => {
+          const w = window.__fly.airportWatch;
+          const attempts = [];
+          for (const row of w.snapshot().filter(row=>row.stale===0 && row.category!=='ground').slice(0,8)) {
+            const result = w.join(row.hex);
+            attempts.push({hex:row.hex,ok:result.ok,message:result.message});
+            if (result.ok) return {joined:row.hex,attempts};
+          }
+          w.leave();
+          return {joined:null,attempts};
+        });
+        const start = await page.evaluate(() => window.__fly.flight.pos.toArray());
+        visit.returnToFlight.moving = await page.waitForFunction(pos => {
+          const r = window.__fly;
+          return !r.airportWatch.active && !r.worldLoading && window.__flyStore.getState().screen === 'flight' &&
+            Math.hypot(...r.flight.pos.toArray().map((v,i)=>v-pos[i]))>5;
+        },start,{timeout:90000}).then(()=>true,()=>false);
+      } else await page.evaluate(() => window.__fly.airportWatch.leave());
       if (memorySession) {
         await page.waitForTimeout(1000);
         report.postWindowMemory.oneSecondAfterLeave = await memorySnapshot();
@@ -458,6 +524,7 @@ const save = (file = 'progress.json') => fs.writeFileSync(path.join(out, file), 
         report.shotStates?.some(shot => shot.file === `${v.airport}-${s.id}-wide.png` && shot.nightWatch === false)
         && report.shotStates?.some(shot => shot.file === `${v.airport}-${s.id}-night-watch.png` && shot.nightWatch === true))) : null,
       twentyMinuteSoak: mode === 'soak' ? report.visits.every((v) => v.exerciseMs >= 20 * 60000) : null,
+      returnedToFlightAfterSoak: mode === 'soak' ? report.visits.every(v=>v.returnToFlight?.moving === true) : null,
     };
     console.log('REVIEW complete', JSON.stringify({ visits: report.visits, resources: report.resources, checks: report.checks }));
     if (Object.values(report.checks).some((value) => value === false)) process.exitCode = 1;

@@ -9,9 +9,11 @@ const { captureMotion } = require('./fidelity-motion.cjs');
 const { flightBuildId } = require('./fidelity-run-meta.cjs');
 
 const airframes = ['fighter','military','warbird-jet','warbird-prop','prop','glider','bizjet','airliner','cargo','flying-wing','f35','c17','concorde'];
-const artReview = process.argv[4] === 'fidelity';
+const reviewMode = process.argv[4];
+const benchmarkDecks = ['airliner','warbird-prop','f35'];
+const artReview = ['fidelity','compact','benchmarks'].includes(reviewMode);
 const geometryReview = process.argv[4] === 'geometry' || process.env.FLY_REVIEW_MESH_HASHES === '1';
-const reviewTurns = id => process.env.FLY_REVIEW_FLEET_SIDES === '1' || ['airliner','warbird-prop','f35'].includes(id);
+const reviewTurns = id => process.env.FLY_REVIEW_FLEET_SIDES === '1' || benchmarkDecks.includes(id);
 
 async function hashOpticalDeck(page, id) {
   return page.evaluate(id => new Promise((resolve, reject) => {
@@ -44,7 +46,7 @@ async function hashOpticalDeck(page, id) {
   }), id);
 }
 
-async function matchedDeckViews(page, out, id) {
+async function matchedDeckViews(page, out, id, turns = reviewTurns(id)) {
   // Fixed Paris approach for image comparisons only. Run all the ordinary
   // controls and the real pilot/interior cameras after placing the aircraft.
   await page.evaluate(() => {
@@ -61,7 +63,7 @@ async function matchedDeckViews(page, out, id) {
       flight.bank = 0; flight.turnRate = 0; flight.pitchRate = 0; flight.speed = 399 / 1.94384449;
     };
   });
-  const angles = reviewTurns(id) ? [['forward',0],['left',-.56],['right',.56]] : [['forward',0]];
+  const angles = turns ? [['forward',0],['left',-.56],['right',.56]] : [['forward',0]];
   const states = [];
   for (const [look, yaw] of angles) {
     // Start at a repeatable head stop, then drive a fixed input delta. The
@@ -136,6 +138,12 @@ async function runFlight(browser, base, out, mobile) {
       const s=window.__flyStore.getState();
       return s.f35PilotSeat === on && window.__fly.input?.pilotLook === on && !window.__fly.worldLoading;
     },desired,{timeout:90000});
+    const selectDeck = async id => {
+      await page.evaluate(id=>window.__flyStore.getState().setAircraftId(id),id);
+      await page.waitForFunction(id=>window.__fly.flight.aircraftVisual?.id===id,id);
+      await seat(true);
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    };
     await seat(true);
     if (mobile) {
       for (const desired of [false,true]) {
@@ -156,6 +164,18 @@ async function runFlight(browser, base, out, mobile) {
       if (out) await page.screenshot({path:path.join(out,'touch-portrait.png')});
       console.log('Portrait touch controls and saved outside view passed');
       console.log('Touch panel switched the camera both ways');
+      if (out && reviewMode === 'compact') {
+        for (const [orientation, size] of [['portrait',{width:390,height:844}],['landscape',viewport]]) {
+          await page.setViewportSize(size);
+          const directory = path.join(out, orientation);
+          fs.mkdirSync(directory,{recursive:true});
+          for (const id of airframes) {
+            await selectDeck(id);
+            await matchedDeckViews(page,directory,id,false);
+          }
+          console.log('Recorded '+airframes.length+' compact decks in '+orientation);
+        }
+      }
     } else {
       const toggle = page.getByTestId('switch-f35-view');
       await toggle.click();
@@ -168,11 +188,8 @@ async function runFlight(browser, base, out, mobile) {
       await page.waitForFunction(([x,y,z])=>window.__fly.flight.pos.distanceTo({x,y,z})>10,start);
       console.log('Desktop button switched the camera both ways');
       const geometryHashes = {};
-      for (const id of airframes) {
-        await page.evaluate(id=>window.__flyStore.getState().setAircraftId(id),id);
-        await page.waitForFunction(id=>window.__fly.flight.aircraftVisual?.id===id,id);
-        await seat(true);
-        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      for (const id of reviewMode === 'benchmarks' ? benchmarkDecks : airframes) {
+        await selectDeck(id);
         if (geometryReview) geometryHashes[id] = await hashOpticalDeck(page,id);
         if(out && artReview) {
           if (reviewTurns(id)) await captureMotion(page,out,id+'-head-turn',()=>matchedDeckViews(page,out,id));
@@ -200,8 +217,8 @@ async function main() {
   if (out) fs.mkdirSync(out,{recursive:true});
   const browser = await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=d3d11','--ignore-gpu-blocklist']});
   try {
-    await runFlight(browser,base,out,false);
-    if (process.argv[4] !== 'geometry') await runFlight(browser,base,out,true);
+    if (reviewMode !== 'compact') await runFlight(browser,base,out,false);
+    if (reviewMode !== 'geometry' && reviewMode !== 'benchmarks') await runFlight(browser,base,out,true);
   } finally { await browser.close(); }
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

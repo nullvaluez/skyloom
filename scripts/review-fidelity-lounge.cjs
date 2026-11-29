@@ -10,7 +10,7 @@ const { flightBuildId } = require('./fidelity-run-meta.cjs');
 const { captureMotion } = require('./fidelity-motion.cjs');
 
 const [base, output, mode, airport = 'KCMH', light = 'noon'] = process.argv.slice(2);
-assert.ok(base && output && ['timing', 'views'].includes(mode), 'Supply a URL, output directory and timing or views');
+assert.ok(base && output && ['timing', 'views', 'trace'].includes(mode), 'Supply a URL, output directory and timing, views or trace');
 const airportHours = {
   KCMH: [17, 0, 5], KJFK: [16, 0, 4], EGLL: [12, 20, 0], LOWI: [11, 19, 0], YSSY: [2, 7, 13],
 };
@@ -169,9 +169,20 @@ async function run() {
     } else {
       // Mark intervals by their ending draw. The first frame across each action
       // stays in the distribution, including long transitions and first raises.
-      await page.evaluate(() => {
+      await page.evaluate(diagnostic => {
         const composer = window.__flyComposer, original = composer.render;
         const meter = window.__fidelityLoungeMeter = { phase: 'wide', rows: [], hidden: false };
+        if (diagnostic && PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')) {
+          meter.longFrames = [];
+          meter.observer = new PerformanceObserver(entries => {
+            for (const e of entries.getEntries()) meter.longFrames.push({
+              start:e.startTime, end:e.startTime+e.duration, duration:e.duration,
+              scripts:e.scripts.map(s=>({name:s.sourceFunctionName,invoker:s.invoker,ms:s.duration,
+                bundle:s.sourceURL?.split('/').at(-1),position:s.sourceCharPosition})),
+            });
+          });
+          meter.observer.observe({type:'long-animation-frame'});
+        }
         composer.render = function (...args) {
           const result = original.apply(this, args);
           meter.rows.push([performance.now(), meter.phase]);
@@ -179,21 +190,37 @@ async function run() {
           return result;
         };
         meter.restore = () => { composer.render = original; };
-      });
+      },mode === 'trace');
       const phase = name => page.evaluate(name => { window.__fidelityLoungeMeter.phase = name; }, name);
       await page.waitForTimeout(22000);
       await phase('first-binocular');
       report.subject = await raise();
       await page.waitForTimeout(22000);
+      let cpu;
+      if (mode === 'trace' && process.env.FLY_REVIEW_SEAT_CPU === '1') {
+        cpu = await page.context().newCDPSession(page);
+        await cpu.send('Profiler.enable');
+        await cpu.send('Profiler.setSamplingInterval',{interval:250});
+        await cpu.send('Profiler.start');
+      }
       await phase('seat-transition');
       await sit('upper-nook');
       await phase('reading-nook');
-      await page.waitForTimeout(22000);
-      const sample = await page.evaluate(() => {
+      if (cpu) {
+        await page.waitForTimeout(1200);
+        const {profile} = await cpu.send('Profiler.stop');
+        fs.writeFileSync(path.join(output,'terrain-transition.cpuprofile'),JSON.stringify(profile));
+        await cpu.detach();
+      }
+      await page.waitForTimeout(cpu ? 20800 : 22000);
+      const sample = await page.evaluate(diagnostic => {
         const meter = window.__fidelityLoungeMeter;
         meter.restore();
-        return { rows: meter.rows, hidden: meter.hidden };
-      });
+        meter.observer?.disconnect();
+        const census=diagnostic?window.__flyStats?.census:null;
+        return { rows: meter.rows, hidden: meter.hidden, longFrames:meter.longFrames,
+          stalls:census?.stalls?.intervals,programs:census?.programs?.afterReveal };
+      },mode === 'trace');
       assert.ok(!sample.hidden && sample.rows.length > 20, 'The timing window lost visibility or the main composer');
       const byPhase = {}, all = [];
       for (let i = 1; i < sample.rows.length; i++) {
@@ -204,6 +231,16 @@ async function run() {
       report.frames = summarize(all);
       report.phases = Object.fromEntries(Object.entries(byPhase).map(([label, values]) => [label, summarize(values)]));
       report.raw = sample.rows;
+      if (mode === 'trace') {
+        const draws = sample.rows.slice(1).map(([to,label],i)=>({label,from:sample.rows[i][0],to,ms:to-sample.rows[i][0]}));
+        report.traces = Object.fromEntries(Object.keys(byPhase).map(label=>{
+          const frame = draws.filter(d=>d.label===label).sort((a,b)=>b.ms-a.ms)[0];
+          const overlaps = (a,b) => a<frame.to && b>frame.from;
+          return [label,{...frame,stalls:sample.stalls?.filter(s=>overlaps(s.from,s.to)),
+            longFrames:sample.longFrames?.filter(e=>overlaps(e.start,e.end))}];
+        }));
+        report.firstUsePrograms = sample.programs;
+      }
       await state('end');
       console.log(JSON.stringify({ airport, frames: report.frames, subject: report.subject }));
     }
