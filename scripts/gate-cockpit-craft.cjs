@@ -1,5 +1,5 @@
 /* COCKPIT_CRAFT gate (role COCKPIT). Hermetic: no browser, no GPU, no network.
- * 1. Static: flag off, flag-off paths pass null/skip, stations mirror their
+ * 1. Static: flag on by default, flag-off paths pass null/skip, stations mirror their
  *    base builders, eye point / near-depth camera / pivots untouched.
  * 2. Pure-module run: the base fleet builders (light-cockpits, transport-
  *    cockpits) and the three craft decks run against a counting mock kit.
@@ -22,7 +22,7 @@ const check = (ok, msg) => { if (!ok) failures.push(msg); };
 
 // ---- 1. static contract ---------------------------------------------------
 const constants = src('fly-constants.js');
-check(/export const COCKPIT_CRAFT = \{\s*enabled: false/.test(constants), 'COCKPIT_CRAFT must stay enabled:false');
+check(/export const COCKPIT_CRAFT = \{\s*enabled: true/.test(constants), 'COCKPIT_CRAFT is enabled by default');
 const craftSrc = src('cockpit-craft.js');
 check(/cockpitCraftDeck\(aircraftId\)\s*\{\s*if \(!cockpitCraftOn\(\)\) return null;/.test(craftSrc), 'cockpitCraftDeck must return null when off');
 check(/decks: Object\.freeze\(\{ airliner: 'stratoliner', 'warbird-prop': 'mustang', f35: 'f35' \}\)/.test(craftSrc), 'deck map changed');

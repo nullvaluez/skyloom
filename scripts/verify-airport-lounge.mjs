@@ -50,7 +50,7 @@ const { LOUNGE_ROOM, LOUNGE_PIER_ROOM, LOUNGE_BUDGETS, ROOM_LOOK } = await impor
 const { roomMapBytes } = await import('../lib/fly/lounge/room-textures.js');
 const { BOARD_CANVAS, status } = await import('../lib/fly/lounge/lounge-board.js');
 const { probeBytes } = await import('../lib/fly/lounge/lounge-probe.js');
-const { decodeBake, geometrySignature, applyVertexAO, FLOOR_RECT, UPPER_FLOOR_RECT, AO_URL } = await import('../lib/fly/lounge/room-ao.js');
+const { decodeBake, geometrySignature, applyVertexAO, FLOOR_RECT, UPPER_FLOOR_RECT, roomBakeUrl } = await import('../lib/fly/lounge/room-ao.js');
 const { MAX_LIGHTS, MAX_SHADOWS, FIXTURE_TABLE } = await import('../lib/fly/lounge/room-shading.js');
 
 // A 2D canvas stand-in: every call is a no-op; gradients and text metrics exist.
@@ -64,6 +64,9 @@ let checks = 0;
 const check = (name, fn) => { fn(); checks++; console.log('PASS ' + name); };
 const MiB = 1024 * 1024;
 const variant = process.argv.includes('--pier') ? 'pier' : 'classic';
+if (process.argv.includes('--original-room')) {
+  globalThis.window = { __flyLoungeFidelityOverride: { enabled: false } };
+}
 // The pier room is held to the shared room contract (LOUNGE_BUDGETS.room:
 // 14 draws, 160k triangles, 24 MiB). Its earlier 140k override was lifted by
 // the second-level pass (FLY_LOUNGE_SECOND_LEVEL.md, W0) to give the upper
@@ -177,7 +180,7 @@ check('the room patch applies to three\'s shader sources, keeps the cascade anch
 
 // --- 5. the AO bake matches the geometry ----------------------------------------------
 check('the offline AO bake matches the room geometry (else: node scripts/build-lounge-ao.mjs)', () => {
-  const file = fileURLToPath(new URL('../public' + (variant === 'pier' ? '/models/lounge-ao-pier-v1.bin' : AO_URL), import.meta.url));
+  const file = fileURLToPath(new URL('../public' + roomBakeUrl(variant), import.meta.url));
   const bytes = fs.readFileSync(file);
   const bake = decodeBake(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
   assert.ok(bake, 'bake parses');

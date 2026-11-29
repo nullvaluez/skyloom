@@ -75,7 +75,7 @@ const { FLEET_FAMILIES } = await import('../lib/fly/fleet-types.js');
 const { airframeLayout, boardingDoor } = await import('../lib/fly/fleet-layout.js');
 const { ShaderLib, Vector3, Group, PerspectiveCamera } = await import('three');
 const { updateRoomShading } = await import('../lib/fly/lounge/room-shading.js');
-const { geometrySignature, decodeBake } = await import('../lib/fly/lounge/room-ao.js');
+const { geometrySignature, decodeBake, roomBakeUrl } = await import('../lib/fly/lounge/room-ao.js');
 const room = createAirportLounge({ variant: 'pier', document: null });
 const space = W.buildWalkSpace(room.room.blockers, { variant: 'pier' }), seats = roomVariant('pier').vantage;
 check('all eight physical chairs and every accessible floor component connect through the staircase', () => {
@@ -156,7 +156,7 @@ check('pier furniture and rear fins have collision footprints at body height', (
 });
 check('rear aperture is open in geometry and shaders; its AO cannot be confused with classic', () => {
   assert.equal(room.glass.mesh.geometry.attributes.position.count, 48);
-  const baked = fs.readFileSync(new URL('../public/models/lounge-ao-pier-v1.bin', import.meta.url));
+  const baked = fs.readFileSync(new URL('../public' + roomBakeUrl('pier'), import.meta.url));
   assert.equal(decodeBake(baked.buffer.slice(baked.byteOffset,baked.byteOffset+baked.byteLength)).signature, geometrySignature(room.room.buckets));
   for (const material of room.litMaterials()) {
     const shader = { ...ShaderLib.physical, uniforms: {} };

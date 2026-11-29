@@ -3,15 +3,15 @@
  * LOUNGE_FIDELITY gate (role LOUNGE). Hermetic: source checks plus a pure
  * build of the room (no browser, no server, no timing).
  *
- *  1. The flag stays enabled:false and is read through lib/fly/lounge-fidelity.js
+ *  1. The flag defaults on and is read through lib/fly/lounge-fidelity.js
  *     (pinned() with window.__flyLoungeFidelityOverride).
  *  2. LoungeOverlay.jsx: the reticle opening exists only behind FIDELITY, and
  *     the flag-off reticle keeps its fixed geometry (desktop gap 46 / reach 150,
  *     phone reticleFor) and its mask key.
  *  3. room-build.js: every fidelity branch hangs off FID (read once per build),
  *     only existing buckets are used, no textures are created.
- *  4. Build both variants flag off (twice, and with an explicit enabled:false
- *     pin) and flag on: off is deterministic and pin-independent; on keeps the
+ *  4. Build both variants with explicit off pins and compare the default
+ *     to an explicit on pin. The rollback is deterministic. Fidelity keeps the
  *     same buckets (draws) and practicals, and stays under LOUNGE_BUDGETS.room
  *     triangles.
  *
@@ -31,7 +31,7 @@ const check = (ok, msg) => { if (!ok) failures.push(msg); };
 const constants = read('lib/fly/fly-constants.js');
 const block = constants.match(/export const LOUNGE_FIDELITY = \{([\s\S]*?)\n\};/);
 check(!!block, 'fly-constants.js: LOUNGE_FIDELITY block not found');
-if (block) check(/^\s*enabled:\s*false,/m.test(block[1]), 'LOUNGE_FIDELITY must stay enabled:false');
+if (block) check(/^\s*enabled:\s*true,/m.test(block[1]), 'LOUNGE_FIDELITY is enabled by default');
 const helper = read('lib/fly/lounge-fidelity.js');
 check(/pinned\(LOUNGE_FIDELITY,\s*'__flyLoungeFidelityOverride'\)/.test(helper), 'lounge-fidelity.js must read the flag via pinned() with __flyLoungeFidelityOverride');
 
@@ -93,9 +93,10 @@ check(!/new (DataTexture|CanvasTexture|Texture)\b|TextureLoader/.test(room), 'ro
       }
     };
     for (const variant of ['classic', 'pier']) {
-      const off = build(variant), off2 = build(variant), offPin = build(variant, { enabled: false }), on = build(variant, { enabled: true });
+      const off = build(variant, { enabled: false }), off2 = build(variant, { enabled: false });
+      const on = build(variant), onPin = build(variant, { enabled: true });
       check(off.sig === off2.sig, `${variant}: flag-off build is not deterministic`);
-      check(off.sig === offPin.sig && off.tris === offPin.tris, `${variant}: an enabled:false pin changed the room`);
+      check(on.sig === onPin.sig && on.tris === onPin.tris, `${variant}: the default and explicitly enabled room must match`);
       check(on.buckets === off.buckets, `${variant}: flag on changed the bucket set (draws): ${on.buckets} vs ${off.buckets}`);
       check(on.lights === off.lights, `${variant}: flag on changed the practical count ${on.lights} vs ${off.lights}`);
       check(on.lights <= 32, `${variant}: ${on.lights} practicals > 32`);

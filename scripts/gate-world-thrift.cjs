@@ -51,7 +51,7 @@ const glow = read('lib/fly/glow-points.js');
 console.log('flags');
 for (const f of ['CITY_THRIFT', 'SKY_DEPTH']) {
   const m = constants.match(new RegExp(`export const ${f} = \\{\\s*enabled: (\\w+),`));
-  check(m && m[1] === 'false', `${f}.enabled is false`);
+  check(m && m[1] === 'true', `${f} is enabled by default`);
 }
 check(/pinned\(CITY_THRIFT, '__flyCityThriftOverride'\)/.test(thrift) && /export function cityThriftOn\(/.test(thrift), 'city-thrift.js reads the flag via pinned()');
 check(/pinned\(SKY_DEPTH, '__flySkyDepthOverride'\)/.test(depth) && /export const SKY_DEPTH_TEXT_ON = skyDepthOn\(\);/.test(depth), 'sky-depth.js reads the flag via pinned(), text gate at load');

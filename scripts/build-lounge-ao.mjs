@@ -32,7 +32,7 @@ const FLOOR_RANGE = 0.85; // metres: the soft pool under a seat or table
 
 const variant = process.argv.includes('--pier') ? 'pier' : 'classic';
 const fidelity = process.argv.includes('--fidelity');
-if (fidelity) globalThis.window = { __flyLoungeFidelityOverride: { enabled: true } };
+globalThis.window = { __flyLoungeFidelityOverride: { enabled: fidelity } };
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // --out writes elsewhere (scripts/verify-lounge-walk.mjs --bake compares a fresh bake with the shipped file).
 const outArg = process.argv.indexOf('--out');

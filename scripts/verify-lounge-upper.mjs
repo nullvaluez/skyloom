@@ -4,7 +4,7 @@ import { buildLoungeRoom, GLOW, SURF } from '../lib/fly/lounge/room-build.js';
 import { roomVariant, HALF_X, ROOF_Z1 } from '../lib/fly/lounge/room-plan.js';
 import { clearance, onFloorPlate } from '../lib/fly/lounge/room-walk.mjs';
 import { CHART_PANELS, DRESSING } from '../lib/fly/lounge/upper-dressing.mjs';
-import { geometrySignature, decodeBake, floorAOTexture, UPPER_FLOOR_RECT } from '../lib/fly/lounge/room-ao.js';
+import { geometrySignature, decodeBake, floorAOTexture, UPPER_FLOOR_RECT, roomBakeUrl } from '../lib/fly/lounge/room-ao.js';
 import { buildTriBvh } from './_tri-bvh.mjs';
 
 const plan = roomVariant('pier'), u = plan.upper, st = u.stair;
@@ -96,7 +96,7 @@ check('safe-channel lighting covers the upper walking floor when decoration is d
   }
 });
 check('both floors have independently baked contact shadows packed into one sampler', () => {
-  const bytes = fs.readFileSync(new URL('../public/models/lounge-ao-pier-v1.bin', import.meta.url));
+  const bytes = fs.readFileSync(new URL('../public' + roomBakeUrl('pier'), import.meta.url));
   const bake = decodeBake(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
   assert.equal(bake.signature, geometrySignature(room.buckets));
   assert.equal(bake.upperFloor.w, UPPER_FLOOR_RECT.w); assert.equal(bake.upperFloor.h, UPPER_FLOOR_RECT.h);

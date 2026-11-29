@@ -3,7 +3,7 @@
 // Runs every node gate the lounge depends on, one after another (this box has
 // four cores; the gates are single-threaded and some are heavy), prints a
 // pass/fail table and exits non-zero when any gate fails. It also asserts the
-// CLASSIC room invariant from the classic verify-airport-lounge.mjs run: the
+// CLASSIC room invariant from the --original-room verify-airport-lounge.mjs run: the
 // pass scopes every change to the pier variant / LOUNGE_INSTRUMENTS, so the
 // classic room must keep printing exactly 12 draws, 120198 triangles and 28
 // practicals (FLY_LOUNGE_SECOND_LEVEL.md "Contracts").
@@ -26,10 +26,12 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** The standard suite, in run order. Each entry: [script, ...args]. */
 export const STANDARD_GATES = [
   ['verify-airport-lounge.mjs'],
+  ['verify-airport-lounge.mjs', '--original-room'],
   ['verify-airport-lounge.mjs', '--pier'],
   ['verify-lounge-upper.mjs'],
   ['verify-observatory-presentation.mjs'],
   ['verify-lounge-second-level.mjs'], // this pass's cross-lane contract (upper-dressing.mjs)
+  ['verify-lounge-second-level.mjs', '--original-room'],
   ['verify-lounge-pier.mjs'],
   ['verify-lounge-walk.mjs'],
   ['verify-lounge-elevation.mjs'],
@@ -120,7 +122,7 @@ async function main() {
     process.stdout.write(`${ok ? 'PASS' : 'FAIL'} ${label(gate)} (${(r.ms / 1000).toFixed(1)} s)\n`);
     if (!ok) process.stdout.write(r.out.split(/\r?\n/).slice(-25).map((l) => `    ${l}`).join('\n') + '\n');
   }
-  const classic = results.find((r) => label(r.gate) === 'verify-airport-lounge.mjs');
+  const classic = results.find((r) => label(r.gate) === 'verify-airport-lounge.mjs --original-room');
   const inv = classic ? classicInvariant(classic.out) : null;
 
   const w = Math.max(...results.map((r) => label(r.gate).length), 30);

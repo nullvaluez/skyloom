@@ -39,7 +39,7 @@ const governor = read('lib/fly/perf-governor.js');
 console.log('flags');
 for (const f of ['CADENCE_TRUTH', 'LOUNGE_SMOOTH']) {
   const m = constants.match(new RegExp(`export const ${f} = \\{\\s*enabled: (\\w+),`));
-  check(m && m[1] === 'false', `${f}.enabled === false`);
+  check(m && m[1] === 'true', `${f} is enabled by default`);
 }
 
 console.log('flag-off paths');

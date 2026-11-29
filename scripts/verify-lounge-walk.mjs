@@ -25,8 +25,7 @@
 // seat-menu jump; click-a-chair; nothing walks before the floor is validated.
 //
 // Run: node scripts/verify-lounge-walk.mjs [--bake]
-//   --bake  also re-bakes the room AO (~25 s) and requires the shipped
-//           public/models/lounge-ao-v1.bin byte for byte.
+//   --bake  also re-bakes the active classic room and checks its shipped AO byte for byte.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -52,7 +51,8 @@ const { loungeAperture, loungeApertureFrom, siteToWorld, resolveLoungeSite } = a
 const { deckRayHit } = await import('../lib/fly/lounge/room-elevation.mjs');
 const { clampYawAround, yawAroundCentre, walkBob, clamp, wrapPi } = await import('../lib/fly/airport-watch-camera.mjs');
 const { buildLoungeRoom, roomBlockers } = await import('../lib/fly/lounge/room-build.js');
-const { geometrySignature, decodeBake } = await import('../lib/fly/lounge/room-ao.js');
+const { geometrySignature, decodeBake, roomBakeUrl } = await import('../lib/fly/lounge/room-ao.js');
+const { loungeFidelityOn } = await import('../lib/fly/lounge-fidelity.js');
 const { airportLayout } = await import('../lib/fly/airport-layout.js');
 const { connectAirportWatch, glazingFor } = await import('../lib/fly/airport-watch-runtime.js');
 const { useFlyStore } = await import('../stores/fly-store.js');
@@ -222,6 +222,8 @@ await check('aperture from any eye: a standing eye sees the front glass ahead, w
 });
 
 const room = buildLoungeRoom();
+const fidelity = loungeFidelityOn();
+const roomBake = new URL('../public' + roomBakeUrl('classic', fidelity), import.meta.url);
 const blockers = room.blockers;
 await check('blockers: every classic blocker lies on the floor plate; the vantage chairs carry their seat ids', () => {
   assert.ok(blockers.length >= 40, `${blockers.length} blockers`);
@@ -254,7 +256,8 @@ await check('blockers: every vertex of the room at body height (0.03-2.0 m) on t
   }
   assert.ok(tested > 20000, 'vertices tested ' + tested);
   assert.equal(outside, 0, `${outside} of ${tested} body-height vertices outside every blocker: ${misses.join('; ')}`);
-  const bake = decodeBake(fs.readFileSync('public/models/lounge-ao-v1.bin').buffer.slice(0));
+  const bytes = fs.readFileSync(roomBake);
+  const bake = decodeBake(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
   assert.equal(geometrySignature(room.buckets), bake.signature, 'the shipped AO bake still matches the room');
 });
 
@@ -725,10 +728,11 @@ await check('walkBob: zero at rest and under reduced motion; dips at each footfa
 });
 
 if (process.argv.includes('--bake')) {
-  await check('the AO bake (through scripts/_tri-bvh.mjs) reproduces public/models/lounge-ao-v1.bin byte for byte', () => {
+  await check('the AO bake reproduces the active classic room asset byte for byte', () => {
     const tmp = path.join(os.tmpdir(), `lounge-ao-check-${process.pid}.bin`);
-    execFileSync(process.execPath, ['scripts/build-lounge-ao.mjs', '--out', tmp], { stdio: 'pipe' });
-    const fresh = fs.readFileSync(tmp), shipped = fs.readFileSync('public/models/lounge-ao-v1.bin');
+    const args = fidelity ? ['--fidelity'] : [];
+    execFileSync(process.execPath, ['scripts/build-lounge-ao.mjs', ...args, '--out', tmp], { stdio: 'pipe' });
+    const fresh = fs.readFileSync(tmp), shipped = fs.readFileSync(roomBake);
     fs.rmSync(tmp, { force: true });
     assert.ok(fresh.equals(shipped), `fresh ${fresh.length} B vs shipped ${shipped.length} B`);
   });

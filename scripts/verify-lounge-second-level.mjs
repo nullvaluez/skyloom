@@ -6,11 +6,11 @@
 // them to it against the REAL built rooms:
 //   1. the contract is well formed (ids, rects inside their floors, chart
 //      prints clear of the handrail, cups on their surfaces);
-//   2. the pass's budgets: pier room + instruments triangles within the plan
-//      (PLAN_TRIANGLES.total, under the sanctioned 160k ceiling), 14 draws,
+//   2. the pier room and instruments meet the room budget, and the
+//      --original-room run also meets the second-level plan. Both keep 14 draws,
 //      practicals <= MAX_LIGHTS, shadow boxes <= MAX_SHADOWS;
-//   3. the classic room is untouched (12 draws, 120198 triangles, 28
-//      practicals, no dressing, one steam source);
+//   3. the classic room keeps 12 draws, 28 practicals, no upper-room dressing
+//      and one steam source. Its original geometry stays at 120198 triangles;
 //   4. the surface codes and glow aliases keep their contract values, every
 //      new code has a documented fallback, and the defines reach the PIER
 //      program only;
@@ -46,6 +46,7 @@ const { MAX_LIGHTS, MAX_SHADOWS, SURF_FALLBACK } = await import('../lib/fly/loun
 const { roomVariant } = await import('../lib/fly/lounge/room-plan.js');
 const { blockerDistance } = await import('../lib/fly/lounge/room-walk.mjs');
 const { LOUNGE_BUDGETS } = await import('../lib/fly/observation-config.js');
+const { loungeFidelityOn } = await import('../lib/fly/lounge-fidelity.js');
 const D = await import('../lib/fly/lounge/upper-dressing.mjs');
 const { buildTriBvh } = await import('./_tri-bvh.mjs');
 
@@ -53,6 +54,11 @@ let checks = 0;
 const check = (name, fn) => { fn(); checks++; console.log('PASS ' + name); };
 const triangles = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
 const plan = roomVariant('pier'), U = plan.upper;
+if (process.argv.includes('--original-room')) {
+  globalThis.window = { __flyLoungeFidelityOverride: { enabled: false } };
+}
+const fidelity = loungeFidelityOn();
+const pierTriangleLimit = fidelity ? LOUNGE_BUDGETS.room.triangles : D.PLAN_TRIANGLES.total;
 const pier = createAirportLounge({ variant: 'pier', document: null });
 const classic = createAirportLounge({ variant: 'classic', document: null });
 const instruments = createObservatoryInstruments('pier', null);
@@ -109,22 +115,24 @@ check('the dressing contract is well formed (ids, rects, cups, inspectables, cha
 
 // --- 2. budgets -----------------------------------------------------------------------
 let pierTris = instruments.stats.triangles;
-check('budgets: pier room + instruments within the pass plan, 14 draws, fixtures within the shader tables', () => {
+check('pier room and instruments meet the active triangle budget, draw count and fixture limits', () => {
   const meshes = pier.group.children.filter((o) => o.isMesh);
   pierTris += meshes.reduce((s, m) => s + triangles(m.geometry), 0);
   assert.equal(meshes.length + instruments.stats.draws, LOUNGE_BUDGETS.room.draws, 'draws');
   assert.ok(D.PLAN_TRIANGLES.total <= LOUNGE_BUDGETS.room.triangles, 'the plan sits under the sanctioned ceiling');
   assert.equal(D.PLAN_TRIANGLES.baseline + D.PLAN_TRIANGLES.furnish + D.PLAN_TRIANGLES.light + D.PLAN_TRIANGLES.life <= D.PLAN_TRIANGLES.total, true, 'lane shares fit the plan');
-  assert.ok(pierTris <= D.PLAN_TRIANGLES.total, `pier room + instruments ${pierTris} <= plan ${D.PLAN_TRIANGLES.total}`);
+  assert.ok(pierTris <= pierTriangleLimit, `pier room + instruments ${pierTris} <= ${pierTriangleLimit}`);
   assert.ok(room.practicals.length <= MAX_LIGHTS, `practicals ${room.practicals.length} <= ${MAX_LIGHTS}`);
   assert.ok(room.shadows.length <= MAX_SHADOWS, `shadow boxes ${room.shadows.length} <= ${MAX_SHADOWS}`);
 });
 
 // --- 3. classic untouched -----------------------------------------------------------------
-check('the classic room is untouched (12 draws, 120198 triangles, 28 practicals, no dressing, one steam source)', () => {
+check('the classic room meets its geometry and lighting contracts', () => {
   const meshes = classic.group.children.filter((o) => o.isMesh);
   assert.equal(meshes.length, 12);
-  assert.equal(meshes.reduce((s, m) => s + triangles(m.geometry), 0), 120198);
+  const classicTris = meshes.reduce((s, m) => s + triangles(m.geometry), 0);
+  assert.ok(classicTris <= LOUNGE_BUDGETS.room.triangles);
+  if (!fidelity) assert.equal(classicTris, 120198);
   assert.equal(classic.room.practicals.length, 28);
   assert.deepEqual([...classic.room.dressing], []);
   assert.deepEqual([...roomDressing('classic')], []);
@@ -232,4 +240,4 @@ check('the reserved upstairs station, if added, sits where it was reserved', () 
 });
 
 pier.dispose(); classic.dispose(); instruments.dispose();
-console.log(`PASS lounge second level: ${checks} checks · pier room + instruments ${pierTris} / plan ${D.PLAN_TRIANGLES.total} triangles · ${room.practicals.length}/${MAX_LIGHTS} practicals · ${room.shadows.length}/${MAX_SHADOWS} shadow boxes · dressing built [${built.join(', ')}]`);
+console.log(`PASS lounge second level: ${checks} checks · pier room + instruments ${pierTris} / ${pierTriangleLimit} triangles · ${room.practicals.length}/${MAX_LIGHTS} practicals · ${room.shadows.length}/${MAX_SHADOWS} shadow boxes · dressing built [${built.join(', ')}]`);

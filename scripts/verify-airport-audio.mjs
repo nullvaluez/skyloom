@@ -25,6 +25,9 @@ registerHooks({resolve(s,c,next){if(s.startsWith('@/'))s=new URL('../'+s.slice(2
 const {AirportAudio,retarded}=await import('../lib/fly/airport-audio.js');
 const {SOUNDSCAPE,WALK,LOUNGE_FEEL}=await import('../lib/fly/observation-config.js');
 
+// The original mix has frozen floor and glass levels. The fidelity case below
+// enables its window and tracked-aircraft mix on the same audio graph.
+globalThis.window={__flyLoungeFidelityOverride:{enabled:false}};
 globalThis.document={hidden:false};
 let clock=1000;
 performance.now=()=>clock*1000;
