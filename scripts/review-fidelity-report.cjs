@@ -184,8 +184,27 @@ const edgeSection = edgeRows.length
     table(['Airfield edges','Runs','Draws/s','p95 ms','p99 ms','Worst ms','Over 25 ms','Over 100 ms/min','Sources'],edgeRows) +
     '<p>Both arms use the same production build and recorded aircraft with the six review features enabled. The control retains the full terrain-edge sampling range.</p>' + residentSection
   : '';
+data.mobileGestures = [];
+for (const [label, directory] of [['Flags off','review-gestures-control'],['Original flagged build','review-gestures'],['Timed touch reproduction','review-touch-repeat'],['Final flagged build','review-gestures-final']]) {
+  const file = directory + '/report.json';
+  if (!p(file)) continue;
+  const report = read(path.join(out,file));
+  const failed = report.checks.filter(check => !check.pass);
+  data.mobileGestures.push({label,passed:report.checks.length - failed.length,total:report.checks.length,
+    failed:failed.map(check => check.name),errors:report.errors,href:file});
+}
+const gestureSection = data.mobileGestures.length
+  ? '<h2>Chromium phone gestures</h2>' +
+    table(['Test','Passed','Checks','Browser errors','Details'],data.mobileGestures.map(run =>
+      [html(run.label),run.passed,run.total,run.errors.length,link(run.href,'Report')])) +
+    '<p>Touch input was sent through Chrome in portrait and landscape. The physical iPhone Safari and thermal checks remain open.</p>' +
+    (p('review-touch.jpg') ? link('review-touch.jpg','Portrait and landscape binocular views') : '')
+  : '';
 const boards=[['review-columbus.jpg','Columbus window, reading nook and binoculars'],['review-decks.jpg','Three benchmark decks'],['review-cockpit-light.jpg','The benchmark decks at noon, dusk and night'],['review-fleet.jpg','Thirteen pilot-eye views'],['review-world.jpg','Paris, Innsbruck and JFK'],['review-seats-off.jpg','Eight original Columbus seats in four conditions'],['review-seats-on.jpg','Eight revised Columbus seats in four conditions'],['review-airports.jpg','The window at four other airports']].filter(([name])=>p(name)).map(([name,label])=>'<figure><a href="'+name+'"><img loading="lazy" src="'+name+'" alt="'+html(label)+'"></a><figcaption>'+html(label)+'</figcaption></figure>').join('');
 const other=['physical-display.json','physical-display60.json','display-modes.json',soakPath,edgeSoakFile,'review-soak/progress.json','review-optical-on/report.json','review-optical-off/report.json','review-binocular-trace-on/report.json','review-binocular-trace-off/report.json','review-seat-cpu/terrain-transition.cpuprofile','edge-trace-control/terrain-transition.cpuprofile','edge-trace-on/terrain-transition.cpuprofile','airfield-comparison.json',residentFile,'review-gestures/report.json','optics-review.json','cockpit-values.json','world-pixels.json','render-costs.json','geometry-comparison.json','final-source/checks.json','lounge-node-verified.log','fidelity-light.log','baseline-light.log','changed-lint.log','baseline-lint.log'].filter(p);
+for (const file of ['baseline-director.log','fidelity-director.log','review-frame-pace.log']) {
+  if (p(file)) other.push(file);
+}
 const htmlDoc='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Skyloom fidelity review</title><style>'+
   ':root{color-scheme:light;font-family:Inter,"Segoe UI",sans-serif;color:#142840;background:#f4f6f8}*{box-sizing:border-box}body{max-width:1250px;margin:auto;padding:clamp(18px,4vw,58px)}h1{font-size:clamp(34px,6vw,68px);line-height:1;letter-spacing:-.055em;margin:.3em 0}h2{margin:2em 0 .55em}h3{margin-top:1.5em}p{max-width:88ch;line-height:1.5}a{color:#074e79;text-underline-offset:3px}.verdict{font-weight:650;color:#8a3218}table{border-collapse:collapse;width:100%;font-size:.9rem;font-variant-numeric:tabular-nums;background:white}th,td{text-align:right;padding:.55em .6em;border-bottom:1px solid #d7e0e6}th:first-child,td:first-child{text-align:left}thead{background:#e6edf2}.scroll{overflow-x:auto}code{overflow-wrap:anywhere}details{padding:.55em 0;border-bottom:1px solid #d4dee6}summary{cursor:pointer}small{color:#526575;margin-left:1em}.boards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:14px}figure{margin:0}img{max-width:100%;height:auto}details img{max-width:min(100%,650px);margin:.7em 0}.links{display:flex;flex-wrap:wrap;gap:8px 16px;margin:6px 0}figcaption{margin:.4em 0}footer{margin-top:3rem;color:#53697a}@media print{body{padding:0}.media,details,footer{display:none}h2{margin-top:1em}table{font-size:9pt}}' +
   '</style><main><h1>Skyloom fidelity review</h1><p class="verdict">'+release+'</p><p>RTX 5080 · Windows Chrome · native D3D11. Physical iPhone Safari remains unmeasured. Repeated route build <code>'+html(build)+'</code>. Each source records its own served build.</p>'+
@@ -195,7 +214,7 @@ const htmlDoc='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="
   edgeSection+soakSection+'<h2>Cold entry and aircraft change</h2>'+table(['Action','Flags','Runs','Action ready, ms','First draw, ms','Median worst, ms','Worst, ms'],journeyRows)+
   '<p>Ready includes loading and the UI transition. The first draw starts at the review input marker. The interval preceding that marker can include the on-demand hangar sleeping. Each raw report preserves it.</p><h2>Revised lounge seats photographed</h2>'+table(['Airport','Noon','Dusk','Night','Rain'],seatRows)+'<div class="media"><h2>Visual comparisons</h2><div class="boards">'+boards+'</div>'+
   ['Lounge','Cockpits','World'].map(g=>'<h3>'+g+'</h3>'+gallery(g)).join('')+'</div><h2>Evidence</h2><div class="links">'+other.map(s=>link(s,s)).join(' ')+
-  ' '+link('measurements.json','Measurement index')+' '+link('baseline.html','One-page baseline')+'</div><p>The review enables <code>'+html(flags)+'</code>. Default values are off. The measurement index includes the separate profiling and image-capture runs.</p></main></html>';
+  ' '+link('measurements.json','Measurement index')+' '+link('baseline.html','One-page baseline')+'</div>'+gestureSection+'<p>The review enables <code>'+html(flags)+'</code>. Default values are off. The measurement index includes the separate profiling and image-capture runs.</p></main></html>';
 fs.writeFileSync(path.join(out,'index.html'),htmlDoc);
 const baseline=htmlDoc.slice(0,htmlDoc.indexOf('<main>'))+'<main><h1>Desktop baseline</h1><p>Same-build flags-off controls · RTX 5080 · Windows Chrome · production build <code>'+html(build)+'</code>.</p><h2>Frame delivery</h2>'+
   table(headers,routeRows.filter(row=>row[1]==='Off'))+'<p>FPS and percentile columns are medians across independent boots. The over-25 ms percentage uses all intervals. The slowest frame is retained. Each raw report identifies the browser, preset, drawing buffer and route.</p>'+

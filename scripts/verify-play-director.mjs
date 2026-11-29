@@ -316,6 +316,32 @@ await check('3 N watches the next movement: select + follow; it lets go after th
   assert.equal(h.watch.selected, 'abc123', 'a manual watch keeps the selection');
   h.detach();
 });
+await check('3 a manual watch hands the binoculars to motion look when the player releases follow', () => {
+  const original = window.__flyLoungeFidelityOverride;
+  try {
+    for (const [enabled, motionActive, keepGlasses] of [[true,true,true],[false,true,false],[true,false,false]]) {
+      window.__flyLoungeFidelityOverride = { enabled };
+      const h = harness();
+      try {
+        h.setEta(90);
+        h.run(1);
+        h.watch.director.watchNext();
+        h.run(1);
+        h.watch.binoculars(true);
+        h.watch.motionLook = { active:motionActive };
+        h.watch.track(false);
+        h.run(1);
+        assert.equal(h.watch.director.session, null);
+        assert.equal(h.watch.tracking, false);
+        assert.equal(h.watch.selected, 'abc123');
+        assert.equal(h.watch.binocular, keepGlasses, JSON.stringify({enabled,motionActive}));
+      } finally { h.detach(); }
+    }
+  } finally {
+    if (original === undefined) delete window.__flyLoungeFidelityOverride;
+    else window.__flyLoungeFidelityOverride = original;
+  }
+});
 await check('3 the auto director: takes the movement leadS before, glasses on short final, a touchdown moment, lets go, hands back on input', () => {
   const h = harness();
   h.setEta(200);
@@ -457,8 +483,9 @@ await check('5 every DIRECTOR path sits behind the flag', () => {
   assert.match(ov, /const DIRECTOR = playPassOn\('LOUNGE_DIRECTOR'\) \? playPassBlock\('LOUNGE_DIRECTOR'\) : null;/);
   assert.match(ov, /const next = DIRECTOR \? w\.director\?\.next \?\? null : null;/);
   assert.match(ov, /if \(DIRECTOR\) \{\n\s+\/\/ The clean sky/);
-  assert.match(ov, /function drawMask\(ctx, w, h, a, posts = 1\)/);
-  assert.match(ov, /drawMask\(mctx, W, H, amount, DIRECTOR \? .+ : 1\);/);
+  assert.match(ov, /function drawMask\(ctx, w, h, a, posts = 1, open = null\)/);
+  assert.match(ov, /const open = FIDELITY \? reticleOpening\([^\n]+ : null;/);
+  assert.match(ov, /drawMask\(mctx, W, H, amount, DIRECTOR \? Math\.round\(posts \* 24\) \/ 24 : 1, open\);/);
   assert.match(ov, /shown >= \(DIRECTOR \? DIRECTOR\.sky\.phaseLabels : M\.maxPhaseLabels\)/);
   const surface = read('components/fly/hud/lounge/LoungeSurface.jsx');
   assert.match(surface, /case 'n':\n\s+if \(!w\.director\) handled = false;/);

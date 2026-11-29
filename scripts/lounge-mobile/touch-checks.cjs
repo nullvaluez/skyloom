@@ -464,24 +464,27 @@ module.exports = {
               return events;
             } };
           });
-          const events = [[0,'touchStart',miss.glass],[50,'touchEnd'],[170,'touchStart',miss.control],[220,'touchEnd']];
-          if (nativeTiming) {
-            // On a hardware browser, let Chromium deliver and finish each tap
-            // at its own timestamp, with the real delay of a corrective tap.
-            const start = performance.now();
-            for (const [offset,type,point] of events) {
-              const remaining = start + offset - performance.now();
-              if (remaining > 0) await h.wait(remaining);
-              const touchPoints = point ? [{x:point[0],y:point[1],id:0,radiusX:6,radiusY:6,force:1}] : [];
-              await h.cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+          try {
+            const events = [[0,'touchStart',miss.glass],[50,'touchEnd'],[170,'touchStart',miss.control],[220,'touchEnd']];
+            if (nativeTiming) {
+              // On a hardware browser, let Chromium deliver and finish each tap
+              // at its own timestamp, with the real delay of a corrective tap.
+              const start = performance.now();
+              for (const [offset,type,point] of events) {
+                const remaining = start + offset - performance.now();
+                if (remaining > 0) await h.wait(remaining);
+                const touchPoints = point ? [{x:point[0],y:point[1],id:0,radiusX:6,radiusY:6,force:1}] : [];
+                await h.cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+              }
+            } else {
+              await touch.run(events.map(([offset,type,point]) => [offset,type,point ? [{x:point[0],y:point[1]}] : []]));
             }
-          } else {
-            await touch.run(events.map(([offset,type,point]) => [offset,type,point ? [{x:point[0],y:point[1]}] : []]));
+            await h.until(() => window.__fly.airportWatch.motionLook?.active, undefined, 15000);
+            await h.wait(800);
+          } finally {
+            eventTargets = await trace.evaluate(probe => probe.finish());
+            await trace.dispose();
           }
-          await h.until(() => window.__fly.airportWatch.motionLook?.active, undefined, 15000);
-          await h.wait(800);
-          eventTargets = await trace.evaluate(probe => probe.finish());
-          await trace.dispose();
         }
         const m = await h.page.evaluate(() => ({ binocular: window.__fly.airportWatch.binocular, motion: !!window.__fly.airportWatch.motionLook?.active }));
         h.check('portrait: a quick corrective re-tap on a binocular control after a near miss on the glass is the control\'s (motion look on, the glasses stay up), not a double-tap', !!miss && m.binocular && m.motion, { ...miss, ...m, eventTargets });
