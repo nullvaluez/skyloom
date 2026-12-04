@@ -186,6 +186,8 @@ async function bootFly(
     window.__flyWorldReachOverride = { enabled: false };
     window.__flyWorldLookOverride = { enabled: false };
     window.__flyWorldGroundOverride = { enabled: false };
+    // LADDER_GAIN (2026-12-04): the fleet keeps the governor it was certified on.
+    window.__flyLadderGainOverride = { enabled: false };
     // Horizon Fill (FLY_HORIZON_FILL.md): the same idiom. The fleet runs without it
     // whatever the shipped default becomes; a Horizon Fill gate un-pins it.
     window.__flyHorizonFillOverride = { enabled: false };
@@ -246,6 +248,7 @@ async function bootFly(
       window.__flyWorldReachOverride = { enabled: false };
       window.__flyWorldLookOverride = { enabled: false };
       window.__flyWorldGroundOverride = { enabled: false };
+      window.__flyLadderGainOverride = { enabled: false }; // LADDER_GAIN: same idiom, reload leg
       window.__flyHorizonFillOverride = { enabled: false }; // Horizon Fill: same idiom, reload leg
       window.__flyOneRevealOverride = { enabled: false }; // second round: same idiom, reload leg
       window.__flyFrameLeanOverride = { enabled: false };

@@ -150,6 +150,9 @@ check('hidden tabs, the title and the hangar cannot drive an automatic quality c
   const document = new EventTarget();
   document.hidden = false;
   env.ctx.document = document;
+  // LADDER_GAIN off: this trace's frame time ignores the rung, so the rule
+  // would give every step back (the next check). Here the ladder itself is read.
+  env.window.__flyLadderGainOverride = { enabled: false };
   env.ctx.PerfGovernor({ setDpr() {} });
   env.ctx.takeDpr();
   const tick = env.frames.find(frame => frame.priority === -100).fn;
@@ -172,6 +175,28 @@ check('hidden tabs, the title and the hangar cannot drive an automatic quality c
   assert.equal(env.window.__flyGov.state().rung, initial.rung);
   run(120, .1);
   assert.ok(env.window.__flyGov.state().rung > initial.rung, 'genuinely slow visible flight still reduces work');
+  env.cleanups.forEach(fn => fn());
+});
+
+check('LADDER_GAIN: steps that buy no frames are given back and the rung is held', () => {
+  const env = environment();
+  const document = new EventTarget();
+  document.hidden = false;
+  env.ctx.document = document;
+  env.ctx.PerfGovernor({ setDpr() {} });
+  const tick = env.frames.find(frame => frame.priority === -100).fn;
+  const run = (frames, dt) => { for (let i = 0; i < frames; i++) tick({}, dt); };
+  run(900, 1 / 60);
+  const initial = env.window.__flyGov.state();
+  assert.equal(initial.gainHolds, 0, 'the mounted governor runs the rule');
+  // 10 fps whatever the rung: the frame is not bound by what the ladder sheds.
+  let deepest = initial.rung;
+  for (let i = 0; i < 300; i++) { tick({}, .1); deepest = Math.max(deepest, env.window.__flyGov.state().rung); }
+  const held = env.window.__flyGov.state();
+  assert.ok(deepest > initial.rung, 'the ladder still probes');
+  assert.ok(deepest <= initial.rung + 2, `the probe stops after two futile steps (reached ${deepest})`);
+  assert.equal(held.rung, initial.rung, 'the futile steps are given back');
+  assert.equal(held.gainHolds, 1);
   env.cleanups.forEach(fn => fn());
 });
 
