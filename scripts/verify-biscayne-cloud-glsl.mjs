@@ -10,7 +10,7 @@ import {chromium} from 'playwright';
 for(const n of ['_node-resolve','_alias-loader','_r25-c-jsx-loader'])register('./'+n+'.mjs',import.meta.url);
 const withRelief=process.argv.includes('--legacy-relief');
 const withPhoto=process.argv.includes('--photo');
-const flags=['BAY_LIGHT','BAY_SURFACES','BAY_CLOUDS',...(withRelief?['FLIGHT_RELIEF']:[]),...(withPhoto?['PHOTO_LIGHT','PHOTO_SURFACES','PHOTO_CLOUDS']:[])];
+const flags=['BAY_LIGHT','BAY_SURFACES','BAY_CLOUDS',...(withRelief?['FLIGHT_RELIEF']:[]),...['PHOTO_LIGHT','PHOTO_SURFACES','PHOTO_CLOUDS'].map(k=>(withPhoto?'':'-')+k)];
 globalThis.window={location:{search:'?flags='+flags.join(','),href:'http://localhost/'}};
 const {installUrlFlags}=await import('../lib/fly/fly-pins.js');installUrlFlags();
 const inert=new Proxy(function(){},{get:(_t,k)=>k===Symbol.toPrimitive?()=>0:inert,apply:()=>inert,construct:()=>inert});

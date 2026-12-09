@@ -28,13 +28,12 @@ release instruction is recorded separately from the measurements it authorizes.
 ### 2026-12-09 — Physical lighting, atmosphere, surfaces and clouds
 
 The [rendering review](docs/reviews/photo-fidelity/REVIEW.md) compares the
-original, the preceding Biscayne pass and the new opt-in renderer with the
+original, the preceding Biscayne pass and the new renderer with the
 nine supplied images. `PHOTO_LIGHT` controls scene lighting, exposure and
 airframe reflections. `PHOTO_SURFACES` controls architectural receivers,
 facades, water and daytime streets. `PHOTO_CLOUDS` controls the geographic
 cloud volume, its optical integration and the matching shadow field.
-These three flags and the earlier BAY flags ship **off**. The reviewed
-combination is `?flags=BAY_LIGHT,BAY_SURFACES,BAY_CLOUDS,PHOTO_LIGHT,PHOTO_SURFACES,PHOTO_CLOUDS`.
+The owner enabled all six flags for production playtesting on December 9, including lighting and surfaces. An ordinary visit uses the full pass. Use `?flags=-PHOTO_LIGHT,-PHOTO_SURFACES` for the cloud configuration verified on the RTX 5080.
 Removing the query returns to the shipped defaults. The [cloud checkpoint](docs/reviews/photo-fidelity/CHECKPOINT.md) includes a matched RTX 5080 flight with the three BAY flags and `PHOTO_CLOUDS`. Two combined six-flag sessions lost their WebGL context during startup. Combined RTX 5080 and physical iPhone certification remain open.
 
 ### 2026-12-09 — Biscayne Bay lighting review
@@ -49,8 +48,7 @@ classified water. `BAY_CLOUDS` places nearer banks and openings in the existing
 cloud volume. Sunlight passing through that field shades the city and the
 sun-facing surfaces of the aircraft as it flies under a bank.
 
-All three ship **off**. Enable them together for one flight with
-`?flags=BAY_LIGHT,BAY_SURFACES,BAY_CLOUDS`, or enable one at a time.
+The original Biscayne checkpoint shipped with the three flags off. The production playtest above enables them.
 The [Biscayne review](docs/reviews/reference-lighting/biscayne/REVIEW.md)
 links the matched native stills, films, device checks and capture-free timings.
 Owner review on the RTX 5080 and physical iPhone remains open.
