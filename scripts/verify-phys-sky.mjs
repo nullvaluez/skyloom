@@ -226,11 +226,22 @@ const sinD = (d) => Math.sin((d * Math.PI) / 180);
   if (!chromium) {
     check('(6) GPU tables (playwright unavailable)', false);
   } else {
+    // Exercise the opt-in boundary-layer medium through the same table and
+    // consumer tolerances. The analytic/default ship-state checks stay intact.
+    const candidate = process.argv.includes('--photo-medium');
+    const Rows = await imp('lib/fly/atmosphere/solar-rows.js');
+    const p = M.atmosphereParams(candidate ? (await imp('lib/fly/photo-light.js')).PHOTO_MEDIUM : PHYS_SKY.grade);
+    const trans = M.buildTransmittanceTable(p), ms = M.buildMultiScatteringTable(p, trans);
+    const sky = (h, vzc, lvc, muS) => M.skyRadiance(p, trans, ms, h, vzc, lvc, muS);
+    if (candidate) console.log('GPU medium: PHOTO_LIGHT');
     const browser = await chromium.launch({ ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
     const page = await browser.newPage();
     await page.setContent('<canvas></canvas>');
     const view = { h: 0.5, muS: sinD(30), maxKm: 450 };
+    view.row = candidate ? Rows.solarRowCenter(view.h,view.muS) : 0;
+    const unwarp = (v,H)=>candidate?Rows.solarRow(v,H,view.row,true):v;
     const uni = G.atmoPassUniformValues(p);
+    if (p.boundary) uni.uAtmoBoundary = [p.boundary.extinction,p.boundary.heightKm,p.boundary.g,p.boundary.fraction];
     const [AW, AH, AS] = M.ATMO_TABLES.aerial;
     const [AX] = M.ATMO_TABLES.aerialAtlas;
     // aerial texels to compare: spread over slices and directions
@@ -247,8 +258,8 @@ const sinD = (d) => Math.sin((d * Math.PI) / 180);
       }
     }
     const probeFrag = `precision highp float;
-${G.ATMO_SKY_LOOKUP_GLSL}
-${G.ATMO_AERIAL_LOOKUP_GLSL}
+${candidate?Rows.solarRowLookups(G.ATMO_SKY_LOOKUP_GLSL):G.ATMO_SKY_LOOKUP_GLSL}
+${candidate?Rows.solarRowLookups(G.ATMO_AERIAL_LOOKUP_GLSL,true):G.ATMO_AERIAL_LOOKUP_GLSL}
 uniform highp sampler2D uRays;
 out vec4 o;
 void main() {
@@ -312,8 +323,9 @@ void main() {
           const set4 = (name, v) => { const l = gl.getUniformLocation(pr, name); if (l) gl.uniform4f(l, v[0], v[1], v[2], v[3]); };
           set4('uAtmoRay', uni.uAtmoRay);
           set4('uAtmoMie', uni.uAtmoMie);
+          if (uni.uAtmoBoundary) set4('uAtmoBoundary', uni.uAtmoBoundary);
           set4('uAtmoOzone', uni.uAtmoOzone);
-          set4('uAtmoView', [view.h, view.muS, view.maxKm, 0]);
+          set4('uAtmoView', [view.h, view.muS, view.maxKm, view.row]);
           textures.forEach(([name, tex], unit) => {
             gl.activeTexture(gl.TEXTURE0 + unit);
             gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -363,6 +375,7 @@ void main() {
         bindTex('uPskyApTrans', AP.texs[1], 2);
         bindTex('uRays', rays, 3);
         gl.uniform4f(gl.getUniformLocation(pr, 'uPskyEye'), view.h, view.muS, 1, 0);
+        gl.uniform2f(gl.getUniformLocation(pr, 'uPhotoSunRows'),view.row,view.row);
         gl.uniform4f(gl.getUniformLocation(pr, 'uPskyAp'), view.maxKm, view.h, 0, 0);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         const probe = new Float32Array(n * 3 * 4);
@@ -382,7 +395,7 @@ void main() {
       },
       {
         vert: G.ATMO_PASS_VERT,
-        frags: { transmittance: G.ATMO_TRANSMITTANCE_FRAG, multiScattering: G.ATMO_MULTISCATTER_FRAG, skyView: G.ATMO_SKYVIEW_FRAG, aerial: G.ATMO_AERIAL_FRAG },
+        frags: Object.fromEntries(Object.entries({ transmittance: G.ATMO_TRANSMITTANCE_FRAG, multiScattering: G.ATMO_MULTISCATTER_FRAG, skyView: G.ATMO_SKYVIEW_FRAG, aerial: G.ATMO_AERIAL_FRAG }).map(([key,src])=>[key,G.photoAtmosphereShader(src,p)])),
         uni,
         view,
         sizes: {
@@ -415,7 +428,7 @@ void main() {
       const svGpu = [];
       for (let j = 2; j < SH; j += 7) {
         for (let i = 1; i < SW; i += 11) {
-          const { viewZenithCos, lightViewCos } = M.skyViewParams(p, view.h, (i + 0.5) / SW, (j + 0.5) / SH);
+          const { viewZenithCos, lightViewCos } = M.skyViewParams(p, view.h, (i + 0.5) / SW, unwarp((j + 0.5) / SH,SH));
           const L = sky(view.h, viewZenithCos, lightViewCos, view.muS);
           for (let c = 0; c < 3; c++) {
             svCpu.push(L[c] * M.ATMO_GAIN);
@@ -426,7 +439,7 @@ void main() {
       const eSV = cmp(svGpu, svCpu, 1e-2);
       const apCpuS = [], apGpuS = [], apCpuT = [], apGpuT = [];
       apSamples.forEach((q, k) => {
-        const { viewZenithCos, lightViewCos } = M.skyViewParams(p, view.h, (q.i + 0.5) / AW, (q.j + 0.5) / AH, AW, AH);
+        const { viewZenithCos, lightViewCos } = M.skyViewParams(p, view.h, (q.i + 0.5) / AW, unwarp((q.j + 0.5) / AH,AH), AW, AH);
         const nu = M.viewSunCos(viewZenithCos, lightViewCos, view.muS);
         const r = M.inscatter(p, trans, ms, view.h, viewZenithCos, view.muS, nu, M.aerialSliceKm(q.s, view.maxKm), q.s + M.ATMO_STEPS.aerialBase, false);
         for (let c = 0; c < 3; c++) {
@@ -541,7 +554,7 @@ check('(7) the newer physical atmosphere is enabled', RT.physSkyOn() === true &&
     scene.includes('{PHYS_SKY_TEXT_ACTIVE && <AtmosphereRig runtime={runtime} />}') &&
     /\}, -20\);/.test(rig) && rig.includes('luts.update(gl,') &&
     frame.includes('if(PHYS_SKY_TEXT_ACTIVE)Object.assign(CINEMA_UNIFORMS,PSKY_UNIFORMS);') &&
-    frame.includes('if(PHYS_SKY_TEXT_ACTIVE)applyPhysicalSky(e,runtime,KEY_SWITCH);') &&
+    frame.includes('if(PHYS_SKY_TEXT_ACTIVE)applyPhysicalSky(e,runtime,KEY_SWITCH,dt,state.warpEpoch);') &&
     aerial.includes('if (PHYS_SKY_TEXT_ACTIVE && CINEMA_UNIFORMS.uCinema.value > 0.5) holders.uR25SkyP.value.y = 0;') &&
     aerial.includes("u.get('uLivingAir').value.z=PHYS_SKY_TEXT_ACTIVE?physWeatherExtinction(cinemaEnvironment):cinemaEnvironment.extinction;") &&
     clouds.includes('q.uR25SkyP.value.y=f.skyDip&&!(PHYS_SKY_TEXT_ACTIVE&&CINEMA_UNIFORMS.uCinema.value>.5)?getSkyDip():0;') &&

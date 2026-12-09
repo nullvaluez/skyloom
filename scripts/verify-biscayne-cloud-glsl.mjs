@@ -9,7 +9,8 @@ import fs from 'node:fs';
 import {chromium} from 'playwright';
 for(const n of ['_node-resolve','_alias-loader','_r25-c-jsx-loader'])register('./'+n+'.mjs',import.meta.url);
 const withRelief=process.argv.includes('--legacy-relief');
-const flags=['BAY_LIGHT','BAY_SURFACES','BAY_CLOUDS',...(withRelief?['FLIGHT_RELIEF']:[])];
+const withPhoto=process.argv.includes('--photo');
+const flags=['BAY_LIGHT','BAY_SURFACES','BAY_CLOUDS',...(withRelief?['FLIGHT_RELIEF']:[]),...(withPhoto?['PHOTO_LIGHT','PHOTO_SURFACES','PHOTO_CLOUDS']:[])];
 globalThis.window={location:{search:'?flags='+flags.join(','),href:'http://localhost/'}};
 const {installUrlFlags}=await import('../lib/fly/fly-pins.js');installUrlFlags();
 const inert=new Proxy(function(){},{get:(_t,k)=>k===Symbol.toPrimitive?()=>0:inert,apply:()=>inert,construct:()=>inert});
@@ -25,6 +26,17 @@ const [march,,composite]=materials;
 assert.equal(march.fs.includes('d*=reliefLocalWeight(t*metricRay);'),withRelief);
 assert.equal(composite.fs.includes('casterVisibility*=reliefLocalWeight(length(bayCast-bayEye));'),withRelief);
 assert.ok(composite.fs.includes('uniform vec4 uBayNearbySun;'));
+assert.equal(march.fs.includes('photoWaterLight(p,d,'),withPhoto);
+if(withPhoto&&process.argv.includes('--pmrem')){
+  const {CINEMA_GLSL}=await import('../lib/fly/cinema-frame.js'),{PHOTO_ENV_CLOUD_GLSL}=await import('../lib/fly/photo-cloud-environment.js');
+  const {PHOTO_GROUND_GLSL}=await import('../lib/fly/photo-ground-environment.js'),{PHOTO_CITY_GLSL}=await import('../lib/fly/photo-city-environment.js');
+  const source='varying vec3 direction;'+CINEMA_GLSL+PHOTO_GROUND_GLSL+PHOTO_CITY_GLSL+PHOTO_ENV_CLOUD_GLSL+'\nvoid main(){vec3 ray=normalize(direction);vec3 c=cinemaSky(ray);c=photoTerrainEnvironment(ray,c);c=photoCloudEnvironment(ray,c);c=photoCityEnvironment(ray,c);gl_FragColor=vec4(c,1.);}';
+  materials.push({k:'cloud-aware PMREM source',defs:{},vs:'varying vec3 direction;void main(){direction=position;gl_Position=vec4(position.xy,0.,1.);}',fs:source});
+}
+// Export the *assembled* source for a diagnostic shutter in an existing
+// Enhanced scene. These experimental frames are distinct from rebuilt media.
+const dump=process.argv.find(x=>x.startsWith('--dump-march='))?.slice(13);
+if(dump){const text=materials.find(x=>x.k==='march').fs;fs.mkdirSync(dirname(resolve(dump)),{recursive:true});fs.writeFileSync(resolve(dump),text);console.log(createHash('sha256').update(text).digest('hex'),dump);process.exit(0);}
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=d3d11']});
 try{
   const page=await browser.newPage();

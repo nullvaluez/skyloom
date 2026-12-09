@@ -1,0 +1,9 @@
+{
+  "format": "RGBA8",
+  "size": 512,
+  "periodProjectedMetres": 131072,
+  "bytes": 1048576,
+  "sha256": "3ef4fc53cf9ba39ecc7239e11552b5e9660167c63dd320289e6efaf1a846f1e4",
+  "license": "MIT",
+  "origin": "Procedurally generated geographic weather field"
+}

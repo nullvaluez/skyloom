@@ -1,0 +1,27 @@
+[
+  {
+    "Algorithm": "SHA256",
+    "Hash": "B800BE416CEFAA0A601CCAAF8E270572EE3E6BFCA3C737893FAB685EE0E96C9A",
+    "Path": "C:\\Users\\bfecho\\skyloom-3\\public\\materials\\photo-clouds\\cumulus.json"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "A9E544D7B157A8FD44717936089AAB1D82B21FF531C616463DDA8DE2DE8844E4",
+    "Path": "C:\\Users\\bfecho\\skyloom-3\\public\\materials\\photo-clouds\\cumulus.rgba"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "27CDAC623997135C2363BDDDB6E097FD817140C639FB96148AC551022D132B52",
+    "Path": "C:\\Users\\bfecho\\skyloom-3\\public\\materials\\photo-clouds\\neighbours.rg"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "45C76F0774067E0CC1E7121C63541D9C0DF558ACA653C6C7C60C6CBD361E2692",
+    "Path": "C:\\Users\\bfecho\\skyloom-3\\public\\materials\\photo-clouds\\weather.json"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "3EF4FC53CF9BA39ECC7239E11552B5E9660167C63DD320289E6EFAF1A846F1E4",
+    "Path": "C:\\Users\\bfecho\\skyloom-3\\public\\materials\\photo-clouds\\weather.rgba"
+  }
+]

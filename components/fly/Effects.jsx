@@ -15,6 +15,7 @@ import { r25On } from '@/lib/fly/visuals-profile';
 import { R25_SKY } from '@/lib/fly/fly-constants';
 import { releaseBloomTargets } from '@/lib/fly/release-bloom-targets';
 import { HDRGradeEffect } from '@/lib/fly/hdr-grade';
+import { PHOTO_LIGHT_ON } from '@/lib/fly/photo-flags';
 import { hdrGuardBloom } from '@/lib/fly/hdr-guard';
 import { mobileEnhancedOn, resolveMobileEnhanced } from '@/lib/fly/mobile-enhanced';
 import { MobileBloomEffect } from '@/lib/fly/mobile-bloom';
@@ -294,7 +295,7 @@ export function buildPassList(style, tier, ctx = {}) {
     });
   }
   if (sat && cinemaOn()) {
-    list.push({
+    if(!PHOTO_LIGHT_ON)list.push({
       id: 'hdr-grade',
       el: () => <primitive key="hdr-grade" object={ctx.hdrGrade} dispose={null} />,
       raw: () => new HDRGradeEffect(),
@@ -391,14 +392,14 @@ export function buildPassList(style, tier, ctx = {}) {
       },
     });
   }
-  list.push({
+  if(!(sat&&cinemaOn()&&PHOTO_LIGHT_ON))list.push({
     id: 'vignette',
     el: () => <Vignette key="vignette" eskil={false} offset={0.25} darkness={0.55} />,
     raw: () => new VignetteEffect({ eskil: false, offset: 0.25, darkness: 0.55 }),
   });
   // LIVING WORLD (FILM_GRADE): after the grade and vignette, display-referred;
   // a non-convolution effect, so it merges into the same EffectPass (no pass).
-  if (sat && cinemaOn() && filmGradeOn(tier)) {
+  if (sat && cinemaOn() && !PHOTO_LIGHT_ON && filmGradeOn(tier)) {
     list.push({
       id: 'film-grade',
       el: () => <primitive key="film-grade" object={ctx.filmGrade} dispose={null} />,
@@ -596,7 +597,7 @@ export const Effects = memo(function Effects({ runtime }) {
   // a DEV PIN, read at mount like the other fleet pins. Neutral tone mapping
   // never ships without a user A/B (plan C.7); this is how that A/B is taken.
   const tonePin =
-    process.env.NODE_ENV === 'development' && typeof window !== 'undefined' && window.__flyToneOverride in TONE_MODES
+    (process.env.NODE_ENV === 'development'||(PHOTO_LIGHT_ON&&cinemaOn())) && typeof window !== 'undefined' && window.__flyToneOverride in TONE_MODES
       ? window.__flyToneOverride
       : null;
   const toneName = toneOverride ?? tonePin ?? (cinemaOn()?'AgX':SKY.toneMapping.byStyle[mapStyle]) ?? 'ACES';

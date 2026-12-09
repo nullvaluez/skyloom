@@ -63,6 +63,7 @@ export function AtmosphereRig({ runtime }) {
     PSKY_UNIFORMS.uPskyView.value = luts.sky.texture;
     PSKY_UNIFORMS.uPskyApScatter.value = luts.aerial.textures[0];
     PSKY_UNIFORMS.uPskyApTrans.value = luts.aerial.textures[1];
+    PSKY_UNIFORMS.uPhotoSunRows?.value.set(luts.skyState.solarRow,luts.aerialState.solarRow);
     // Consumers look up with what each table holds, not with this frame's eye.
     const hl = Math.hypot(sun.x, sun.z);
     PSKY_UNIFORMS.uPskyEye.value.set(luts.skyState.h, luts.skyState.muS, hl > 1e-6 ? sun.x / hl : 1, hl > 1e-6 ? sun.z / hl : 0);

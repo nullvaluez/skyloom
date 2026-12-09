@@ -22,6 +22,9 @@ import {
   resetEnv,
 } from '@/lib/fly/settle';
 import { getTrueScaleK } from '@/lib/fly/true-scale';
+import { PHOTO_SURFACES_ON } from '@/lib/fly/photo-flags';
+import { cinemaOn } from '@/lib/fly/cinema-policy';
+import { PHOTO_LAMP_RADIUS_M, applyPhotoHouseLights, photoHouseTwilight } from '@/lib/fly/photo-house-lights';
 
 const _dummy = new Object3D();
 const POOL = SUBURB_NIGHT.houseLights.pool;
@@ -82,6 +85,7 @@ function rangeUpload(attr, elements) {
  * write is one material opacity.
  */
 export function SatHouseLights({ engine, runtime, flight }) {
+  const photo=PHOTO_SURFACES_ON&&cinemaOn();
   const meshRef = useRef(null);
   const stateRef = useRef({
     t: -Infinity,
@@ -116,8 +120,9 @@ export function SatHouseLights({ engine, runtime, flight }) {
     // per-vertex one (round-6 lesson 2) — the same variant TownGlow and the
     // airport beacons use, unmodified, so no new program cache key.
     applyBendAnchor(m);
+    if(photo)applyPhotoHouseLights(m);
     return m;
-  }, []);
+  }, [photo]);
   useEffect(
     () => () => {
       geometry.dispose();
@@ -128,10 +133,11 @@ export function SatHouseLights({ engine, runtime, flight }) {
 
   // Priority -43: after the canopy (-45) and the tint (-44) — the whole ground
   // stack settles in streaming order on one cadence.
-  useFrame(({ clock }) => {
+  useFrame(({ clock,gl }) => {
     const mesh = meshRef.current;
     if (!mesh) return;
     const H = SUBURB_NIGHT.houseLights;
+    if(photo)mesh.material.userData.photoLampRaster.value=gl.domElement.height;
     const t = clock.elapsedTime;
     const st = stateRef.current;
     if (houseLightPlacementDue(t, st.t, SAT_VEG.placeCadenceSec)) {
@@ -143,7 +149,7 @@ export function SatHouseLights({ engine, runtime, flight }) {
       // porch lights, the streetlights and the window emissive all arrive
       // together at dusk instead of in three separate waves.
       const nt = Math.min(1, Math.max(0, 1 - (runtime.sun?.frac ?? 1) / H.dayFrac));
-      st.nightK = nt ** H.gamma;
+      st.nightK = photo?photoHouseTwilight(runtime.sun?.sinEl):nt ** H.gamma;
       // DAY PARKS THE DRAW. Unlike the beacons (which place on range and let
       // the envelope dim them), there is no reason to hold 600 matrices for an
       // invisible mesh — and `count = 0` is what keeps the daylight draw
@@ -173,7 +179,7 @@ export function SatHouseLights({ engine, runtime, flight }) {
           st.sig = sig;
           st.atX = flight.pos.x;
           st.atZ = flight.pos.z;
-          placeLights(mesh, engine, runtime, flight, st);
+          placeLights(mesh, engine, runtime, flight, st,photo);
           // A placement pass wrote every matrix at FULL scale, so whatever the
           // birth had baked into the buffer is gone: the envelope restarts from
           // 1 and the next frame re-applies the ramp.
@@ -196,7 +202,7 @@ export function SatHouseLights({ engine, runtime, flight }) {
     }
     notePopin('satHouseLights', st.placed > 0 && mesh.visible, birthRef.current.running);
     // ONE material write per frame.
-    mesh.material.opacity = st.nightK * H.opacity;
+    mesh.material.opacity = st.nightK * (photo?1:H.opacity);
 
     if (process.env.NODE_ENV === 'development' && window.__flyStats) {
       window.__flyStats.houseLights = {
@@ -234,7 +240,7 @@ export function SatHouseLights({ engine, runtime, flight }) {
  * ONE cadence pass. Primary anchors (building housePts) first, then the
  * residential-parcel fallback, both nearest-chunk-first, into one pool.
  */
-function placeLights(mesh, engine, runtime, flight, st) {
+function placeLights(mesh, engine, runtime, flight, st,photo) {
   const H = SUBURB_NIGHT.houseLights;
   const px = flight.pos.x;
   const pz = flight.pos.z;
@@ -255,7 +261,7 @@ function placeLights(mesh, engine, runtime, flight, st) {
     ft = ft * ft * (3 - 2 * ft); // smoothstep
     _dummy.position.set(wx - ox, gy + H.liftM, wz - oz);
     // TRUE_SCALE: keep the light's on-screen shape under S (exactly 1 at k0 = 1).
-    const hs = H.sizeM * (1 + (fs.mul - 1) * ft);
+    const hs = photo?PHOTO_LAMP_RADIUS_M*getTrueScaleK():H.sizeM * (1 + (fs.mul - 1) * ft);
     _dummy.scale.set(hs, hs / getTrueScaleK(), hs);
     _dummy.rotation.set(0, 0, 0);
     _dummy.updateMatrix();

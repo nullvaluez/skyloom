@@ -5,6 +5,8 @@ import { aircraftSurfaceParameters } from '@/lib/fly/aircraft-surface';
 import { applyPainterlyAircraft } from '@/lib/fly/painterly-aircraft';
 import { BAY_LIGHT_ON } from '@/lib/fly/bay-light-flags';
 import { bayPaintShader } from '@/lib/fly/bay-light';
+import { PHOTO_LIGHT_ON } from '@/lib/fly/photo-flags';
+import { photoFinish,patchPhotoAircraft } from '@/lib/fly/photo-aircraft';
 import { CINEMA_UNIFORMS } from '@/lib/fly/cinema-frame';
 import { cinematicAircraftParameters } from '@/lib/fly/cinematic-models';
 import { satelliteVisualsOn } from '@/lib/fly/satellite-visuals';
@@ -190,6 +192,19 @@ function gradeHullMaterial(src, isCanopy, hasVC = false, metresPerUnit = 1, bake
     ...aircraftSurfaceParameters(src,isCanopy),
   });
   if (src?.userData?.aircraftSurface === 2) m.userData.aircraftSurface = 2;
+  if(PHOTO_LIGHT_ON&&cinematicEarthOn()){
+    Object.assign(m,photoFinish(src,isCanopy));m.userData.photoFinish=true;
+    // Preserve authored decal depth and sidedness when a legacy aircraft
+    // actually carries them. Do not turn a closed painted windscreen into a
+    // transparent shell with no cabin behind it.
+    if(src){
+      for(const p of ['depthWrite','depthTest','polygonOffset','polygonOffsetFactor','polygonOffsetUnits','alphaMap'])m[p]=src[p];
+      if(src.normalScale)m.normalScale.copy(src.normalScale);
+    }
+    m.onBeforeCompile=shader=>patchPhotoAircraft(shader,bakedSkyAccess);
+    m.customProgramCacheKey=()=>bakedSkyAccess?'photo-finish-occluded-v1':'photo-finish-v1';
+    return m;
+  }
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uRimColor = _hullRim.uRimColor;
     shader.uniforms.uRimStrength = _hullRim.uRimStrength;
@@ -289,7 +304,8 @@ function PlayerModel({ flight, aircraft }) {
         const matName = src.name ?? '';
         const isCanopy = CANOPY_RE.test(o.name) || CANOPY_RE.test(matName) ||
           (entry.canopyMaterial && matName === entry.canopyMaterial);
-        const graded = matName==='cabin' ? src.clone() : gradeHullMaterial(src, isCanopy, hasVC, correction.scale, o.geometry.hasAttribute('_bay_access'));
+        const cabin=matName==='cabin',photos=PHOTO_LIGHT_ON&&cinematicEarthOn();
+        const graded = cabin&&!photos ? src.clone() : gradeHullMaterial(src, isCanopy||cabin, hasVC, correction.scale, o.geometry.hasAttribute('_bay_access'));
         graded.name=src.name;
         if (graded.vertexColors) vertexColored += 1;
         made.push(graded); return graded;

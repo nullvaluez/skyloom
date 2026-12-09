@@ -25,6 +25,18 @@ release instruction is recorded separately from the measurements it authorizes.
 
 ## Status
 
+### 2026-12-09 — Physical lighting, atmosphere, surfaces and clouds
+
+The [rendering review](docs/reviews/photo-fidelity/REVIEW.md) compares the
+original, the preceding Biscayne pass and the new opt-in renderer with the
+nine supplied images. `PHOTO_LIGHT` controls scene lighting, exposure and
+airframe reflections. `PHOTO_SURFACES` controls architectural receivers,
+facades, water and daytime streets. `PHOTO_CLOUDS` controls the geographic
+cloud volume, its optical integration and the matching shadow field.
+These three flags and the earlier BAY flags ship **off**. The reviewed
+combination is `?flags=BAY_LIGHT,BAY_SURFACES,BAY_CLOUDS,PHOTO_LIGHT,PHOTO_SURFACES,PHOTO_CLOUDS`.
+Removing the query returns to the shipped defaults. The [cloud checkpoint](docs/reviews/photo-fidelity/CHECKPOINT.md) includes a matched RTX 5080 flight with the three BAY flags and `PHOTO_CLOUDS`. Two combined six-flag sessions lost their WebGL context during startup. Combined RTX 5080 and physical iPhone certification remain open.
+
 ### 2026-12-09 — Biscayne Bay lighting review
 
 Three Enhanced Satellite changes are available for owner review. `BAY_LIGHT`

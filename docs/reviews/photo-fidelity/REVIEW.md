@@ -1,0 +1,35 @@
+# Skyloom rendering study
+
+## December 9 checkpoint
+
+Start with the [cloud checkpoint and handoff](CHECKPOINT.md). The original and previous Biscayne releases have complete local flight controls. The new pass is an opt-in work in progress. Today's checkpoint closes the cloud sampling change. The full set of matched films and hardware review remain open.
+
+## Controls and acceptance
+
+The [local checkpoint gallery](../../../.graphics-review/photo-fidelity/checkpoint.html) places the supplied references, stock Enhanced Satellite, the previous Biscayne pass and available native checkpoint shutters together. Pending views are marked. Select an image to inspect its native pixels. The [capture instructions](CAPTURE.md) describe the matching controls and how to finish the films and separate real-time measurements.
+
+The work started on local `main` at `29a54208`. The previous-pass film column uses the BAY-enabled production build actually shown to the owner, `LMwJdGnTbDFN6nRowtxoO`. A subsequent compatibility fix already in that checkout produced `Px59bz2efgUDNs7Grzniw`. The pre-change [native shutter](../../../.graphics-review/photo-fidelity/checked-v2-smoke/still.png) and [build receipt](../../../.graphics-review/photo-fidelity/checked-v2-smoke/checked-source.json) preserve that exact starting state. The earlier production build at `6a049e20` supplies the original game control. Both comparison columns have independent native shutters at the supplemental viewpoints, including the 65 m Biscayne approach, the banked airliner above the waterfront and the 8.2 km Colorado ridge study. Control captures and prior review folders are preserved. All nine references came from the supplied local board. None of the displayed game images has been color-corrected.
+
+## Why the earlier comparison looked close
+
+The BAY pass changed the shape of a few large banks and increased local contrast. It retained the existing environment reflection, lighting balance, distant cloud layer, road lighting and most material behavior. The supplied daylight image gets much of its depth from aircraft underside reflections, the shadows beneath the engines, overlapping facades and the water below. In the sunset reference, a small bright area coexists with blue shade across the larger landscape. Those are demanding tests of the actual solid geometry and incident light. Average color similarity does little to explain either image.
+
+See the [renderer trace](RENDERER.md), [cloud field and integration evidence](clouds.md) and [architecture, water and geometry evidence](surfaces.md) for the source-level findings.
+
+## What changed during the review
+
+1. The first trial unified direct sunlight, integrated sky irradiance, scene exposure, material response and volumetric weather lighting. Fixed-camera rendering revealed a largely closed gray ceiling under the broken report. The low sun washed out the city. Freezing the actual HDR framebuffer and replaying AgX, ACES and Neutral reproduced the stock AgX shutter exactly. The alternate display curves left the underlying lighting and silhouette problems visible. The separate low-sun layer isolation identified a second source of distant cloud plates.
+2. The second trial used a geographic three-dimensional cloud distance field with internal solar absorption and a full distant volume. It opened the broken sky and removed the flat far plates. A true sun-facing meter localized the light. Nearby mapped structures and a sampled ground image entered the aircraft's rough reflections. The daylight and sunset native frames also exposed a new problem. Samples along a grazing view ray could be hundreds of metres apart. Dots and horizontal contours appeared on bright edges. Running a higher step count changed the spacing. Reducing the volume range removed some cloud structures altogether. The second trial was rejected.
+3. Isolating daylight roads and building shadow receivers on fixed native frames exposed two further problems. A second light contribution covered the photographed pavement, and the coarse directional depth map treated parts of a wall as occluders of that same wall. The corrections retain mapped crossings and real building shadows. A numerical sky test also found 14.7% worst-case error near the solar direction when looking *between* rows of the sky table. Redistributing the same rows around the current solar elevation reduced it to 2.0% at the same sample points, without an extra pass or a larger buffer.
+4. For the cloud correction, the renderer skips known empty space and integrates extinction and light across the intervals that intersect water. Removing the forced long steps at the end of a ray took the moving staircase off the tested cloud bank. A native three-second engineering flight and the exact measured region are in the [checkpoint](CHECKPOINT.md).
+
+## Lighting and geometry
+
+- The direct beam and sky irradiance use one atmospheric transmittance model. The ground and flying aircraft sample their own elevations. Nearby terrain and mapped buildings supply directional lower-hemisphere light in the existing filtered reflection map. Solar specular reflection remains separate from the diffuse sky. Painted coating, bare metal, rubber, cabin glazing and exposed canopy respond differently. The source liveries, flight models and cameras remain unchanged.
+- The sky, terrain and clouds share altitude-dependent extinction. An additional low-altitude aerosol population affects both scattering and attenuation. The visible sky uses the below-horizon path for ground-bound rays at cruise altitude. A second artistic contrast curve, tint, grain and vignette are bypassed in this lighting candidate. AgX and modest optical bloom are retained.
+- The closest High shadow cascade uses a finer map with its own texel alignment. The radius follows an estimate of blocker separation. Contact occlusion uses a few metres of neighborhood. Broad sky blockage comes from nearby architecture and the airframe bake. Far geometry still has a much coarser directional shadow map.
+- Building windows, spandrels and opaque walls now have different view- and light-dependent responses. Limited rooftop equipment is inferred on sufficiently large, supported decks inside the original envelope. This equipment does not describe individual real installations. The water shader apportions energy between the rough reflected sky, the water body, wave foam and direct solar glitter. Where data supports it the existing coastal reflection contains actual shoreline geometry.
+
+## Fly the opt-in build
+
+Enable `BAY_LIGHT,BAY_SURFACES,BAY_CLOUDS,PHOTO_LIGHT,PHOTO_SURFACES,PHOTO_CLOUDS` in the `flags` URL parameter to reproduce the full candidate. The PHOTO flags separately select lighting and exposure, surfaces, and clouds. Each is off by default. Remove the query or use a leading minus sign for an individual flag. The runtime report publishes resolved flags and the capture manifests record the active programs. No public deployment or default change is part of this review.

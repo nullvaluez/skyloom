@@ -1,0 +1,52 @@
+{
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 (0x00002C02) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "glError": 0,
+  "programs": [
+    {
+      "material": "march",
+      "activeUniforms": 64,
+      "linked": true,
+      "fragmentSHA256": "255a1a65d74f7d597d942b208b1c3bd228fc83e4abb681c9f8fa10503e334499",
+      "vertexSHA256": "eb0d6c9c7659ef315c1a484ea790ba4fce2a592b6e739be9f12f1d48588e171a",
+      "defines": {
+        "CINEMA_BANK_LUT": 1
+      }
+    },
+    {
+      "material": "filter",
+      "activeUniforms": 8,
+      "linked": true,
+      "fragmentSHA256": "e3064d0fb59638fa03d3faa21d76c63557d2c0fe8548d296a4b6371225d8a97b",
+      "vertexSHA256": "eb0d6c9c7659ef315c1a484ea790ba4fce2a592b6e739be9f12f1d48588e171a",
+      "defines": {
+        "CINEMA_BANK_LUT": 1
+      }
+    },
+    {
+      "material": "composite",
+      "activeUniforms": 84,
+      "linked": true,
+      "fragmentSHA256": "847f044abfb5a0309988efc3aab1407a45d14e4d7cbaf1ede4162e3b177a67b7",
+      "vertexSHA256": "eb0d6c9c7659ef315c1a484ea790ba4fce2a592b6e739be9f12f1d48588e171a",
+      "defines": {
+        "CINEMA_BANK_LUT": 1
+      }
+    },
+    {
+      "material": "cloud-aware PMREM source",
+      "activeUniforms": 29,
+      "linked": true,
+      "fragmentSHA256": "567243e2d99e74f47d409bab59025c18bb74b97e9cbb5c29638eaa588e00a522",
+      "vertexSHA256": "8b2d754deab60e7b489a6d183ab9cf16337c1d8c7aad3ddbc5ee5904b7c226b3",
+      "defines": {}
+    }
+  ],
+  "flags": [
+    "BAY_LIGHT",
+    "BAY_SURFACES",
+    "BAY_CLOUDS",
+    "PHOTO_LIGHT",
+    "PHOTO_SURFACES",
+    "PHOTO_CLOUDS"
+  ]
+}

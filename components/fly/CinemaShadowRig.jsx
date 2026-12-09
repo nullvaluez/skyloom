@@ -12,6 +12,7 @@ import { mobileEnhancedOn, mobileShadowRange, resolveMobileEnhanced, stepMobileS
 import { useFlyStore } from '@/stores/fly-store';
 import { lookShadowAglWeight, lookShadowAoSun, lookShadowCloudGate, lookShadowKeyGain, lookShadowLightDepthAt, lookShadowRangeM } from '@/lib/fly/look-shadow';
 import { DEPTH_PASS } from '@/lib/fly/fly-constants';
+import {PHOTO_LIGHT_ON} from '@/lib/fly/photo-flags';
 
 export function CinemaShadowRig({runtime,sunRef}){
   const rig=useRef(null),legacyShadow=useRef(false),mobileRange=useRef(null),lookAo=useRef({});
@@ -39,7 +40,7 @@ export function CinemaShadowRig({runtime,sunRef}){
     const r=rig.current;
     r?.setMapSize(profile.shadowSize);
     r?.setShadowPaused(profile.shadowPaused===true);
-    const lookKey=lookShadowKeyGain();
+    const lookKey=PHOTO_LIGHT_ON?1:lookShadowKeyGain();
     if(sunRef.current){sunRef.current.castShadow=false;sunRef.current.intensity=r?0:e.sun*lookKey;}
     // LOOK PASS B (SHADOW): the cloud-shadow gate follows the live profile (0 off High/Ultra).
     const lookCloud=lookShadowCloudGate(r?profile:null);
@@ -108,11 +109,21 @@ export function CinemaShadowRig({runtime,sunRef}){
     // SHIP PASS LIGHT: other streams' casters (requestShadowCasters), bounded.
     const requestedCasters=applyShadowCasterRequests(!r.shadowPaused);
     camera.updateMatrixWorld();r.update();
+    const fullPhotoShadow=profile.name==='high'||profile.name==='ultra';
+    r.updatePhotoScales(lookK,fullPhotoShadow);
     runtime.shadowRadiusM=rangeM;
     // LOOK PASS B (SHADOW): city-scale AO by day, today's AO at low sun.
-    lookShadowAoSun(runtime.aoPass?.configuration,runtime.sun?.sinEl,DEPTH_PASS.n8ao,lookAo.current);
+    const ao=runtime.aoPass?.configuration;
+    if(PHOTO_LIGHT_ON&&ao&&!runtime.loungeRoom?.active){
+      // Broad sky obstruction is already present in the facade horizon and
+      // hull bake. Screen-space AO is only for nearby contact detail.
+      if(Math.abs(ao.aoRadius-4.5*lookK)>.05)ao.aoRadius=4.5*lookK;
+      if(Math.abs(ao.intensity-.86)>.005)ao.intensity=.86;
+    }else lookShadowAoSun(ao,runtime.sun?.sinEl,DEPTH_PASS.n8ao,lookAo.current);
     Object.assign(runtime.cinemaShadows??={}, {cascades:r.cascades,paused:!!r.shadowPaused,size:profile.shadowSize,rangeM,baseRangeM:profile.shadowRangeM,materials:r.owned.size,bytes:r.cascades*profile.shadowSize**2*5,scanObjects:r.scanObjects,scanMs:r.scanMs,
-      airframeBreakM:r.airframeBreakM,reach:reach?(mobileReach?'mobile':'medium'):null,requestedCasters,lookCasters:lookShadowAglWeight(lookAgl)>0&&(lookCloud>0||lookShadowRangeM(profile)>profile.shadowRangeM)});
+      airframeBreakM:r.airframeBreakM,reach:reach?(mobileReach?'mobile':'medium'):null,requestedCasters,lookCasters:lookShadowAglWeight(lookAgl)>0&&(lookCloud>0||lookShadowRangeM(profile)>profile.shadowRangeM),
+      ...(PHOTO_LIGHT_ON?{photoContactHardening:r.photoPcf&&fullPhotoShadow&&!r.shadowPaused,photoMapSizes:r.lights.map(l=>l.shadow.mapSize.x),
+        bytes:r.lights.reduce((n,l)=>n+5*l.shadow.mapSize.x*l.shadow.mapSize.y,0),photoTexelM:r.photoScale?.value.map(v=>v.x),photoBias:r.lights.map(l=>l.shadow.bias)}:{})});
   },-.9);
   return null;
 }

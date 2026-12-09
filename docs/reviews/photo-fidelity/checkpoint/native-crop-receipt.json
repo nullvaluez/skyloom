@@ -1,0 +1,91 @@
+{
+  "mode": "comparison",
+  "arm": "diagnostic-compiled-cloud",
+  "method": "RGB samples are copied from the native ungraded PNG at the identical integer coordinates in all columns. No resizing, contrast, denoising, sharpening or edge enhancement. Labels occupy new, separate margins.",
+  "rows": {
+    "broken": {
+      "rectangle": {
+        "left": 255,
+        "top": 32,
+        "width": 360,
+        "height": 208
+      },
+      "inputs": [
+        {
+          "name": "Original",
+          "source": "original/broken/still.png",
+          "nativeSHA256": "93f83954cc0b351c298f50323290ae15650e7cd29c3c2fb8ebad00d10c9b7d50",
+          "crop": "broken-original.png",
+          "sha256": "367069f40b43e24edd48dd9f3af46b5016d63de4cb7f98b026a4351cd2b460e5",
+          "meanAbsRGBversusFirst": 0
+        },
+        {
+          "name": "Previous Biscayne pass",
+          "source": "previous/broken/still.png",
+          "nativeSHA256": "efb8056145b385eb15e543d6212b24ebd59ba79d846e1e3d617a8aba92baff9b",
+          "crop": "broken-previous.png",
+          "sha256": "bb3b2086af69ad7efd525539a82de31e5edade4a4bfa13e221141c75592f518e",
+          "meanAbsRGBversusFirst": 33.61255341880342
+        },
+        {
+          "name": "Trial B",
+          "source": "trial-b/broken/still.png",
+          "nativeSHA256": "5f9182a6e58594fdb73940d7c94043f93c1c38c069e787c9f4bcd7d3e0da6dbe",
+          "crop": "broken-trial-b.png",
+          "sha256": "3e223932743cea850db70bc80c04426d67ab076228903b080ece262077e538b6",
+          "meanAbsRGBversusFirst": 65.82096242877493
+        },
+        {
+          "name": "Compiled C / cloud flag only",
+          "source": "diagnostic-compiled-cloud/broken/still.png",
+          "nativeSHA256": "849df8e0f96551fa99e606563ef263e7911302a3426d169d504c32d94c0c4b49",
+          "crop": "broken-diagnostic-compiled-cloud.png",
+          "sha256": "f7bcf412f0add5811fe5469652fd50944820c3199dea9f224aaf14be4e53c614",
+          "meanAbsRGBversusFirst": 46.49713319088319
+        }
+      ]
+    },
+    "broken-terrace": {
+      "rectangle": {
+        "left": 375,
+        "top": 145,
+        "width": 360,
+        "height": 220
+      },
+      "inputs": [
+        {
+          "name": "Original",
+          "source": "original/broken/still.png",
+          "nativeSHA256": "93f83954cc0b351c298f50323290ae15650e7cd29c3c2fb8ebad00d10c9b7d50",
+          "crop": "broken-terrace-original.png",
+          "sha256": "244c5e0630b13ed29cb9a9a04ad63662367d1d71b82af0e2e8a049b8daf1a712",
+          "meanAbsRGBversusFirst": 0
+        },
+        {
+          "name": "Previous Biscayne pass",
+          "source": "previous/broken/still.png",
+          "nativeSHA256": "efb8056145b385eb15e543d6212b24ebd59ba79d846e1e3d617a8aba92baff9b",
+          "crop": "broken-terrace-previous.png",
+          "sha256": "ccbbd4fcba536b86f4384782acec6658d86914c69ce521fad681ed117ed73c56",
+          "meanAbsRGBversusFirst": 33.72627946127946
+        },
+        {
+          "name": "Trial B",
+          "source": "trial-b/broken/still.png",
+          "nativeSHA256": "5f9182a6e58594fdb73940d7c94043f93c1c38c069e787c9f4bcd7d3e0da6dbe",
+          "crop": "broken-terrace-trial-b.png",
+          "sha256": "f2d4bc9a330090d2ba9ae6fea9c3e9c87ef2d7c447cc346ea1f18792a084ecdd",
+          "meanAbsRGBversusFirst": 38.12445286195286
+        },
+        {
+          "name": "Compiled C / cloud flag only",
+          "source": "diagnostic-compiled-cloud/broken/still.png",
+          "nativeSHA256": "849df8e0f96551fa99e606563ef263e7911302a3426d169d504c32d94c0c4b49",
+          "crop": "broken-terrace-diagnostic-compiled-cloud.png",
+          "sha256": "f75875104630764319075c4f6b8eee1801deaa09a0b71f3b9c7b694cf49c5cf6",
+          "meanAbsRGBversusFirst": 44.35096801346801
+        }
+      ]
+    }
+  }
+}

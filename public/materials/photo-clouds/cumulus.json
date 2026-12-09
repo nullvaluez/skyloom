@@ -1,0 +1,18 @@
+{
+  "license": "MIT",
+  "origin": "Procedural convective columns with entrained boundary billows",
+  "size": [
+    128,
+    48,
+    128
+  ],
+  "periodMetres": 16384,
+  "bottomMetres": -384,
+  "verticalStepMetres": 64,
+  "distanceRangeMetres": [
+    -768,
+    512
+  ],
+  "bytes": 3145728,
+  "sha256": "a9e544d7b157a8fd44717936089aab1d82b21ff531c616463dda8de2de8844e4"
+}

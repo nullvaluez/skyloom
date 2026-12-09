@@ -90,6 +90,8 @@ import { LIVING_GROUND_ACTIVE, LIVING_GROUND_UNIFORMS, livingGroundAerial, updat
 import { LOOK_ATMOS_ON, LOOK_ATMOS_UNIFORMS, lookAtmosAerialShader } from '@/lib/fly/look-atmos';
 import { BAY_LIGHT_ON } from '@/lib/fly/bay-light-flags';
 import { bayAerialLight } from '@/lib/fly/bay-light';
+import { PHOTO_LIGHT_ON } from '@/lib/fly/photo-flags';
+import { cinemaOn } from '@/lib/fly/cinema-policy';
 import { isMobileGraphicsClass } from '@/lib/fly/device-class';
 
 /**
@@ -613,8 +615,9 @@ export class AerialPerspectiveEffect extends Effect {
     const law = LAW();
     const r25 = !law && opts?.r25 === true;
     // Desktop profiles share the boundary layer across adaptive quality steps.
-    const look = r25 && LOOK_TEXT_ON && !isMobileGraphicsClass();
-    super('AerialPerspectiveEffect', law ? lawFragmentShader : look ? enhancedFragmentShaderLook : r25 ? enhancedFragmentShaderClarity : fragmentShader, {
+    const photo = r25 && PHYS_SKY_TEXT_ACTIVE && PHOTO_LIGHT_ON && cinemaOn();
+    const look = r25 && !photo && LOOK_TEXT_ON && !isMobileGraphicsClass();
+    super('AerialPerspectiveEffect', law ? lawFragmentShader : photo ? enhancedFragmentShaderLiving : look ? enhancedFragmentShaderLook : r25 ? enhancedFragmentShaderClarity : fragmentShader, {
       // This is what makes the composer allocate + bind its depth texture.
       attributes: EffectAttribute.DEPTH,
       uniforms: new Map(law ? [

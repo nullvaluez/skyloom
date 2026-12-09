@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { CLOUD_DEPTH_GLSL, CLOUD_FILTER_GLSL, CLOUD_RECONSTRUCTION_GLSL } from '../lib/fly/cloud-reconstruction.js';
+import {photoFilterShader} from '../lib/fly/photo-cloud-shader.js';
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu'] });
 try {
@@ -63,7 +64,7 @@ try {
     }
     const debug = gl.getExtension('WEBGL_debug_renderer_info');
     return { stable, cases, glError: gl.getError(), renderer: debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) };
-  }, { filter: CLOUD_FILTER_GLSL, reconstruct: CLOUD_RECONSTRUCTION_GLSL, depthRead: CLOUD_DEPTH_GLSL, stable }));
+  }, { filter: process.argv.includes('--photo')?photoFilterShader(CLOUD_FILTER_GLSL):CLOUD_FILTER_GLSL, reconstruct: CLOUD_RECONSTRUCTION_GLSL, depthRead: CLOUD_DEPTH_GLSL, stable }));
   const [legacy, fixed] = results;
   for (const result of results) assert.equal(result.glError, 0);
   const leaks = result => result.cases.reduce((n, row) => n + row.hullLeak, 0);

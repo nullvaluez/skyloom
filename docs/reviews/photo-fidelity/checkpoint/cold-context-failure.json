@@ -1,0 +1,21 @@
+{
+  "repeatedObservedWorldDraws": 294,
+  "drawnR25": false,
+  "complete": false,
+  "cloudWarm": {
+    "status": "invalidated",
+    "required": true,
+    "error": "WebGL context lost during shader preparation",
+    "ms": 20554
+  },
+  "chromeArguments": [
+    "--use-angle=d3d11",
+    "--ignore-gpu-blocklist"
+  ],
+  "utc": "2026-12-09T22:27:44.4315876Z",
+  "criticalTerrain": "failed",
+  "terrainSharp": true,
+  "failure": "Native production cold boot lost WebGL context, then no additional main draw. Manually stopped to avoid accepting a stale shutter.",
+  "build": "p1wRfGbSHGP3dn6e34q6u",
+  "scene": "broken"
+}

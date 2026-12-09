@@ -1,0 +1,23 @@
+{
+  "arm": "march-c2-motion",
+  "scene": "broken",
+  "source": "march-c2-motion/broken/flight.mp4",
+  "videoSHA256": "17023207748bbd4a7c7d157d1a1c6dc483da5e971b04758797316a4f663a2354",
+  "frames": [
+    0,
+    15,
+    30,
+    45,
+    60,
+    89
+  ],
+  "fps": 30,
+  "rectangle": {
+    "x": 375,
+    "y": 145,
+    "w": 360,
+    "h": 220
+  },
+  "scale": 1,
+  "method": "Static full-resolution screen rectangle sampled from selected decoded native H.264 frames. The stock camera and clouds move through it. There is no resampling, optical stabilization or color change."
+}

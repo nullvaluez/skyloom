@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "error": 0,
+  "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 (0x00002C02) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "samples": 12288,
+  "hits": 1221,
+  "cpuHits": 1222,
+  "subBaseHits": 97,
+  "cpuSubBaseHits": 97,
+  "maxCPUError": 0.019590508963565956,
+  "p99CPUError": 0.004512163074013142,
+  "maxWrapError": 7.152557373046875e-7
+}

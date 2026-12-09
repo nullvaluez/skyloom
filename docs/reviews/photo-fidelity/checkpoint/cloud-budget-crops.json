@@ -1,0 +1,90 @@
+{
+  "broken-terrace-c1": {
+    "pixels": 12672,
+    "budgetAtEnd": 5555,
+    "saturatedAndMostlyClearBeforeFar": 1863,
+    "opaqueSaturated": 990,
+    "opaque": 7966,
+    "endDistanceP50km": 13.162109375,
+    "searchP50": 0.9443359375,
+    "searchP95": 1.0,
+    "nearOpacityP50": 0.9873046875
+  },
+  "broken-front-c1": {
+    "pixels": 46080,
+    "budgetAtEnd": 756,
+    "saturatedAndMostlyClearBeforeFar": 0,
+    "opaqueSaturated": 585,
+    "opaque": 45909,
+    "endDistanceP50km": 2.2264404296875,
+    "searchP50": 0.5,
+    "searchP95": 0.6943359375,
+    "nearOpacityP50": 0.986328125
+  },
+  "broken-terrace-c2": {
+    "pixels": 12672,
+    "budgetAtEnd": 800,
+    "saturatedAndMostlyClearBeforeFar": 11,
+    "opaqueSaturated": 373,
+    "opaque": 8389,
+    "endDistanceP50km": 14.13916015625,
+    "searchP50": 0.544921875,
+    "searchP95": 1.0029296875,
+    "nearOpacityP50": 0.9853515625
+  },
+  "broken-front-c2": {
+    "pixels": 46080,
+    "budgetAtEnd": 0,
+    "saturatedAndMostlyClearBeforeFar": 0,
+    "opaqueSaturated": 0,
+    "opaque": 45876,
+    "endDistanceP50km": 2.24468994140625,
+    "searchP50": 0.179931640625,
+    "searchP95": 0.2724609375,
+    "nearOpacityP50": 0.986328125
+  },
+  "sunset-bright-core-c1": {
+    "pixels": 2400,
+    "budgetAtEnd": 527,
+    "saturatedAndMostlyClearBeforeFar": 131,
+    "opaqueSaturated": 195,
+    "opaque": 1737,
+    "endDistanceP50km": 20.9560546875,
+    "searchP50": 0.90234375,
+    "searchP95": 1.0,
+    "nearOpacityP50": 0.9921875
+  },
+  "sunset-outer-edge-c1": {
+    "pixels": 12096,
+    "budgetAtEnd": 4661,
+    "saturatedAndMostlyClearBeforeFar": 3314,
+    "opaqueSaturated": 571,
+    "opaque": 3337,
+    "endDistanceP50km": 19.1591796875,
+    "searchP50": 0.97216796875,
+    "searchP95": 1.0,
+    "nearOpacityP50": 0.0
+  },
+  "sunset-bright-core-c2": {
+    "pixels": 2400,
+    "budgetAtEnd": 0,
+    "saturatedAndMostlyClearBeforeFar": 0,
+    "opaqueSaturated": 0,
+    "opaque": 1837,
+    "endDistanceP50km": 21.32666015625,
+    "searchP50": 0.4267578125,
+    "searchP95": 0.5400390625,
+    "nearOpacityP50": 0.98681640625
+  },
+  "sunset-outer-edge-c2": {
+    "pixels": 12096,
+    "budgetAtEnd": 0,
+    "saturatedAndMostlyClearBeforeFar": 0,
+    "opaqueSaturated": 0,
+    "opaque": 3317,
+    "endDistanceP50km": 19.48486328125,
+    "searchP50": 0.4267578125,
+    "searchP95": 0.5966796875,
+    "nearOpacityP50": 0.0
+  }
+}

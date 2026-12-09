@@ -1,0 +1,14 @@
+// Copy one native rectangle out of the same 90 measured shutters in each arm.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),sharp=require('sharp'),crypto=require('node:crypto'),{execFileSync}=require('node:child_process');
+const root=path.resolve(process.env.FLY_PHOTO_REVIEW_DIR||'.graphics-review/photo-fidelity'),a='previous',b='diagnostic-compiled-cloud',dir=path.join(root,'compare',a+'-vs-'+b),scene='broken';
+const rect={x:375,y:145,w:360,h:220},sha=file=>crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+async function main(){const alignment=JSON.parse(fs.readFileSync(path.join(dir,'alignment.json')))[scene];assert.ok(alignment.matched&&alignment.decoded.maxRawPTSDifferenceS===0);
+ const label=path.join(dir,'cloud-detail-labels.png');await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="720" height="32"><rect width="720" height="32" fill="#162125"/><g fill="#ffffff" font-family="Segoe UI,Arial,sans-serif" font-size="15"><text x="7" y="22">Previous Biscayne pass | native crop</text><text x="367" y="22">Compiled C | cloud flag only</text></g></svg>')).png().toFile(label);
+ const raw=[a,b].map(s=>path.join(root,s,scene,'flight.mp4')),dest=path.join(dir,'broken-native-cloud-detail.mp4');
+ // Convert to full-chroma first so the filter can address odd x and y exactly.
+ const crop='format=yuv444p,crop=360:220:375:145:exact=1,scale=360:220:in_range=full:out_range=tv:out_color_matrix=bt601,format=yuv420p';
+ execFileSync('ffmpeg',['-v','error','-nostdin','-y','-i',raw[0],'-i',raw[1],'-i',label,'-filter_complex','[0:v]'+crop+'[l];[1:v]'+crop+'[r];[l][r]hstack,pad=iw:ih+32:0:32[base];[base][2:v]overlay=0:0[final]','-map','[final]','-frames:v','90','-an','-c:v','libx264','-preset','fast','-crf','15','-pix_fmt','yuv420p','-colorspace','bt470bg','-color_range','tv','-movflags','+faststart',dest],{windowsHide:true});
+ const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-show_entries','frame=best_effort_timestamp_time:stream=codec_name,width,height,nb_frames,duration','-of','json',dest],{encoding:'utf8'}));
+ assert.equal(probe.frames.length,90);assert.deepEqual([probe.streams[0].width,probe.streams[0].height,+probe.streams[0].duration],[720,252,3]);assert.ok(probe.frames.every((f,i)=>Math.abs(Number(f.best_effort_timestamp_time)-i/30)<1e-6));
+ fs.writeFileSync(path.join(dir,'broken-native-cloud-detail.json'),JSON.stringify({arms:[a,b],nativeRect:rect,frames:90,seconds:3,screenPixelsPerSourcePixel:1,sourceSHA256:raw.map(sha),outputSHA256:sha(dest),codec:probe.streams[0],method:'Matched H.264 source frames decoded in their original order. Same 360 x 220 rectangle from each 1600 x 900 frame at 1:1. Full-chroma extraction permits the exact odd coordinate. The only added graphics are the labels above the image. No retiming or grading.'},null,2)+'\n');}
+main().catch(e=>{console.error(e);process.exitCode=1;});
