@@ -88,6 +88,8 @@ import { PHYS_SKY_TEXT_ACTIVE } from '@/lib/fly/cinema-sky';
 import { LIVING_GROUND_ACTIVE, LIVING_GROUND_UNIFORMS, livingGroundAerial, updateLivingGround } from '@/lib/fly/living-ground';
 // LOOK PASS A (ATMOS): the hazy boundary layer (lib/fly/look-atmos.js).
 import { LOOK_ATMOS_ON, LOOK_ATMOS_UNIFORMS, lookAtmosAerialShader } from '@/lib/fly/look-atmos';
+import { BAY_LIGHT_ON } from '@/lib/fly/bay-light-flags';
+import { bayAerialLight } from '@/lib/fly/bay-light';
 import { isMobileGraphicsClass } from '@/lib/fly/device-class';
 
 /**
@@ -587,7 +589,8 @@ const enhancedFragmentShaderLiving = livingGroundAerial(enhancedFragmentShaderTS
  * the far field untouched. An anchored edit on the final Enhanced text; flag
  * off = the text above, unchanged.
  */
-const enhancedFragmentShaderClarity = aerialClarityShader(enhancedFragmentShaderLiving);
+const clarity = aerialClarityShader(enhancedFragmentShaderLiving);
+const enhancedFragmentShaderClarity = BAY_LIGHT_ON ? bayAerialLight(clarity) : clarity;
 
 /** LOOK PASS A (ATMOS): the boundary layer, an anchored edit on the final text; flag off = unchanged. */
 const enhancedFragmentShaderLook = lookAtmosAerialShader(enhancedFragmentShaderClarity);

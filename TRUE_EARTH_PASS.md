@@ -25,6 +25,24 @@ release instruction is recorded separately from the measurements it authorizes.
 
 ## Status
 
+### 2026-12-09 — Biscayne Bay lighting review
+
+Three Enhanced Satellite changes are available for owner review. `BAY_LIGHT`
+concentrates aerosol scattering around the real sun, reduces the extra haze over
+the middle distance, and accounts for shelter under the Skylark and Stratoliner
+wings when lighting their paint. `BAY_SURFACES` varies facade materials and
+projects shade from ledges, corrects false shadows on flat roofs, enables the
+skyline to receive nearby cast shadows, and reduces repeated wind bands on
+classified water. `BAY_CLOUDS` places nearer banks and openings in the existing
+cloud volume. Sunlight passing through that field shades the city and the
+sun-facing surfaces of the aircraft as it flies under a bank.
+
+All three ship **off**. Enable them together for one flight with
+`?flags=BAY_LIGHT,BAY_SURFACES,BAY_CLOUDS`, or enable one at a time.
+The [Biscayne review](docs/reviews/reference-lighting/biscayne/REVIEW.md)
+links the matched native stills, films, device checks and capture-free timings.
+Owner review on the RTX 5080 and physical iPhone remains open.
+
 ### 2026-11-24 — Paris building lights on phones
 
 Chrome touch emulation reproduced the cream walls on High both after a

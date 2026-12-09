@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { AtmosphereLuts } from '@/lib/fly/atmosphere/gpu';
 import { atmosphereParams } from '@/lib/fly/atmosphere/model';
-import { PHYS_SKY_ACTIVE, PSKY_UNIFORMS } from '@/lib/fly/atmosphere/runtime';
+import { PHYS_SKY_ACTIVE, PHYS_SKY_MEDIUM_GRADE, PSKY_UNIFORMS } from '@/lib/fly/atmosphere/runtime';
 import { CINEMA_UNIFORMS } from '@/lib/fly/cinema-frame';
 import { isMobileGraphicsClass } from '@/lib/fly/device-class';
 import { registerCinemaResources } from '@/lib/fly/cinema-resources';
@@ -26,7 +26,7 @@ export function AtmosphereRig({ runtime }) {
   const gl = useThree((s) => s.gl);
   const ref = useRef(null);
   useEffect(() => {
-    const luts = new AtmosphereLuts(atmosphereParams(PHYS_SKY_ACTIVE.grade));
+    const luts = new AtmosphereLuts(atmosphereParams(PHYS_SKY_MEDIUM_GRADE));
     ref.current = luts;
     const release = registerCinemaResources('atmosphere', () => ({ trans: luts.trans, ms: luts.ms, sky: luts.sky, aerial: luts.aerial }));
     // Render targets lose their contents with the context; draw them again.

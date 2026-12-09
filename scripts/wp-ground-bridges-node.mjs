@@ -106,6 +106,16 @@ const subs = { truth: ['heights', 'typology', 'smallBand', 'roofs'], arrival: ['
 const wp = { v: 1, key: 'wp1-node-ground', any: true, tier: 'ultra' };
 for (const [s, list] of Object.entries(subs)) wp[s] = { on: s === 'ground', ...Object.fromEntries(list.map((k) => [k, s === 'ground'])), worker: s === 'ground' ? JSON.parse(JSON.stringify(G.worker)) : null };
 const PL = { 'tokyo-bay': [35.625, 139.785], 'nyc-bay': [40.7, -74.03], 'nyc-top': [40.754, -73.984], 'nyc-mid': [40.755, -73.99], paris: [48.853, 2.33], brooklyn: [40.678, -73.97], london: [51.502, -0.1], 'sf-golden-gate': [37.8199, -122.4783] };
+// Inspect a review flight's actual locality without changing the original
+// eight-city sweep: --at=25.7484,-80.1587 --name=biscayne-causeway
+let venues = PL;
+if (typeof args.at === 'string') {
+  const point=args.at.split(',').map(Number);
+  if(point.length!==2 || !point.every(Number.isFinite) || Math.abs(point[0])>85 || Math.abs(point[1])>180) throw Error('--at requires latitude,longitude inside Web Mercator');
+  const name=args.name??'review';
+  if(typeof name!=='string' || !/^[a-z0-9-]+$/.test(name)) throw Error('Invalid review venue name');
+  venues={[name]:point};
+}
 if (typeof args.places === 'string') for (const k of Object.keys(PL)) if (!args.places.split(',').includes(k)) delete PL[k];
 const report = {};
 // Round 2: an independent joint count. For every end the worker marks LANDING,
@@ -133,7 +143,7 @@ async function rawBridgeWays(z, x, y) {
   return ways;
 }
 const segD = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz; const t = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l)) : 0; return Math.hypot(px - ax - t * dx, pz - az - t * dz); };
-for (const [name, [lat, lon]] of Object.entries(PL)) {
+for (const [name, [lat, lon]] of Object.entries(venues)) {
   const n = 2 ** 13, x0 = Math.floor((lon + 180) / 360 * n), r = lat * Math.PI / 180, y0 = Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n);
   const kM = 1 / Math.cos(r);
   const agg = { tiles: 0, chains: 0, water: 0, landmark: 0, features: 0, ways: 0, joined: 0, clear: [], lengths: [], ribbonVertsOff: 0, ribbonVertsOn: 0, ribbonRows: 0, ends: 0, landings: 0, jointLandings: 0, glowChains: 0 };

@@ -21,9 +21,25 @@ const routes = {
   'paris-sunset': {lat:48.889, lon:2.246, feet:2072, heading:295, utc:'19:15', knots:399},
   innsbruck: {lat:47.265, lon:11.254, feet:4100, heading:82, utc:'12:00', knots:178},
   'jfk-night': {lat:40.673, lon:-73.854, feet:2100, heading:134, utc:'04:15', knots:161},
+  'biscayne-broken': {lat:25.7623, lon:-80.1743, feet:5413, heading:310, knots:108, turn:1.6,
+    iso:'2026-09-22T19:20:41.832Z', weather:'broken', aircraft:'prop', view:'outside', pitch:1.15},
 };
 const routeName = process.env.FLY_REVIEW_ROUTE || 'paris', route = routes[routeName];
 assert.ok(route, 'Unknown FLY_REVIEW_ROUTE');
+
+// Called only outside the measured window. End the moving window and read its
+// actual endpoint in one browser task, before the next simulation tick can park.
+function timingScene(end) {
+  if(end)window.__throughput.phase='done';
+  const r=window.__fly,gl=window.__flyComposer?.renderer,tiles=[];
+  r?.engine?.map?.rootTile?.traverse(o=>{
+    if(o.isTile&&o.model?.geometry&&o.visible&&o.model.visible)tiles.push(o.z+'/'+o.x+'/'+o.y);
+  });
+  return {geo:r?.engine?.worldToGeo(r.flight.pos).toArray(),terrainSharp:r?.terraStats?.sharp,
+    visibleTileModels:tiles.sort(),surfaceReady:r?.earthSurface?.ready,surfaceFailed:r?.earthSurface?.failed,
+    cloudsSubmitted:r?.immersiveClouds?.r25===true,cloudProgram:r?.cloudWarm?.status,cloudCompileMs:r?.cloudWarm?.ms,
+    textures:gl?.info.memory.textures,geometries:gl?.info.memory.geometries};
+}
 
 // Optional Windows display measurement. Restrict the ETW session to this
 // browser's GPU process and let PresentMon close its own timed session.
@@ -52,6 +68,7 @@ async function measurePresentations(browser, page) {
 }
 function setup({preset,kind,playerProfile,playerHold,route}){
   if(kind!=='player')localStorage.setItem('fly-quality-tier',preset);
+  if(route.view)localStorage.setItem('fly-f35-view',route.view);
   localStorage.setItem('fly-controls-seen','1');
   localStorage.setItem('fly-sound-on','0');
   localStorage.setItem('fly-explorer-preferences-v1',JSON.stringify({version:1,settings:{tutorial:'done'}}));
@@ -126,7 +143,7 @@ function setup({preset,kind,playerProfile,playerHold,route}){
         const east=turn ? (Math.cos(heading)-Math.cos(h))/turn : t*Math.sin(h);
         const north=turn ? (Math.sin(h)-Math.sin(heading))/turn : t*Math.cos(h);
         flight.pos.set(x+k*speed*east,route.feet*.3048,z-k*speed*north);
-        flight.heading=h;flight.pitch=-9*Math.PI/180;
+        flight.heading=h;flight.pitch=(route.pitch ?? -9)*Math.PI/180;
         flight.bank=t ? Math.atan(speed*turn/9.80665) : 0;flight.turnRate=turn;flight.pitchRate=0;flight.speed=speed;
       };
     }
@@ -204,6 +221,7 @@ function setup({preset,kind,playerProfile,playerHold,route}){
             cadence:{...window.__flyFrame?.cadenceState?.()},
             cadenceTruth:window.__flyFrame?.cadenceTruthState ? {...window.__flyFrame.cadenceTruthState()} : null,
             activeTracks:r?.traffic?.tracks?.size,
+            geo:r?.engine?.worldToGeo(r.flight.pos).toArray(),terrainSharp:r?.terraStats?.sharp,
             layers:census?.rows,
             calls:renderer.info.autoReset?undefined:renderer.info.render.calls,
             triangles:renderer.info.autoReset?undefined:renderer.info.render.triangles});
@@ -271,17 +289,32 @@ function setup({preset,kind,playerProfile,playerHold,route}){
     const reviewFlags=/^[-A-Za-z0-9_,]+$/.test(process.env.FLY_REVIEW_FLAGS||'')?'flags='+process.env.FLY_REVIEW_FLAGS+'&':'';
     const query=(kind==='player'?'':'graphicsReview=1&')+reviewFlags;
     const coordinates=[route.lat,route.lon,route.feet].join(',');
-    const response=await page.goto(origin+'/?'+query+'at='+coordinates+'&aircraft=airliner&sunUtc=2026-06-21T'+route.utc+':00Z&weather=baseline',{waitUntil:'domcontentloaded',timeout:100000});
+    const response=await page.goto(origin+'/?'+query+'at='+coordinates+'&aircraft='+(route.aircraft??'airliner')+'&sunUtc='+(route.iso??('2026-06-21T'+route.utc+':00Z'))+'&weather='+(route.weather??'baseline'),{waitUntil:'domcontentloaded',timeout:100000});
     const buildId=flightBuildId(await response.text());
     if(kind==='player'){
       await page.waitForFunction(()=>window.__flyBoot?.pct===100&&window.__flyDeepLink?.state==='launched'&&
         document.querySelector('[data-testid="flight-stats-strip"]')&&!document.querySelector('[data-testid="warp-hold"]')&&
         window.__flyComposer?.renderer.__flyMainDraw?.frames>5,null,{timeout:120000});
       assert.equal(await page.evaluate(()=>!!window.__fly||!!navigator.webdriver),false);
+    }else if(route.view==='outside'){
+      await page.waitForFunction(route=>{
+        const r=window.__fly,s=window.__flyStore?.getState();
+        return s?.screen==='flight'&&s.aircraftId===route.aircraft&&!s.f35PilotSeat&&s.cameraMode==='chase'&&
+          !r?.worldLoading&&r?.criticalTerrain?.status==='ready'&&r.terraStats?.sharp&&r.weather?.wx?.state===route.weather&&
+          r.satBuildings?.stats?.ready>=8&&r.satSkyline?.stats?.ready>=8;
+      },route,{timeout:150000});
     }else{
       await page.waitForFunction(paris=>{const r=window.__fly;return window.__flyStore?.getState().screen==='flight' && !r.worldLoading && r.criticalTerrain?.status==='ready' && r.cockpitPreparation?.status==='ready' && (!paris || r.satBuildings?.stats?.ready>=16 && r.satSkyline?._photos?.stat?.fetched>=23);},routeName==='paris',{timeout:120000});
     }
+    // An Enhanced scene may already have sharp tiles while the three cloud
+    // programs link asynchronously. A clear-colour pass can run much faster
+    // than the completed sky. Opt in when comparing actual renderer costs.
+    if(kind==='timing'&&process.env.FLY_WAIT_RENDERED_CLOUDS==='1'){
+      await page.waitForFunction(()=>{const r=window.__fly;return r?.immersiveClouds?.r25===true&&
+        ['ready','unsupported'].includes(r?.cloudWarm?.status);},null,{timeout:160000});
+    }
     await page.waitForTimeout(3500);
+    const timingStart=kind==='timing'?await page.evaluate(timingScene,false):null;
     let cdp;
     if(kind==='profile'){
       cdp=await page.context().newCDPSession(page);
@@ -315,7 +348,9 @@ function setup({preset,kind,playerProfile,playerHold,route}){
         fs.writeFileSync(path.join(out,'terrain.json'),JSON.stringify(geometry));
       }
     }
-    await page.evaluate(()=>window.__throughput.phase='done');
+    let timingEnd=null;
+    if(kind==='timing')timingEnd=await page.evaluate(timingScene,true);
+    else await page.evaluate(()=>window.__throughput.phase='done');
     if(cdp){const data=await cdp.send('Profiler.stop');fs.writeFileSync(path.join(out,'cpu.json'),JSON.stringify(data.profile));}
     if (kind==='pixels' && process.env.FLY_REVIEW_QUALITY_STEPS==='1') {
       // All four selections look through the same stationary pilot eye. The
@@ -352,9 +387,16 @@ function setup({preset,kind,playerProfile,playerHold,route}){
     assert.deepEqual(errors,[]);
     if(kind!=='adaptive'&&kind!=='player')assert.ok(data.rows.filter(x=>x.phase==='stationary'||x.phase==='moving').every(x=>x.governor===0));
     if (display) { display.result=await display.completion; delete display.completion; }
-    const served=await page.evaluate(buildId=>({buildId,devicePixelRatio,userAgent:navigator.userAgent}),buildId);
+    const served=await page.evaluate(buildId=>{
+      const r=window.__fly,s=window.__flyStore?.getState(),wx=r?.weather?.wx;
+      return {buildId,devicePixelRatio,userAgent:navigator.userAgent,flags:window.__flyUrlFlags,
+        observed:s&&{aircraft:s.aircraftId,mode:s.cameraMode,pilotSeat:s.f35PilotSeat,visuals:s.visuals,
+          map:s.mapStyle,tier:s.qualityTier,solarElevation:Math.asin(r?.sun?.sinEl)*180/Math.PI,
+          weather:wx?.state,windXZ:[wx?.windX,wx?.windZ],terrainSharp:r?.terraStats?.sharp,
+          postRunGeo:r?.engine?.worldToGeo(r.flight.pos).toArray()}};
+    },buildId);
     fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({...data,summary,errors,traffic,
-      viewport,browser:browser.version(),served,url:page.url(),routeName,route,preset,kind,playerCounters,headed,emptyDisplay,display}));
+      viewport,browser:browser.version(),served,url:page.url(),routeName,route,preset,kind,playerCounters,headed,emptyDisplay,display,timingStart,timingEnd}));
     console.log(JSON.stringify({label,preset,kind,summary,gpu:data.gpu,timer:data.timer}));
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

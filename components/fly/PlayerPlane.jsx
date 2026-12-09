@@ -3,6 +3,9 @@
 import { LandingGear } from './LandingGear';
 import { aircraftSurfaceParameters } from '@/lib/fly/aircraft-surface';
 import { applyPainterlyAircraft } from '@/lib/fly/painterly-aircraft';
+import { BAY_LIGHT_ON } from '@/lib/fly/bay-light-flags';
+import { bayPaintShader } from '@/lib/fly/bay-light';
+import { CINEMA_UNIFORMS } from '@/lib/fly/cinema-frame';
 import { cinematicAircraftParameters } from '@/lib/fly/cinematic-models';
 import { satelliteVisualsOn } from '@/lib/fly/satellite-visuals';
 import { registerCameraModel } from '@/lib/fly/camera-framing';
@@ -161,7 +164,7 @@ const _hullRim = {
  * a file, so the caller passes the geometry's ground truth. player-jet.glb has
  * NO color attribute and no forceVertexColors flag, so the fighter is unmoved.
  */
-function gradeHullMaterial(src, isCanopy, hasVC = false, metresPerUnit = 1) {
+function gradeHullMaterial(src, isCanopy, hasVC = false, metresPerUnit = 1, bakedSkyAccess = false) {
   const c = PLAYER.hull;
   const m = new MeshPhysicalMaterial({
     color: src?.color?.clone() ?? new Color(isCanopy ? '#9fd8e8' : '#d7dde3'),
@@ -212,6 +215,11 @@ function gradeHullMaterial(src, isCanopy, hasVC = false, metresPerUnit = 1) {
   };
   m.customProgramCacheKey = () => 'player-hull-rim';
   applyPainterlyAircraft(m,isCanopy,metresPerUnit);
+  if(BAY_LIGHT_ON && cinemaOn() && !isCanopy && /^(hull|accent|trim)$/i.test(src?.name??'')){
+    const prior=m.onBeforeCompile, key=m.customProgramCacheKey();
+    m.onBeforeCompile=(shader,renderer)=>{prior.call(m,shader,renderer);bayPaintShader(shader,CINEMA_UNIFORMS,bakedSkyAccess);};
+    m.customProgramCacheKey=()=>key+'|bay-paint-1'+(bakedSkyAccess?'|bay-sky-access':'');
+  }
   return m;
 }
 
@@ -281,7 +289,7 @@ function PlayerModel({ flight, aircraft }) {
         const matName = src.name ?? '';
         const isCanopy = CANOPY_RE.test(o.name) || CANOPY_RE.test(matName) ||
           (entry.canopyMaterial && matName === entry.canopyMaterial);
-        const graded = matName==='cabin' ? src.clone() : gradeHullMaterial(src, isCanopy, hasVC, correction.scale);
+        const graded = matName==='cabin' ? src.clone() : gradeHullMaterial(src, isCanopy, hasVC, correction.scale, o.geometry.hasAttribute('_bay_access'));
         graded.name=src.name;
         if (graded.vertexColors) vertexColored += 1;
         made.push(graded); return graded;

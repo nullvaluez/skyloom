@@ -1,0 +1,432 @@
+{
+  "candidateBuild": "LMwJdGnTbDFN6nRowtxoO",
+  "capturedSource": "97982006d5f46dbd44c6f217818d6e39b1342e597f3167dfba1d163bc91d5594",
+  "checkedProduction": {
+    "source": "0dcb60e225643f8a636173f23a7460ee53cb3f6724e1806425957030417416d6",
+    "build": "Px59bz2efgUDNs7Grzniw",
+    "scene": "broken",
+    "still": "compat-smoke/broken/still.png",
+    "manifest": "compat-smoke/broken/manifest.json"
+  },
+  "originalBuild": "fp-XvZZ9uZxdIvBppGVha",
+  "originalCommit": "6a049e20",
+  "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 (0x00002C02) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "reviewDate": "2026-12-09",
+  "flags": [
+    "BAY_LIGHT",
+    "BAY_SURFACES",
+    "BAY_CLOUDS"
+  ],
+  "defaultEnabled": false,
+  "ownerSignOff": "pending",
+  "gallery": ".graphics-review/biscayne-lighting-v2/index.html",
+  "nativeResolution": [
+    1600,
+    900
+  ],
+  "playableRecordings": 12,
+  "flights": {
+    "daylight": {
+      "camera": "chase",
+      "aircraft": "prop",
+      "weather": "baseline",
+      "utc": "2026-09-22T19:20:41.832Z",
+      "framesPerArm": [
+        360,
+        360
+      ],
+      "seconds": 12,
+      "metres": 710,
+      "maxCameraDeltaMetres": 0,
+      "maxAngleDegrees": 0.0000034150945850063755,
+      "inputDisagreements": 0,
+      "sharpFrames": [
+        330,
+        330
+      ],
+      "loadingFrames": [
+        0,
+        0
+      ],
+      "identicalVisibleTiles": [
+        true,
+        true
+      ],
+      "visibleTileCounts": {
+        "entry": [
+          118,
+          118
+        ],
+        "exit": [
+          112,
+          112
+        ]
+      },
+      "sha256": "ac1c6cab64f645deea717e58f1504a24b0be91f0c52ccfb7e736e9934faaccf4"
+    },
+    "broken": {
+      "camera": "photo",
+      "aircraft": "prop",
+      "weather": "broken",
+      "utc": "2026-09-22T19:20:41.832Z",
+      "framesPerArm": [
+        360,
+        360
+      ],
+      "seconds": 12,
+      "metres": 705,
+      "maxCameraDeltaMetres": 0,
+      "maxAngleDegrees": 0.0000034150945850063755,
+      "inputDisagreements": 0,
+      "sharpFrames": [
+        360,
+        360
+      ],
+      "loadingFrames": [
+        0,
+        0
+      ],
+      "identicalVisibleTiles": [
+        true,
+        true
+      ],
+      "visibleTileCounts": {
+        "entry": [
+          64,
+          64
+        ],
+        "exit": [
+          65,
+          65
+        ]
+      },
+      "sha256": "634a9706001fe236c843c5f486073ce8d71fd34bada28b5fea749e29321741d0"
+    },
+    "sunset": {
+      "camera": "photo",
+      "aircraft": "prop",
+      "weather": "few",
+      "utc": "2026-09-22T22:42:11.177Z",
+      "framesPerArm": [
+        360,
+        360
+      ],
+      "seconds": 12,
+      "metres": 708,
+      "maxCameraDeltaMetres": 0,
+      "maxAngleDegrees": 0.0000034150945850063755,
+      "inputDisagreements": 0,
+      "sharpFrames": [
+        330,
+        330
+      ],
+      "loadingFrames": [
+        0,
+        0
+      ],
+      "identicalVisibleTiles": [
+        true,
+        true
+      ],
+      "visibleTileCounts": {
+        "entry": [
+          78,
+          78
+        ],
+        "exit": [
+          83,
+          83
+        ]
+      },
+      "sha256": "a2c082a61c0ce0237b50d834958dbbf83893f43103e951fd606ac787407624ca"
+    },
+    "sunline": {
+      "camera": "photo",
+      "aircraft": "prop",
+      "weather": "few",
+      "utc": "2026-09-22T23:00:00.000Z",
+      "framesPerArm": [
+        360,
+        360
+      ],
+      "seconds": 12,
+      "metres": 716,
+      "maxCameraDeltaMetres": 0,
+      "maxAngleDegrees": 0.0000034150945850063755,
+      "inputDisagreements": 0,
+      "sharpFrames": [
+        360,
+        360
+      ],
+      "loadingFrames": [
+        0,
+        0
+      ],
+      "identicalVisibleTiles": [
+        false,
+        true
+      ],
+      "visibleTileCounts": {
+        "entry": [
+          89,
+          86
+        ],
+        "exit": [
+          90,
+          90
+        ]
+      },
+      "sha256": "3f3b10fa684762aa72509194eb5920ac1edf879b692773944f705896ea2bda88"
+    }
+  },
+  "tileException": "The primary films have identical visible terrain IDs at their first and last frames. The fourth low-sun bank starts with four finer original tiles covering the same area as one candidate tile and ends with identical IDs. The loading overlay never appears. Daylight and sunset report sharp terrain on 330 of 360 frames in each arm while flying. Broken and the fourth bank report 360 of 360.",
+  "closeFacadeControl": {
+    "source": "inspection/airliner-off-diagnosis.json",
+    "finding": "The published close-view flags-off wall displacement did not recur on a fresh final flags-off boot. Fresh original/final probes agree on the sampled triangles, and the fresh final stills return to or below the original A/A residual at the monitored tower patches.",
+    "historicalCause": "Unresolved. The original shifted flags-off capture has no per-triangle or per-building terrain-height record. Opposite vertical displacements on different buildings and steady mean brightness are consistent with different object placement. They do not establish the historical terrain sample, UV values, shadow map or cause. No evidence of missing target geometry or changed caster/receiver state in the fresh probes."
+  },
+  "wholeImageDifference": {
+    "daylight": {
+      "beforeToAfter": 18.611141,
+      "repeatAA": 1.94611,
+      "originalToOff": 1.939746
+    },
+    "airliner": {
+      "beforeToAfter": 27.045984,
+      "repeatAA": 1.739032,
+      "originalToOff": 4.889085
+    },
+    "overhead": {
+      "beforeToAfter": 14.246421,
+      "repeatAA": 5.667023,
+      "originalToOff": 5.194457
+    },
+    "broken": {
+      "beforeToAfter": 24.448631,
+      "repeatAA": 1.950741,
+      "originalToOff": 1.988912
+    },
+    "edge": {
+      "beforeToAfter": 29.62606,
+      "repeatAA": 2.082552,
+      "originalToOff": 2.081936
+    },
+    "sunset": {
+      "beforeToAfter": 20.614894,
+      "repeatAA": 1.809045,
+      "originalToOff": 1.801627
+    },
+    "sunline": {
+      "beforeToAfter": 16.216719,
+      "repeatAA": 1.817177,
+      "originalToOff": 1.816521
+    }
+  },
+  "timing": {
+    "method": "Fresh headless Chrome boots on the same production build. Fixed High tests hold the governor at rung 0 and count completed world renders, with a stationary window and a 24-second moving window. No capture, profiler or GPU queries. Order within each fixed-route pair alternates. The short adaptive launches use the normal player, live traffic and a free governor. They do not replay the fixed turn. Live geography may vary. No display-swap, sustained thermal or physical iPhone measurement.",
+    "routes": {
+      "biscayne-broken": {
+        "off": {
+          "fps": 42.96,
+          "p95": 28.899999976158142,
+          "p99": 56.10000002384186,
+          "worstMs": 77.89999997615814,
+          "over25Percent": 20.741713160485723,
+          "over100Count": 0
+        },
+        "on": {
+          "fps": 43.25,
+          "p95": 29.100000023841858,
+          "p99": 54.5,
+          "worstMs": 170.70000004768372,
+          "over25Percent": 18.608467344929437,
+          "over100Count": 4
+        }
+      },
+      "paris": {
+        "off": {
+          "fps": 38.23,
+          "p95": 44.799999952316284,
+          "p99": 63.800000071525574,
+          "worstMs": 243,
+          "over25Percent": 57.88844621513944,
+          "over100Count": 1
+        },
+        "on": {
+          "fps": 28.06,
+          "p95": 59.5,
+          "p99": 71.09999990463257,
+          "worstMs": 252.39999997615814,
+          "over25Percent": 68.27344434706399,
+          "over100Count": 1
+        }
+      },
+      "adaptive": {
+        "off": {
+          "fps": 49.91,
+          "p95": 31.59999990463257,
+          "p99": 36.800000071525574,
+          "worstMs": 442.2000000476837,
+          "over25Percent": 20.45075125208681,
+          "over100Count": 2
+        },
+        "on": {
+          "fps": 42.08,
+          "p95": 30.699999928474426,
+          "p99": 35.700000047683716,
+          "worstMs": 821.7999999523163,
+          "over25Percent": 35.04950495049505,
+          "over100Count": 3
+        }
+      }
+    },
+    "priorParis": {
+      "medianFPS": 37.72,
+      "medianP95Ms": 44.1,
+      "replaySHA256": "f352c2f2f1b3c743eb913e909926b19b6a0b53d0cede1807fa19ed643add02f2"
+    },
+    "cloudProgramReadinessMs": {
+      "fixedBiscayneOff": [
+        33697,
+        33551,
+        35143
+      ],
+      "fixedBiscayneOn": [
+        64797,
+        62943,
+        64050
+      ]
+    },
+    "parisContext": {
+      "source": "inspection/paris-run-cadence.json",
+      "byObservedRefresh": {
+        "48": {
+          "off": {
+            "boots": 1,
+            "medianFps": 28.11,
+            "medianP95Ms": 58.5
+          },
+          "on": {
+            "boots": 2,
+            "medianFps": 27.93,
+            "medianP95Ms": 60.25
+          }
+        },
+        "60": {
+          "off": {
+            "boots": 1,
+            "medianFps": 39.16,
+            "medianP95Ms": 44.10000002384186
+          },
+          "on": null
+        },
+        "90": {
+          "off": {
+            "boots": 2,
+            "medianFps": 38.265,
+            "medianP95Ms": 43.94999998807907
+          },
+          "on": {
+            "boots": 2,
+            "medianFps": 41.010000000000005,
+            "medianP95Ms": 42.749999940395355
+          }
+        }
+      }
+    }
+  },
+  "daylightTemporalResiduals": {
+    "causeway structures": {
+      "initialTracks": 6,
+      "validPairedSamples": 722,
+      "secondsObserved": 6.333333333333333,
+      "rejectedWhileControlTracked": 0,
+      "trackedAttempts": 728,
+      "beforeResidualLuma255": {
+        "median": 6.262499999999999,
+        "p95": 9.2951,
+        "mean": 6.268452216066482
+      },
+      "afterResidualLuma255": {
+        "median": 5.9991,
+        "p95": 9.295584999999997,
+        "mean": 6.101346121883657
+      },
+      "medianPairDifference": -0.1543000000000001,
+      "medianTemplateCorrelation": [
+        0.967955,
+        0.990145
+      ],
+      "medianBacktrackErrorNativePx": 0.2333
+    },
+    "near tree-lined shore": {
+      "initialTracks": 6,
+      "validPairedSamples": 638,
+      "secondsObserved": 6.233333333333333,
+      "rejectedWhileControlTracked": 0,
+      "trackedAttempts": 644,
+      "beforeResidualLuma255": {
+        "median": 5.346500000000001,
+        "p95": 7.368785,
+        "mean": 5.338626802507838
+      },
+      "afterResidualLuma255": {
+        "median": 5.22245,
+        "p95": 7.261634999999999,
+        "mean": 5.270233072100313
+      },
+      "medianPairDifference": -0.05909999999999993,
+      "medianTemplateCorrelation": [
+        0.976175,
+        0.9909950000000001
+      ],
+      "medianBacktrackErrorNativePx": 0.24
+    },
+    "waterfront towers": {
+      "initialTracks": 6,
+      "validPairedSamples": 1797,
+      "secondsObserved": 11.966666666666667,
+      "rejectedWhileControlTracked": 0,
+      "trackedAttempts": 1798,
+      "beforeResidualLuma255": {
+        "median": 1.8849,
+        "p95": 5.770819999999995,
+        "mean": 2.2420805230940455
+      },
+      "afterResidualLuma255": {
+        "median": 2.7709,
+        "p95": 5.958939999999995,
+        "mean": 2.9783586533110737
+      },
+      "medianPairDifference": 0.6725,
+      "medianTemplateCorrelation": [
+        0.9921,
+        0.99682
+      ],
+      "medianBacktrackErrorNativePx": 0.1402
+    }
+  },
+  "phone": {
+    "source": "checks/phone-emulation/report.json",
+    "physical": "unmeasured",
+    "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 (0x00002C02) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "profile": "phone",
+    "colourBuffer": [
+      1055,
+      487
+    ],
+    "quality": "medium",
+    "flagPins": [
+      true,
+      true,
+      true
+    ],
+    "glError": 0,
+    "pageErrors": []
+  },
+  "limits": {
+    "build": "The Next production build produced working output and subsequently exited 1 on the existing Next.js dependency advisory.",
+    "flags": "The existing LADDER_GAIN reader and device-report assertions still fail.",
+    "water": "The original and candidate fail the same five sea-seam hash or source-text assertions. The actual GPU water-field and numeric seam tests pass."
+  }
+}
