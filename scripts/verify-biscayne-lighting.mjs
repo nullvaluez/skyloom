@@ -13,11 +13,10 @@ const arm=process.argv[2];
 if(arm){
   globalThis.window={location:{search:'',href:'http://localhost/'}};
   const {installUrlFlags}=await import('../lib/fly/fly-pins.js');
-  window.location.search='?flags=-PHOTO_LIGHT,-PHOTO_SURFACES,-PHOTO_CLOUDS';
   if(arm!=='default'){
-    window.location.search+=','+['BAY_LIGHT','BAY_CLOUDS'].map((key,i)=>(Number(arm)&(1<<i)?'':'-')+key).join(',');
+    window.location.search='?flags='+['BAY_LIGHT','BAY_CLOUDS'].map((key,i)=>(Number(arm)&(1<<i)?'':'-')+key).join(',');
+    installUrlFlags();
   }
-  installUrlFlags();
   const inert=new Proxy(function(){},{get:(_t,k)=>k===Symbol.toPrimitive?()=>0:inert,apply:()=>inert,construct:()=>inert});
   globalThis.OffscreenCanvas=class{getContext(){return inert;}};
   register('./_node-resolve.mjs',import.meta.url);
@@ -80,7 +79,7 @@ if(arm){
 }else{
   const run=n=>JSON.parse(execFileSync(process.execPath,[file,String(n)],{encoding:'utf8',env:{...process.env,NODE_NO_WARNINGS:'1'}}).match(/^BAY_RESULT (.+)$/m)[1]);
   const [defaults,off,light,clouds,both]=['default',0,1,2,3].map(run);
-  assert.deepEqual(defaults,both);
+  assert.deepEqual(defaults,off);
   for(const c of [light,clouds,both]){
     assert.equal(c.classic,off.classic);assert.equal(c.reconstruct,off.reconstruct);
   }
@@ -140,6 +139,6 @@ if(arm){
   const beforeReset=reads;read(first[0]+5,1011,{...field,coverage:.85});assert(reads>beforeReset,'weather change invalidates immediately');
   const beforeWarp=reads;read(first[0]+350,1012);assert(reads>beforeWarp,'a warp invalidates immediately');
   assert.equal(bayDirectT(first[0],4400,first[2],field,K,key,counted,true),1,'no cloud above a receiver above the top');
-  console.log('PASS — shipped BAY pair and explicit off, four independent programs, unchanged Classic and edge rejection, bounded light and ground samples, day/night lighting and CPU density invariants.');
+  console.log('PASS — default and explicit off, four independent programs, unchanged Classic and edge rejection, bounded light and ground samples, day/night lighting and CPU density invariants.');
   console.log(JSON.stringify({samples:75*75,open,dense,overcast,changed,brokenWide:{total:705,near,middle,far,clear},directSun:{entry:v,exit:end}},null,2));
 }

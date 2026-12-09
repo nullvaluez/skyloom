@@ -9,9 +9,9 @@ import {loadCinemaCloudVolume,sampleCinemaCloudVolume as noise} from '../lib/fly
 const digest=s=>createHash('sha256').update(s).digest('hex');
 const mode=process.argv.find(a=>a.startsWith('--arm='))?.slice(6);
 if(mode){
-  const shipped=mode==='default'||mode==='all',photo=shipped||mode.startsWith('photo'),bay=shipped||mode.includes('bay'),relief=mode.includes('relief');
-  const flags=mode==='default'?[]:[...['PHOTO_LIGHT','PHOTO_SURFACES'].map(k=>(shipped?'':'-')+k),(photo?'':'-')+'PHOTO_CLOUDS',...['BAY_LIGHT','BAY_SURFACES','BAY_CLOUDS'].map(k=>(bay?'':'-')+k),(relief?'':'-')+'FLIGHT_RELIEF'];
-  globalThis.window={location:{search:flags.length?'?flags='+flags.join(','):'',href:'http://localhost/'}};
+  const photo=mode.startsWith('photo'),bay=mode.includes('bay'),relief=mode.includes('relief');
+  const flags=[...(photo?['PHOTO_CLOUDS']:[]),...(bay?['BAY_LIGHT','BAY_SURFACES','BAY_CLOUDS']:[]),...(relief?['FLIGHT_RELIEF']:[])];
+  globalThis.window={location:{search:'?flags='+flags.join(','),href:'http://localhost/'}};
   for(const n of ['_node-resolve','_alias-loader','_r25-c-jsx-loader'])register('./'+n+'.mjs',import.meta.url);
   const {installUrlFlags}=await import('../lib/fly/fly-pins.js');installUrlFlags();
   const inert=new Proxy(function(){},{get:(_t,k)=>k===Symbol.toPrimitive?()=>0:inert,apply:()=>inert,construct:()=>inert});
@@ -32,14 +32,13 @@ if(mode){
   }
   console.log('PROGRAMS '+JSON.stringify({flags,fragments:{march:digest(m),filter:digest(f),composite:digest(c)},bytes:[m.length,f.length,c.length]}));
 }else{
-  const arms={};for(const name of ['default','all','off','bay','photo','photo-bay','photo-bay-relief']){
+  const arms={};for(const name of ['default','bay','photo','photo-bay','photo-bay-relief']){
     const r=spawnSync(process.execPath,[fileURLToPath(import.meta.url),'--arm='+name],{encoding:'utf8',env:{...process.env,NODE_NO_WARNINGS:'1'}});
     if(r.status!==0)throw Error(name+' '+r.stderr+' '+r.stdout);
     arms[name]=JSON.parse(r.stdout.match(/^PROGRAMS (.+)$/m)[1]);
   }
-  assert.deepEqual(arms.default.fragments,arms.all.fragments,'Shipped shader equals explicit six-flag shader');
   const prior='.graphics-review/biscayne-lighting-v2/checks/final/relief-compat-post.json';
-  if(fs.existsSync(prior)){const all=JSON.parse(fs.readFileSync(prior));assert.deepEqual(arms.off.fragments,all.default.programs);assert.deepEqual(arms.bay.fragments,all.owner.programs);}
+  if(fs.existsSync(prior)){const all=JSON.parse(fs.readFileSync(prior));assert.deepEqual(arms.default.fragments,all.default.programs);assert.deepEqual(arms.bay.fragments,all.owner.programs);}
   const map=fs.readFileSync('public/materials/photo-clouds/weather.rgba');
   const fetch0=globalThis.fetch;globalThis.fetch=async(url)=>{const d=fs.readFileSync('public'+url);return{ok:true,arrayBuffer:async()=>d.buffer.slice(d.byteOffset,d.byteOffset+d.byteLength)};};
   await Promise.all([loadPhotoWeather(),loadCinemaCloudVolume()]);globalThis.fetch=fetch0;

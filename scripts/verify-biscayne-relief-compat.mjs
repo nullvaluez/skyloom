@@ -8,10 +8,10 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const args=process.argv.slice(2),arm=args.find(a=>a.startsWith('--arm='))?.slice(6);
 const flags={default:'',off:'-BAY_LIGHT,-BAY_SURFACES,-BAY_CLOUDS,-FLIGHT_RELIEF',
-  owner:'BAY_LIGHT,BAY_SURFACES,BAY_CLOUDS',relief:'-BAY_LIGHT,-BAY_SURFACES,-BAY_CLOUDS,FLIGHT_RELIEF',both:'BAY_LIGHT,BAY_SURFACES,BAY_CLOUDS,FLIGHT_RELIEF'};
+  owner:'BAY_LIGHT,BAY_SURFACES,BAY_CLOUDS',relief:'FLIGHT_RELIEF',both:'BAY_LIGHT,BAY_SURFACES,BAY_CLOUDS,FLIGHT_RELIEF'};
 const hash=s=>createHash('sha256').update(s).digest('hex');
 if(arm){
-  globalThis.window={location:{search:'?flags=-PHOTO_LIGHT,-PHOTO_SURFACES,-PHOTO_CLOUDS'+(flags[arm]?','+flags[arm]:''),href:'http://localhost/'}};
+  globalThis.window={location:{search:flags[arm]?'?flags='+flags[arm]:'',href:'http://localhost/'}};
   for(const n of ['_node-resolve','_alias-loader','_r25-c-jsx-loader'])register('./'+n+'.mjs',import.meta.url);
   const {installUrlFlags}=await import('../lib/fly/fly-pins.js');installUrlFlags();
   const inert=new Proxy(function(){},{get:(_t,k)=>k===Symbol.toPrimitive?()=>0:inert,apply:()=>inert,construct:()=>inert});
@@ -33,7 +33,7 @@ if(arm){
   }
   const {march,composite}=pp.r25;
   assert.equal(march.fragmentShader.includes('d*=reliefLocalWeight('),arm==='relief'||arm==='both');
-  assert.equal(composite.fragmentShader.includes('uniform vec4 uBayNearbySun;'),arm==='default'||arm==='owner'||arm==='both');
+  assert.equal(composite.fragmentShader.includes('uniform vec4 uBayNearbySun;'),arm==='owner'||arm==='both');
   if(arm==='both'){
     assert.equal(composite.fragmentShader.split('casterVisibility*=reliefLocalWeight(length(bayCast-bayEye));').length,2);
     assert.equal(composite.fragmentShader.split('vec3 p=bayDepthPoint;').length,2);
@@ -51,12 +51,12 @@ if(arm){
     }
     out[key]=JSON.parse(q.stdout.match(/^RENDER_PROGRAMS (.+)$/m)[1]);
   }
-  assert.deepEqual(out.default,out.owner);
-  assert.notEqual(out.off.programs.composite,out.owner.programs.composite);
+  assert.deepEqual(out.default,out.off);
+  assert.notEqual(out.default.programs.composite,out.owner.programs.composite);
   const from=args.find(v=>v.startsWith('--compare='))?.slice(10);
   if(from){
     const baseline=JSON.parse(fs.readFileSync(from));
-    for(const a of ['off','owner','relief'])assert.deepEqual(out[a],baseline[a],a+' differs from its recorded program assembly');
+    for(const a of ['default','off','owner','relief'])assert.deepEqual(out[a],baseline[a],a+' differs from its recorded program assembly');
   }
   const file=args.find(v=>v.startsWith('--out='))?.slice(6);
   if(file)fs.writeFileSync(file,JSON.stringify(out,null,2)+'\n');

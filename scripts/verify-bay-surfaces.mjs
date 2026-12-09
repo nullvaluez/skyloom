@@ -25,7 +25,7 @@ if (arm) {
   const {installUrlFlags}=await import('../lib/fly/fly-pins.js');
   const query={off:'?flags=-BAY_SURFACES,-BAY_LIGHT',surface:'?flags=BAY_SURFACES,-BAY_LIGHT',
     light:'?flags=-BAY_SURFACES,BAY_LIGHT',both:'?flags=BAY_SURFACES,BAY_LIGHT'}[arm]||'';
-  globalThis.window={location:{search:(query||'?flags=')+(query?',':'')+'-PHOTO_LIGHT,-PHOTO_SURFACES,-PHOTO_CLOUDS'+(arm==='historical'?',-BAY_SURFACES,-BAY_LIGHT':'')},matchMedia:()=>({matches:false}),console:{info(){}},
+  globalThis.window={location:{search:query},matchMedia:()=>({matches:false}),console:{info(){}},
     __flyWorldPassTierOverride:{preset:'high',mobile:false}};
   installUrlFlags();
   const THREE=await import('three'), {ShaderLib,UniformsUtils,MeshStandardMaterial,Scene,PerspectiveCamera}=THREE;
@@ -85,10 +85,10 @@ if (arm) {
 const probe=arm=>JSON.parse(execFileSync(process.execPath,[self,'--arm='+arm,...(control?['--control='+control]:[])],
   {encoding:'utf8',cwd:root,stdio:['ignore','pipe','inherit']}).trim().split('\n').at(-1));
 const d=probe('default'),off=probe('off'),surface=probe('surface'),light=probe('light'),both=probe('both');
-assert.deepEqual(d,both);console.log('PASS shipped BAY pair matches its explicit on setting');
-if(control){assert.deepEqual(off,probe('historical'));console.log('PASS legacy off program text and keys match '+control);}
-for(const key of Object.keys(off.programs)){
-  const a=off.programs[key],b=both.programs[key],s=surface.programs[key],l=light.programs[key];
+assert.deepEqual(d,off);console.log('PASS default and explicit minus give the same compiled shader text, program keys and water');
+if(control){assert.deepEqual(d,probe('historical'));console.log('PASS default program text and keys match '+control);}
+for(const key of Object.keys(d.programs)){
+  const a=d.programs[key],b=both.programs[key],s=surface.programs[key],l=light.programs[key];
   for(const p of [a,b,s,l]){
     const receive=key==='enhanced-far'&&(p===b||p===s);
     assert.deepEqual(p.receiving,{geometry:[receive,false,false],rig:[receive,false,false],owned:[true,false,true]});

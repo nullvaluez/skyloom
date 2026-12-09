@@ -1,6 +1,6 @@
 # Biscayne Bay cloud checkpoint · December 9, 2026
 
-The cloud correction ran in the compiled production game on the RTX 5080. [Play the previous Biscayne pass beside the cloud fix](checkpoint/broken-comparison.mp4), [open the full native shutter](checkpoint/broken.png), or [inspect the edge at native scale](checkpoint/broken-edge.png). All six switches were off when this checkpoint was recorded. The owner subsequently enabled all six for [production playtesting](https://shadowads.netlify.app/), including lighting and surfaces. Use the [cloud fallback](https://shadowads.netlify.app/?flags=-PHOTO_LIGHT,-PHOTO_SURFACES) if startup fails. Hardware review remains open.
+The cloud correction ran in the compiled production game on the RTX 5080. [Play the previous Biscayne pass beside the cloud fix](checkpoint/broken-comparison.mp4), [open the full native shutter](checkpoint/broken.png), or [inspect the edge at native scale](checkpoint/broken-edge.png). All six BAY and PHOTO switches remain **off by default**. The owner paused the broader review here.
 
 ## What changed
 
