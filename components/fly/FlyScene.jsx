@@ -36,6 +36,7 @@ import { applyLightCore } from '@/lib/fly/light';
 import { applyGroundMaterial } from '@/lib/fly/ground';
 import WorldPump from './world/WorldPump';
 import { OwLight } from './light/OwLight';
+import GroundLayer from './ground/GroundLayer';
 import { stylizedEarthOn } from '@/lib/fly/stylized-earth';
 import { SatGroundDetailLayer } from './SatGroundDetailLayer';
 import { applyNearGroundMaterial } from '@/lib/fly/near-ground-material';
@@ -1656,7 +1657,9 @@ export function FlyScene({ runtime }) {
         // Round 11: tier-aware aniso, read imperatively so NEW tiles pick up
         // a live tier change without re-uploading the streamed field (no
         // degrade hitch; the field converges as tiles stream).
+        // ONE WORLD GROUND sets its own (the preset row's) on the materials it owns.
         const aniso =
+          m.userData.owGroundAnisotropy ??
           HILLSHADE.anisotropyByTier[useFlyStore.getState().qualityTier] ??
           HILLSHADE.anisotropy;
         if (m.map && m.map.anisotropy !== aniso) {
@@ -3776,6 +3779,7 @@ export function FlyScene({ runtime }) {
         {oneWorld.light && <OwLight runtime={runtime} />}
         {/* OW LIGHT mounts end */}
         {/* OW GROUND mounts begin */}
+        {oneWorld.ground && <GroundLayer engine={engine} />}
         {/* OW GROUND mounts end */}
         {/* OW CITY mounts begin */}
         {/* OW CITY mounts end */}

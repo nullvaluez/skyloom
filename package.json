@@ -47,6 +47,7 @@
     "earcut": "3.2.3",
     "framer-motion": "^12.23.26",
     "geotiff": "^3.0.5",
+    "lerc": "3.0.0",
     "lucide-react": "^0.562.0",
     "next": "16.4.3",
     "pbf": "5.1.2",

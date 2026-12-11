@@ -227,7 +227,19 @@ const pending = page => page.evaluate(() => {
         terra: r.terraStats ? { camTileZ: r.terraStats.camTileZ, targetZ: r.terraStats.targetZ, sharp: r.terraStats.sharp, sharpReason: r.terraStats.sharpReason, downloading: r.terraStats.downloading } : null, worldLoading: r.worldLoading, frames: r.framesRendered ?? null,
         render: gl ? { calls: gl.info.render.calls, triangles: gl.info.render.triangles, programs: gl.info.programs.length, textures: gl.info.memory.textures, geometries: gl.info.memory.geometries } : null,
         world: Object.fromEntries(['satBuildings', 'satSkyline', 'satRoads', 'satVeg', 'satClutter', 'parcelHomes'].map(k => [k, r[k]?.stats ? Object.fromEntries(Object.entries(r[k].stats).filter(([, v]) => typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean')) : null])),
-        urlFlags: window.__flyUrlFlags ?? null, owLight: window.__flyStats?.owLight ? { ...window.__flyStats.owLight } : null };
+        urlFlags: window.__flyUrlFlags ?? null,
+        // light stream: the ONE WORLD light law's counters (absent with OW_LIGHT off).
+        owLight: window.__flyStats?.owLight ? { ...window.__flyStats.owLight } : null,
+        // ground stream: the ONE WORLD ground's counters (absent with OW_GROUND off), and
+        // the legacy showcase elevation loader's (replaced / fallbacks / error) for the
+        // Yosemite comparison.
+        ground: (() => { try { const g = window.__flyStats?.ground; return g ? JSON.parse(JSON.stringify(g)) : null; } catch { return null; } })(),
+        showcaseElevation: (() => { try { const e = r.earthSurface?.showcase?.elevation; return e ? JSON.parse(JSON.stringify(e)) : null; } catch { return null; } })(),
+        // ground stream: the terrain tiles drawn this frame by zoom (count, triangles in
+        // their index ranges), on either path, so a grid or LOD change is costed in counts.
+        clutter: (() => { try { const c = window.__flyStats?.satClutter; if (!c) return null; const st = c.stream || {}; return { parked: c.parked, movers: c.movers, poles: c.poles, anchors: c.anchors, ready: st.ready, chunks: st.chunks, empty: st.empty, queued: st.queued, sampling: st.sampling, emptyByReason: st.emptyByReason, parkPts: st.parkPts, paths: st.paths }; } catch (e) { return String(e?.message ?? e); } })(),
+        livingGround: (() => { try { const st = window.__flyLivingGround?.stats?.(); if (!st) return null; const f = st.field; return { profile: st.profile, field: f ? { samples: f.samples, misses: f.misses, cellM: f.cellM, live: !!f.live, base: f.live?.base ?? null, top: f.top ?? null, fade: f.fade } : null, mist: st.groundMist ? { strength: st.groundMist.strength, params: st.groundMist.params } : null }; } catch (e) { return String(e?.message ?? e); } })(),
+        terrainTiles: (() => { try { const byZ = {}; let n = 0, tris = 0; r.engine.object.traverse(o => { if (!o.isTile || !o._model || !o._model.visible || !o._inFrustum) return; const g = o._model.geometry; if (!g?.index) return; const t = Math.round(Math.min(g.index.count, g.drawRange?.count ?? Infinity) / 3); const c = (byZ[o.z] ??= { n: 0, tris: 0 }); c.n++; c.tris += t; n++; tris += t; }); return { n, tris, byZ }; } catch (e) { return String(e?.message ?? e); } })() };
     });
     // ONE WORLD LIGHT A/B: the same frame with one light term off (dev pins
     // read by components/fly/light/OwLight.jsx, lib/fly/light/cloud-pass.js
