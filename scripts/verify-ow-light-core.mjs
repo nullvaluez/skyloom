@@ -104,5 +104,36 @@ for (const lib of ['physical', 'standard', 'lambert', 'phong']) {
   check('22 noon meters the sun-facing surface', h.m === lum(h.o.sunE) * LIGHT_CONFIG.exposure.sunFacingShare && h.m >= h.o.sceneE);
   check('22b golden hour exposes within half a stop of noon', exposureTargetStops(g.m) - exposureTargetStops(h.m) <= 0.5 && exposureTargetStops(g.m) >= exposureTargetStops(h.m));
 }
+{
+  // Leaving Enhanced unmounts the rig (the style test is live): every material
+  // the core patched must compile its previous program again, and a return to
+  // Enhanced must put the core back. A content wrapper installed on top of the
+  // core must survive both.
+  const THREE = await import('three');
+  const { applyLightCoreImpl, setLightCoreLive, lightCoreLive } = await import('../lib/fly/light/apply.js');
+  const compile = (m) => {
+    const sh = { vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader, uniforms: {} };
+    m.onBeforeCompile(sh, null);
+    return sh;
+  };
+  const m = new THREE.MeshStandardMaterial();
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('void main() {', '// CONTENT EDIT\nvoid main() {'); };
+  m.customProgramCacheKey = () => 'content-key';
+  applyLightCoreImpl(m, 'terrain');
+  // A later content wrapper on top of the core (the traffic-paint idiom).
+  const inner = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => { inner(sh, r); sh.fragmentShader += '\n// LATER EDIT'; };
+  check('23 live: the core is in the program and its key', lightCoreLive() && compile(m).fragmentShader.includes(CORE_MARKER) && m.customProgramCacheKey().endsWith('ow-light-core-v3-terrain'));
+  const v0 = m.version;
+  setLightCoreLive(false);
+  const off = compile(m);
+  check('23b inert: the previous program and key, content edits kept, material re-keyed',
+    !off.fragmentShader.includes(CORE_MARKER) && off.fragmentShader.includes('// CONTENT EDIT') && off.fragmentShader.includes('// LATER EDIT')
+      && m.customProgramCacheKey() === 'content-key' && m.version > v0, `key ${m.customProgramCacheKey()}, version ${v0} -> ${m.version}`);
+  const v1 = m.version;
+  setLightCoreLive(true);
+  check('23c live again: the core is back and the material re-keyed', compile(m).fragmentShader.includes(CORE_MARKER) && m.customProgramCacheKey().endsWith('ow-light-core-v3-terrain') && m.version > v1);
+}
+
 console.log(failed ? `\n${failed} failed` : '\nall passed');
 process.exit(failed ? 1 : 0);
