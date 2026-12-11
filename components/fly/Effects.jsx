@@ -19,7 +19,8 @@ import { PHOTO_LIGHT_ON } from '@/lib/fly/photo-flags';
 import { hdrGuardBloom } from '@/lib/fly/hdr-guard';
 import { mobileEnhancedOn, resolveMobileEnhanced } from '@/lib/fly/mobile-enhanced';
 import { MobileBloomEffect } from '@/lib/fly/mobile-bloom';
-// ONE WORLD LIGHT (FLY_ONE_WORLD.md 4.1): one haze, exposure in one place, no AO pass.
+// ONE WORLD LIGHT (FLY_ONE_WORLD.md 4.1): one haze, exposure in one place; N8AO
+// stays until the core's sky visibility replaces it.
 import { oneWorldOn, oneWorldTune } from '@/lib/fly/one-world';
 import { OwAerialEffect, OwToneEffect } from '@/lib/fly/light/post';
 import { OwCloudPass } from '@/lib/fly/light/cloud-pass';
@@ -256,7 +257,12 @@ export function buildPassList(style, tier, ctx = {}) {
   // is what keeps its four programs refcounted, which is what makes a
   // high->medium->low->high ladder cycle program-flat. Disposing it on every
   // tier step measured +10 programs across one cycle.
-  if (ctx.n8ao && sat && tier === 'high' && !ow) {
+  // ONE WORLD LIGHT keeps N8AO until the core's sky visibility replaces it
+  // (light report §5 step 9: per-vertex skyVis from the city stream, or AO
+  // on the ambient share). Without it the city read flat: capture s2d,
+  // nyc-street city luma p5/p25 29/60 against the baseline's 12/39, while
+  // open country matched the baseline to two luma at every percentile.
+  if (ctx.n8ao && sat && tier === 'high') {
     list.push({
       id: 'n8ao',
       el: () => <primitive key="n8ao" object={ctx.n8ao} dispose={null} />,
@@ -843,7 +849,7 @@ export const Effects = memo(function Effects({ runtime }) {
   // pass costs nothing but its materials stay alive and its programs stay
   // refcounted — the prewarm.js "a retained warm pass is what keeps a program
   // refcounted" finding, applied to a pass the warm cannot reach.
-  const aoWanted = sat && depthSubOn('n8ao') && aoNonce >= 0 && !isMobileGraphicsClass() && !owLight;
+  const aoWanted = sat && depthSubOn('n8ao') && aoNonce >= 0 && !isMobileGraphicsClass();
   useEffect(() => {
     if (!aoWanted) {
       if (aoRef.current) {

@@ -12,7 +12,10 @@
  *   3. exposure in one place: the law's metered stops go to OwToneEffect
  *      (exposure, then the curve and its look), and every older exposure
  *      channel reads 1;
- *   4. the shadow atlas draws the cascades due this frame from the registry.
+ *   4. the shadow atlas draws the cascades due this frame from the registry;
+ *   5. N8AO's daylight weight, as CinemaShadowRig sets it off this path (city
+ *      AO under a high sun, the pass's own at golden hour and night), until
+ *      the core's sky visibility replaces the pass.
  * Legacy world content with no ONE WORLD owner yet gets the core on its first
  * draw (the material hook in apply.js); a once-a-second sweep registers it as
  * a shadow caster (the streams that replace it register their own).
@@ -37,6 +40,8 @@ import { moonLightForSun } from '@/lib/fly/sun-model';
 import { solarHour } from '@/lib/fly/night-rhythm';
 import { getTrueScaleK } from '@/lib/fly/true-scale';
 import { useFlyStore } from '@/stores/fly-store';
+import { DEPTH_PASS } from '@/lib/fly/fly-constants';
+import { lookShadowAoSun } from '@/lib/fly/look-shadow';
 
 const LIT = (m) => !!m && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial);
 // The shadow policy (light report: terrain the far cascade; the city and the
@@ -72,7 +77,7 @@ export function OwLight({ runtime }) {
   // GPU timer queries (step 9): the atlas and the composer's chain.
   const timer = useMemo(() => new GpuTimer(gl.getContext()), [gl]);
   useEffect(() => () => timer.dispose(), [timer]);
-  const state = useRef({ sample: null, out: newLightOut(), stops: NaN, epoch: -1, sweepAt: -1, handles: null, sunScene: new Vector3() });
+  const state = useRef({ sample: null, out: newLightOut(), stops: NaN, epoch: -1, sweepAt: -1, handles: null, sunScene: new Vector3(), lookAo: {} });
   useEffect(() => {
     const handles = {};
     for (const k of Object.keys(CAST)) handles[k] = registerCasters(`light/legacy-${k}`, [], CAST[k]);
@@ -201,6 +206,8 @@ export function OwLight({ runtime }) {
       for (const k of Object.keys(lists)) s.handles[k].update(lists[k]);
     }
 
+    // N8AO's daylight weight (CinemaShadowRig's call, which this path does not mount).
+    lookShadowAoSun(runtime.aoPass?.configuration, runtime.sun?.sinEl, DEPTH_PASS.n8ao, s.lookAo);
     // The cloud shadow map is drawn by the cloud pass; a map the pass stopped
     // drawing is not read.
     if (LIGHT_STATE.frame - LIGHT_STATE.cloudFrame > 3) U.uLcCloudInfo.value.x = 0;
