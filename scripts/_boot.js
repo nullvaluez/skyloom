@@ -191,6 +191,9 @@ async function bootFly(
     // Horizon Fill (FLY_HORIZON_FILL.md): the same idiom. The fleet runs without it
     // whatever the shipped default becomes; a Horizon Fill gate un-pins it.
     window.__flyHorizonFillOverride = { enabled: false };
+    // ONE WORLD (FLY_ONE_WORLD.md): the same idiom. The fleet certifies the previous
+    // world; a ONE WORLD gate un-pins with unpinPins(['__flyOneWorldOverride']).
+    window.__flyOneWorldOverride = { enabled: false };
     // Second round, same idiom: the fleet runs the loading and frame loop it
     // was certified on. A ONE_REVEAL or FRAME_LEAN gate un-pins its own flag.
     window.__flyOneRevealOverride = { enabled: false };
@@ -250,6 +253,7 @@ async function bootFly(
       window.__flyWorldGroundOverride = { enabled: false };
       window.__flyLadderGainOverride = { enabled: false }; // LADDER_GAIN: same idiom, reload leg
       window.__flyHorizonFillOverride = { enabled: false }; // Horizon Fill: same idiom, reload leg
+      window.__flyOneWorldOverride = { enabled: false }; // ONE WORLD: same idiom, reload leg
       window.__flyOneRevealOverride = { enabled: false }; // second round: same idiom, reload leg
       window.__flyFrameLeanOverride = { enabled: false };
       window.__flyStreamPaceOverride = { enabled: false };

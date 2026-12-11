@@ -31,6 +31,8 @@ import { CinemaEnvironmentRig } from './CinemaEnvironmentRig';
 import { AtmosphereRig } from './AtmosphereRig';
 import { PHYS_SKY_TEXT_ACTIVE } from '@/lib/fly/cinema-sky';
 import { cinemaOn, cinemaProfile, setCinemaRenderScale } from '@/lib/fly/cinema-policy';
+import { oneWorldOn } from '@/lib/fly/one-world';
+import WorldPump from './world/WorldPump';
 import { stylizedEarthOn } from '@/lib/fly/stylized-earth';
 import { SatGroundDetailLayer } from './SatGroundDetailLayer';
 import { applyNearGroundMaterial } from '@/lib/fly/near-ground-material';
@@ -1045,6 +1047,14 @@ export function FlyScene({ runtime }) {
   const qualityTier = useFlyStore((s) => s.qualityTier);
   const visualsProfile = useFlyStore((s) => s.visuals);
   const cinemaActive=cinemaOn({mapStyle,visuals:visualsProfile});
+  // ONE WORLD (FLY_ONE_WORLD.md): the four streams for this page (latched tier and flags) and
+  // the live style. Every ONE WORLD branch in this file reads this object and nothing else.
+  const oneWorld = useMemo(() => {
+    const style = { mapStyle, visuals: visualsProfile };
+    const o = { light: oneWorldOn('light', style), ground: oneWorldOn('ground', style), city: oneWorldOn('city', style), flora: oneWorldOn('flora', style) };
+    o.any = o.light || o.ground || o.city || o.flora;
+    return o;
+  }, [mapStyle, visualsProfile]);
   const renderDpr = useThree((s) => s.viewport.dpr);
   const effectsTier = mapStyle === 'satellite' && satelliteVisualsOn()
     ? satelliteEffectTier(qualityTier, renderDpr) : qualityTier;
@@ -3749,6 +3759,18 @@ export function FlyScene({ runtime }) {
 
       <group ref={worldRoot}>
         <primitive object={engine.object} />
+        {/* ONE WORLD mounts begin (FLY_ONE_WORLD.md). A stream edits only its own block below
+            and the branch that retires the layers it replaces. */}
+        {oneWorld.any && <WorldPump runtime={runtime} />}
+        {/* OW LIGHT mounts begin */}
+        {/* OW LIGHT mounts end */}
+        {/* OW GROUND mounts begin */}
+        {/* OW GROUND mounts end */}
+        {/* OW CITY mounts begin */}
+        {/* OW CITY mounts end */}
+        {/* OW FLORA mounts begin */}
+        {/* OW FLORA mounts end */}
+        {/* ONE WORLD mounts end */}
         <AirportOperationsLayer runtime={runtime} />
         {/* Observation lounge: the observed airport's set piece (absolute
             scene coordinates; renders only while a lounge is open). */}
