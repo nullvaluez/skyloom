@@ -32,6 +32,8 @@ import { AtmosphereRig } from './AtmosphereRig';
 import { PHYS_SKY_TEXT_ACTIVE } from '@/lib/fly/cinema-sky';
 import { cinemaOn, cinemaProfile, setCinemaRenderScale } from '@/lib/fly/cinema-policy';
 import { oneWorldOn } from '@/lib/fly/one-world';
+import { applyLightCore } from '@/lib/fly/light';
+import { applyGroundMaterial } from '@/lib/fly/ground';
 import WorldPump from './world/WorldPump';
 import { stylizedEarthOn } from '@/lib/fly/stylized-earth';
 import { SatGroundDetailLayer } from './SatGroundDetailLayer';
@@ -1632,17 +1634,24 @@ export function FlyScene({ runtime }) {
     const offDispose = gate ? engine.onDispose(() => gate.dispose()) : null;
     const daylight = () => runtime.cinemaEnvironment?.day ?? runtime.sun?.frac ?? .25;
     const offMaterials = engine.onTileMaterial((m, model) => {
-        applyBendFade(m);
-        // R24 D: the third argument is the per-material LOD crossfade slot —
-        // null (and therefore an exact R19 program, key and text) whenever
-        // LOD_CROSSFADE is off.
-        applyHillshade(m, HILLSHADE, attachLodFade(m));
-        applyNearGroundMaterial(m, { surface: 'terrain' });
-        applyNightGroundReceiver(m, 'terrain');
-        applyDaylightSurface(m, 'terrain');
-        if (stylizedEarthOn()) applyEarthSurface(m);
-        // R25 W0: D GROUND's outermost patch (identity unless r25On).
-        applyR25Terrain(m);
+        // ONE WORLD GROUND (FLY_ONE_WORLD.md): the one ground material replaces the
+        // chain below. False (always, while OW_GROUND is off) = the previous chain.
+        if (!applyGroundMaterial(m, model)) {
+          applyBendFade(m);
+          // R24 D: the third argument is the per-material LOD crossfade slot —
+          // null (and therefore an exact R19 program, key and text) whenever
+          // LOD_CROSSFADE is off.
+          applyHillshade(m, HILLSHADE, attachLodFade(m));
+          applyNearGroundMaterial(m, { surface: 'terrain' });
+          applyNightGroundReceiver(m, 'terrain');
+          applyDaylightSurface(m, 'terrain');
+          if (stylizedEarthOn()) applyEarthSurface(m);
+          // R25 W0: D GROUND's outermost patch (identity unless r25On).
+          applyR25Terrain(m);
+        }
+        // ONE WORLD LIGHT: the one light core, on whichever ground material this is.
+        // Returns the material untouched while OW_LIGHT is off.
+        applyLightCore(m, 'terrain');
         // Round 11: tier-aware aniso, read imperatively so NEW tiles pick up
         // a live tier change without re-uploading the streamed field (no
         // degrade hitch; the field converges as tiles stream).
