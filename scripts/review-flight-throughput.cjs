@@ -16,6 +16,10 @@ const viewport = {width: Number(dimensions[1]), height: Number(dimensions[2])};
 const out=path.resolve('.graphics-review/flight-throughput',label,preset,kind);
 fs.mkdirSync(out,{recursive:true});
 const routes = {
+  'ohio-detail': {lat:40.0321,lon:-82.8892,feet:1650,heading:43,knots:112,turn:1.5,
+    iso:'2026-06-21T20:30:00Z',weather:'baseline',aircraft:'prop',view:'outside',pitch:-14},
+  'seine-detail': {lat:48.853,lon:2.286,feet:1210,heading:57,knots:144,turn:2,
+    iso:'2026-06-21T16:30:00Z',weather:'baseline',aircraft:'prop',view:'outside',pitch:-13},
   paris: {lat:48.889, lon:2.246, feet:2072, heading:37, utc:'13:00', knots:399},
   'paris-turn': {lat:48.855, lon:2.302, feet:2340, heading:120, utc:'13:00', knots:285, turn:3},
   'paris-sunset': {lat:48.889, lon:2.246, feet:2072, heading:295, utc:'19:15', knots:399},
@@ -35,7 +39,9 @@ function timingScene(end) {
   r?.engine?.map?.rootTile?.traverse(o=>{
     if(o.isTile&&o.model?.geometry&&o.visible&&o.model.visible)tiles.push(o.z+'/'+o.x+'/'+o.y);
   });
-  return {geo:r?.engine?.worldToGeo(r.flight.pos).toArray(),terrainSharp:r?.terraStats?.sharp,
+  return {worldDetail:r?.earthSurface?.detail,worldShadows:r?.cinemaShadows?.worldCache,
+    reflections:r?.coastalReflection && {captures:r.coastalReflection.captures,reused:r.coastalReflection.reused},
+    geo:r?.engine?.worldToGeo(r.flight.pos).toArray(),terrainSharp:r?.terraStats?.sharp,
     visibleTileModels:tiles.sort(),surfaceReady:r?.earthSurface?.ready,surfaceFailed:r?.earthSurface?.failed,
     cloudsSubmitted:r?.immersiveClouds?.r25===true,cloudProgram:r?.cloudWarm?.status,cloudCompileMs:r?.cloudWarm?.ms,
     textures:gl?.info.memory.textures,geometries:gl?.info.memory.geometries};
@@ -291,6 +297,24 @@ function setup({preset,kind,playerProfile,playerHold,route}){
     const coordinates=[route.lat,route.lon,route.feet].join(',');
     const response=await page.goto(origin+'/?'+query+'at='+coordinates+'&aircraft='+(route.aircraft??'airliner')+'&sunUtc='+(route.iso??('2026-06-21T'+route.utc+':00Z'))+'&weather='+(route.weather??'baseline'),{waitUntil:'domcontentloaded',timeout:100000});
     const buildId=flightBuildId(await response.text());
+    if (process.env.FLY_DETAIL_REVIEW==='1') {
+      // Preserve the actual failure if readiness never arrives. A shader
+      // failure used to look like a generic 150 s timeout.
+      const diagnostic=setInterval(async()=>{
+        try {
+          const state=await page.evaluate(()=>{
+            const r=window.__fly,s=window.__flyStore?.getState();
+            return {boot:window.__flyBoot?.pct,screen:s?.screen,camera:s?.cameraMode,hold:r?.worldLoading,
+              sharp:r?.terraStats?.sharp,buildings:r?.satBuildings?.stats?.ready,skyline:r?.satSkyline?.stats?.ready,
+              weather:r?.weather?.wx?.state,terrain:r?.criticalTerrain?.status,terrainError:r?.criticalTerrain?.error,
+              clouds:r?.cloudWarm?.status,cloudError:r?.cloudWarm?.error};
+          });
+          fs.writeFileSync(path.join(out,'readiness.json'),JSON.stringify({state,errors},null,2));
+          if(state.screen==='flight' && !state.hold && state.sharp && state.buildings>=8 && state.skyline>=8)clearInterval(diagnostic);
+        }catch{clearInterval(diagnostic);}
+      },8000);
+      diagnostic.unref();
+    }
     if(kind==='player'){
       await page.waitForFunction(()=>window.__flyBoot?.pct===100&&window.__flyDeepLink?.state==='launched'&&
         document.querySelector('[data-testid="flight-stats-strip"]')&&!document.querySelector('[data-testid="warp-hold"]')&&
@@ -328,6 +352,16 @@ function setup({preset,kind,playerProfile,playerHold,route}){
         await captureMotion(page,out,'approach',()=>page.waitForTimeout(6000));
       } else await page.waitForTimeout(phase==='moving'?24000:11000);
       if(kind==='pixels' && phase==='stationary'){
+        if(process.env.FLY_DETAIL_REVIEW==='1'){
+          const view=await page.evaluate(()=>{
+            const r=window.__fly,renderer=window.__flyComposer.renderer;
+            return {detail:r.earthSurface?.detail,canopy:window.__wpCanopy?.stats,
+              camera:r.camera.matrixWorld.toArray(),origin:r.origin.anchor.toArray(),fov:r.camera.fov,
+              frame:renderer.info.render.frame,position:r.flight.pos.toArray(),sun:r.sun?.sinEl};
+          });
+          fs.writeFileSync(path.join(out,'view.json'),JSON.stringify(view,null,2));
+          console.log(JSON.stringify(view.detail??'control'));
+        }
         await page.screenshot({path:path.join(out,'cockpit.png')});
         const geometry=await page.evaluate(async()=>{
           const r=window.__fly, tiles=[];

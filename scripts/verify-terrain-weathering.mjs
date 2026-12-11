@@ -4,11 +4,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { chromium } from 'playwright';
+import { DETAIL_DECL, DETAIL_MINERAL } from '../lib/fly/world-detail-material.js';
 
 const source=fs.readFileSync(new URL('../lib/fly/earth-surface-material.js',import.meta.url),'utf8');
 const noise=source.match(/float earthNoise\(vec2 p\) \{[\s\S]*?\n\}/)?.[0];
 const start=source.indexOf('    if(uCinemaArt>.5){',source.indexOf('    authored*=1.+(coarse-.5)*.16*cinemaRockAmount;'));
-const end=source.indexOf('    earthCanopyAmount*=.45;',start);
+const end=source.indexOf('\n    }',start)+6;
 assert(noise&&start>0&&end>start,'Production rock shader anchors exist');
 const current=source.slice(start,end);
 const gradientEnd='cinemaRockGradient=rockCoarseGradient+rockFineGradient*rockFineResolved;';
@@ -29,18 +30,20 @@ const legacy=`if(uCinemaArt>.5){
 const browser=await chromium.launch({channel:process.platform==='win32'?'chrome':undefined,args:[process.platform==='win32'?'--use-angle=d3d11':'--use-angle=swiftshader','--ignore-gpu-blocklist']});
 try{
  const page=await browser.newPage();
- const result=await page.evaluate(({noise,current,legacy,gradients,scanGradients})=>{
+ const functions=DETAIL_DECL.slice(DETAIL_DECL.indexOf('vec3 wdNoiseSlope'),DETAIL_DECL.indexOf('vec4 groundPage'));
+ const result=await page.evaluate(({noise,current,legacy,gradients,scanGradients,functions,mineral})=>{
   const w=128,h=1024,span=1152,canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
   const gl=canvas.getContext('webgl2',{antialias:false,preserveDrawingBuffer:true});if(!gl)throw Error('WebGL2 unavailable');
   const ext=gl.getExtension('WEBGL_debug_renderer_info');
   const renderer=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
   const vertex=`#version 300 es
    void main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.-1.,0.,1.);}`;
-  function render(block,gradient=false){
+  function render(block,gradient=false,extra=''){
    const program=gl.createProgram();
    for(const [type,text]of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,`#version 300 es
     precision highp float;out vec4 color;
     ${noise}
+    ${extra}
     void main(){
      vec3 p=vec3(gl_FragCoord.x,gl_FragCoord.y*${span/h},83.);
      float vEarthHeight=p.y,coarse=earthNoise(p.xy/32.);
@@ -88,13 +91,21 @@ try{
    float scanResolved=1.-smoothstep(1.5,5.,rockPixelM);
    cinemaRockHeight=mix(cinemaRockHeight,(scanShape.b-.5)*.38,scanNear*scanResolved);
    cinemaRockGradient=vec2(dFdx(cinemaRockHeight),dFdy(cinemaRockHeight));`;
-  return {renderer,current:render(current),legacy:render(legacy),
+  const detail=render(`
+    float rockPixelM=1.125,earthWater=0.,cameraM=620.,uCohesiveWorld=1.,uMaterialScans=0.,earthMaterialWeight=1.;
+    vec3 mineralN=vec3(0.,0.,1.),earthNatural=vec3(1.,0.,0.),worldSource=vec3(.5),weight=vec3(0.,0.,1.);
+    vec3 rockDx=dFdx(p),rockDy=dFdy(p);vec2 cinemaRockGradient=vec2(0.);
+    ${mineral}`,false,functions+'\nuniform highp sampler2DArray uCinematicColor; float cmUVScale(float layer){return .5;}');
+  return {renderer,detail,current:render(current),legacy:render(legacy),
    gradientCurrent:render(gradients+scanGradients,true),gradientLegacy:render(gradientLegacy,true)};
- },{noise,current,legacy,gradients,scanGradients});
+ },{noise,current,legacy,gradients,scanGradients,functions,mineral:DETAIL_MINERAL});
  assert.equal(result.current.error,0);assert.equal(result.legacy.error,0);
  assert(result.legacy.bandEnergy>0.0001,'RED control must reproduce visible contour rings');
  assert(result.current.bandEnergy<result.legacy.bandEnergy*.05,'Production must remove at least 95% of the artificial 14–22 m band energy');
  assert(result.current.variance>0.00001,'Irregular terrain weathering must remain visible');
+ assert.equal(result.detail.error,0);
+ assert(result.detail.bandEnergy<result.legacy.bandEnergy*.05,'The analytic rock path also suppresses the regular contour signature');
+ assert(result.detail.variance>0.00001,'The analytic path retains surface detail');
  assert.match(source,/vec3 rockDx=dFdx\(p\),rockDy=dFdy\(p\)/,'Rock detail accounts for vertical pixel span');
  assert.doesNotMatch(source,/dFd[xy]\(cinemaRock(?:Height|Gradient)\)/,'Filtered gradients are never differentiated again');
  assert.equal(result.gradientCurrent.error,0);assert.equal(result.gradientLegacy.error,0);

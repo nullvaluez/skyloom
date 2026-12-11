@@ -60,6 +60,10 @@ import { canopyColorReference } from '@/lib/fly/r25-ground';
 import { CANOPY_VIEW_LOD_ON, SCENERY_COLOR_ON } from '@/lib/fly/world-clarity';
 import { canopyViewChanged, captureCanopyView } from '@/lib/fly/canopy-view';
 import { createCanopyMaterials } from '@/lib/fly/ground-canopy-material';
+import { DETAIL_CANOPY } from '@/lib/fly/world-detail';
+import { createStandImpostor } from '@/lib/fly/stand-impostor';
+import { applyNightGroundReceiver } from '@/lib/fly/night-ground';
+import { applyDaylightSurface } from '@/lib/fly/daylight-depth';
 import { NEAR_SUPPORT, updateNearContactMatrices } from '@/lib/fly/near-ground-support';
 import { SAT_SHADOWS, SAT_VEG, SETTLE_CALM } from '@/lib/fly/fly-constants';
 import { immersiveOn } from '@/lib/fly/immersive';
@@ -80,7 +84,7 @@ const PHOTO_ACTIVE = 3; // photo looks in flight at once (1 during the arrival h
 const SLICE_MS = 1.2; // placement work per frame (checked every 16 writes, so a slice ends near 1.5 ms)
 const CONE_MARGIN = 0.6; // radians beyond the horizontal half field of view
 const TURN_RAD = 0.26; // a camera turn this large re-plans
-const CROWN_TRIS = 34, PATCH_TRIS = 10;
+const CROWN_TRIS = 34, PATCH_TRIS = DETAIL_CANOPY ? 2 : 10;
 
 const smooth = (a, b, v) => {
   const t = Math.min(1, Math.max(0, (v - a) / Math.max(1e-6, b - a)));
@@ -186,11 +190,16 @@ export function WpCanopyLayer({ engine, runtime, flight, tier }) {
   const meshes = useMemo(() => {
     const { material, depth, seasonTexture } = createCanopyMaterials(applyBendAnchor);
     const nearGeo = buildCinematicTreeGeometry(tc.nearCap, CANOPY_VIEW_LOD_ON);
-    const farGeo = buildCanopyPatchGeometry(tc.farCap);
+    const stand = DETAIL_CANOPY ? createStandImpostor(tc.farCap, material, applyBendAnchor) : null;
+    if (stand) {
+      applyNightGroundReceiver(stand.material, 'canopy', { heightM:10, coolFill:.018 });
+      applyDaylightSurface(stand.material, 'canopy');
+    }
+    const farGeo = stand?.geometry ?? buildCanopyPatchGeometry(tc.farCap);
     nearGeo.setAttribute('aWpDens', new InstancedBufferAttribute(new Float32Array(tc.nearCap * 3), 3));
     farGeo.setAttribute('aWpDens', new InstancedBufferAttribute(new Float32Array(tc.farCap * 3), 3));
     const near = new InstancedMesh(nearGeo, material, tc.nearCap);
-    const far = new InstancedMesh(farGeo, material, tc.farCap);
+    const far = new InstancedMesh(farGeo, stand?.material ?? material, tc.farCap);
     near.name = 'wp-canopy-near';
     far.name = 'wp-canopy-far';
     for (const m of [near, far]) {
@@ -214,10 +223,11 @@ export function WpCanopyLayer({ engine, runtime, flight, tier }) {
     };
     // the instance colour divides by the material's base colour, read once (never the live value)
     const base = material.color, inv = [1 / (base.r * 0.86), 1 / (base.g * 0.86), 1 / (base.b * 0.86)];
-    return { material, depth, seasonTexture, near, far, nearGeo, farGeo, stage, inv };
+    return { material, depth, seasonTexture, near, far, nearGeo, farGeo, stage, inv, stand };
   }, [tc]);
   const shadows = SAT_SHADOWS.enabled && (tier === SAT_SHADOWS.minTier || immersiveOn('lighting')) && globalThis.window?.__flySatShadowOverride !== 0;
   useEffect(() => () => {
+    meshes.stand?.dispose();
     meshes.material.dispose(); meshes.depth.dispose(); meshes.nearGeo.dispose(); meshes.farGeo.dispose();
     meshes.seasonTexture?.dispose(); meshes.near.dispose(); meshes.far.dispose();
   }, [meshes]);

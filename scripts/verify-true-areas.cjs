@@ -192,9 +192,12 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
     const bld = read('lib/fly/toy-world/sat-building-engine.js');
     const sk = read('lib/fly/toy-world/sat-skyline-engine.js');
     const ta = read('lib/fly/true-areas.js');
+    // The optional photo-surface spread contains its own object literals.
+    // Stay inside each request, allowing those nested braces before the flag.
+    const requests = /visuals:\s*this\.visuals,(?:[^{}]|\{[^{}]*\})*?\.\.\.trueAreasRequest\(\)/g;
     const ok =
-      (bld.match(/visuals:\s*this\.visuals,[^}]*\.\.\.trueAreasRequest\(\)/g)??[]).length === 2 &&
-      (sk.match(/visuals:\s*this\.visuals,[^}]*\.\.\.trueAreasRequest\(\)/g)??[]).length === 2 &&
+      (bld.match(requests) ?? []).length === 2 &&
+      (sk.match(requests) ?? []).length === 2 &&
       /return trueAreasOn\(\) \? \{ trueAreas: true \} : null;/.test(ta);
     check('(7) the building and skyline engines add { trueAreas: true } only when the flag is on', ok);
   }

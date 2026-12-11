@@ -50,8 +50,9 @@ check('water, field and developed boundaries remain exact',()=>{
 });
 check('the new payload adds one bounded byte per cell and retains exact exclusions',()=>{
   const m=buildEarthSurfaceMask({layers:{landcover:layer(feature('wood',[ring(-64,-64,4160,4160)])),transportation:layer({type:2,properties:{class:'primary'},loadGeometry:()=>[[{x:0,y:2048},{x:4096,y:2048}]]})}},256);
-  // Revision 4 retains the revision-3 boundary and exclusion contract.
-  assert.equal(m.revision,5);assert.equal(m.blend.byteLength,256*256);
+  // The shipped v6 surface still owns this mask. Scenery pages have a
+  // separate transfer and must not change its payload or exclusion rules.
+  assert.equal(m.revision,6);assert.equal(m.blend.byteLength,256*256);
   assert.equal(m.exclusion[128*256+50],255);assert.equal(m.exclusion[100*256+50],0);
 });
 console.log(`EARTH BOUNDARIES: PASS ${checks}/${checks}`);

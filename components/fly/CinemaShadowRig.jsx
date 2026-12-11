@@ -13,6 +13,9 @@ import { useFlyStore } from '@/stores/fly-store';
 import { lookShadowAglWeight, lookShadowAoSun, lookShadowCloudGate, lookShadowKeyGain, lookShadowLightDepthAt, lookShadowRangeM } from '@/lib/fly/look-shadow';
 import { DEPTH_PASS } from '@/lib/fly/fly-constants';
 import {PHOTO_LIGHT_ON} from '@/lib/fly/photo-flags';
+import { DETAIL_SUBMISSIONS } from '@/lib/fly/world-detail';
+import { scheduleWorldShadows } from '@/lib/fly/world-shadow-cache';
+import { visitRenderables } from '@/lib/fly/composer-preflight';
 
 export function CinemaShadowRig({runtime,sunRef}){
   const rig=useRef(null),legacyShadow=useRef(false),mobileRange=useRef(null),lookAo=useRef({});
@@ -86,7 +89,8 @@ export function CinemaShadowRig({runtime,sunRef}){
     // overlay via runtime.cinemaShadows.
     const scanStart=performance.now();r.scanObjects=0;
     r.countingRegister??=object=>{r.scanObjects++;r.registerObject(object);};
-    scene.traverse(r.countingRegister);
+    if (DETAIL_SUBMISSIONS) visitRenderables(scene,r.countingRegister);
+    else scene.traverse(r.countingRegister);
     // Prewarm's retained twins intentionally live outside the scene graph.
     // They still need this same material patch: matching lights without the
     // CSM defines/key compiles another program, leaving the real terrain cold.
@@ -111,6 +115,7 @@ export function CinemaShadowRig({runtime,sunRef}){
     camera.updateMatrixWorld();r.update();
     const fullPhotoShadow=profile.name==='high'||profile.name==='ultra';
     r.updatePhotoScales(lookK,fullPhotoShadow);
+    if (DETAIL_SUBMISSIONS && r.cascades > 1) scheduleWorldShadows(r,runtime.origin?.anchor,performance.now()/1000);
     runtime.shadowRadiusM=rangeM;
     // LOOK PASS B (SHADOW): city-scale AO by day, today's AO at low sun.
     const ao=runtime.aoPass?.configuration;
@@ -122,6 +127,7 @@ export function CinemaShadowRig({runtime,sunRef}){
     }else lookShadowAoSun(ao,runtime.sun?.sinEl,DEPTH_PASS.n8ao,lookAo.current);
     Object.assign(runtime.cinemaShadows??={}, {cascades:r.cascades,paused:!!r.shadowPaused,size:profile.shadowSize,rangeM,baseRangeM:profile.shadowRangeM,materials:r.owned.size,bytes:r.cascades*profile.shadowSize**2*5,scanObjects:r.scanObjects,scanMs:r.scanMs,
       airframeBreakM:r.airframeBreakM,reach:reach?(mobileReach?'mobile':'medium'):null,requestedCasters,lookCasters:lookShadowAglWeight(lookAgl)>0&&(lookCloud>0||lookShadowRangeM(profile)>profile.shadowRangeM),
+      ...(r.worldShadowStats ? { worldCache:r.worldShadowStats } : {}),
       ...(PHOTO_LIGHT_ON?{photoContactHardening:r.photoPcf&&fullPhotoShadow&&!r.shadowPaused,photoMapSizes:r.lights.map(l=>l.shadow.mapSize.x),
         bytes:r.lights.reduce((n,l)=>n+5*l.shadow.mapSize.x*l.shadow.mapSize.y,0),photoTexelM:r.photoScale?.value.map(v=>v.x),photoBias:r.lights.map(l=>l.shadow.bias)}:{})});
   },-.9);

@@ -1,0 +1,359 @@
+{
+  "schema": 1,
+  "captures": {
+    "seine": {
+      "tier": "high",
+      "route": {
+        "lat": 48.853,
+        "lon": 2.286,
+        "feet": 1210,
+        "heading": 57,
+        "knots": 144,
+        "turn": 2,
+        "iso": "2026-06-21T16:30:00Z",
+        "weather": "baseline",
+        "aircraft": "prop",
+        "view": "outside",
+        "pitch": -13
+      },
+      "view": {
+        "camera": [
+          0.5446390350415855,
+          3.051460765714986e-17,
+          0.8386705679281767,
+          0,
+          0.19519738387607072,
+          0.6399230452170108,
+          -0.12676266327019792,
+          0,
+          -0.815638585917138,
+          0.15314540835254073,
+          0.5296818910361915,
+          0,
+          281.5980747680878,
+          379.81187379337183,
+          189.6840303344652,
+          1
+        ],
+        "origin": [
+          254144,
+          0,
+          -6250112
+        ],
+        "fov": 62.41379557912079,
+        "position": [
+          254476.3559534234,
+          368.808,
+          -6249955.278521482
+        ],
+        "sun": 0.5126899240228149
+      },
+      "before": {
+        "filename": "seine-before.webp",
+        "fov": 62.41379557912079,
+        "canopy": {
+          "near": 160,
+          "far": 2844,
+          "triangles": 33880
+        }
+      },
+      "lensDeltaAtEdgePx": 0.15,
+      "after": {
+        "filename": "seine-after.webp",
+        "fov": 62.42321204830531,
+        "detail": {
+          "grid": 8,
+          "requests": 64,
+          "stale": 0,
+          "failures": 0,
+          "missingPhoto": 0,
+          "uploads": 64,
+          "ready": 64,
+          "roads": 3338,
+          "buildings": 1211,
+          "peakPending": 1,
+          "maxUploadsPerFrame": 1,
+          "bytesPerUpload": 262144,
+          "zoom": 16,
+          "active": 0,
+          "queued": 0
+        },
+        "canopy": {
+          "near": 160,
+          "far": 2844,
+          "triangles": 11128
+        }
+      }
+    },
+    "ohio": {
+      "tier": "ultra",
+      "route": {
+        "lat": 40.0321,
+        "lon": -82.8892,
+        "feet": 1650,
+        "heading": 43,
+        "knots": 112,
+        "turn": 1.5,
+        "iso": "2026-06-21T20:30:00Z",
+        "weather": "baseline",
+        "aircraft": "prop",
+        "view": "outside",
+        "pitch": -14
+      },
+      "view": {
+        "camera": [
+          0.7313537016803573,
+          8.233130891319425e-18,
+          0.6819983599968836,
+          0,
+          0.16225236897455605,
+          0.7436997778896991,
+          -0.17399436364699025,
+          0,
+          -0.6624167357491684,
+          0.18216183900001412,
+          0.7103549805418697,
+          0,
+          109.0776095148176,
+          513.937173164316,
+          -298.114081078209,
+          1
+        ],
+        "origin": [
+          -9227328,
+          0,
+          -4870272
+        ],
+        "fov": 61.27898679542929,
+        "position": [
+          -9227183.536261812,
+          502.92,
+          -4870608.061058246
+        ],
+        "sun": 0.7600102581893038
+      },
+      "before": {
+        "filename": "ohio-before.webp",
+        "fov": 61.27898679542929,
+        "canopy": {
+          "near": 5099,
+          "far": 11246,
+          "triangles": 285826
+        }
+      },
+      "lensDeltaAtEdgePx": 0.54,
+      "after": {
+        "filename": "ohio-after.webp",
+        "fov": 61.31292626578789,
+        "detail": {
+          "grid": 8,
+          "requests": 64,
+          "stale": 0,
+          "failures": 0,
+          "missingPhoto": 0,
+          "uploads": 64,
+          "ready": 64,
+          "roads": 436,
+          "buildings": 130,
+          "peakPending": 2,
+          "maxUploadsPerFrame": 1,
+          "bytesPerUpload": 262144,
+          "zoom": 17,
+          "active": 0,
+          "queued": 0
+        },
+        "canopy": {
+          "near": 5096,
+          "far": 11241,
+          "triangles": 195746
+        }
+      }
+    }
+  },
+  "flights": [
+    {
+      "enabled": true,
+      "stationaryFps": 55.01,
+      "movingFps": 43.51,
+      "p50": 21.2,
+      "p95": 33.6,
+      "p99": 56.8,
+      "worst": 82.9,
+      "over50": 15,
+      "over100": 0,
+      "intervals": 1044,
+      "durationMs": 23992.9,
+      "calls": 244,
+      "triangles": 2130109,
+      "startSharp": true,
+      "endSharp": false,
+      "startTiles": 101,
+      "endTiles": 93,
+      "startGeo": [
+        2.245999999999981,
+        48.889,
+        631.5455999986109
+      ],
+      "endGeo": [
+        2.2864940775012883,
+        48.924320963595086,
+        631.5455999986096
+      ],
+      "detail": {
+        "grid": 8,
+        "requests": 189,
+        "stale": 3,
+        "failures": 0,
+        "missingPhoto": 0,
+        "uploads": 184,
+        "ready": 56,
+        "roads": 2292,
+        "buildings": 478,
+        "peakPending": 1,
+        "maxUploadsPerFrame": 1,
+        "bytesPerUpload": 262144,
+        "zoom": 16,
+        "active": 0,
+        "queued": 8
+      },
+      "farShadowRefreshes": 461,
+      "farShadowReuses": 1191,
+      "mirrorCaptures": 463,
+      "mirrorReuses": 1185
+    },
+    {
+      "enabled": false,
+      "stationaryFps": 49.4,
+      "movingFps": 39.52,
+      "p50": 23.2,
+      "p95": 38.8,
+      "p99": 57.6,
+      "worst": 79.1,
+      "over50": 16,
+      "over100": 0,
+      "intervals": 949,
+      "durationMs": 24012.6,
+      "calls": 305,
+      "triangles": 3082049,
+      "startSharp": true,
+      "endSharp": false,
+      "startTiles": 101,
+      "endTiles": 99,
+      "startGeo": [
+        2.245999999999981,
+        48.889,
+        631.5455999986109
+      ],
+      "endGeo": [
+        2.2865040349091714,
+        48.92432964587499,
+        631.5455999986096
+      ],
+      "farShadowRefreshes": 0,
+      "farShadowReuses": 0,
+      "mirrorCaptures": 1495,
+      "mirrorReuses": 0
+    },
+    {
+      "enabled": false,
+      "stationaryFps": 49.58,
+      "movingFps": 39.64,
+      "p50": 23,
+      "p95": 38.3,
+      "p99": 59.6,
+      "worst": 93.8,
+      "over50": 22,
+      "over100": 0,
+      "intervals": 951,
+      "durationMs": 23989.4,
+      "calls": 297,
+      "triangles": 3036736,
+      "startSharp": true,
+      "endSharp": false,
+      "startTiles": 101,
+      "endTiles": 96,
+      "startGeo": [
+        2.245999999999981,
+        48.889,
+        631.5455999986109
+      ],
+      "endGeo": [
+        2.2864680869790845,
+        48.92429830136591,
+        631.5455999986096
+      ],
+      "farShadowRefreshes": 0,
+      "farShadowReuses": 0,
+      "mirrorCaptures": 1500,
+      "mirrorReuses": 0
+    },
+    {
+      "enabled": true,
+      "stationaryFps": 52.39,
+      "movingFps": 42.23,
+      "p50": 21.4,
+      "p95": 38.1,
+      "p99": 59.6,
+      "worst": 94,
+      "over50": 22,
+      "over100": 0,
+      "intervals": 1013,
+      "durationMs": 23990.4,
+      "calls": 261,
+      "triangles": 2144249,
+      "startSharp": true,
+      "endSharp": false,
+      "startTiles": 101,
+      "endTiles": 96,
+      "startGeo": [
+        2.245999999999981,
+        48.889,
+        631.5455999986109
+      ],
+      "endGeo": [
+        2.286485301480866,
+        48.92431331141497,
+        631.5455999986096
+      ],
+      "detail": {
+        "grid": 8,
+        "requests": 190,
+        "stale": 3,
+        "failures": 0,
+        "missingPhoto": 0,
+        "uploads": 186,
+        "ready": 56,
+        "roads": 2292,
+        "buildings": 478,
+        "peakPending": 2,
+        "maxUploadsPerFrame": 1,
+        "bytesPerUpload": 262144,
+        "zoom": 16,
+        "active": 0,
+        "queued": 8
+      },
+      "farShadowRefreshes": 453,
+      "farShadowReuses": 1139,
+      "mirrorCaptures": 456,
+      "mirrorReuses": 1132
+    }
+  ],
+  "environment": {
+    "build": "d6dYF9meJ_m3Sh-JKb6ow",
+    "browser": "158.0.8127.108",
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 (0x00002C02) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "viewport": {
+      "width": 1600,
+      "height": 900
+    },
+    "dpr": 1
+  },
+  "route": {
+    "lat": 48.889,
+    "lon": 2.246,
+    "feet": 2072,
+    "heading": 37,
+    "utc": "13:00",
+    "knots": 399
+  }
+}

@@ -6,6 +6,17 @@ This file is both the plan and the record. Each phase adds what landed, the flag
 the owner's run list and the results under **Status** below. The original plan
 follows unchanged under **Plan**.
 
+## 2026-12-11 · Scenery detail preview
+
+This pass is isolated on `codex/world-detail` from `main` at `6d41378d`.
+Try Enhanced Satellite with `?flags=SCENERY_DETAIL`. Use
+`?flags=-SCENERY_DETAIL` for the control. The switch defaults to off pending
+owner review on desktop and iPhone. It combines streamed ground and street
+detail, lit distant tree stands, desktop relief and bounded shadow and
+reflection reuse. The [engineering comparison and test record](docs/reviews/world-detail/README.md)
+includes [matched Paris and Columbus captures](docs/reviews/world-detail/index.html)
+and the [two pairs of moving Paris measurements](docs/reviews/world-detail/measurements.json).
+
 ## How to try a flag on a live build
 
 New look-changing workstreams begin `enabled:false` in `lib/fly/fly-constants.js`

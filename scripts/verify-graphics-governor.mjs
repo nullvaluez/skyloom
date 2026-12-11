@@ -41,7 +41,7 @@ function environment({ cinematic = true, style = 'satellite' } = {}) {
     shipPassOn: () => false, shipPassBlock: () => null, deviceFeature: () => ({ allowed: false, budget: {} }),
     ...paceAdapt, ...frameApi, ...cadenceTruth,
   });
-  for (const name of ['satellite-visuals', 'step-safe', 'perf-governor'])
+  for (const name of ['fly-pins', 'satellite-visuals', 'step-safe', 'perf-governor'])
     vm.runInContext(plain(read(name)), ctx, { filename: `${name}.js` });
   return { ctx, state, window, frames, cleanups };
 }

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skyloom · Scenery flight review</title>
+<style>
+:root{color-scheme:dark;--ink:#f2f6f8;--weak:#adc0c8;--line:#30414b;--accent:#8ae8d5}
+*{box-sizing:border-box}
+body{margin:0;background:#0b141b;color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{width:min(1600px,94vw);margin:2rem auto 4rem}
+header,nav,.links{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:clamp(1.4rem,3.3vw,2.5rem);letter-spacing:-.04em;font-weight:550}
+h2{font-size:1.18rem;font-weight:550}small{font:600 12px/1.7 ui-monospace,monospace;letter-spacing:.12em;color:var(--accent)}
+p,footer{color:var(--weak)}button,a{color:var(--ink);font:inherit}
+button{cursor:pointer;background:transparent;border:none;border-bottom:2px solid transparent;padding:.6rem 0}
+button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+button:hover,a:hover{color:var(--accent)}a{text-underline-offset:.22em}
+nav{border-bottom:1px solid var(--line);gap:1.5rem}
+figure{margin:1.4rem 0}.plate{--cut:42%;position:relative;width:100%;aspect-ratio:16/9;background:#1b2a33;isolation:isolate}
+img,.wipe{position:absolute;inset:0;width:100%;height:100%;display:block}
+img{object-fit:contain}.original{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+.wipe{margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y;z-index:3}
+.plate:focus-within{outline:3px solid var(--accent);outline-offset:4px}
+.rule{position:absolute;left:var(--cut);width:2px;top:0;bottom:0;background:white;box-shadow:0 0 6px #0008;pointer-events:none}
+.rule::after{content:'↔';position:absolute;top:50%;left:1px;transform:translate(-50%,-50%);color:#0b141b;background:white;border-radius:50%;font-size:23px;line-height:40px;width:40px;text-align:center;box-shadow:0 2px 8px #0006}
+.badge{position:absolute;top:12px;font:bold 11px/1.3 ui-monospace,monospace;letter-spacing:.13em;background:#071522de;border-radius:3px;padding:.5rem .8rem}
+.before{left:12px}.after{right:12px;color:var(--accent)}
+figcaption{padding:1.05rem 0 1.4rem;display:flex;align-items:start;gap:1.5rem;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+figcaption p{max-width:68ch;margin-top:.25rem}.links{font-size:.9rem;gap:1.25rem}
+footer{font-size:.88rem;display:grid;gap:.65rem;max-width:95ch}
+@media(max-width:640px){main{margin-top:1rem}.rule::after{line-height:30px;width:30px;font-size:18px}.badge{font-size:9px;padding:.38rem}.before{left:6px}.after{right:6px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><small>SKYLOOM &nbsp; / &nbsp; SCENERY REVIEW</small><h1>Two flights, before and after</h1></div>
+  <nav aria-label="Flight location"><button aria-pressed="true" data-site="seine">Paris · High</button><button aria-pressed="false" data-site="ohio">Columbus · Ultra</button></nav>
+</header>
+<figure>
+  <div class="plate">
+    <img id="after" src="seine-after.webp" alt="Paris with the scenery preview enabled">
+    <img class="original" id="before" src="seine-before.webp" alt="Paris with the shipped settings">
+    <span class="badge before">BASELINE</span><span class="badge after">PREVIEW</span>
+    <div class="rule"></div>
+    <input class="wipe" type="range" min="0" max="100" value="42" aria-label="Percentage of baseline visible" aria-describedby="how">
+  </div>
+  <figcaption>
+    <div aria-live="polite"><h2 id="place">Seine · 1,210 ft MSL</h2>
+      <p id="note">Follow the river toward the tower. Look at the building edges, the trees along the embankment and the transition from skyline to distant cloud banks.</p>
+    </div>
+    <div class="links"><a id="fullBefore" href="seine-before.webp">Full baseline</a><a id="fullAfter" href="seine-after.webp">Full preview</a></div>
+  </figcaption>
+</figure>
+<footer>
+  <p id="how">Drag across the image or use the arrow keys. Home shows the full preview and End shows the baseline.</p>
+  <p>These 1600 × 900 captures come from the same WebGL build on an RTX 5080. Camera position, heading, preset, weather and solar time match within each pair. Streaming, light flashes and HUD messages can differ.</p>
+  <div class="links" style="justify-content:start"><a href="README.md">Engineering notes</a><a href="measurements.json">Flight measurements</a></div>
+</footer>
+</main>
+<script>
+const plate=document.querySelector('.plate'), wipe=document.querySelector('.wipe');
+const byId=id=>document.getElementById(id);
+const info={
+  seine:['Paris','Seine · 1,210 ft MSL','Follow the river toward the tower. Look at the building edges, the trees along the embankment and the transition from skyline to distant cloud banks.'],
+  ohio:['Columbus','Big Walnut Creek · 1,650 ft MSL','Compare the road bends and shaded tree groups below the wing. Close trees retain their trunks while distant stands use one shaded quad each.']
+};
+wipe.addEventListener('input',()=>plate.style.setProperty('--cut',wipe.value+'%'));
+for(const button of document.querySelectorAll('[data-site]'))button.addEventListener('click',()=>{
+  const site=button.dataset.site,[city,name,note]=info[site];
+  for(const b of document.querySelectorAll('[data-site]'))b.setAttribute('aria-pressed',String(b===button));
+  for(const arm of ['before','after']){
+    const file=site+'-'+arm+'.webp';
+    byId(arm).src=file;byId(arm).alt=city+(arm==='before'?' with the shipped settings':' with the scenery preview enabled');
+    byId(arm==='before'?'fullBefore':'fullAfter').href=file;
+  }
+  byId('place').textContent=name;byId('note').textContent=note;
+});
+</script>
+</body>
+</html>
