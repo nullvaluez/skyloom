@@ -192,6 +192,9 @@ export function OwLight({ runtime }) {
       for (const k of Object.keys(lists)) s.handles[k].update(lists[k]);
     }
 
+    // The cloud shadow map is drawn by the cloud pass; a map the pass stopped
+    // drawing is not read.
+    if (LIGHT_STATE.frame - LIGHT_STATE.cloudFrame > 3) U.uLcCloudInfo.value.x = 0;
     LIGHT_STATE.frame++;
     LIGHT_STATE.sunEl = out.sunEl;
     LIGHT_STATE.exposure = exposure;

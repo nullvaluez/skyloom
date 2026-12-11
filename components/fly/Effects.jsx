@@ -22,6 +22,7 @@ import { MobileBloomEffect } from '@/lib/fly/mobile-bloom';
 // ONE WORLD LIGHT (FLY_ONE_WORLD.md 4.1): one haze, exposure in one place, no AO pass.
 import { oneWorldOn } from '@/lib/fly/one-world';
 import { OwAerialEffect, OwToneEffect } from '@/lib/fly/light/post';
+import { OwCloudPass } from '@/lib/fly/light/cloud-pass';
 
 
 import { forwardRef, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -554,7 +555,11 @@ export const Effects = memo(function Effects({ runtime }) {
   const sat = mapStyle === 'satellite';
   const flightCamera = useThree((s) => s.camera);
   const scene = useThree((s) => s.scene);
-  const clouds = useMemo(() => sat && immersiveOn('clouds') ? new ImmersiveCloudPass(flightCamera,runtime) : null, [sat,flightCamera,runtime]);
+  // ONE WORLD LIGHT: its path's cloud pass draws the cloud layer's shadow map
+  // for the light core instead of darkening the composite (lib/fly/light/cloud-pass.js).
+  const owCloudVisuals = useFlyStore((s) => s.visuals);
+  const owLightClouds = sat && oneWorldOn('light', { mapStyle, visuals: owCloudVisuals });
+  const clouds = useMemo(() => sat && immersiveOn('clouds') ? (owLightClouds ? new OwCloudPass(flightCamera,runtime) : new ImmersiveCloudPass(flightCamera,runtime)) : null, [sat,flightCamera,runtime,owLightClouds]);
   useEffect(() => () => clouds?.dispose(), [clouds]);
   // LIVING WORLD GROUND: hands the aerial pass the runtime its city lights
   // and valley mist read. A no-op with NIGHT_LIGHTS and GROUND_MIST off.
