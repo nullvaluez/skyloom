@@ -248,6 +248,21 @@ check('no NaN in position / normal', ![...A.position, ...A.normal].some((v) => !
       }
       check('normal map decodes to unit normals pointing up', bad === 0, `${bad} invalid`);
       check('El Capitan tile has steep texels (>60 deg) in its normal map', steep > 200, `${steep} steep texels`);
+      // At the grid's own resolution the map is the drawn vertex normal in world units
+      // (so the shader's map normal and three's vertex normal agree in sign and axes).
+      const n64 = await gridNormalMap(store, zn, t.x, t.y, 64);
+      const g64 = buildGridGeometry(await gridHeights(store, zn, t.x, t.y, 64), zn, t.y);
+      const Wt = 40075016.68557849 / 2 ** zn;
+      let worst = 0;
+      for (let j = 0; j <= 64; j += 4) for (let i = 0; i <= 64; i += 4) {
+        const v = j * 65 + i;
+        // tile-local normal -> world units (x, y scaled by the tile width), renormalised
+        const lx = g64.normal[v * 3] / Wt, ly = g64.normal[v * 3 + 1] / Wt, lz = g64.normal[v * 3 + 2];
+        const L = Math.hypot(lx, ly, lz);
+        const o = ((64 - j) * 65 + i) * 2;
+        worst = Math.max(worst, Math.abs(dec(n64.data[o]) - lx / L), Math.abs(dec(n64.data[o + 1]) - ly / L));
+      }
+      check('normal map at the grid resolution = the drawn vertex normal in world units (8-bit)', worst < 0.02, `worst ${worst.toFixed(4)}`);
     }
   }
 }

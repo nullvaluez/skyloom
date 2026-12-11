@@ -45,9 +45,10 @@ try {
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, {
         uGroundMask: { value: tex(px(128, 64 + 10, 3, 0)) }, uGroundMaskOn: { value: 1 },
+        uGroundNmap: { value: tex(px(140, 120, 0, 255)) }, uGroundNmapOn: { value: 1 },
         uGroundTile: { value: V4(1000, 0.8, 24, 0) }, uGroundOrigin: { value: V4(3, -7, 1234, -88) }, uGroundRefXf: { value: V4(0.125, 10, 20, 3) },
         uGroundRef: { value: tex(px(120, 140, 100)) }, uGroundRefWin: { value: V4(0, 0, 8, 0.5) }, uGroundRefGain: { value: 1 }, uGroundRefLimits: { value: new THREE.Vector2(0.5, 2) },
-        uGroundWater: { value: V4(0.06, 8, 0.05, 30) }, uGroundSigma: { value: new THREE.Vector3(0.36, 0.052, 0.024) }, uGroundWave: { value: V4(0.11, 0.07, 1, 0) }, uGroundShoreStep: { value: 4 },
+        uGroundWater: { value: V4(0.06, 8, 0.05, 30) }, uGroundSigma: { value: new THREE.Vector3(0.36, 0.052, 0.024) }, uGroundWave: { value: V4(0.11, 0.07, 1, 0.24) }, uGroundWaveFar: { value: V4(300, 2500, 150, 4000) }, uGroundShoreStep: { value: 4 },
         uGroundAlb: { value: arr(11) }, uGroundNrm: { value: arr(11) }, uGroundDetailOn: { value: 1 },
         uGroundLayer: { value: Array.from({ length: 11 }, () => V4(0.5, 0.8, 0.5, 32)) }, uGroundLayerMean: { value: Array.from({ length: 11 }, () => new THREE.Vector3(2, 2, 2)) },
         uGroundBands: { value: V4(120, 180, 450, 1000) }, uGroundSteep: { value: V4(0.2, 0.4, 0.8, 6000) },

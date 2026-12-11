@@ -21,7 +21,7 @@ import { editGroundShader, groundProgramKey } from '../lib/fly/ground/material-g
 // The shared uniform names material.js binds (its groundUniforms object; kept in
 // step by hand because material.js imports the browser-only world-bend module).
 function groundUniformNames(scenery) {
-  const names = ['uGroundWater', 'uGroundSigma', 'uGroundWave', 'uGroundShoreStep', 'uGroundAlb', 'uGroundNrm', 'uGroundDetailOn', 'uGroundLayer', 'uGroundLayerMean', 'uGroundBands', 'uGroundSteep', 'uGroundRef', 'uGroundRefWin', 'uGroundRefGain', 'uGroundRefLimits'];
+  const names = ['uGroundWater', 'uGroundSigma', 'uGroundWave', 'uGroundWaveFar', 'uGroundShoreStep', 'uGroundAlb', 'uGroundNrm', 'uGroundDetailOn', 'uGroundLayer', 'uGroundLayerMean', 'uGroundBands', 'uGroundSteep', 'uGroundRef', 'uGroundRefWin', 'uGroundRefGain', 'uGroundRefLimits'];
   if (scenery) names.push('uGroundRefBorn', 'uGroundRefTime');
   return Object.fromEntries(names.map((n) => [n, 1]));
 }
@@ -73,7 +73,7 @@ for (const lod of [null, lodSlot]) {
   // Every uniform the text declares is one the material binds (material.js), so a
   // rename cannot leave a sampler silently unbound.
   const declared = [...sh.fragmentShader.matchAll(/uniform\s+\w+\s+(uGround\w+|uLodFade\w+)/g)].map((m) => m[1]);
-  const bound = new Set(['uGroundMask', 'uGroundMaskOn', 'uGroundTile', 'uGroundOrigin', 'uGroundRefXf', 'uLodFadeMix', 'uLodFadeUV', 'uLodFadeMap', ...Object.keys(groundUniformNames(scenery))]);
+  const bound = new Set(['uGroundMask', 'uGroundMaskOn', 'uGroundNmap', 'uGroundNmapOn', 'uGroundTile', 'uGroundOrigin', 'uGroundRefXf', 'uLodFadeMix', 'uLodFadeUV', 'uLodFadeMap', ...Object.keys(groundUniformNames(scenery))]);
   const unbound = declared.filter((n) => !bound.has(n));
   check(`[${tag2}] every declared ground uniform is bound by the material`, unbound.length === 0, unbound.join(', ') || `${declared.length} uniforms`);
   }
