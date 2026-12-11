@@ -19,7 +19,7 @@
  */
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Material, Vector3 } from 'three';
+import { Material, Vector2, Vector3 } from 'three';
 import { applyLightCoreImpl, inferLightKind, installOwLight, uninstallOwLightHook } from '@/lib/fly/light/apply';
 import { LIGHT_STATE, LIGHT_UNIFORMS } from '@/lib/fly/light/uniforms';
 import { LIGHT_CONFIG } from '@/lib/fly/light/config';
@@ -27,6 +27,8 @@ import { createLawSampler, evaluateLight, lum, newLightOut } from '@/lib/fly/lig
 import { bloomThresholdPre, exposureTargetStops, meterIlluminance, stepExposureStops } from '@/lib/fly/light/exposure';
 import { ShadowAtlas, casterCensus, registerCasters } from '@/lib/fly/light/shadow-atlas';
 import { OW_EXPOSURE, OW_WEATHER_MIE } from '@/lib/fly/light/post';
+import { activeTaa } from '@/lib/fly/light/taa';
+import { GpuTimer } from '@/lib/fly/light/gpu-timer';
 import { physSkyCpu, PHYS_SKY_ACTIVE, PSKY_UNIFORMS } from '@/lib/fly/atmosphere/runtime';
 import { worldPreset } from '@/lib/fly/world/preset';
 import { getR25Sky } from '@/lib/fly/r25-sky';
@@ -47,6 +49,8 @@ const CAST = {
 };
 
 const v3 = (u) => [u.x, u.y, u.z];
+const _db = new Vector2();
+const round2 = (x) => (Number.isFinite(x) ? Math.round(x * 100) / 100 : null);
 
 export function OwLight({ runtime }) {
   // The core sits behind the public contract before any world material on
@@ -65,6 +69,9 @@ export function OwLight({ runtime }) {
     return new ShadowAtlas(L?.shadowAtlas ?? 4096, L?.cascadeHalfM ?? [260, 1500, 8500]);
   }, [preset]);
   useEffect(() => () => atlas.dispose(), [atlas]);
+  // GPU timer queries (step 9): the atlas and the composer's chain.
+  const timer = useMemo(() => new GpuTimer(gl.getContext()), [gl]);
+  useEffect(() => () => timer.dispose(), [timer]);
   const state = useRef({ sample: null, out: newLightOut(), stops: NaN, epoch: -1, sweepAt: -1, handles: null, sunScene: new Vector3() });
   useEffect(() => {
     const handles = {};
@@ -156,7 +163,9 @@ export function OwLight({ runtime }) {
       const d = e.sunDir;
       const k0 = getTrueScaleK();
       s.sunScene.set(d[0], d[1] / k0, d[2]).normalize();
+      const timed = timer.begin('atlas');
       const drawn = atlas.render(gl, camera, s.sunScene, kMerc);
+      if (timed) timer.end('atlas');
       for (let i = 0; i < 3; i++) if (drawn[i]) U.uLcShadowMat.value[i].copy(atlas.matrices[i]);
       U.uLcShadowTexel.value.set(atlas.texelScene[0], atlas.texelScene[1], atlas.texelScene[2]);
       U.uLcShadowMap.value = atlas.target.depthTexture;
@@ -217,6 +226,10 @@ export function OwLight({ runtime }) {
         casters: c.proxies,
         owners: c.owners,
         coreMaterials: LIGHT_STATE.coreMaterials,
+        cloudMap: U.uLcCloudInfo.value.x,
+        roadDay: s.roadDay ? s.roadDay.value : null,
+        taa: activeTaa() ? { ...activeTaa().stats } : null,
+        gpu: runtime.lightStats?.gpu ?? null,
       });
     }
   }, -49);
@@ -230,6 +243,28 @@ export function OwLight({ runtime }) {
     const u = state.current.roadDay;
     if (u) u.value = 0;
   }, 0.5);
+
+  // The composer's whole chain on the GPU (spans must not nest: the atlas
+  // span closed at -49). Published a few frames late.
+  useFrame(() => {
+    const ms = timer.poll();
+    const st = (runtime.lightStats ??= {});
+    st.gpu = timer.available
+      ? { available: true, atlasMs: round2(ms.atlas), frameMs: round2(ms.frame), skipped: timer.skipped, disjoint: timer.disjoint }
+      : { available: false };
+    timer.begin('frame');
+  }, 0.998);
+  useFrame(() => timer.end('frame'), 1.002);
+
+  // TAA: the projection carries this frame's sub-pixel jitter while the
+  // composer (priority 1) draws, and only then.
+  useFrame((st) => {
+    const t = activeTaa();
+    if (!t) return;
+    const db = st.gl.getDrawingBufferSize(_db);
+    t.jitterBegin(st.camera, db.x, db.y);
+  }, 0.999);
+  useFrame((st) => activeTaa()?.jitterEnd(st.camera), 1.001);
   return null;
 }
 
