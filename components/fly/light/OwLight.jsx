@@ -182,7 +182,10 @@ export function OwLight({ runtime }) {
           if (!m.userData.lightCore) applyLightCoreImpl(m, inferLightKind(m));
           kind ??= m.userData.lightCore;
         }
-        if (kind && lists[kind] && o.castShadow !== false && !o.isSkinnedMesh) lists[kind].push(o);
+        // Terrain casts in the far cascade by the light report's policy whatever
+        // its castShadow flag (three defaults it to false and the tile loader
+        // never sets it); everything else casts only when its owner asked.
+        if (kind && lists[kind] && (kind === 'terrain' || o.castShadow) && !o.isSkinnedMesh) lists[kind].push(o);
       });
       for (const k of Object.keys(lists)) s.handles[k].update(lists[k]);
     }
