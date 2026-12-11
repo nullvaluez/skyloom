@@ -11,7 +11,8 @@
  *      the water 1.3 km east of it is water (u east, v south; rows stored south first)
  *   2. R / G agree: every texel with coverage >= 0.5 carries a water kind, every
  *      texel with coverage 0 is kind land; the harbour is ocean
- *   3. shore distance grows away from the shore (open harbour > 200 m, beside Liberty Island < 100 m)
+ *   3. shore distance grows away from the shore (open harbour saturates the 63-step range,
+ *      beside Liberty Island it is short of it)
  *   4. classes: lower Manhattan has paved and developed; Yosemite Valley has wood and rock
  *   5. groundClassAt reads the B low nibble at the texel that holds (u, v)
  */
@@ -20,6 +21,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { buildTileMask, groundClassAt, waterAt, WATER_KIND } from '../lib/fly/ground/mask.js';
 import { GROUND_CLASS } from '../lib/fly/ground/index.js';
+import { GROUND } from '../lib/fly/ground/config.js';
 
 let failed = 0;
 function check(name, ok, detail = '') {
@@ -98,10 +100,48 @@ try {
     const { u, v } = uvIn(lat, lon, 14, harbor.tile);
     const n = harbor.size;
     const i = Math.floor(u * n), j = Math.floor(v * n);
-    return (harbor.rgba[((n - 1 - j) * n + i) * 4 + 1] & 63) * 4;
+    return (harbor.rgba[((n - 1 - j) * n + i) * 4 + 1] & 63) * GROUND.mask.shoreStepM;
   };
-  const deep = at(40.6845, -74.030), edge = at(40.6885, -74.0430);
-  check('shore distance: open harbour > 200 m, beside the island < 100 m', deep > 200 && edge < 100, `deep ${deep} m, edge ${edge} m`);
+  const full = 63 * GROUND.mask.shoreStepM;
+  const deep = at(40.6845, -74.030);
+  // Walk east from the middle of Liberty Island: the first water texel is at the
+  // shore, and the distance never falls until it saturates.
+  const walk = [];
+  for (let k = 0; k < 120; k++) {
+    const lon = -74.0445 + (k * 3) / (111320 * Math.cos((40.6892 * Math.PI) / 180));
+    const p = uvIn(40.6892, lon, 14, harbor.tile);
+    if (waterAt(harbor, p.u, p.v) >= 0.5) walk.push(at(40.6892, lon));
+  }
+  let falls = 0;
+  for (let k = 1; k < walk.length; k++) if (walk[k] < walk[k - 1]) falls++;
+  check(`shore distance: open harbour saturates (${full} m)`, deep === full, `deep ${deep} m`);
+  check('shore distance east of Liberty Island starts at the shore and grows to the cap', walk.length > 20 && walk[0] <= 4 * GROUND.mask.shoreStepM && falls === 0 && walk[walk.length - 1] === full, `first ${walk[0]} m, last ${walk[walk.length - 1]} m, ${walk.length} wet steps, ${falls} falls`);
+}
+// 3b. Neighbours agree on the shore distance along their shared edges: z16 inside
+// one z14 vector tile, and z14 across a vector tile edge (the neighbour vector
+// tile's water fills the pad).
+async function edgeAgreement(z, lat, lon, inside) {
+  const t = tileAt(lat, lon, z);
+  const xa = inside && t.x % 4 === 3 ? t.x - 1 : t.x;
+  const n = 256, st = GROUND.mask.shoreStepM;
+  const [A, B, C] = await Promise.all([[xa, t.y], [xa + 1, t.y], [xa, t.y + 1]].map(([x, y]) => buildTileMask({ z, x, y, size: n }, { fetchBytes })));
+  const g = (m, i, row) => m.rgba[(row * n + i) * 4 + 1];
+  let worst = 0, live = 0;
+  const cmp = (a, b) => {
+    if ((a >> 6 === 0) !== (b >> 6 === 0)) return; // the shore itself runs along the edge
+    const da = (a & 63) * st, db = (b & 63) * st;
+    if (da < 63 * st || db < 63 * st) live++;
+    worst = Math.max(worst, Math.abs(da - db));
+  };
+  for (let row = 0; row < n; row++) cmp(g(A, n - 1, row), g(B, 0, row));
+  for (let i = 0; i < n; i++) cmp(g(A, i, 0), g(C, i, n - 1)); // A's south row vs C's north row (rows south first)
+  return { worst, live, texelM: A.stats.texelM };
+}
+{
+  const a = await edgeAgreement(16, 40.6892, -74.0425, true);
+  check('z16 neighbours (one vector tile) agree on the shore distance (<= 2 texels)', a.live > 10 && a.worst <= Math.max(3, 2 * a.texelM), `worst ${a.worst} m over ${a.live} edge texels short of the cap`);
+  const b = await edgeAgreement(14, 40.689, -74.028, false);
+  check('z14 neighbours (across a vector tile edge) agree on the shore distance (<= 2 texels)', b.live > 10 && b.worst <= Math.max(3, 2 * b.texelM), `worst ${b.worst} m over ${b.live} edge texels short of the cap, texel ${b.texelM.toFixed(1)} m`);
 }
 // 4. Classes.
 {
