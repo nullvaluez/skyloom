@@ -16,6 +16,12 @@ const viewport = {width: Number(dimensions[1]), height: Number(dimensions[2])};
 const out=path.resolve('.graphics-review/flight-throughput',label,preset,kind);
 fs.mkdirSync(out,{recursive:true});
 const routes = {
+  'midtown': {lat:40.7430,lon:-73.9918,feet:865,heading:29,knots:132,turn:1.2,
+    iso:'2026-06-21T20:46:00Z',weather:'baseline',aircraft:'prop',view:'outside',pitch:-12},
+  'paris-blocks': {lat:48.8540,lon:2.3021,feet:540,heading:305,knots:114,turn:1.3,
+    iso:'2026-06-21T16:30:00Z',weather:'baseline',aircraft:'prop',view:'outside',pitch:-15},
+  'alum-creek': {lat:40.0321,lon:-82.8892,feet:1270,heading:43,knots:112,turn:1.5,
+    iso:'2026-06-21T20:30:00Z',weather:'baseline',aircraft:'prop',view:'outside',pitch:-13},
   'ohio-detail': {lat:40.0321,lon:-82.8892,feet:1650,heading:43,knots:112,turn:1.5,
     iso:'2026-06-21T20:30:00Z',weather:'baseline',aircraft:'prop',view:'outside',pitch:-14},
   'seine-detail': {lat:48.853,lon:2.286,feet:1210,heading:57,knots:144,turn:2,
@@ -344,7 +350,13 @@ function setup({preset,kind,playerProfile,playerHold,route}){
       cdp=await page.context().newCDPSession(page);
       await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval',{interval:700});await cdp.send('Profiler.start');
     }
-    const phases=kind==='player'?['entry','moving']:['stationary','moving'];
+    const still=kind==='pixels' && process.env.FLY_REVIEW_STILL==='1';
+    if (still) await page.waitForFunction(()=>{
+      const r=window.__fly,d=r?.earthSurface?.detail;
+      return r?.immersiveClouds?.r25 && r.cloudWarm?.status==='ready' &&
+        (!d || r.sun?.sinEl<=-.14 || d.ready===d.grid*d.grid);
+    },null,{timeout:95000});
+    const phases=kind==='player'?['entry','moving']:still?['stationary']:['stationary','moving'];
     for(const phase of phases){
       await page.evaluate(phase=>{const s=window.__throughput;s.phase=phase;s.since=performance.now();},phase);
       if (headed && phase==='moving') display=await measurePresentations(browser,page);
@@ -355,7 +367,14 @@ function setup({preset,kind,playerProfile,playerHold,route}){
         if(process.env.FLY_DETAIL_REVIEW==='1'){
           const view=await page.evaluate(()=>{
             const r=window.__fly,renderer=window.__flyComposer.renderer;
-            return {detail:r.earthSurface?.detail,canopy:window.__wpCanopy?.stats,
+            const chunks=Array.from(r.satBuildings?.chunks?.values?.()??[]);
+            const roofs=chunks.map(c=>c.meta?.district).filter(Boolean);
+            const district=roofs.length ? {
+              tiles:roofs.length,profiles:roofs.reduce((s,c)=>s+c.profiles,0),dormers:roofs.reduce((s,c)=>s+c.dormers,0),
+              units:roofs.reduce((s,c)=>s+c.equipment.units,0),peakTriangles:Math.max(...roofs.map(c=>c.triangles)),
+              roofTriangles:roofs.reduce((s,c)=>s+c.triangles,0),
+            } : undefined;
+            return {detail:r.earthSurface?.detail,district,canopy:window.__wpCanopy?.stats,
               camera:r.camera.matrixWorld.toArray(),origin:r.origin.anchor.toArray(),fov:r.camera.fov,
               frame:renderer.info.render.frame,position:r.flight.pos.toArray(),sun:r.sun?.sinEl};
           });

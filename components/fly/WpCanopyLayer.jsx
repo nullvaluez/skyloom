@@ -61,6 +61,8 @@ import { CANOPY_VIEW_LOD_ON, SCENERY_COLOR_ON } from '@/lib/fly/world-clarity';
 import { canopyViewChanged, captureCanopyView } from '@/lib/fly/canopy-view';
 import { createCanopyMaterials } from '@/lib/fly/ground-canopy-material';
 import { DETAIL_CANOPY } from '@/lib/fly/world-detail';
+import { sceneryDepth } from '@/lib/fly/world-clarity';
+import { crownVolume } from '@/lib/fly/crown-volume.mjs';
 import { createStandImpostor } from '@/lib/fly/stand-impostor';
 import { applyNightGroundReceiver } from '@/lib/fly/night-ground';
 import { applyDaylightSurface } from '@/lib/fly/daylight-depth';
@@ -188,9 +190,10 @@ export function WpCanopyLayer({ engine, runtime, flight, tier }) {
     return () => { photoRef.current = null; photo.dispose(); };
   }, [runtime, engine, cfg, flight]);
   const meshes = useMemo(() => {
-    const { material, depth, seasonTexture } = createCanopyMaterials(applyBendAnchor);
-    const nearGeo = buildCinematicTreeGeometry(tc.nearCap, CANOPY_VIEW_LOD_ON);
-    const stand = DETAIL_CANOPY ? createStandImpostor(tc.farCap, material, applyBendAnchor) : null;
+    const volume = !!sceneryDepth?.crowns;
+    const { material, depth, seasonTexture } = createCanopyMaterials(applyBendAnchor,volume);
+    const nearGeo = volume && seasonTexture ? crownVolume(tc.nearCap) : buildCinematicTreeGeometry(tc.nearCap, CANOPY_VIEW_LOD_ON);
+    const stand = DETAIL_CANOPY ? createStandImpostor(tc.farCap, material, applyBendAnchor,volume) : null;
     if (stand) {
       applyNightGroundReceiver(stand.material, 'canopy', { heightM:10, coolFill:.018 });
       applyDaylightSurface(stand.material, 'canopy');

@@ -1,0 +1,556 @@
+{
+  "schema": 1,
+  "captures": {
+    "blocks": {
+      "tier": "high",
+      "route": {
+        "lat": 48.854,
+        "lon": 2.3021,
+        "feet": 540,
+        "heading": 305,
+        "knots": 114,
+        "turn": 1.3,
+        "iso": "2026-06-21T16:30:00Z",
+        "weather": "baseline",
+        "aircraft": "prop",
+        "view": "outside",
+        "pitch": -15
+      },
+      "view": {
+        "camera": [
+          0.5735764363742388,
+          -6.1143260403425966e-18,
+          -0.8191520442727522,
+          0,
+          -0.20177708377670708,
+          0.6377059933807986,
+          -0.14128583510693635,
+          0,
+          0.793911884341579,
+          0.1620764951239144,
+          0.5559030861237477,
+          0,
+          62.19855188380461,
+          175.86770081609177,
+          22.268928286619484,
+          1
+        ],
+        "origin": [
+          256256,
+          0,
+          -6250112
+        ],
+        "fov": 61.44139902426977,
+        "position": [
+          256268.5997551951,
+          164.592,
+          -6250124.460523044
+        ],
+        "sun": 0.5125315152230929
+      },
+      "before": {
+        "filename": "blocks-before.webp",
+        "fov": 61.44139902426977,
+        "detail": {
+          "grid": 8,
+          "requests": 64,
+          "stale": 0,
+          "failures": 0,
+          "missingPhoto": 0,
+          "uploads": 64,
+          "ready": 64,
+          "roads": 1695,
+          "buildings": 1296,
+          "peakPending": 1,
+          "maxUploadsPerFrame": 1,
+          "bytesPerUpload": 262144,
+          "zoom": 17,
+          "active": 0,
+          "queued": 0
+        },
+        "canopy": {
+          "near": 686,
+          "far": 2704,
+          "triangles": 28732
+        }
+      },
+      "lensDeltaAtEdgePx": 0.19,
+      "after": {
+        "filename": "blocks-after.webp",
+        "fov": 61.42956412619081,
+        "detail": {
+          "grid": 8,
+          "requests": 64,
+          "stale": 0,
+          "failures": 0,
+          "missingPhoto": 0,
+          "uploads": 64,
+          "ready": 64,
+          "roads": 2649,
+          "buildings": 1296,
+          "peakPending": 1,
+          "maxUploadsPerFrame": 1,
+          "bytesPerUpload": 262144,
+          "zoom": 17,
+          "active": 0,
+          "queued": 0
+        },
+        "district": {
+          "tiles": 17,
+          "profiles": 7542,
+          "dormers": 18427,
+          "units": 85,
+          "peakTriangles": 18000,
+          "roofTriangles": 259006
+        },
+        "canopy": {
+          "near": 686,
+          "far": 2701,
+          "triangles": 28726
+        }
+      }
+    },
+    "midtown": {
+      "tier": "high",
+      "route": {
+        "lat": 40.743,
+        "lon": -73.9918,
+        "feet": 865,
+        "heading": 29,
+        "knots": 132,
+        "turn": 1.2,
+        "iso": "2026-06-21T20:46:00Z",
+        "weather": "baseline",
+        "aircraft": "prop",
+        "view": "outside",
+        "pitch": -12
+      },
+      "view": {
+        "camera": [
+          0.8746197071658366,
+          1.6103987424573812e-17,
+          0.48480962019863644,
+          0,
+          0.10814315390124174,
+          0.7385551115136901,
+          -0.1950954140686008,
+          0,
+          -0.4725943568235221,
+          0.1690026085495536,
+          0.852582788691078,
+          0,
+          45.083221583627164,
+          274.33034380182846,
+          2.0466248812153935,
+          1
+        ],
+        "origin": [
+          -8236800,
+          0,
+          -4974464
+        ],
+        "fov": 62.11988793099305,
+        "position": [
+          -8236729.4988777395,
+          263.652,
+          -4974507.808481786
+        ],
+        "sun": 0.6378463720914787
+      },
+      "before": {
+        "filename": "midtown-before.webp",
+        "fov": 62.11988793099305,
+        "detail": {
+          "grid": 8,
+          "requests": 64,
+          "stale": 0,
+          "failures": 0,
+          "missingPhoto": 0,
+          "uploads": 64,
+          "ready": 64,
+          "roads": 1642,
+          "buildings": 7113,
+          "peakPending": 1,
+          "maxUploadsPerFrame": 1,
+          "bytesPerUpload": 262144,
+          "zoom": 17,
+          "active": 0,
+          "queued": 0
+        },
+        "canopy": {
+          "near": 128,
+          "far": 948,
+          "triangles": 6248
+        }
+      },
+      "lensDeltaAtEdgePx": 0.22,
+      "after": {
+        "filename": "midtown-after.webp",
+        "fov": 62.13399731566034,
+        "detail": {
+          "grid": 8,
+          "requests": 64,
+          "stale": 0,
+          "failures": 0,
+          "missingPhoto": 0,
+          "uploads": 64,
+          "ready": 64,
+          "roads": 2075,
+          "buildings": 7113,
+          "peakPending": 1,
+          "maxUploadsPerFrame": 1,
+          "bytesPerUpload": 262144,
+          "zoom": 17,
+          "active": 0,
+          "queued": 0
+        },
+        "district": {
+          "tiles": 16,
+          "profiles": 0,
+          "dormers": 0,
+          "units": 283,
+          "peakTriangles": 0,
+          "roofTriangles": 0
+        },
+        "canopy": {
+          "near": 128,
+          "far": 948,
+          "triangles": 6248
+        }
+      }
+    },
+    "creek": {
+      "tier": "high",
+      "route": {
+        "lat": 40.0321,
+        "lon": -82.8892,
+        "feet": 1270,
+        "heading": 43,
+        "knots": 112,
+        "turn": 1.5,
+        "iso": "2026-06-21T20:30:00Z",
+        "weather": "baseline",
+        "aircraft": "prop",
+        "view": "outside",
+        "pitch": -13
+      },
+      "view": {
+        "camera": [
+          0.7313537016834476,
+          -8.226171676305468e-18,
+          0.6819983599935697,
+          0,
+          0.15642071141774025,
+          0.7452729757691927,
+          -0.16774067655588096,
+          0,
+          -0.6638179901701119,
+          0.17561459736931692,
+          0.7118576419444106,
+          0,
+          109.0776095148176,
+          397.87719554062676,
+          -298.114081078209,
+          1
+        ],
+        "origin": [
+          -9227328,
+          0,
+          -4870272
+        ],
+        "fov": 61.36088581966563,
+        "position": [
+          -9227183.536261812,
+          387.096,
+          -4870608.061058246
+        ],
+        "sun": 0.7600102581893038
+      },
+      "before": {
+        "filename": "creek-before.webp",
+        "fov": 61.36088581966563,
+        "detail": {
+          "grid": 8,
+          "requests": 64,
+          "stale": 0,
+          "failures": 0,
+          "missingPhoto": 0,
+          "uploads": 64,
+          "ready": 64,
+          "roads": 436,
+          "buildings": 130,
+          "peakPending": 2,
+          "maxUploadsPerFrame": 1,
+          "bytesPerUpload": 262144,
+          "zoom": 17,
+          "active": 0,
+          "queued": 0
+        },
+        "canopy": {
+          "near": 1463,
+          "far": 5806,
+          "triangles": 61354
+        }
+      },
+      "lensDeltaAtEdgePx": 0.04,
+      "after": {
+        "filename": "creek-after.webp",
+        "fov": 61.36346848100876,
+        "detail": {
+          "grid": 8,
+          "requests": 64,
+          "stale": 0,
+          "failures": 0,
+          "missingPhoto": 0,
+          "uploads": 64,
+          "ready": 64,
+          "roads": 605,
+          "buildings": 130,
+          "peakPending": 2,
+          "maxUploadsPerFrame": 1,
+          "bytesPerUpload": 262144,
+          "zoom": 17,
+          "active": 0,
+          "queued": 0
+        },
+        "district": {
+          "tiles": 16,
+          "profiles": 1822,
+          "dormers": 0,
+          "units": 0,
+          "peakTriangles": 3392,
+          "roofTriangles": 19352
+        },
+        "canopy": {
+          "near": 1525,
+          "far": 5889,
+          "triangles": 63628
+        }
+      }
+    }
+  },
+  "flights": [
+    {
+      "enabled": true,
+      "stationaryFps": 47.39,
+      "movingFps": 43.57,
+      "p50": 21,
+      "p95": 37.5,
+      "p99": 58.2,
+      "worst": 86.3,
+      "over50": 20,
+      "over100": 0,
+      "intervals": 1046,
+      "durationMs": 24006,
+      "calls": 257,
+      "triangles": 1902412,
+      "startSharp": true,
+      "endSharp": false,
+      "startTiles": 101,
+      "endTiles": 90,
+      "startGeo": [
+        2.245999999999981,
+        48.889,
+        631.5455999986109
+      ],
+      "endGeo": [
+        2.2864974528938546,
+        48.92432390674103,
+        631.5455999986096
+      ],
+      "detail": {
+        "grid": 8,
+        "requests": 189,
+        "stale": 2,
+        "failures": 0,
+        "missingPhoto": 0,
+        "uploads": 185,
+        "ready": 56,
+        "roads": 3109,
+        "buildings": 478,
+        "peakPending": 2,
+        "maxUploadsPerFrame": 1,
+        "bytesPerUpload": 262144,
+        "zoom": 16,
+        "active": 0,
+        "queued": 8
+      },
+      "farShadowRefreshes": 453,
+      "farShadowReuses": 1117,
+      "mirrorCaptures": 453,
+      "mirrorReuses": 1112
+    },
+    {
+      "enabled": false,
+      "stationaryFps": 47.95,
+      "movingFps": 38.34,
+      "p50": 23.4,
+      "p95": 44.8,
+      "p99": 66.2,
+      "worst": 106.2,
+      "over50": 35,
+      "over100": 2,
+      "intervals": 920,
+      "durationMs": 23996.3,
+      "calls": 270,
+      "triangles": 2158297,
+      "startSharp": true,
+      "endSharp": false,
+      "startTiles": 101,
+      "endTiles": 96,
+      "startGeo": [
+        2.245999999999981,
+        48.889,
+        631.5455999986109
+      ],
+      "endGeo": [
+        2.2865089292283756,
+        48.92433391343576,
+        631.5455999986096
+      ],
+      "detail": {
+        "grid": 8,
+        "requests": 189,
+        "stale": 3,
+        "failures": 0,
+        "missingPhoto": 0,
+        "uploads": 185,
+        "ready": 56,
+        "roads": 2292,
+        "buildings": 478,
+        "peakPending": 2,
+        "maxUploadsPerFrame": 1,
+        "bytesPerUpload": 262144,
+        "zoom": 16,
+        "active": 0,
+        "queued": 8
+      },
+      "farShadowRefreshes": 443,
+      "farShadowReuses": 1007,
+      "mirrorCaptures": 444,
+      "mirrorReuses": 997
+    },
+    {
+      "enabled": false,
+      "stationaryFps": 62.84,
+      "movingFps": 43.25,
+      "p50": 21,
+      "p95": 38.1,
+      "p99": 60,
+      "worst": 101.4,
+      "over50": 21,
+      "over100": 1,
+      "intervals": 1038,
+      "durationMs": 23998.2,
+      "calls": 255,
+      "triangles": 2130966,
+      "startSharp": true,
+      "endSharp": false,
+      "startTiles": 101,
+      "endTiles": 96,
+      "startGeo": [
+        2.245999999999981,
+        48.889,
+        631.5455999986109
+      ],
+      "endGeo": [
+        2.286480575931364,
+        48.92430919100981,
+        631.5455999986096
+      ],
+      "detail": {
+        "grid": 8,
+        "requests": 190,
+        "stale": 1,
+        "failures": 0,
+        "missingPhoto": 0,
+        "uploads": 187,
+        "ready": 56,
+        "roads": 2292,
+        "buildings": 478,
+        "peakPending": 3,
+        "maxUploadsPerFrame": 1,
+        "bytesPerUpload": 262144,
+        "zoom": 16,
+        "active": 0,
+        "queued": 8
+      },
+      "farShadowRefreshes": 460,
+      "farShadowReuses": 1272,
+      "mirrorCaptures": 458,
+      "mirrorReuses": 1268
+    },
+    {
+      "enabled": true,
+      "stationaryFps": 69.55,
+      "movingFps": 61.15,
+      "p50": 14.1,
+      "p95": 30.9,
+      "p99": 47.4,
+      "worst": 89.4,
+      "over50": 11,
+      "over100": 0,
+      "intervals": 1467,
+      "durationMs": 23989.4,
+      "calls": 252,
+      "triangles": 2050435,
+      "startSharp": true,
+      "endSharp": false,
+      "startTiles": 101,
+      "endTiles": 102,
+      "startGeo": [
+        2.245999999999981,
+        48.889,
+        631.5455999986109
+      ],
+      "endGeo": [
+        2.286487157946681,
+        48.92431493014548,
+        631.5455999986096
+      ],
+      "detail": {
+        "grid": 8,
+        "requests": 191,
+        "stale": 0,
+        "failures": 0,
+        "missingPhoto": 0,
+        "uploads": 189,
+        "ready": 56,
+        "roads": 3109,
+        "buildings": 478,
+        "peakPending": 3,
+        "maxUploadsPerFrame": 1,
+        "bytesPerUpload": 262144,
+        "zoom": 16,
+        "active": 0,
+        "queued": 8
+      },
+      "farShadowRefreshes": 467,
+      "farShadowReuses": 1768,
+      "mirrorCaptures": 471,
+      "mirrorReuses": 1761
+    }
+  ],
+  "flags": {
+    "before": "SCENERY_DETAIL",
+    "after": "SCENERY_DEPTH"
+  },
+  "environment": {
+    "build": "ANmLueLtW_O7PAAlsGSwb",
+    "browser": "158.0.8127.108",
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 (0x00002C02) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "viewport": {
+      "width": 1600,
+      "height": 900
+    },
+    "dpr": 1
+  },
+  "route": {
+    "lat": 48.889,
+    "lon": 2.246,
+    "feet": 2072,
+    "heading": 37,
+    "utc": "13:00",
+    "knots": 399
+  }
+}

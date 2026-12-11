@@ -6,6 +6,17 @@ This file is both the plan and the record. Each phase adds what landed, the flag
 the owner's run list and the results under **Status** below. The original plan
 follows unchanged under **Plan**.
 
+## 2026-12-11 · Scenery depth preview
+
+The second pass on `codex/world-detail` uses `?flags=SCENERY_DEPTH`.
+Compare against `?flags=SCENERY_DETAIL` on the same build. Both remain off
+by default for owner review. The desktop preview adds fitted roofs, dormers,
+window interiors and skyline shading, three-dimensional tree crowns, mapped
+pedestrian and rail surfaces, and daylight scattering. Compact devices retain
+the first preview's reduced path. The [three-route comparison](docs/reviews/world-detail/depth/index.html)
+and [source and test record](docs/reviews/world-detail/depth/README.md)
+cover the implementation, limits and measurements.
+
 ## 2026-12-11 · Scenery detail preview
 
 This pass is isolated on `codex/world-detail` from `main` at `6d41378d`.

@@ -5,8 +5,10 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const origin=process.argv[2] || 'http://127.0.0.1:3785';
-const out=path.resolve('.graphics-review/scenery-smoke');
-const site=path.resolve('docs/reviews/world-detail/index.html');
+const flags=process.env.FLY_REVIEW_FLAGS||'SCENERY_DETAIL';
+const depth=flags.split(',').includes('SCENERY_DEPTH');
+const out=path.resolve('.graphics-review',depth?'depth-smoke':'scenery-smoke');
+const site=path.resolve('docs/reviews/world-detail',depth?'depth':'.','index.html');
 
 async function run(){
   const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=d3d11','--ignore-gpu-blocklist']});
@@ -22,7 +24,6 @@ async function run(){
       localStorage.setItem('fly-explorer-preferences-v1',JSON.stringify({version:1,settings:{tutorial:'done'}}));
     });
     await page.route('**/api/aircraft?*',r=>r.fulfill({json:{ac:[],now:1782046800}}));
-    const flags=process.env.FLY_REVIEW_FLAGS||'SCENERY_DETAIL';
     await page.goto(origin+'/?graphicsReview=1&flags='+encodeURIComponent(flags)+'&at=40.0321,-82.8892,1650&aircraft=prop&sunUtc=2026-06-21T20:30:00Z&weather=baseline',
       {waitUntil:'domcontentloaded',timeout:100000});
     try {
@@ -46,20 +47,25 @@ async function run(){
       assert.deepEqual(errors,[]);
     }
     await page.screenshot({path:path.join(out,'phone.png')});
-    if(fs.existsSync(path.join(path.dirname(site),'ohio-after.webp'))){
+    if(fs.existsSync(path.join(path.dirname(site),depth?'blocks-after.webp':'ohio-after.webp'))){
       const url=require('node:url').pathToFileURL(site).href;
       await page.goto(url);
-      await page.getByRole('button',{name:/Columbus/}).click();
-      await page.waitForFunction(()=>Array.from(document.images).every(img=>img.complete&&img.naturalWidth===1600&&img.src.includes('ohio-')));
+      const places=depth?[['Columbus','creek'],['Manhattan','midtown'],['Paris','blocks']]:[['Columbus','ohio'],['Paris','seine']];
+      for(const [name,stem] of places) {
+        await page.getByRole('button',{name:new RegExp(name)}).click();
+        await page.waitForFunction(stem=>Array.from(document.images).every(img=>img.complete&&img.naturalWidth===1600&&img.src.includes(stem+'-')),stem);
+        assert.ok(await page.evaluate(stem=>['before','after'].every(arm=>{
+          const link=document.querySelector('#full'+arm[0].toUpperCase()+arm.slice(1));
+          return link.href.endsWith(stem+'-'+arm+'.webp');
+        }),stem));
+      }
       await page.getByRole('slider').press('Home');
       assert.equal(await page.getByRole('slider').inputValue(),'0');
-      await page.getByRole('button',{name:/Paris/}).click();
-      await page.waitForFunction(()=>Array.from(document.images).every(img=>img.complete&&img.naturalWidth===1600&&img.src.includes('seine-')));
       await page.getByRole('slider').press('End');
       assert.equal(await page.getByRole('slider').inputValue(),'100');
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       assert.deepEqual(errors,[]);
-      console.log('Review viewer passed on both routes');
+      console.log('Review viewer passed on '+places.length+' routes');
     }
   }finally{await browser.close();}
 }
