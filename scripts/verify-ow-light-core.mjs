@@ -92,14 +92,17 @@ for (const lib of ['physical', 'standard', 'lambert', 'phong']) {
 
 {
   // The meter: a low sun keeps the exposure off the ceiling (sun-facing
-  // surfaces), night and twilight meter the sky alone, noon is unchanged.
+  // surfaces), night and twilight meter the sky alone, and by day the meter
+  // reads the surface facing the sun (share 1: golden hour exposes within half
+  // a stop of noon, as the reference holds day exposure).
   const at = (el) => { const o = run(el); return { o, m: meterIlluminance(o.sceneE, lum(o.sunE)) }; };
   const g = at(7), n = at(-12), d = at(-3), h = at(40);
   const cap = LIGHT_CONFIG.exposure.baseStops + LIGHT_CONFIG.exposure.maxStops;
   console.log(`      meter el 7: sceneE ${g.o.sceneE.toFixed(3)} metered ${g.m.toFixed(3)} stops ${exposureTargetStops(g.m).toFixed(2)} (ceiling ${cap.toFixed(2)})`);
   check('20 golden hour meters the sun-facing share and stays under the ceiling', g.m > g.o.sceneE && exposureTargetStops(g.m) < cap - 0.25);
   check('21 night and dusk meter the sky alone', n.m === n.o.sceneE && d.m === d.o.sceneE);
-  check('22 noon meters its own horizontal illuminance', h.m === h.o.sceneE);
+  check('22 noon meters the sun-facing surface', h.m === lum(h.o.sunE) * LIGHT_CONFIG.exposure.sunFacingShare && h.m >= h.o.sceneE);
+  check('22b golden hour exposes within half a stop of noon', exposureTargetStops(g.m) - exposureTargetStops(h.m) <= 0.5 && exposureTargetStops(g.m) >= exposureTargetStops(h.m));
 }
 console.log(failed ? `\n${failed} failed` : '\nall passed');
 process.exit(failed ? 1 : 0);

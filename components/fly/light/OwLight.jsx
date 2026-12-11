@@ -9,8 +9,9 @@
  *   2. the one key the sky-lit layers read (clouds, water, air: CINEMA
  *      uCinemaKey / KeyColor / Air.w) becomes the law's sun, or its moon once
  *      the moon is the brighter, so the whole frame has one sun;
- *   3. exposure in one place: the law's metered stops go to OwExposureEffect,
- *      and every older exposure channel reads 1;
+ *   3. exposure in one place: the law's metered stops go to OwToneEffect
+ *      (exposure, then the curve and its look), and every older exposure
+ *      channel reads 1;
  *   4. the shadow atlas draws the cascades due this frame from the registry.
  * Legacy world content with no ONE WORLD owner yet gets the core on its first
  * draw (the material hook in apply.js); a once-a-second sweep registers it as
@@ -116,8 +117,7 @@ export function OwLight({ runtime }) {
     U.uLcBounceE.value.fromArray(out.bounceE);
     const fol = LIGHT_CONFIG.foliage;
     U.uLcParams.value.set(law.skyFloor, fol.wrap, fol.transmitGain, fol.transmitView);
-    const ts = fol.transmitScale;
-    U.uLcFoliage.value.set(fol.transmitColor[0] * ts, fol.transmitColor[1] * ts, fol.transmitColor[2] * ts, 1);
+    U.uLcFoliage.value.set(fol.transmitColor[0], fol.transmitColor[1], fol.transmitColor[2], 1);
     // The weather in the medium (the aerial composite's Mie surplus).
     OW_WEATHER_MIE.value = law.weatherMie[0] * (e.overcast ?? 0) + law.weatherMie[1] * (e.fog ?? 0);
     U.uLcTime.value.set(runtime.sun ? solarHour(runtime.sun, f?.latDeg ?? 40) : 12, e.day, e.night, e.overcast);
@@ -173,9 +173,11 @@ export function OwLight({ runtime }) {
     if (now - s.sweepAt > 1 && s.handles) {
       s.sweepAt = now;
       const lists = { terrain: [], built: [], foliage: [], prop: [] };
+      s.roadDay = null;
       scene.traverse((o) => {
         if (!o.isMesh || o.userData?.owSource) return;
         const mats = Array.isArray(o.material) ? o.material : [o.material];
+        if (!s.roadDay) s.roadDay = roadDayUniform(gl, mats);
         let kind = null;
         for (const m of mats) {
           if (!LIT(m)) continue;
@@ -215,6 +217,35 @@ export function OwLight({ runtime }) {
       });
     }
   }, -49);
+
+  // Roads by day are the photograph lit by the law: the road overlay's daytime
+  // seam and glint (an unlit additive term the sun, the weather and exposure
+  // never touch) read zero on this path. The overlay writes its day weight in
+  // its own frame callback, so this one runs after every scene callback and
+  // before the composer draws (priority 1). Its night glow is untouched.
+  useFrame(() => {
+    const u = state.current.roadDay;
+    if (u) u.value = 0;
+  }, 0.5);
+  return null;
+}
+
+// The satellite road overlay's day weight, as the compiled program holds it
+// (the overlay's uniforms are shared objects handed to its onBeforeCompile).
+const ROAD_KEY = /^world-bend-road-satnight/;
+function roadDayUniform(gl, mats) {
+  for (const m of mats) {
+    if (!m?.isMeshBasicMaterial || typeof m.customProgramCacheKey !== 'function') continue;
+    let key = '';
+    try {
+      key = String(m.customProgramCacheKey());
+    } catch {
+      continue;
+    }
+    if (!ROAD_KEY.test(key)) continue;
+    const u = gl.properties.get(m)?.uniforms?.uRoadDay;
+    if (u) return u;
+  }
   return null;
 }
 

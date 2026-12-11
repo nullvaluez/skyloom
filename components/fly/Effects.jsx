@@ -21,7 +21,7 @@ import { mobileEnhancedOn, resolveMobileEnhanced } from '@/lib/fly/mobile-enhanc
 import { MobileBloomEffect } from '@/lib/fly/mobile-bloom';
 // ONE WORLD LIGHT (FLY_ONE_WORLD.md 4.1): one haze, exposure in one place, no AO pass.
 import { oneWorldOn } from '@/lib/fly/one-world';
-import { OwAerialEffect, OwDisplayEffect, OwExposureEffect } from '@/lib/fly/light/post';
+import { OwAerialEffect, OwToneEffect } from '@/lib/fly/light/post';
 
 
 import { forwardRef, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -217,9 +217,9 @@ export function buildPassList(style, tier, ctx = {}) {
   const r25Aerial = sat && (ctx.r25Aerial ?? aerialR25Wanted());
   const aerialRaw = r25Aerial ? () => new AerialPerspectiveEffect({ r25: true }) : () => new AerialPerspectiveEffect();
   // ONE WORLD LIGHT: on its path the chain is the one law's — the physical
-  // aerial perspective alone (OwAerialEffect), exposure as one multiply after
-  // bloom and before the curve, and no AO, HDR grade or film grade. Off the
-  // path every line below is the previous chain.
+  // aerial perspective alone (OwAerialEffect), exposure and the curve as one
+  // effect after bloom (OwToneEffect, the look inside AgX), and no AO, HDR
+  // grade or film grade. Off the path every line below is the previous chain.
   const ow = sat && (ctx.owLight ?? oneWorldOn('light'));
   const aerialSpec = ow
     ? { id: 'aerial', el: () => <primitive key="ow-aerial" object={ctx.owAerial} dispose={null} />, raw: () => new OwAerialEffect() }
@@ -299,21 +299,6 @@ export function buildPassList(style, tier, ctx = {}) {
     });
   }
   if ((aerialOn || ow) && !cloudOn) list.push(aerialSpec);
-  if (ow) {
-    list.push({
-      id: 'ow-exposure',
-      el: () => <primitive key="ow-exposure" object={ctx.owExposure} dispose={null} />,
-      raw: () => new OwExposureEffect(),
-    });
-  }
-  if (ow) {
-    // After the curve (not in PRE_CURVE): the path's fixed display finish.
-    list.push({
-      id: 'ow-display',
-      el: () => <primitive key="ow-display" object={ctx.owDisplay} dispose={null} />,
-      raw: () => new OwDisplayEffect(),
-    });
-  }
   if (sat && cinemaOn()) {
     if(!PHOTO_LIGHT_ON && !ow)list.push({
       id: 'hdr-grade',
@@ -427,7 +412,10 @@ export function buildPassList(style, tier, ctx = {}) {
     });
   }
   list.push(smaaSpec(ctx));
-  if (toneMode != null) list.push(toneSpec(toneMode));
+  // ONE WORLD LIGHT: exposure and the curve are one effect on its path (id
+  // 'tone', so the display-space reorder places it where the curve goes).
+  if (ow) list.push({ id: 'tone', el: () => <primitive key="ow-tone" object={ctx.owTone} dispose={null} />, raw: () => new OwToneEffect() });
+  else if (toneMode != null) list.push(toneSpec(toneMode));
 
   // ── R24 C (POST_ORDER, recon L6) ────────────────────────────────────────
   // The chain above is R21's, verbatim, and it is what ships with the flag
@@ -510,7 +498,7 @@ function toneSpec(toneMode) {
  */
 // Cloud composition adds scene-linear radiance and casts terrain shadows.
 // It must stay before the display curve, just like aerial perspective.
-const PRE_CURVE = new Set(['n8ao', 'immersive-clouds', 'sky-overlays', 'bloom', 'speed', 'aerial', 'toy-dof', 'ow-exposure']);
+const PRE_CURVE = new Set(['n8ao', 'immersive-clouds', 'sky-overlays', 'bloom', 'speed', 'aerial', 'toy-dof']);
 
 function reorderForDisplaySpace(list) {
   const tone = list.find((p) => p.id === 'tone');
@@ -671,14 +659,12 @@ export const Effects = memo(function Effects({ runtime }) {
   // ONE WORLD LIGHT: the path's own two effects (built only on the path).
   const owLight = sat && oneWorldOn('light', { mapStyle, visuals });
   const owAerial = useMemo(() => (owLight ? new OwAerialEffect() : null), [owLight]);
-  const owExposure = useMemo(() => (owLight ? new OwExposureEffect() : null), [owLight]);
-  const owDisplay = useMemo(() => (owLight ? new OwDisplayEffect() : null), [owLight]);
-  useEffect(() => () => owDisplay?.dispose(), [owDisplay]);
+  const owTone = useMemo(() => (owLight ? new OwToneEffect() : null), [owLight]);
+  useEffect(() => () => owTone?.dispose(), [owTone]);
   useEffect(() => {
     owAerial?.bind(runtime, flightCamera);
     return () => owAerial?.dispose();
   }, [owAerial, runtime, flightCamera]);
-  useEffect(() => () => owExposure?.dispose(), [owExposure]);
   const r25Aerial = useMemo(() => sat && visuals === 'enhanced' && aerialR25Wanted(), [sat, visuals]);
   const aerialR25Ref = useRef(null);
   const aerial = useMemo(
@@ -925,8 +911,7 @@ export const Effects = memo(function Effects({ runtime }) {
         overlay,
         owLight,
         owAerial,
-        owExposure,
-        owDisplay,
+        owTone,
       }).map((p) => p.el()),
     [
       mapStyle,
@@ -947,8 +932,7 @@ export const Effects = memo(function Effects({ runtime }) {
       overlay,
       owLight,
       owAerial,
-      owExposure,
-      owDisplay,
+      owTone,
     ]
   );
 
