@@ -19,6 +19,9 @@ import { PHOTO_LIGHT_ON } from '@/lib/fly/photo-flags';
 import { hdrGuardBloom } from '@/lib/fly/hdr-guard';
 import { mobileEnhancedOn, resolveMobileEnhanced } from '@/lib/fly/mobile-enhanced';
 import { MobileBloomEffect } from '@/lib/fly/mobile-bloom';
+// ONE WORLD LIGHT (FLY_ONE_WORLD.md 4.1): one haze, exposure in one place, no AO pass.
+import { oneWorldOn } from '@/lib/fly/one-world';
+import { OwAerialEffect, OwExposureEffect } from '@/lib/fly/light/post';
 
 
 import { forwardRef, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -213,6 +216,14 @@ export function buildPassList(style, tier, ctx = {}) {
   // the same predicate evaluated now. Classic keeps the R19 constructor call.
   const r25Aerial = sat && (ctx.r25Aerial ?? aerialR25Wanted());
   const aerialRaw = r25Aerial ? () => new AerialPerspectiveEffect({ r25: true }) : () => new AerialPerspectiveEffect();
+  // ONE WORLD LIGHT: on its path the chain is the one law's — the physical
+  // aerial perspective alone (OwAerialEffect), exposure as one multiply after
+  // bloom and before the curve, and no AO, HDR grade or film grade. Off the
+  // path every line below is the previous chain.
+  const ow = sat && (ctx.owLight ?? oneWorldOn('light'));
+  const aerialSpec = ow
+    ? { id: 'aerial', el: () => <primitive key="ow-aerial" object={ctx.owAerial} dispose={null} />, raw: () => new OwAerialEffect() }
+    : { id: 'aerial', el: () => <primitive key="aerial" object={ctx.aerial} dispose={null} />, raw: aerialRaw };
   const list = [];
 
   // ROUND 22 (D "DEPTH") — N8AO, FIRST in the chain.
@@ -242,7 +253,7 @@ export function buildPassList(style, tier, ctx = {}) {
   // is what keeps its four programs refcounted, which is what makes a
   // high->medium->low->high ladder cycle program-flat. Disposing it on every
   // tier step measured +10 programs across one cycle.
-  if (ctx.n8ao && sat && tier === 'high') {
+  if (ctx.n8ao && sat && tier === 'high' && !ow) {
     list.push({
       id: 'n8ao',
       el: () => <primitive key="n8ao" object={ctx.n8ao} dispose={null} />,
@@ -253,7 +264,7 @@ export function buildPassList(style, tier, ctx = {}) {
   if (cloudOn) {
     // Atmosphere reads terrain depth. Apply it before cloud compositing so it
     // cannot haze a nearby cloud using the mountain kilometres behind it.
-    if (aerialOn) list.push({id:'aerial',el:()=> <primitive key="aerial" object={ctx.aerial} dispose={null} />,raw:aerialRaw});
+    if (aerialOn || ow) list.push(aerialSpec);
     list.push({id:'immersive-clouds',boundary:true,el:()=> ctx.clouds ? <primitive key="immersive-clouds" object={ctx.clouds} dispose={null} /> : null,raw:()=>null});
     // Depth-less airborne marks (traffic trails, far traffic glints, plumes,
     // the player contrail) are drawn HERE, after the cloud composite replaced
@@ -287,15 +298,16 @@ export function buildPassList(style, tier, ctx = {}) {
       raw: () => new SpeedLinesEffect(),
     });
   }
-  if (aerialOn && !cloudOn) {
+  if ((aerialOn || ow) && !cloudOn) list.push(aerialSpec);
+  if (ow) {
     list.push({
-      id: 'aerial',
-      el: () => <primitive key="aerial" object={ctx.aerial} dispose={null} />,
-      raw: aerialRaw,
+      id: 'ow-exposure',
+      el: () => <primitive key="ow-exposure" object={ctx.owExposure} dispose={null} />,
+      raw: () => new OwExposureEffect(),
     });
   }
   if (sat && cinemaOn()) {
-    if(!PHOTO_LIGHT_ON)list.push({
+    if(!PHOTO_LIGHT_ON && !ow)list.push({
       id: 'hdr-grade',
       el: () => <primitive key="hdr-grade" object={ctx.hdrGrade} dispose={null} />,
       raw: () => new HDRGradeEffect(),
@@ -399,7 +411,7 @@ export function buildPassList(style, tier, ctx = {}) {
   });
   // LIVING WORLD (FILM_GRADE): after the grade and vignette, display-referred;
   // a non-convolution effect, so it merges into the same EffectPass (no pass).
-  if (sat && cinemaOn() && !PHOTO_LIGHT_ON && filmGradeOn(tier)) {
+  if (sat && cinemaOn() && !PHOTO_LIGHT_ON && filmGradeOn(tier) && !ow) {
     list.push({
       id: 'film-grade',
       el: () => <primitive key="film-grade" object={ctx.filmGrade} dispose={null} />,
@@ -490,7 +502,7 @@ function toneSpec(toneMode) {
  */
 // Cloud composition adds scene-linear radiance and casts terrain shadows.
 // It must stay before the display curve, just like aerial perspective.
-const PRE_CURVE = new Set(['n8ao', 'immersive-clouds', 'sky-overlays', 'bloom', 'speed', 'aerial', 'toy-dof']);
+const PRE_CURVE = new Set(['n8ao', 'immersive-clouds', 'sky-overlays', 'bloom', 'speed', 'aerial', 'toy-dof', 'ow-exposure']);
 
 function reorderForDisplaySpace(list) {
   const tone = list.find((p) => p.id === 'tone');
@@ -648,6 +660,15 @@ export const Effects = memo(function Effects({ runtime }) {
   // composer's pass-list diff does the rest. `visuals` is the discrete input
   // (a Settings toggle), never a per-frame one.
   const visuals = useFlyStore((s) => s.visuals);
+  // ONE WORLD LIGHT: the path's own two effects (built only on the path).
+  const owLight = sat && oneWorldOn('light', { mapStyle, visuals });
+  const owAerial = useMemo(() => (owLight ? new OwAerialEffect() : null), [owLight]);
+  const owExposure = useMemo(() => (owLight ? new OwExposureEffect() : null), [owLight]);
+  useEffect(() => {
+    owAerial?.bind(runtime, flightCamera);
+    return () => owAerial?.dispose();
+  }, [owAerial, runtime, flightCamera]);
+  useEffect(() => () => owExposure?.dispose(), [owExposure]);
   const r25Aerial = useMemo(() => sat && visuals === 'enhanced' && aerialR25Wanted(), [sat, visuals]);
   const aerialR25Ref = useRef(null);
   const aerial = useMemo(
@@ -810,7 +831,7 @@ export const Effects = memo(function Effects({ runtime }) {
   // pass costs nothing but its materials stay alive and its programs stay
   // refcounted — the prewarm.js "a retained warm pass is what keeps a program
   // refcounted" finding, applied to a pass the warm cannot reach.
-  const aoWanted = sat && depthSubOn('n8ao') && aoNonce >= 0 && !isMobileGraphicsClass();
+  const aoWanted = sat && depthSubOn('n8ao') && aoNonce >= 0 && !isMobileGraphicsClass() && !owLight;
   useEffect(() => {
     if (!aoWanted) {
       if (aoRef.current) {
@@ -892,6 +913,9 @@ export const Effects = memo(function Effects({ runtime }) {
         n8ao: aoPass,
         clouds,
         overlay,
+        owLight,
+        owAerial,
+        owExposure,
       }).map((p) => p.el()),
     [
       mapStyle,
@@ -910,6 +934,9 @@ export const Effects = memo(function Effects({ runtime }) {
       aoPass,
       clouds,
       overlay,
+      owLight,
+      owAerial,
+      owExposure,
     ]
   );
 
