@@ -229,16 +229,20 @@ const pending = page => page.evaluate(() => {
         world: Object.fromEntries(['satBuildings', 'satSkyline', 'satRoads', 'satVeg', 'satClutter', 'parcelHomes'].map(k => [k, r[k]?.stats ? Object.fromEntries(Object.entries(r[k].stats).filter(([, v]) => typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean')) : null])),
         urlFlags: window.__flyUrlFlags ?? null, owLight: window.__flyStats?.owLight ? { ...window.__flyStats.owLight } : null };
     });
-    // ONE WORLD LIGHT shadow A/B: the same frame with the atlas's shadows off
-    // (dev pin read by components/fly/light/OwLight.jsx); the diff says where
-    // the cascades darken the picture.
+    // ONE WORLD LIGHT A/B: the same frame with one light term off (dev pins
+    // read by components/fly/light/OwLight.jsx, lib/fly/light/cloud-pass.js
+    // and lib/fly/light/taa.js): owShadow = the atlas's shadows, owCloud = the
+    // cloud layer's shadow map, owTaa = the TAA history. The diff says where
+    // that term darkens (or, for TAA, changes) the picture.
     let ab = null;
-    if (args.ab === 'owShadow' && telemetry.owLight) {
-      await p.evaluate(() => { window.__owLightPin = { noShadow: true }; });
+    const AB_PINS = { owShadow: ['noShadow', 'noshadow'], owCloud: ['noCloud', 'nocloud'], owTaa: ['noTaa', 'notaa'] };
+    if (AB_PINS[args.ab] && telemetry.owLight) {
+      const [pin, suffix] = AB_PINS[args.ab];
+      await p.evaluate((k) => { window.__owLightPin = { [k]: true }; }, pin);
       await waitFrames(p, finalFrames);
       const png2 = await p.screenshot({ timeout: 120000, style: HIDE });
       await p.evaluate(() => { window.__owLightPin = null; });
-      fs.writeFileSync(path.join(out, `${shot.key}--noshadow.png`), png2);
+      fs.writeFileSync(path.join(out, `${shot.key}--${suffix}.png`), png2);
       const a = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
       const b = await sharp(png2).removeAlpha().raw().toBuffer({ resolveWithObject: true });
       let n = 0, darker = 0, sum = 0;
@@ -248,8 +252,8 @@ const pending = page => page.evaluate(() => {
         const lb = 0.2126 * b.data[i] + 0.7152 * b.data[i + 1] + 0.0722 * b.data[i + 2];
         n++; const d = lb - la; if (d > 6) { darker++; sum += d; mask[j] = Math.min(255, d * 4); }
       }
-      await sharp(mask, { raw: { width: a.info.width, height: a.info.height, channels: 1 } }).png().toFile(path.join(out, `${shot.key}--shadowmask.png`));
-      ab = { kind: 'owShadow', shadowedShare: Math.round((darker / n) * 10000) / 10000, meanDarkening: darker ? Math.round((sum / darker) * 10) / 10 : 0 };
+      await sharp(mask, { raw: { width: a.info.width, height: a.info.height, channels: 1 } }).png().toFile(path.join(out, `${shot.key}--${suffix}-mask.png`));
+      ab = { kind: args.ab, shadowedShare: Math.round((darker / n) * 10000) / 10000, meanDarkening: darker ? Math.round((sum / darker) * 10) / 10 : 0 };
       console.log(`AB ${label} ${shot.key} shadowed=${(100 * ab.shadowedShare).toFixed(2)}% meanDarkening=${ab.meanDarkening}`);
     }
     report.captures = report.captures.filter(c => c.file !== file);
