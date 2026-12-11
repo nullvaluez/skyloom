@@ -11,7 +11,7 @@
 import { useLayoutEffect } from 'react';
 import { GROUND_GRID_TYPE, groundGridStats, registerGroundGrid } from '@/lib/fly/ground/grid-loader';
 import { groundMaterialStats } from '@/lib/fly/ground/material';
-import { startGround } from '@/lib/fly/ground/runtime';
+import { groundMaskStats, startGround } from '@/lib/fly/ground/runtime';
 
 export default function GroundLayer({ engine }) {
   useLayoutEffect(() => {
@@ -25,7 +25,7 @@ export default function GroundLayer({ engine }) {
         Object.defineProperty((window.__flyStats ??= {}), 'ground', {
           configurable: true,
           enumerable: true,
-          get: () => ({ grid: { ...groundGridStats }, material: { ...groundMaterialStats }, demType: src?.dataType ?? null }),
+          get: () => ({ grid: { ...groundGridStats }, mask: { ...groundMaskStats }, material: { ...groundMaterialStats }, demType: src?.dataType ?? null }),
         });
         statsKey = true;
       } catch {
