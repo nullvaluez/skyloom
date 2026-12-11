@@ -35,6 +35,7 @@ import { oneWorldOn } from '@/lib/fly/one-world';
 import { applyLightCore } from '@/lib/fly/light';
 import { applyGroundMaterial } from '@/lib/fly/ground';
 import WorldPump from './world/WorldPump';
+import { OwLight } from './light/OwLight';
 import { stylizedEarthOn } from '@/lib/fly/stylized-earth';
 import { SatGroundDetailLayer } from './SatGroundDetailLayer';
 import { applyNearGroundMaterial } from '@/lib/fly/near-ground-material';
@@ -3738,13 +3739,13 @@ export function FlyScene({ runtime }) {
         moon={mapStyle === 'toy' ? _MOON_PROP : _SAT_MOON_PROP}
       />
 
-      <hemisphereLight ref={hemiRef} args={mood.hemi} />
-      {cinemaActive && <CinemaShadowRig runtime={runtime} sunRef={sunRef} />}
+      {!oneWorld.light && <hemisphereLight ref={hemiRef} args={mood.hemi} />}
+      {cinemaActive && !oneWorld.light && <CinemaShadowRig runtime={runtime} sunRef={sunRef} />}
       {cinemaActive && <CinemaResourceRig runtime={runtime} />}
       {mapStyle === 'satellite' && <CoastalReflectionRig runtime={runtime} />}
       {/* Round 8: position follows the style's key light (toy = moon) and
           the shadow map is tier-gated — 2048 is a HIGH-only luxury (P7). */}
-      <directionalLight
+      {!oneWorld.light && <directionalLight
         ref={sunRef}
         position={mood.lightDir}
         intensity={mood.sunIntensity}
@@ -3763,7 +3764,7 @@ export function FlyScene({ runtime }) {
         shadow-camera-far={shadowRig.farM}
         shadow-bias={shadowRig.bias}
         shadow-normalBias={shadowRig.normalBias}
-      />
+      />}
       <primitive object={sunTarget} />
 
       <group ref={worldRoot}>
@@ -3772,6 +3773,7 @@ export function FlyScene({ runtime }) {
             and the branch that retires the layers it replaces. */}
         {oneWorld.any && <WorldPump runtime={runtime} />}
         {/* OW LIGHT mounts begin */}
+        {oneWorld.light && <OwLight runtime={runtime} />}
         {/* OW LIGHT mounts end */}
         {/* OW GROUND mounts begin */}
         {/* OW GROUND mounts end */}

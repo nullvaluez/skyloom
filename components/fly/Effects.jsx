@@ -19,6 +19,13 @@ import { PHOTO_LIGHT_ON } from '@/lib/fly/photo-flags';
 import { hdrGuardBloom } from '@/lib/fly/hdr-guard';
 import { mobileEnhancedOn, resolveMobileEnhanced } from '@/lib/fly/mobile-enhanced';
 import { MobileBloomEffect } from '@/lib/fly/mobile-bloom';
+// ONE WORLD LIGHT (FLY_ONE_WORLD.md 4.1): one haze, exposure in one place; N8AO
+// stays until the core's sky visibility replaces it.
+import { oneWorldOn, oneWorldTune } from '@/lib/fly/one-world';
+import { OwAerialEffect, OwToneEffect } from '@/lib/fly/light/post';
+import { OwCloudPass } from '@/lib/fly/light/cloud-pass';
+import { OwTaaPass } from '@/lib/fly/light/taa';
+import { worldPreset } from '@/lib/fly/world/preset';
 
 
 import { forwardRef, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -213,6 +220,14 @@ export function buildPassList(style, tier, ctx = {}) {
   // the same predicate evaluated now. Classic keeps the R19 constructor call.
   const r25Aerial = sat && (ctx.r25Aerial ?? aerialR25Wanted());
   const aerialRaw = r25Aerial ? () => new AerialPerspectiveEffect({ r25: true }) : () => new AerialPerspectiveEffect();
+  // ONE WORLD LIGHT: on its path the chain is the one law's — the physical
+  // aerial perspective alone (OwAerialEffect), exposure and the curve as one
+  // effect after bloom (OwToneEffect, the look inside AgX), and no AO, HDR
+  // grade or film grade. Off the path every line below is the previous chain.
+  const ow = sat && (ctx.owLight ?? oneWorldOn('light'));
+  const aerialSpec = ow
+    ? { id: 'aerial', el: () => <primitive key="ow-aerial" object={ctx.owAerial} dispose={null} />, raw: () => new OwAerialEffect() }
+    : { id: 'aerial', el: () => <primitive key="aerial" object={ctx.aerial} dispose={null} />, raw: aerialRaw };
   const list = [];
 
   // ROUND 22 (D "DEPTH") — N8AO, FIRST in the chain.
@@ -242,6 +257,11 @@ export function buildPassList(style, tier, ctx = {}) {
   // is what keeps its four programs refcounted, which is what makes a
   // high->medium->low->high ladder cycle program-flat. Disposing it on every
   // tier step measured +10 programs across one cycle.
+  // ONE WORLD LIGHT keeps N8AO until the core's sky visibility replaces it
+  // (light report §5 step 9: per-vertex skyVis from the city stream, or AO
+  // on the ambient share). Without it the city read flat: capture s2d,
+  // nyc-street city luma p5/p25 29/60 against the baseline's 12/39, while
+  // open country matched the baseline to two luma at every percentile.
   if (ctx.n8ao && sat && tier === 'high') {
     list.push({
       id: 'n8ao',
@@ -253,7 +273,7 @@ export function buildPassList(style, tier, ctx = {}) {
   if (cloudOn) {
     // Atmosphere reads terrain depth. Apply it before cloud compositing so it
     // cannot haze a nearby cloud using the mountain kilometres behind it.
-    if (aerialOn) list.push({id:'aerial',el:()=> <primitive key="aerial" object={ctx.aerial} dispose={null} />,raw:aerialRaw});
+    if (aerialOn || ow) list.push(aerialSpec);
     list.push({id:'immersive-clouds',boundary:true,el:()=> ctx.clouds ? <primitive key="immersive-clouds" object={ctx.clouds} dispose={null} /> : null,raw:()=>null});
     // Depth-less airborne marks (traffic trails, far traffic glints, plumes,
     // the player contrail) are drawn HERE, after the cloud composite replaced
@@ -262,6 +282,11 @@ export function buildPassList(style, tier, ctx = {}) {
     // A Pass like the cloud pass: boundary, no raw twin, no program of its own.
     if (ctx.overlay) list.push({id:'sky-overlays',boundary:true,el:()=> <primitive key="sky-overlays" object={ctx.overlay} dispose={null} />,raw:()=>null});
   }
+  // ONE WORLD LIGHT: temporal anti-aliasing on the finished scene, before
+  // bloom and the curve (lib/fly/light/taa.js). A Pass: no raw twin; it warms
+  // its own two programs. SMAA is dropped below while it runs.
+  const owTaa = ow && ctx.owTaa;
+  if (owTaa) list.push({ id: 'ow-taa', boundary: true, el: () => <primitive key="ow-taa" object={ctx.owTaa} dispose={null} />, raw: () => null });
   if (bloomScale > 0) {
     const scale = mobileBloom ? mobileBloomBudget.bloomScale : bloomScale;
     const levels = mobileBloom ? mobileBloomBudget.bloomLevels : undefined;
@@ -287,15 +312,9 @@ export function buildPassList(style, tier, ctx = {}) {
       raw: () => new SpeedLinesEffect(),
     });
   }
-  if (aerialOn && !cloudOn) {
-    list.push({
-      id: 'aerial',
-      el: () => <primitive key="aerial" object={ctx.aerial} dispose={null} />,
-      raw: aerialRaw,
-    });
-  }
+  if ((aerialOn || ow) && !cloudOn) list.push(aerialSpec);
   if (sat && cinemaOn()) {
-    if(!PHOTO_LIGHT_ON)list.push({
+    if(!PHOTO_LIGHT_ON && !ow)list.push({
       id: 'hdr-grade',
       el: () => <primitive key="hdr-grade" object={ctx.hdrGrade} dispose={null} />,
       raw: () => new HDRGradeEffect(),
@@ -399,15 +418,18 @@ export function buildPassList(style, tier, ctx = {}) {
   });
   // LIVING WORLD (FILM_GRADE): after the grade and vignette, display-referred;
   // a non-convolution effect, so it merges into the same EffectPass (no pass).
-  if (sat && cinemaOn() && !PHOTO_LIGHT_ON && filmGradeOn(tier)) {
+  if (sat && cinemaOn() && !PHOTO_LIGHT_ON && filmGradeOn(tier) && !ow) {
     list.push({
       id: 'film-grade',
       el: () => <primitive key="film-grade" object={ctx.filmGrade} dispose={null} />,
       raw: () => new FilmGradeEffect(),
     });
   }
-  list.push(smaaSpec(ctx));
-  if (toneMode != null) list.push(toneSpec(toneMode));
+  if (!owTaa) list.push(smaaSpec(ctx));
+  // ONE WORLD LIGHT: exposure and the curve are one effect on its path (id
+  // 'tone', so the display-space reorder places it where the curve goes).
+  if (ow) list.push({ id: 'tone', el: () => <primitive key="ow-tone" object={ctx.owTone} dispose={null} />, raw: () => new OwToneEffect() });
+  else if (toneMode != null) list.push(toneSpec(toneMode));
 
   // ── R24 C (POST_ORDER, recon L6) ────────────────────────────────────────
   // The chain above is R21's, verbatim, and it is what ships with the flag
@@ -490,7 +512,7 @@ function toneSpec(toneMode) {
  */
 // Cloud composition adds scene-linear radiance and casts terrain shadows.
 // It must stay before the display curve, just like aerial perspective.
-const PRE_CURVE = new Set(['n8ao', 'immersive-clouds', 'sky-overlays', 'bloom', 'speed', 'aerial', 'toy-dof']);
+const PRE_CURVE = new Set(['n8ao', 'immersive-clouds', 'sky-overlays', 'ow-taa', 'bloom', 'speed', 'aerial', 'toy-dof']);
 
 function reorderForDisplaySpace(list) {
   const tone = list.find((p) => p.id === 'tone');
@@ -546,7 +568,11 @@ export const Effects = memo(function Effects({ runtime }) {
   const sat = mapStyle === 'satellite';
   const flightCamera = useThree((s) => s.camera);
   const scene = useThree((s) => s.scene);
-  const clouds = useMemo(() => sat && immersiveOn('clouds') ? new ImmersiveCloudPass(flightCamera,runtime) : null, [sat,flightCamera,runtime]);
+  // ONE WORLD LIGHT: its path's cloud pass draws the cloud layer's shadow map
+  // for the light core instead of darkening the composite (lib/fly/light/cloud-pass.js).
+  const owCloudVisuals = useFlyStore((s) => s.visuals);
+  const owLightClouds = sat && oneWorldOn('light', { mapStyle, visuals: owCloudVisuals });
+  const clouds = useMemo(() => sat && immersiveOn('clouds') ? (owLightClouds ? new OwCloudPass(flightCamera,runtime) : new ImmersiveCloudPass(flightCamera,runtime)) : null, [sat,flightCamera,runtime,owLightClouds]);
   useEffect(() => () => clouds?.dispose(), [clouds]);
   // LIVING WORLD GROUND: hands the aerial pass the runtime its city lights
   // and valley mist read. A no-op with NIGHT_LIGHTS and GROUND_MIST off.
@@ -648,6 +674,19 @@ export const Effects = memo(function Effects({ runtime }) {
   // composer's pass-list diff does the rest. `visuals` is the discrete input
   // (a Settings toggle), never a per-frame one.
   const visuals = useFlyStore((s) => s.visuals);
+  // ONE WORLD LIGHT: the path's own two effects (built only on the path).
+  const owLight = sat && oneWorldOn('light', { mapStyle, visuals });
+  const owAerial = useMemo(() => (owLight ? new OwAerialEffect() : null), [owLight]);
+  const owTone = useMemo(() => (owLight ? new OwToneEffect() : null), [owLight]);
+  useEffect(() => () => owTone?.dispose(), [owTone]);
+  // TAA on the path unless the one-load tune or the preset turns it off.
+  const owTaaOn = owLight && (oneWorldTune('light')?.taa ?? worldPreset()?.light?.taa ?? true) !== false;
+  const owTaa = useMemo(() => (owTaaOn ? new OwTaaPass(flightCamera, runtime) : null), [owTaaOn, flightCamera, runtime]);
+  useEffect(() => () => owTaa?.dispose(), [owTaa]);
+  useEffect(() => {
+    owAerial?.bind(runtime, flightCamera);
+    return () => owAerial?.dispose();
+  }, [owAerial, runtime, flightCamera]);
   const r25Aerial = useMemo(() => sat && visuals === 'enhanced' && aerialR25Wanted(), [sat, visuals]);
   const aerialR25Ref = useRef(null);
   const aerial = useMemo(
@@ -892,6 +931,10 @@ export const Effects = memo(function Effects({ runtime }) {
         n8ao: aoPass,
         clouds,
         overlay,
+        owLight,
+        owAerial,
+        owTone,
+        owTaa,
       }).map((p) => p.el()),
     [
       mapStyle,
@@ -910,6 +953,10 @@ export const Effects = memo(function Effects({ runtime }) {
       aoPass,
       clouds,
       overlay,
+      owLight,
+      owAerial,
+      owTone,
+      owTaa,
     ]
   );
 
