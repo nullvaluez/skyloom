@@ -235,6 +235,7 @@ const pending = page => page.evaluate(() => {
         showcaseElevation: (() => { try { const e = r.earthSurface?.showcase?.elevation; return e ? JSON.parse(JSON.stringify(e)) : null; } catch { return null; } })(),
         // ground stream: the terrain tiles drawn this frame by zoom (count, triangles in
         // their index ranges), on either path, so a grid or LOD change is costed in counts.
+        livingGround: (() => { try { const st = window.__flyLivingGround?.stats?.(); if (!st) return null; const f = st.field; return { profile: st.profile, field: f ? { samples: f.samples, misses: f.misses, cellM: f.cellM, live: !!f.live, base: f.live?.base ?? null, top: f.top ?? null, fade: f.fade } : null, mist: st.groundMist ? { strength: st.groundMist.strength, params: st.groundMist.params } : null }; } catch (e) { return String(e?.message ?? e); } })(),
         terrainTiles: (() => { try { const byZ = {}; let n = 0, tris = 0; r.engine.object.traverse(o => { if (!o.isTile || !o._model || !o._model.visible || !o._inFrustum) return; const g = o._model.geometry; if (!g?.index) return; const t = Math.round(Math.min(g.index.count, g.drawRange?.count ?? Infinity) / 3); const c = (byZ[o.z] ??= { n: 0, tris: 0 }); c.n++; c.tris += t; n++; tris += t; }); return { n, tris, byZ }; } catch (e) { return String(e?.message ?? e); } })() };
     });
     report.captures = report.captures.filter(c => c.file !== file);
