@@ -299,6 +299,35 @@ a bonus when in view. `scripts/verify-world-scheduler.mjs` is its gate.
 11. **Medium, Low and phones** are a later round. This pass does not delete
     what they still run.
 
+Added after wave A (2026-12-11), from what its stills showed:
+
+12. **Golden hour and dusk must be at least as rich as the shipped game's.**
+    The law stays physical. One display-referred look stage is allowed, inside
+    the single tone effect, keyed continuously on the true sun elevation and on
+    nothing else: saturation, warmth and contrast as the sun goes low. Sky
+    saturation above 1 is allowed there. No clock key, no per-material grade.
+    The meter does not open a low sun up to daytime brightness.
+13. **The world-end fade belongs to LIGHT on this path.** Its target is
+    continuous with the sky radiance at the horizon in the same direction at
+    every sun elevation. The strip where the ground ends is never brighter
+    than the sky above it.
+14. **Reflection belongs to the law.** Every surface reflects the sky by its
+    roughness and specular colour and takes a sun highlight through the same
+    shadow. Water and glass write roughness and a body colour and nothing
+    else. No content shader carries a reflection or highlight of its own.
+15. **Water colour comes from its place.** The body colour of a water body is
+    the photo over that water, heavily low-passed, not one fixed deep colour.
+    Depth scales with the size of the body. No ring, rim or disc on small
+    water.
+16. **Shadow casting has a budget:** at most +80 draw calls and +40%
+    triangles over the same frame with shadows off, at every judge pose on
+    High. Casters are merged or instanced per owner and cascade, culled
+    against the cascade box, and the far cascade is reused while the sun and
+    its box have not moved enough to matter.
+17. **Terrain has a budget:** at most 2.5 times the shipped game's terrain
+    triangles at every judge pose. Shading detail comes from per-tile normal
+    maps at every drawn level; cells go where the silhouette needs them.
+
 ---
 
 ## 7. Budgets
@@ -326,7 +355,8 @@ These are targets. Nothing in the container can measure them.
 | W0 | orchestrator | Flag blocks, the reader, the scheduler and its gate, the preset table, contract surfaces, the `FlyScene` seam, the fleet pin, the capture and compare tools |
 | A | LIGHT, GROUND (two engineers, own worktrees) | Sections 2.1 and 2.2 |
 | checkpoint | orchestrator | Merge, before / after stills, gates, show the owner |
-| B | CITY, FLORA (two engineers, own worktrees, on the merged tree) | Sections 2.3 and 2.4, pipeline hardening |
+| B | CITY, FLORA (two engineers each in turn, then a verifier, own worktrees, on the merged tree) | Sections 2.3 and 2.4, pipeline hardening |
+| A2 | LIGHT then GROUND (one engineer each, one worktree, both streams on) | What kept the two switches off after wave A: rulings 12 to 17 |
 | checkpoint | orchestrator | Merge, stills, gates, show the owner |
 | review | four reviewers, one per stream, each trying to break another's work | Findings, then fixes |
 | close | orchestrator | Gate suite against the baseline, this record, commit and push |
@@ -342,6 +372,9 @@ These are targets. Nothing in the container can measure them.
   `--flags=-ONE_WORLD` is the baseline from the same tree. Each capture records
   draws, triangles, programs, textures and whether the world had settled.
 - **Side by side:** `node scripts/overhaul-compare.cjs --a=baseline --b=<name>`.
+- **One capture at a time.** The capture tool takes a machine-wide lock
+  (software rendering uses every core, so two captures at once both miss
+  settling). A second capture prints `WAIT` and starts when the first ends.
 - **Node gates:** each stream adds gates for its pure code (worker outputs on
   fixtures, shader text against three's real chunks, budgets). They run in
   `npm run verify:beta` groups once listed.
@@ -373,3 +406,59 @@ shadow swimming; the look at golden hour facing the sun.
 - `scripts/overhaul-capture.cjs`, `scripts/overhaul-compare.cjs`: stills.
 - `verify-true-earth-flags`: 12 of 12 (was 10 of 12 before this pass).
 - `verify-import-integrity`: 4 of 4.
+
+### Wave A (2026-12-11): LIGHT and GROUND
+
+Three engineers in turn on each stream (build, continue, verify), merged at
+`a2347d7`. Both switches stay `false`: each verifier found its stream better
+at some poses and not at all of them.
+
+**LIGHT** (`lib/fly/light/`, `components/fly/light/OwLight.jsx`, 13 commits):
+the lighting law on the physical atmosphere (sun, sky ambient, bounce), one
+light core patched into every lit material (`applyLightCore`), a three-cascade
+shadow atlas with a caster registry (`registerShadowCasters`), the cloud
+layer's shadow on the sun, one aerial haze composite, one metered exposure,
+one tone effect, TAA in place of SMAA, GPU timer queries. On the path the three
+lights, the CSM rig, HDRGrade and the film grade are off. N8AO stays as a
+stopgap until building programs carry `lcSkyVis`. Leaving Enhanced mid-session
+gives the previous world back (the core is reversible; found and fixed by the
+verifier). Gates: `verify-ow-light-{core,shadow,cloud,taa}.mjs`.
+
+- Better than the shipped game at 6 of 11 poses (Powell, NYC street, Yosemite,
+  Alps, Ohio low, Yosemite low): the white horizon band and the fog sheet are
+  gone, lit and shadowed sides differ, cloud shadows lie on the ground.
+- The same at 3 (NYC cruise noon, NYC harbour dusk, NYC street night), mixed
+  at Powell golden hour, **worse at Rio golden hour**: pale sky, a beige-grey
+  veil toward the sun, the meter opening 0.55 stops over noon.
+- Cost: shadow caster proxies are one draw per mesh per cascade (443 calls at
+  Yosemite low against 170).
+
+**GROUND** (`lib/fly/ground/`, `components/fly/ground/GroundLayer.jsx`, worker
+kinds in `lib/fly/world/handlers/ground.js`, 13 commits): a regular-grid
+terrain built in the world worker from the Esri Terrain3D elevation (and the
+showcase USGS packs), normals on one global lattice so tile edges agree,
+per-tile shading normal maps, one mask per tile from the vector tiles (water
+coverage, shore distance, ground class) with the coast fitted to the photo, one
+ground material writing only surface terms (photo times the regional colour
+ratio, class-chosen CC0 detail from an 11-layer Poly Haven pack built offline,
+projected rock on steep faces), water with a body, a shore and filtered lattice
+waves, the canopy surface with `groundCanopyBand()`, and a worker-safe height
+sampler. Gates: `verify-ow-ground-{grid,mask,shader,compile,detail,coast,water}`.
+
+- Better: El Capitan is lit granite with relief where the shipped game shows a
+  white photo sheet; near domes; Alps relief; at ground level cars and lamp
+  poles stand on the road instead of sinking into a decimated mesh.
+- Worse: the far wall at Yosemite low (the coarse far grid smooths it below
+  the steep threshold), inland water (a dark navy body with a pale ring), and
+  thinner Alps valley mist (the far grid fills the valley floor by 148 m).
+- Cost: 400 k to 570 k terrain triangles against 110 k to 180 k.
+- Found on the way: with every stream off, this dev build's showcase elevation
+  worker times out ("window is not defined"), so the shipped Yosemite draws on
+  the fallback elevation, not the USGS pack.
+
+**Both on** (`?flags=OW_LIGHT,OW_GROUND`, stills in `waveA-both/`): at noon the
+two together are plainly better than the shipped game at Powell, Yosemite and
+the Alps. Golden hour at Rio is paler than the shipped game, with a white mist
+sheet over the city. Powell noon draws 444 calls and 2.51 M triangles against
+258 and 0.71 M. Rulings 12 to 17 and wave A2 answer these.
+
