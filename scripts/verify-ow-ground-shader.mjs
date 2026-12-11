@@ -21,7 +21,7 @@ import { editGroundShader, groundProgramKey } from '../lib/fly/ground/material-g
 // The shared uniform names material.js binds (its groundUniforms object; kept in
 // step by hand because material.js imports the browser-only world-bend module).
 function groundUniformNames(scenery) {
-  const names = ['uGroundWater', 'uGroundSigma', 'uGroundWave', 'uGroundWaveFar', 'uGroundShoreStep', 'uGroundAlb', 'uGroundNrm', 'uGroundDetailOn', 'uGroundLayer', 'uGroundLayerMean', 'uGroundBands', 'uGroundSteep', 'uGroundSteepK', 'uGroundRef', 'uGroundRefWin', 'uGroundRefGain', 'uGroundRefLimits'];
+  const names = ['uGroundWater', 'uGroundSigma', 'uGroundWave', 'uGroundWaveFar', 'uGroundShoreStep', 'uGroundAlb', 'uGroundNrm', 'uGroundDetailOn', 'uGroundLayer', 'uGroundLayerMean', 'uGroundBands', 'uGroundSteep', 'uGroundSteepK', 'uGroundCanopy', 'uGroundCanopyK', 'uGroundRef', 'uGroundRefWin', 'uGroundRefGain', 'uGroundRefLimits'];
   if (scenery) names.push('uGroundRefBorn', 'uGroundRefTime');
   return Object.fromEntries(names.map((n) => [n, 1]));
 }

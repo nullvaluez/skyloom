@@ -52,6 +52,7 @@ try {
         uGroundAlb: { value: arr(11) }, uGroundNrm: { value: arr(11) }, uGroundDetailOn: { value: 1 },
         uGroundLayer: { value: Array.from({ length: 11 }, () => V4(0.5, 0.8, 0.5, 32)) }, uGroundLayerMean: { value: Array.from({ length: 11 }, () => new THREE.Vector3(2, 2, 2)) },
         uGroundBands: { value: V4(120, 180, 450, 1000) }, uGroundSteep: { value: V4(-0.04, 0.14, 0.04, 0.22) }, uGroundSteepK: { value: V4(0.7, 0.5, 6000, 0) },
+        uGroundCanopy: { value: V4(1600, 2000, 6000, 9000) }, uGroundCanopyK: { value: new THREE.Vector2(6, 0.45) },
         ...(scenery ? { uGroundRefBorn: { value: new Float32Array(64) }, uGroundRefTime: { value: 10 } } : {}),
         ...(lod ? { uLodFadeMix: lodSlot.mix, uLodFadeUV: lodSlot.uv, uLodFadeMap: lodSlot.map } : {}),
       });
