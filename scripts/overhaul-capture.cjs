@@ -227,7 +227,12 @@ const pending = page => page.evaluate(() => {
         terra: r.terraStats ? { camTileZ: r.terraStats.camTileZ, targetZ: r.terraStats.targetZ, sharp: r.terraStats.sharp, sharpReason: r.terraStats.sharpReason, downloading: r.terraStats.downloading } : null, worldLoading: r.worldLoading, frames: r.framesRendered ?? null,
         render: gl ? { calls: gl.info.render.calls, triangles: gl.info.render.triangles, programs: gl.info.programs.length, textures: gl.info.memory.textures, geometries: gl.info.memory.geometries } : null,
         world: Object.fromEntries(['satBuildings', 'satSkyline', 'satRoads', 'satVeg', 'satClutter', 'parcelHomes'].map(k => [k, r[k]?.stats ? Object.fromEntries(Object.entries(r[k].stats).filter(([, v]) => typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean')) : null])),
-        urlFlags: window.__flyUrlFlags ?? null };
+        urlFlags: window.__flyUrlFlags ?? null,
+        // ground stream: the ONE WORLD ground's counters (absent with OW_GROUND off), and
+        // the legacy showcase elevation loader's (replaced / fallbacks / error) for the
+        // Yosemite comparison.
+        ground: (() => { try { const g = window.__flyStats?.ground; return g ? JSON.parse(JSON.stringify(g)) : null; } catch { return null; } })(),
+        showcaseElevation: (() => { try { const e = r.earthSurface?.showcase?.elevation; return e ? JSON.parse(JSON.stringify(e)) : null; } catch { return null; } })() };
     });
     report.captures = report.captures.filter(c => c.file !== file);
     report.captures.push({ pose: shot.pose, time: shot.time, file, utc, iso: new Date(utc).toISOString(), worldSettled: world.settled, streamFrames: world.streamFrames ?? null, pending: world.pending ?? null, telemetry, metrics, blank: metrics.frame.lumaStd < 2.5 });

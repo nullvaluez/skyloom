@@ -188,6 +188,70 @@ check('no NaN in position / normal', ![...A.position, ...A.normal].some((v) => !
 }
 
 // 7. Level law.
+// The finer regional pack (orchestrator: "Yosemite must not get coarser"): the
+// showcase USGS 3DEP heights replace the world DEM inside the pack, feathered to
+// it at the pack edge, at the SAME vertices, and the shared tile edges still agree.
+{
+  const { loadFineField } = await import('../lib/fly/ground/fine.js');
+  const { sampleElevation } = await import('../lib/fly/showcase-elevation-core.js');
+  const diskFetch = async (u) => {
+    const f = path.join(path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), 'public', u);
+    const buf = fs.readFileSync(f);
+    return { ok: true, status: 200, json: async () => JSON.parse(buf.toString('utf8')), arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) };
+  };
+  const field = await loadFineField({ root: '/regions/yosemite-v1', size: 2048 }, diskFetch);
+  check('fine pack loads (2048 variant)', !!field && field.width === 2048, field ? `${field.width}x${field.height}` : 'null');
+  if (field) {
+    const zf = 16;
+    const t = tileOf(37.7459, -119.5332, zf); // Half Dome, deep inside the pack
+    const fA = await gridHeights(store, zf, t.x, t.y, N, field);
+    const fE = await gridHeights(store, zf, t.x + 1, t.y, N, field);
+    const plain = await gridHeights(store, zf, t.x, t.y, N, null);
+    check('fine grid blends the pack (fine: true) and moves heights', fA.fine === true && fA.h.some((h, i) => Math.abs(h - plain.h[i]) > 1), `max |d| ${Math.max(...fA.h.map((h, i) => Math.abs(h - plain.h[i]))).toFixed(1)} m`);
+    // A vertex deep inside the pack equals the pack's own sample there.
+    const W = 40075016.68557849 / 2 ** zf, x0 = t.x * W - 20037508.342789244, y1 = 20037508.342789244 - t.y * W;
+    const i = 20, j = 30, w = N + 3;
+    const want = sampleElevation(field, x0 + (i / N) * W, y1 - (j / N) * W);
+    check('inside the pack a vertex is the pack height', Math.abs(fA.h[(j + 1) * w + (i + 1)] - want) < 1e-3, `${fA.h[(j + 1) * w + (i + 1)].toFixed(2)} vs ${want.toFixed(2)}`);
+    let dh = 0;
+    for (let jj = 0; jj <= N; jj++) dh = Math.max(dh, Math.abs(fA.h[(jj + 1) * w + (N + 1)] - fE.h[(jj + 1) * w + 1]));
+    check('fine grid: east edge heights identical with the east neighbour', dh === 0, `max dh ${dh}`);
+    const { createHeightSampler } = await import('../lib/fly/ground/height.js');
+    const hs = createHeightSampler({ store, fine: { root: '/regions/yosemite-v1', size: 2048 }, fineFetch: diskFetch });
+    const ht = await hs.tile(zf, t.x, t.y);
+    check('height sampler with the same fine pack answers the drawn fine grid', ht.fine === true && Math.abs(ht.heightAt(i / N, j / N) - fA.h[(j + 1) * w + (i + 1)]) < 1e-3);
+  }
+}
+
+// The shading normal map (z >= 15): the DEM at the tile's own level, continuous
+// across the shared tile edge (vertex-registered texels), pointing up.
+{
+  const { gridNormalMap } = await import('../lib/fly/ground/grid.js');
+  if (gridNormalMap) {
+    const zn = 15;
+    const t = tileOf(37.734, -119.637, zn); // El Capitan
+    const R = 256;
+    const nA = await gridNormalMap(store, zn, t.x, t.y, R);
+    const nE = await gridNormalMap(store, zn, t.x + 1, t.y, R);
+    check('normal map resolves at the tile level', !!nA && nA.level === zn && nA.data.length === (R + 1) * (R + 1) * 2, nA ? `level ${nA.level}` : 'null');
+    if (nA && nE) {
+      let d = 0;
+      for (let r = 0; r <= R; r++) for (let c = 0; c < 2; c++) d = Math.max(d, Math.abs(nA.data[(r * (R + 1) + R) * 2 + c] - nE.data[(r * (R + 1)) * 2 + c]));
+      check('normal map: east edge texels identical with the east neighbour', d === 0, `max d ${d}`);
+      const dec = (b) => { const s = b / 255 * 2 - 1; return s * Math.abs(s); };
+      let steep = 0, bad = 0;
+      for (let i = 0; i < nA.data.length; i += 2) {
+        const ex = dec(nA.data[i]), ny = dec(nA.data[i + 1]);
+        const up2 = 1 - ex * ex - ny * ny;
+        if (up2 < -0.02) bad++;
+        if (up2 < 0.5 * 0.5) steep++;
+      }
+      check('normal map decodes to unit normals pointing up', bad === 0, `${bad} invalid`);
+      check('El Capitan tile has steep texels (>60 deg) in its normal map', steep > 200, `${steep} steep texels`);
+    }
+  }
+}
+
 check('demLevelFor(14, 64) = 12, (14, 32) = 11, (18, 64) = 16, (6, 32) = 5',
   demLevelFor(14, 64) === 12 && demLevelFor(14, 32) === 11 && demLevelFor(18, 64) === 16 && demLevelFor(6, 32) === 5);
 

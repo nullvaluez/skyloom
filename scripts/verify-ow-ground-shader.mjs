@@ -18,6 +18,14 @@
 import { ShaderLib, ShaderChunk } from 'three';
 import { editGroundShader, groundProgramKey } from '../lib/fly/ground/material-glsl.js';
 
+// The shared uniform names material.js binds (its groundUniforms object; kept in
+// step by hand because material.js imports the browser-only world-bend module).
+function groundUniformNames(scenery) {
+  const names = ['uGroundWater', 'uGroundSigma', 'uGroundWave', 'uGroundShoreStep', 'uGroundAlb', 'uGroundNrm', 'uGroundDetailOn', 'uGroundLayer', 'uGroundLayerMean', 'uGroundBands', 'uGroundSteep', 'uGroundRef', 'uGroundRefWin', 'uGroundRefGain', 'uGroundRefLimits'];
+  if (scenery) names.push('uGroundRefBorn', 'uGroundRefTime');
+  return Object.fromEntries(names.map((n) => [n, 1]));
+}
+
 let failed = 0;
 function check(name, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
@@ -26,7 +34,7 @@ function check(name, ok, detail = '') {
 
 const base = ShaderLib.standard ?? ShaderLib.physical;
 const anchorsV = ['#include <common>', '#include <uv_vertex>', '#include <worldpos_vertex>'];
-const anchorsF = ['#include <common>', '#include <map_fragment>', '#include <roughnessmap_fragment>', '#include <normal_fragment_maps>'];
+const anchorsF = ['#include <common>', '#include <clipping_planes_pars_fragment>', '#include <map_fragment>', '#include <roughnessmap_fragment>', '#include <normal_fragment_maps>'];
 const count = (s, a) => s.split(a).length - 1;
 check('vertex anchors exist exactly once in three', anchorsV.every((a) => count(base.vertexShader, a) === 1), anchorsV.map((a) => count(base.vertexShader, a)).join(','));
 check('fragment anchors exist exactly once in three', anchorsF.every((a) => count(base.fragmentShader, a) === 1), anchorsF.map((a) => count(base.fragmentShader, a)).join(','));
@@ -36,14 +44,16 @@ check('the LOD splice target exists in three\'s map chunk', count(ShaderChunk.ma
 
 for (const lod of [null, lodSlot]) {
   const tag = lod ? 'lod' : 'plain';
-  const sh = editGroundShader({ vertexShader: base.vertexShader, fragmentShader: base.fragmentShader }, lod);
+  for (const scenery of [false, true]) {
+  const tag2 = `${tag}${scenery ? '+scenery' : ''}`;
+  const sh = editGroundShader({ vertexShader: base.vertexShader, fragmentShader: base.fragmentShader }, lod, { scenery, refN: 64, refZoom: 11, refSlotPx: 64 });
   const tailAnchor = '#include <lights_fragment_begin>';
   const tail0 = base.fragmentShader.slice(base.fragmentShader.indexOf(tailAnchor));
   const tail1 = sh.fragmentShader.slice(sh.fragmentShader.indexOf(tailAnchor));
-  check(`[${tag}] fragment from lights_fragment_begin to the end is three's own`, tail0 === tail1 && tail0.length > 200);
+  check(`[${tag2}] fragment from lights_fragment_begin to the end is three's own`, tail0 === tail1 && tail0.length > 200);
   // The vertex edit only adds the two ground varyings: without their lines the text is three's.
-  const stripped = sh.vertexShader.split('\n').filter((l) => !/vGround(Uv|W)/.test(l)).join('\n');
-  check(`[${tag}] vertex text is three's own plus the two ground varyings`, stripped.replace(/\n+/g, '\n') === base.vertexShader.replace(/\n+/g, '\n'));
+  const stripped = sh.vertexShader.split('\n').filter((l) => !/vGround(Uv|H)/.test(l)).join('\n');
+  check(`[${tag2}] vertex text is three's own plus the two ground varyings`, stripped.replace(/\n+/g, '\n') === base.vertexShader.replace(/\n+/g, '\n'));
   // Inserted fragment code = the edited text minus three's text, in main().
   const mainAt = sh.fragmentShader.indexOf('void main()');
   const body = sh.fragmentShader.slice(mainAt, sh.fragmentShader.indexOf(tailAnchor));
@@ -59,7 +69,14 @@ for (const lod of [null, lodSlot]) {
     if (m && !allowed.has(m[1]) && !/^g[A-Z]/.test(m[1])) bad.push(l);
     if (/gl_FragColor|pc_fragColor|fog|ReflectedLight|irradiance|outgoingLight|toneMapping/i.test(l)) bad.push(l);
   }
-  check(`[${tag}] inserted code writes only the standard inputs or its own g-locals`, bad.length === 0, bad.slice(0, 3).join(' | ') || `${ours.length} inserted lines`);
+  check(`[${tag2}] inserted code writes only the standard inputs or its own g-locals`, bad.length === 0, bad.slice(0, 3).join(' | ') || `${ours.length} inserted lines`);
+  // Every uniform the text declares is one the material binds (material.js), so a
+  // rename cannot leave a sampler silently unbound.
+  const declared = [...sh.fragmentShader.matchAll(/uniform\s+\w+\s+(uGround\w+|uLodFade\w+)/g)].map((m) => m[1]);
+  const bound = new Set(['uGroundMask', 'uGroundMaskOn', 'uGroundTile', 'uGroundOrigin', 'uGroundRefXf', 'uLodFadeMix', 'uLodFadeUV', 'uLodFadeMap', ...Object.keys(groundUniformNames(scenery))]);
+  const unbound = declared.filter((n) => !bound.has(n));
+  check(`[${tag2}] every declared ground uniform is bound by the material`, unbound.length === 0, unbound.join(', ') || `${declared.length} uniforms`);
+  }
 }
 check('program keys differ between the LOD and plain variants', groundProgramKey(lodSlot) !== groundProgramKey(null), `${groundProgramKey(null)} / ${groundProgramKey(lodSlot)}`);
 
