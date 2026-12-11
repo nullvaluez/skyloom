@@ -1,6 +1,7 @@
 'use client';
 import { useFlyStore } from '@/stores/fly-store';
-import { MonumentDetailCache, landmarkDistanceM, selectMonumentDetails } from '@/lib/fly/monument-detail';
+import { MonumentDetailCache, landmarkDistanceM, nearLandmarkBudget, selectMonumentDetails } from '@/lib/fly/monument-detail';
+import { sceneryDepth } from '@/lib/fly/world-clarity';
 import { satelliteVisualsOn, graphicsReviewOn } from '@/lib/fly/satellite-visuals';
 import { attachCinematicModelAttributes, createCinematicModelMaterial, updateCinematicModelNight } from '@/lib/fly/cinematic-models';
 
@@ -268,19 +269,17 @@ export function MonumentModels({ flight, origin, engine, mapStyle, runtime }) {
     const tier = baseline ? 'low' : useFlyStore.getState().qualityTier;
     const detailCandidates = cand.map(k => ({name:k.s.poi.name,entry:k.s.entry,
       distanceM:landmarkDistanceM({...k.s.poi,groundY:k.groundY},flight.pos)}));
-    detailCache.current?.request(detailCandidates,tier);
-    desiredDetail.current = selectMonumentDetails(detailCandidates,desiredDetail.current,tier);
+    const continuity = !baseline && !isToy && sceneryDepth?.colorContinuity && satelliteVisualsOn('models');
+    const reserve = continuity && tier === 'low';
+    const budget = reserve ? nearLandmarkBudget(detailCandidates,desiredDetail.current) : detailCandidates;
+    const targetTier = reserve ? 'medium' : tier;
+    detailCache.current?.request(budget,targetTier);
+    desiredDetail.current = selectMonumentDetails(budget,desiredDetail.current,targetTier);
     for (const k of cand) {
       const level = desiredDetail.current.get(k.s.poi.name);
-      let activeLevel = level;
-      let geometry = level && detailCache.current?.get(k.s.poi.name,level);
-      // A medium model stays visible while a high-tier replacement downloads.
-      if (!geometry && level === 'high') {
-        geometry = detailCache.current?.get(k.s.poi.name,'medium');
-        if (geometry) activeLevel = 'medium';
-      }
-      k.geometry = geometry || k.s.geometry;
-      k.level = geometry ? activeLevel : 'far';
+      const active = detailCache.current?.drawable(k.s.poi.name,level,continuity);
+      k.geometry = active?.geometry || k.s.geometry;
+      k.level = active?.level || 'far';
     }
     // TRUE_SCALE: the bake widens each model by its own k while the view
     // carries S, so a change of that state is a reason to re-merge.

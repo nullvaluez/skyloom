@@ -9,13 +9,19 @@ const { replayPoll } = require('./fidelity-traffic-replay.cjs');
 const { flightBuildId } = require('./fidelity-run-meta.cjs');
 const { captureMotion } = require('./fidelity-motion.cjs');
 const [origin, label, preset='high', kind='timing', size='1440x900'] = process.argv.slice(2);
-assert.ok(/^[\w-]+$/.test(label) && ['ultra','high'].includes(preset) && ['timing','profile','pixels','adaptive','player'].includes(kind));
+assert.ok(/^[\w-]+$/.test(label) && ['ultra','high','medium','low'].includes(preset) && ['timing','profile','pixels','adaptive','player'].includes(kind));
 const dimensions = /^(\d{3,4})x(\d{3,4})$/.exec(size);
 assert.ok(dimensions, 'Expected a viewport such as 2560x1440');
 const viewport = {width: Number(dimensions[1]), height: Number(dimensions[2])};
 const out=path.resolve('.graphics-review/flight-throughput',label,preset,kind);
 fs.mkdirSync(out,{recursive:true});
 const routes = {
+  'hudson-east': {lat:40.7515,lon:-73.9805,feet:1240,heading:270,knots:134,
+    iso:'2026-12-11T16:55:00Z',weather:'baseline',aircraft:'cargo',view:'outside',pitch:-10},
+  'hudson-crossing': {lat:40.75198,lon:-73.99522,feet:1160,heading:273.2,knots:132,
+    iso:'2026-12-11T16:55:00Z',weather:'baseline',aircraft:'cargo',view:'outside',pitch:-10},
+  'hudson-west': {lat:40.7521,lon:-73.9989,feet:1140,heading:274,knots:132,
+    iso:'2026-12-11T16:55:00Z',weather:'baseline',aircraft:'cargo',view:'outside',pitch:-10},
   'midtown': {lat:40.7430,lon:-73.9918,feet:865,heading:29,knots:132,turn:1.2,
     iso:'2026-06-21T20:46:00Z',weather:'baseline',aircraft:'prop',view:'outside',pitch:-12},
   'paris-blocks': {lat:48.8540,lon:2.3021,feet:540,heading:305,knots:114,turn:1.3,
@@ -316,7 +322,7 @@ function setup({preset,kind,playerProfile,playerHold,route}){
               clouds:r?.cloudWarm?.status,cloudError:r?.cloudWarm?.error};
           });
           fs.writeFileSync(path.join(out,'readiness.json'),JSON.stringify({state,errors},null,2));
-          if(state.screen==='flight' && !state.hold && state.sharp && state.buildings>=8 && state.skyline>=8)clearInterval(diagnostic);
+          if(state.screen==='flight' && !state.hold && state.sharp && state.buildings>=8 && state.skyline>=(preset==='low'?5:8))clearInterval(diagnostic);
         }catch{clearInterval(diagnostic);}
       },8000);
       diagnostic.unref();
@@ -327,12 +333,12 @@ function setup({preset,kind,playerProfile,playerHold,route}){
         window.__flyComposer?.renderer.__flyMainDraw?.frames>5,null,{timeout:120000});
       assert.equal(await page.evaluate(()=>!!window.__fly||!!navigator.webdriver),false);
     }else if(route.view==='outside'){
-      await page.waitForFunction(route=>{
+      await page.waitForFunction(({route,preset})=>{
         const r=window.__fly,s=window.__flyStore?.getState();
         return s?.screen==='flight'&&s.aircraftId===route.aircraft&&!s.f35PilotSeat&&s.cameraMode==='chase'&&
           !r?.worldLoading&&r?.criticalTerrain?.status==='ready'&&r.terraStats?.sharp&&r.weather?.wx?.state===route.weather&&
-          r.satBuildings?.stats?.ready>=8&&r.satSkyline?.stats?.ready>=8;
-      },route,{timeout:150000});
+          r.satBuildings?.stats?.ready>=8&&r.satSkyline?.stats?.ready>=(preset==='low'?5:8);
+      },{route,preset},{timeout:150000});
     }else{
       await page.waitForFunction(paris=>{const r=window.__fly;return window.__flyStore?.getState().screen==='flight' && !r.worldLoading && r.criticalTerrain?.status==='ready' && r.cockpitPreparation?.status==='ready' && (!paris || r.satBuildings?.stats?.ready>=16 && r.satSkyline?._photos?.stat?.fetched>=23);},routeName==='paris',{timeout:120000});
     }
@@ -375,6 +381,9 @@ function setup({preset,kind,playerProfile,playerHold,route}){
               roofTriangles:roofs.reduce((s,c)=>s+c.triangles,0),
             } : undefined;
             return {detail:r.earthSurface?.detail,district,canopy:window.__wpCanopy?.stats,
+              tier:window.__flyStore?.getState().qualityTier,monuments:window.__flyMonuments?.placed,
+              profile:r.cinemaProfile?.name,shadows:r.cinemaShadows,reference:r.r25Ground?.sea,
+              waterCells:r.earthSurface?.waterCells,coverage:r.earthSurface?.ready,
               camera:r.camera.matrixWorld.toArray(),origin:r.origin.anchor.toArray(),fov:r.camera.fov,
               frame:renderer.info.render.frame,position:r.flight.pos.toArray(),sun:r.sun?.sinEl};
           });
@@ -412,12 +421,17 @@ function setup({preset,kind,playerProfile,playerHold,route}){
       for (const quality of ['high','ultra','medium','low']) {
         await page.evaluate(quality=>window.__flyStore.getState().setQualityPreset(quality),quality);
         await page.waitForFunction(quality=>window.__flyStore.getState().qualityPreset===quality,quality);
-        await page.waitForTimeout(3500);
+        // Include two full monument selection intervals and a fresh render.
+        const frame=await page.evaluate(()=>window.__flyComposer.renderer.info.render.frame);
+        await page.waitForTimeout(5500);
+        await page.waitForFunction(f=>window.__flyComposer.renderer.info.render.frame>=f+8,frame);
         qualityViews.push(await page.evaluate(()=>{
           const r=window.__fly,s=window.__flyStore.getState(),gl=window.__flyComposer.renderer;
           return {preset:s.qualityPreset,tier:s.qualityTier,dpr:gl.getPixelRatio(),buffer:[gl.domElement.width,gl.domElement.height],
             position:r.flight.pos.toArray(), heading:r.flight.heading, camera:r.camera.quaternion.toArray(), fov:r.camera.fov,
-            governor:window.__flyGov?.state?.(),sun:r.sun?.sinEl,profile:r.cinemaProfile?.key??r.cinemaProfile?.tier};
+            governor:window.__flyGov?.state?.(),sun:r.sun?.sinEl,profile:r.cinemaProfile?.name,shadows:r.cinemaShadows,
+            monuments:window.__flyMonuments?.placed,waterCells:r.earthSurface?.waterCells,coverage:r.earthSurface?.ready,
+            reference:r.r25Ground?.sea,detail:r.earthSurface?.detail};
         }));
         await page.screenshot({path:path.join(out,'quality-'+quality+'.png')});
       }

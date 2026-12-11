@@ -4,10 +4,17 @@ import { Texture, TextureLoader } from 'three';
 import { installFlightCloudRelief } from '../lib/fly/flight-cloud-relief.js';
 import { SCENERY_DEPTH } from '../lib/fly/fly-constants.js';
 import { installUrlFlags } from '../lib/fly/fly-pins.js';
+import { register } from 'node:module';
+import { nearLandmarkBudget, selectMonumentDetails, MonumentDetailCache } from '../lib/fly/monument-detail.js';
+import { surfaceWindowStart, WORLD_M } from '../lib/fly/world-detail.js';
+import { packedEarthBand } from '../lib/fly/world-detail-material.js';
 import { crownAtlas, crownVolume } from '../lib/fly/crown-volume.mjs';
 import { applyDistrictLight } from '../lib/fly/district-light.js';
 import { bakePage, indexScenery, createPageBaker } from '../lib/fly/world-detail-page.mjs';
 import { roofProfile, emitDistrictRoof, dressDistrictRoof } from '../lib/fly/toy-world/worker/sat-buildings/district-roofs.mjs';
+
+register('./_node-resolve.mjs',import.meta.url);
+const { aerialClarityK, clarityKeep } = await import('../lib/fly/aerial-clarity.js');
 
 const rect=(x,y,w,d)=>[[x,y],[x+w,y],[x+w,y+d],[x,y+d],[x,y]].map(([x,y])=>({x,y}));
 const model=(outer=rect(18,20,36,17),holes=[])=>({polys:[{outer,holes}],h:19});
@@ -32,6 +39,7 @@ test('single-load flag composes the first pass, explicit rollback and phone win'
     installUrlFlags();
     const desktop=await import('../lib/fly/world-clarity.js?district');
     assert.ok(desktop.sceneryDepth.roofscape && desktop.sceneryDetail.surface && desktop.FLIGHT_RELIEF_ON);
+    assert.equal(desktop.sceneryDepth.colorContinuity,true);
     assert.equal(desktop.FLIGHT_CLARITY_ON,true);
     globalThis.window.__flyFlightClarityOverride={enabled:false};
     assert.equal((await import('../lib/fly/world-clarity.js?noFilter')).FLIGHT_CLARITY_ON,false);
@@ -45,6 +53,59 @@ test('single-load flag composes the first pass, explicit rollback and phone win'
     assert.equal(phone.FLIGHT_CLARITY_ON,false);
   }finally{if(old===undefined)delete globalThis.window;else globalThis.window=old;}
 });
+
+test('resident surface bands keep their own footprint through street rolls and origin changes',()=>{
+  for(const [i,z] of [11,12,14].entries()){
+    const band=packedEarthBand(i,128,[0,0],1);
+    assert.doesNotMatch(band,/uDetailGrid|viewMatrix|cameraPosition/);
+    assert.match(band,/abs\(p-uSurfaceFocus\)/);
+    const span=WORLD_M/2**z;
+    for(const start of [-4,0,2**(z-1),2**z]){
+      for(const offset of [-.500001,-.5,-.499999,0,.499999,.5,.500001]){
+        const pos=(start+offset)*span-WORLD_M/2, west=surfaceWindowStart(pos,span);
+        const centre=(pos+WORLD_M/2)/span-west;
+        assert.ok(centre>=1.5-1e-9 && centre<=2.5+1e-9);
+      }
+    }
+  }
+});
+
+test('a tier change holds the previous model until decoding completes and Low reserves just one',async()=>{
+  const entry={detail:{medium:{},high:{}}};
+  const list=[{name:'Tower',distanceM:1200,entry},{name:'Bridge',distanceM:1340,entry}];
+  const held=new Map([['Bridge','high']]);
+  assert.equal(selectMonumentDetails(list,held,'low').size,0);
+  assert.equal(nearLandmarkBudget(list,new Map())[0].name,'Tower');
+  const budget=nearLandmarkBudget(list,held);
+  assert.deepEqual([...selectMonumentDetails(budget,held,'medium')],[['Bridge','medium']]);
+  assert.equal(nearLandmarkBudget([{...list[1],distanceM:4100}],held).length,0);
+  const freed=[], cache=new MonumentDetailCache((_,level)=>({dispose:()=>freed.push(level)}));
+  const settle=()=>new Promise(resolve=>setImmediate(resolve));
+  cache.request(budget,'high');
+  await settle();
+  cache.request(budget,'medium');
+  assert.equal(cache.drawable('Bridge','medium',false),null);
+  assert.equal(cache.drawable('Bridge','medium',true).level,'high');
+  assert.equal(cache.drawable('Bridge',null,true),null);
+  await settle();
+  assert.deepEqual(freed,['high']);
+  assert.equal(cache.drawable('Bridge','medium',true).level,'medium');
+  cache.request(budget,'high');
+  assert.equal(cache.drawable('Bridge','high',true).level,'medium');
+  await settle();
+  cache.dispose();
+  assert.deepEqual(freed,['high','medium','high']);
+});
+
+test('clear low flight shares its haze budget without clearing fog, night or the horizon',()=>{
+  const day={day:1,overcast:0,fog:0};
+  const k=env=>aerialClarityK(360,env,true,true);
+  assert.equal(aerialClarityK(360,day,true,false),0);
+  assert.ok(k(day)>0 && k(day)<aerialClarityK(2800,day,true,true));
+  for(const variant of [{fog:1},{overcast:1},{day:0}])assert.equal(k({...day,...variant}),0);
+  assert.equal(clarityKeep(k(day),50),1);
+});
+
 test('both ring orders preserve ridge, roof area, UV scale and triangle winding',()=>{
   const outer=rect(18,20,36,17);
   for(const ring of [outer,[...outer].reverse()]){

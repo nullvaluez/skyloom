@@ -6,6 +6,52 @@ This file is both the plan and the record. Each phase adds what landed, the flag
 the owner's run list and the results under **Status** below. The original plan
 follows unchanged under **Plan**.
 
+## 2026-12-11 · Hudson color and visibility
+
+On `codex/world-detail` use `?flags=SCENERY_DEPTH`. The previous review
+build was `8a01144f`. Both scenery flags remain off by default.
+[Compare the three westbound views](docs/reviews/world-detail/hudson/index.html)
+and [inspect the measurements](docs/reviews/world-detail/hudson/measurements.json).
+
+The street atlas follows the camera in small cells. Its moving center was
+also clipping the three much larger 4×4 surface maps. At 40.75198, −73.99522
+all 48 surface tiles were ready and the old preview still exposed green
+imagery across the Hudson. Each surface band now follows the plane in its
+own units, with a continuous edge fade that ends before a slot is recycled.
+This fix applies to both packed scenery previews, including the compact layout.
+
+The desktop depth preview also limits the photographic water tint to bright
+shallows, reduces overlapping clear-air scattering and retains one medium
+landmark on Low. A ready model stays in use until the new geometry decodes.
+The building's material class, coating and daylight color now stay the same
+when the desktop governor changes tiers. Low uses the analytical glazing and
+retains its cheaper cloud, shadow and reflection budgets. High still resolves
+the photographed façade. A separate trial of a 512-square Low shadow map
+showed roof banding and added frame time, so that trial was excluded.
+Natural lighting, weather, shoreline filtering and distance still affect color.
+Missing hydrography can still expose source imagery. No new water is inferred.
+
+In matched 1440 × 1024 Chrome captures on the RTX 5080, a 345 × 52 open
+water patch at the West Side crossing went from sRGB (75, 92, 95) to
+(47, 89, 127) on Low. All four presets kept blue above green at that point.
+The Empire State Building used its 23,634-triangle model on High and Ultra
+and its 11,302-triangle model on Medium and Low. The old Low used 376.
+Across four wall patches, keeping the material selections reduced the mean
+absolute High-to-Low difference from 29.38 to 19.90 sRGB codes per channel
+at this pose. Lower tiers still simplify shadows, reflections and distant
+geometry. These desktop screenshots do not certify iPhone performance.
+
+Run `node scripts/verify-hudson-water.mjs` for the WebGL2 regression. It
+holds one mapped river point fixed and moves the plane through 121 poses.
+With a fully resident synthetic mask, the old equation dropped below half
+coverage 36 times, including nine zeros. The production function returned
+full coverage 121 times. This is a coverage test, independent of live tiles.
+For the game captures use `scripts/review-flight-throughput.cjs` with
+`FLY_REVIEW_FLAGS=SCENERY_DEPTH`, `FLY_DETAIL_REVIEW=1`, `FLY_REVIEW_STILL=1`,
+`FLY_REVIEW_ROUTE=hudson-east`, `hudson-crossing` or `hudson-west`, and
+arguments `<origin> <label> low pixels 1440x1024`. Use High with
+`FLY_REVIEW_QUALITY_STEPS=1` for a stationary four-preset sweep.
+
 ## 2026-12-11 · Scenery depth preview
 
 The second pass on `codex/world-detail` uses `?flags=SCENERY_DEPTH`.

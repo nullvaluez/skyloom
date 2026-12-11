@@ -1,0 +1,477 @@
+{
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 (0x00002C02) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "browser": "158.0.8127.108",
+  "mode": "SCENERY_DEPTH, Enhanced Satellite, chase, blank traffic control, 1440x1024, DPR 1. Quality held for pairs. Images exported from ungraded browser captures.",
+  "controls": "Before is 8a01144f. Fixed is the Hudson follow-up. The rectangle below contains open water on the crossing pose only. RGB is the arithmetic mean of 8-bit sRGB codes from each original PNG.",
+  "crossingRegionPx": {
+    "left": 190,
+    "top": 526,
+    "width": 345,
+    "height": 52
+  },
+  "poses": {
+    "crossing": {
+      "route": {
+        "lat": 40.75198,
+        "lon": -73.99522,
+        "feet": 1160,
+        "heading": 273.2,
+        "knots": 132,
+        "iso": "2026-12-11T16:55:00Z",
+        "weather": "baseline",
+        "aircraft": "cargo",
+        "view": "outside",
+        "pitch": -10
+      },
+      "before": {
+        "build": "ANmLueLtW_O7PAAlsGSwb",
+        "tier": "low",
+        "maxCameraMatrixDelta": 0,
+        "sunSinEl": 0.4415408154572244,
+        "surfaceTiles": 48,
+        "detailPages": 64,
+        "landmark": {
+          "name": "Empire State Building",
+          "level": "far",
+          "triangles": 376
+        },
+        "waterRGB": [
+          75.15,
+          91.91,
+          95.32
+        ]
+      },
+      "after": {
+        "build": "Hez5ZOmXlLjv3KQY-kfZJ",
+        "tier": "low",
+        "maxCameraMatrixDelta": 1.0408340855860843e-17,
+        "sunSinEl": 0.4415408154572244,
+        "surfaceTiles": 48,
+        "detailPages": 64,
+        "landmark": {
+          "name": "Empire State Building",
+          "level": "medium",
+          "triangles": 11302
+        },
+        "waterRGB": [
+          47.27,
+          88.92,
+          127.01
+        ]
+      }
+    },
+    "empire": {
+      "route": {
+        "lat": 40.7515,
+        "lon": -73.9805,
+        "feet": 1240,
+        "heading": 270,
+        "knots": 134,
+        "iso": "2026-12-11T16:55:00Z",
+        "weather": "baseline",
+        "aircraft": "cargo",
+        "view": "outside",
+        "pitch": -10
+      },
+      "before": {
+        "build": "ANmLueLtW_O7PAAlsGSwb",
+        "tier": "low",
+        "maxCameraMatrixDelta": 0,
+        "sunSinEl": 0.44154385508196703,
+        "surfaceTiles": 48,
+        "detailPages": 64,
+        "landmark": {
+          "name": "Empire State Building",
+          "level": "far",
+          "triangles": 376
+        }
+      },
+      "after": {
+        "build": "Hez5ZOmXlLjv3KQY-kfZJ",
+        "tier": "low",
+        "maxCameraMatrixDelta": 9.313225746154785e-10,
+        "sunSinEl": 0.44154385508196703,
+        "surfaceTiles": 48,
+        "detailPages": 64,
+        "landmark": {
+          "name": "Empire State Building",
+          "level": "medium",
+          "triangles": 11302
+        }
+      }
+    },
+    "shore": {
+      "route": {
+        "lat": 40.7521,
+        "lon": -73.9989,
+        "feet": 1140,
+        "heading": 274,
+        "knots": 132,
+        "iso": "2026-12-11T16:55:00Z",
+        "weather": "baseline",
+        "aircraft": "cargo",
+        "view": "outside",
+        "pitch": -10
+      },
+      "before": {
+        "build": "ANmLueLtW_O7PAAlsGSwb",
+        "tier": "low",
+        "maxCameraMatrixDelta": 0,
+        "sunSinEl": 0.4415400483484905,
+        "surfaceTiles": 48,
+        "detailPages": 64,
+        "landmark": {
+          "name": "Empire State Building",
+          "level": "far",
+          "triangles": 376
+        }
+      },
+      "after": {
+        "build": "Hez5ZOmXlLjv3KQY-kfZJ",
+        "tier": "low",
+        "maxCameraMatrixDelta": 3.122502256758253e-17,
+        "sunSinEl": 0.4415400483484905,
+        "surfaceTiles": 48,
+        "detailPages": 64,
+        "landmark": {
+          "name": "Empire State Building",
+          "level": "medium",
+          "triangles": 11302
+        }
+      }
+    }
+  },
+  "crossingQualitySweep": [
+    {
+      "preset": "high",
+      "tier": "high",
+      "waterRGB": [
+        55.89,
+        89.46,
+        122.73
+      ],
+      "profile": "high",
+      "sunCascades": 2,
+      "regionGain": 1,
+      "landmarkLevel": "high",
+      "landmarkTriangles": 23634,
+      "surfaceTiles": 48,
+      "detailPages": 64
+    },
+    {
+      "preset": "ultra",
+      "tier": "high",
+      "waterRGB": [
+        55.9,
+        89.46,
+        122.74
+      ],
+      "profile": "ultra",
+      "sunCascades": 3,
+      "regionGain": 1,
+      "landmarkLevel": "high",
+      "landmarkTriangles": 23634,
+      "surfaceTiles": 48,
+      "detailPages": 64
+    },
+    {
+      "preset": "medium",
+      "tier": "medium",
+      "waterRGB": [
+        55.9,
+        89.46,
+        122.74
+      ],
+      "profile": "medium",
+      "sunCascades": 1,
+      "regionGain": 1,
+      "landmarkLevel": "medium",
+      "landmarkTriangles": 11302,
+      "surfaceTiles": 48,
+      "detailPages": 64
+    },
+    {
+      "preset": "low",
+      "tier": "low",
+      "waterRGB": [
+        47.25,
+        88.91,
+        127.02
+      ],
+      "profile": "low",
+      "sunCascades": 0,
+      "regionGain": 0,
+      "landmarkLevel": "medium",
+      "landmarkTriangles": 11302,
+      "surfaceTiles": 48,
+      "detailPages": 64
+    }
+  ],
+  "webglProbe": {
+    "script": "scripts/verify-hudson-water.mjs",
+    "fixture": "One fully resident water sample at 40.7521, -74.016, with aircraft positions interpolated over the two reported poses. This isolates coverage from imagery and lighting.",
+    "count": 121,
+    "oldZero": 9,
+    "oldBelowHalfIncludingZero": 36,
+    "newFull": 121
+  },
+  "facades": {
+    "note": "Matching static cameras. Before is the water fix alone. After also keeps cladding and coating selections on lower tiers. Quality was changed inside one running flight per build. Low retains its lighting budget. Numbers are 8-bit sRGB channel means, not material inputs.",
+    "rectanglesPx": {
+      "glass": {
+        "left": 965,
+        "top": 390,
+        "width": 43,
+        "height": 60
+      },
+      "middle": {
+        "left": 934,
+        "top": 493,
+        "width": 47,
+        "height": 65
+      },
+      "wide": {
+        "left": 1189,
+        "top": 511,
+        "width": 61,
+        "height": 110
+      },
+      "front": {
+        "left": 862,
+        "top": 609,
+        "width": 33,
+        "height": 93
+      },
+      "water": {
+        "left": 190,
+        "top": 526,
+        "width": 345,
+        "height": 52
+      }
+    },
+    "arms": {
+      "before": {
+        "high": {
+          "glass": [
+            47.4,
+            69.6,
+            80.72
+          ],
+          "middle": [
+            48.98,
+            70.11,
+            91.03
+          ],
+          "wide": [
+            45.38,
+            59.77,
+            76.87
+          ],
+          "front": [
+            89.29,
+            90.56,
+            88.85
+          ],
+          "water": [
+            55.87,
+            89.46,
+            122.74
+          ]
+        },
+        "ultra": {
+          "glass": [
+            47.4,
+            69.6,
+            80.72
+          ],
+          "middle": [
+            48.98,
+            70.11,
+            91.03
+          ],
+          "wide": [
+            45.38,
+            59.77,
+            76.87
+          ],
+          "front": [
+            89.29,
+            90.56,
+            88.85
+          ],
+          "water": [
+            55.88,
+            89.46,
+            122.74
+          ]
+        },
+        "medium": {
+          "glass": [
+            47.4,
+            69.6,
+            80.72
+          ],
+          "middle": [
+            48.98,
+            70.11,
+            91.03
+          ],
+          "wide": [
+            45.38,
+            59.77,
+            76.87
+          ],
+          "front": [
+            89.29,
+            90.56,
+            88.85
+          ],
+          "water": [
+            55.88,
+            89.46,
+            122.74
+          ]
+        },
+        "low": {
+          "glass": [
+            97.32,
+            106.46,
+            109.24
+          ],
+          "middle": [
+            78.51,
+            98,
+            109.33
+          ],
+          "wide": [
+            89.79,
+            95.86,
+            95.19
+          ],
+          "front": [
+            116.47,
+            112.07,
+            102.82
+          ],
+          "water": [
+            47.22,
+            88.88,
+            127
+          ]
+        },
+        "tierDifferenceMeanRGB": 29.38
+      },
+      "after": {
+        "high": {
+          "glass": [
+            47.46,
+            69.63,
+            80.74
+          ],
+          "middle": [
+            49.09,
+            70.24,
+            91.17
+          ],
+          "wide": [
+            45.45,
+            59.84,
+            76.93
+          ],
+          "front": [
+            89.04,
+            90.38,
+            88.74
+          ],
+          "water": [
+            55.89,
+            89.46,
+            122.73
+          ]
+        },
+        "ultra": {
+          "glass": [
+            47.43,
+            69.6,
+            80.72
+          ],
+          "middle": [
+            49.08,
+            70.21,
+            91.14
+          ],
+          "wide": [
+            45.44,
+            59.83,
+            76.92
+          ],
+          "front": [
+            89.02,
+            90.35,
+            88.72
+          ],
+          "water": [
+            55.9,
+            89.46,
+            122.74
+          ]
+        },
+        "medium": {
+          "glass": [
+            47.43,
+            69.6,
+            80.72
+          ],
+          "middle": [
+            49.08,
+            70.21,
+            91.14
+          ],
+          "wide": [
+            45.44,
+            59.83,
+            76.92
+          ],
+          "front": [
+            89.02,
+            90.35,
+            88.72
+          ],
+          "water": [
+            55.9,
+            89.46,
+            122.74
+          ]
+        },
+        "low": {
+          "glass": [
+            78.34,
+            96.65,
+            96.88
+          ],
+          "middle": [
+            72.38,
+            87.7,
+            100.34
+          ],
+          "wide": [
+            71.92,
+            80.72,
+            89.22
+          ],
+          "front": [
+            112.5,
+            109.3,
+            101.51
+          ],
+          "water": [
+            47.25,
+            88.91,
+            127.02
+          ]
+        },
+        "tierDifferenceMeanRGB": 19.9
+      }
+    }
+  }
+}
