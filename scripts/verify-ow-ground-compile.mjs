@@ -48,7 +48,7 @@ try {
         uGroundNmap: { value: tex(px(140, 120, 0, 255)) }, uGroundNmapOn: { value: 1 },
         uGroundTile: { value: V4(1000, 0.8, 24, 0) }, uGroundOrigin: { value: V4(3, -7, 1234, -88) }, uGroundRefXf: { value: V4(0.125, 10, 20, 3) },
         uGroundRef: { value: tex(px(120, 140, 100)) }, uGroundRefWin: { value: V4(0, 0, 8, 0.5) }, uGroundRefGain: { value: 1 }, uGroundRefLimits: { value: new THREE.Vector2(0.5, 2) },
-        uGroundWater: { value: V4(0.06, 8, 0.05, 30) }, uGroundSigma: { value: new THREE.Vector3(0.36, 0.052, 0.024) }, uGroundWave: { value: V4(0.11, 0.07, 1, 0.24) }, uGroundWaveFar: { value: V4(300, 2500, 150, 4000) }, uGroundShoreStep: { value: 4 },
+        uGroundWater: { value: V4(0.04, 6, 0.2, 12.6) }, uGroundSigma: { value: new THREE.Vector3(0.49, 0.17, 0.2) }, uGroundDeepSea: { value: new THREE.Vector3(0.0045, 0.017, 0.029) }, uGroundDeepLake: { value: new THREE.Vector3(0.006, 0.02, 0.022) }, uGroundWave: { value: V4(12.5, 0.6, 0.45, 0) }, uGroundWaveFade: { value: new THREE.Vector2(2, 5) }, uGroundWaveO: { value: new THREE.Vector2(1500, -900) }, uGroundShoreStep: { value: 1 },
         uGroundAlb: { value: arr(11) }, uGroundNrm: { value: arr(11) }, uGroundDetailOn: { value: 1 },
         uGroundLayer: { value: Array.from({ length: 11 }, () => V4(0.5, 0.8, 0.5, 32)) }, uGroundLayerMean: { value: Array.from({ length: 11 }, () => new THREE.Vector3(2, 2, 2)) },
         uGroundBands: { value: V4(120, 180, 450, 1000) }, uGroundSteep: { value: V4(-0.04, 0.14, 0.04, 0.22) }, uGroundSteepK: { value: V4(0.7, 0.5, 6000, 0) },

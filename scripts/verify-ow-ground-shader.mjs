@@ -15,16 +15,20 @@
  *      own g-prefixed locals, and adds no light, fog or output write
  *   4. the LOD and no-LOD variants have different program keys and texts
  */
+import fs from 'node:fs';
 import { ShaderLib, ShaderChunk } from 'three';
 import { editGroundShader, groundProgramKey } from '../lib/fly/ground/material-glsl.js';
 
-// The shared uniform names material.js binds (its groundUniforms object; kept in
-// step by hand because material.js imports the browser-only world-bend module).
-function groundUniformNames(scenery) {
-  const names = ['uGroundWater', 'uGroundSigma', 'uGroundWave', 'uGroundWaveFar', 'uGroundShoreStep', 'uGroundAlb', 'uGroundNrm', 'uGroundDetailOn', 'uGroundLayer', 'uGroundLayerMean', 'uGroundBands', 'uGroundSteep', 'uGroundSteepK', 'uGroundCanopy', 'uGroundCanopyK', 'uGroundRef', 'uGroundRefWin', 'uGroundRefGain', 'uGroundRefLimits'];
-  if (scenery) names.push('uGroundRefBorn', 'uGroundRefTime');
-  return Object.fromEntries(names.map((n) => [n, 1]));
-}
+// The uniform names material.js binds, read from its SOURCE (it imports the
+// browser-only world-bend module, so it cannot be imported here): the keys of its
+// groundUniforms object and every `shader.uniforms.<name> =` it writes. A uniform the
+// shader declares and material.js does not bind fails below.
+const materialSrc = fs.readFileSync(new URL('../lib/fly/ground/material.js', import.meta.url), 'utf8');
+const sharedBlock = materialSrc.slice(materialSrc.indexOf('export const groundUniforms'), materialSrc.indexOf('};', materialSrc.indexOf('export const groundUniforms')));
+const boundNames = new Set([
+  ...[...sharedBlock.matchAll(/\b(uGround\w+)\s*:/g)].map((m) => m[1]),
+  ...[...materialSrc.matchAll(/shader\.uniforms\.(uGround\w+|uLodFade\w+)\s*=/g)].map((m) => m[1]),
+]);
 
 let failed = 0;
 function check(name, ok, detail = '') {
@@ -54,9 +58,35 @@ for (const lod of [null, lodSlot]) {
   // The vertex edit only adds the two ground varyings: without their lines the text is three's.
   const stripped = sh.vertexShader.split('\n').filter((l) => !/vGround(Uv|H)/.test(l)).join('\n');
   check(`[${tag2}] vertex text is three's own plus the two ground varyings`, stripped.replace(/\n+/g, '\n') === base.vertexShader.replace(/\n+/g, '\n'));
-  // Inserted fragment code = the edited text minus three's text, in main().
-  const mainAt = sh.fragmentShader.indexOf('void main()');
-  const body = sh.fragmentShader.slice(mainAt, sh.fragmentShader.indexOf(tailAnchor));
+  const { ours, bad } = inspect(sh);
+  check(`[${tag2}] inserted code writes only the standard inputs or its own g-locals, and lights nothing`, bad.length === 0, bad.slice(0, 3).join(' | ') || `${ours.length} inserted lines`);
+  // Every uniform the text declares is one the material binds (material.js), so a
+  // rename cannot leave a sampler silently unbound.
+  const declared = [...sh.fragmentShader.matchAll(/uniform\s+\w+\s+(uGround\w+|uLodFade\w+)/g)].map((m) => m[1]);
+  const unbound = declared.filter((n) => !boundNames.has(n));
+  check(`[${tag2}] every declared ground uniform is bound by the material`, unbound.length === 0, unbound.join(', ') || `${declared.length} uniforms`);
+  }
+}
+
+// The inspector must be able to fail: the same check on edits that light, fog or
+// write an output must find them, and a declared uniform material.js never binds
+// must be found unbound.
+{
+  const sh = editGroundShader({ vertexShader: base.vertexShader, fragmentShader: base.fragmentShader }, null, { scenery: false });
+  const plant = (line) => ({ fragmentShader: sh.fragmentShader.replace('#include <lights_fragment_begin>', `\t${line}\n#include <lights_fragment_begin>`) });
+  const planted = ['reflectedLight.indirectDiffuse += vec3( 0.1 );', 'vec3 gHaze = fogColor * 0.5;', 'totalEmissiveRadiance += directLight.color;', 'material.diffuseColor = vec3( 1.0 );', 'gl_FragColor = vec4( 1.0 );', 'diffuseColor.rgb *= toneMappingExposure;'];
+  const caught = planted.filter((l) => inspect(plant(l)).bad.length > 0);
+  check('the inspector catches planted light / fog / output / exposure writes', caught.length === planted.length, `${caught.length} of ${planted.length}`);
+  const declared = [...sh.fragmentShader.matchAll(/uniform\s+\w+\s+(uGround\w+|uLodFade\w+)/g)].map((m) => m[1]);
+  const lessOne = new Set([...boundNames].filter((n) => n !== 'uGroundWaveO'));
+  const missed = declared.filter((n) => !lessOne.has(n));
+  check('the binding check catches a declared uniform material.js does not bind', missed.length === 1 && missed[0] === 'uGroundWaveO', `found ${missed.join(', ') || 'none'} with uGroundWaveO unbound`);
+}
+
+/** The fragment lines the patch inserted in main() before the lighting chunks, and the bad ones. */
+function inspect(sh) {
+  const tailAnchor = '#include <lights_fragment_begin>';
+  const body = sh.fragmentShader.slice(sh.fragmentShader.indexOf('void main()'), sh.fragmentShader.indexOf(tailAnchor));
   const baseBody = base.fragmentShader.slice(base.fragmentShader.indexOf('void main()'), base.fragmentShader.indexOf(tailAnchor));
   // Every line that is not in three's own body is ours.
   const baseLines = new Set(baseBody.split('\n').map((l) => l.trim()));
@@ -65,18 +95,14 @@ for (const lod of [null, lodSlot]) {
   const allowed = new Set(['diffuseColor', 'normal', 'roughnessFactor', 'metalnessFactor', 'totalEmissiveRadiance', 'sampledDiffuseColor']);
   const bad = [];
   for (const l of ours) {
-    const m = l.match(/^([A-Za-z_][\w]*)(\.[xyzwrgba]+)?\s*([-+*/]?=)(?!=)/);
-    if (m && !allowed.has(m[1]) && !/^g[A-Z]/.test(m[1])) bad.push(l);
-    if (/gl_FragColor|pc_fragColor|fog|ReflectedLight|irradiance|outgoingLight|toneMapping/i.test(l)) bad.push(l);
+    // An assignment anywhere on the line (after `{`, `;`, `)` or at its start) to a name
+    // that is neither a standard input nor a g-prefixed local.
+    for (const m of l.matchAll(/(?:^|[;{)]\s*)([A-Za-z_][\w]*)(\.[A-Za-z_][\w]*)?\s*([-+*/]?=)(?!=)/g)) {
+      if (!allowed.has(m[1]) && !/^g[A-Z]/.test(m[1])) bad.push(l);
+    }
+    if (/gl_FragColor|pc_fragColor|fog|ReflectedLight|irradiance|outgoingLight|toneMapping|exposure|directLight|ambientLightColor|hemisphereLight|directionalLight|pointLight|spotLight|rectAreaLight|lightProbe|envMapIntensity/i.test(l)) bad.push(l);
   }
-  check(`[${tag2}] inserted code writes only the standard inputs or its own g-locals`, bad.length === 0, bad.slice(0, 3).join(' | ') || `${ours.length} inserted lines`);
-  // Every uniform the text declares is one the material binds (material.js), so a
-  // rename cannot leave a sampler silently unbound.
-  const declared = [...sh.fragmentShader.matchAll(/uniform\s+\w+\s+(uGround\w+|uLodFade\w+)/g)].map((m) => m[1]);
-  const bound = new Set(['uGroundMask', 'uGroundMaskOn', 'uGroundNmap', 'uGroundNmapOn', 'uGroundTile', 'uGroundOrigin', 'uGroundRefXf', 'uLodFadeMix', 'uLodFadeUV', 'uLodFadeMap', ...Object.keys(groundUniformNames(scenery))]);
-  const unbound = declared.filter((n) => !bound.has(n));
-  check(`[${tag2}] every declared ground uniform is bound by the material`, unbound.length === 0, unbound.join(', ') || `${declared.length} uniforms`);
-  }
+  return { ours, bad };
 }
 check('program keys differ between the LOD and plain variants', groundProgramKey(lodSlot) !== groundProgramKey(null), `${groundProgramKey(null)} / ${groundProgramKey(lodSlot)}`);
 
