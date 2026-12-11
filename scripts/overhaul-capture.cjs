@@ -15,6 +15,7 @@
  *            --view=world|chase|cockpit   world (default) = outside camera with the player aircraft hidden,
  *                                         so the world is the subject; chase = the default player framing
  *            --posefile=<json>  extra poses merged over the fixed set
+ *            --nolock   do not wait for another capture on this machine to finish (default: one at a time)
  *            --streamScale=0.2  the world streams at this fraction of the viewport (software frames are
  *                               fill-rate bound, and streaming is paced per frame), then the page returns to
  *                               the full viewport and --finalFrames=8 full-size frames are rendered before the
@@ -116,7 +117,36 @@ const pending = page => page.evaluate(() => {
   return o;
 });
 
+// One capture at a time on this machine. Software rendering takes every core, so two
+// captures at once both run at half speed and neither world settles. The lock is a
+// directory (mkdir is atomic) holding its owner's pid; a dead owner, or one older than
+// 45 minutes, is taken over. --nolock opts out; OVERHAUL_CAPTURE_LOCK moves the lock.
+const LOCK = args.nolock ? null : (process.env.OVERHAUL_CAPTURE_LOCK || path.join(require('node:os').tmpdir(), 'skyloom-overhaul-capture.lock'));
+async function acquireLock() {
+  if (!LOCK) return;
+  const t0 = Date.now(), ownerFile = path.join(LOCK, 'owner');
+  let told = false;
+  for (;;) {
+    try { fs.mkdirSync(LOCK); fs.writeFileSync(ownerFile, JSON.stringify({ pid: process.pid, label, t: Date.now() })); break; } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      let owner = null, age = 0, alive = false;
+      try { owner = JSON.parse(fs.readFileSync(ownerFile, 'utf8')); } catch {}
+      try { age = Date.now() - fs.statSync(LOCK).mtimeMs; } catch { continue; }
+      if (owner?.pid) { try { process.kill(owner.pid, 0); alive = true; } catch (err) { alive = err.code === 'EPERM'; } }
+      const stale = owner ? (!alive || Date.now() - owner.t > 45 * 60000) : age > 10000;
+      if (stale) { console.log(`LOCK ${label} taking over a stale capture lock (pid ${owner?.pid ?? '?'}, ${owner?.label ?? '?'})`); try { fs.rmSync(LOCK, { recursive: true, force: true }); } catch {} continue; }
+      if (!told) { console.log(`WAIT ${label} another capture is running (pid ${owner?.pid ?? '?'}, ${owner?.label ?? '?'}); waiting for it to finish`); told = true; }
+      await new Promise(r => setTimeout(r, 3000));
+    }
+  }
+  const release = () => { try { if (JSON.parse(fs.readFileSync(ownerFile, 'utf8')).pid === process.pid) fs.rmSync(LOCK, { recursive: true, force: true }); } catch {} };
+  process.on('exit', release);
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { release(); process.exit(130); });
+  if (told) console.log(`LOCK ${label} acquired after ${Math.round((Date.now() - t0) / 1000)} s`);
+}
+
 (async () => {
+  await acquireLock();
   register('./_node-resolve.mjs', pathToFileURL(__filename));
   const { computeSun } = await import('../lib/fly/sun-model.js');
   const day = Date.parse(date + 'T00:00:00Z');
