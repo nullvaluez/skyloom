@@ -227,10 +227,33 @@ const pending = page => page.evaluate(() => {
         terra: r.terraStats ? { camTileZ: r.terraStats.camTileZ, targetZ: r.terraStats.targetZ, sharp: r.terraStats.sharp, sharpReason: r.terraStats.sharpReason, downloading: r.terraStats.downloading } : null, worldLoading: r.worldLoading, frames: r.framesRendered ?? null,
         render: gl ? { calls: gl.info.render.calls, triangles: gl.info.render.triangles, programs: gl.info.programs.length, textures: gl.info.memory.textures, geometries: gl.info.memory.geometries } : null,
         world: Object.fromEntries(['satBuildings', 'satSkyline', 'satRoads', 'satVeg', 'satClutter', 'parcelHomes'].map(k => [k, r[k]?.stats ? Object.fromEntries(Object.entries(r[k].stats).filter(([, v]) => typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean')) : null])),
-        urlFlags: window.__flyUrlFlags ?? null };
+        urlFlags: window.__flyUrlFlags ?? null, owLight: window.__flyStats?.owLight ? { ...window.__flyStats.owLight } : null };
     });
+    // ONE WORLD LIGHT shadow A/B: the same frame with the atlas's shadows off
+    // (dev pin read by components/fly/light/OwLight.jsx); the diff says where
+    // the cascades darken the picture.
+    let ab = null;
+    if (args.ab === 'owShadow' && telemetry.owLight) {
+      await p.evaluate(() => { window.__owLightPin = { noShadow: true }; });
+      await waitFrames(p, finalFrames);
+      const png2 = await p.screenshot({ timeout: 120000, style: HIDE });
+      await p.evaluate(() => { window.__owLightPin = null; });
+      fs.writeFileSync(path.join(out, `${shot.key}--noshadow.png`), png2);
+      const a = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      const b = await sharp(png2).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      let n = 0, darker = 0, sum = 0;
+      const mask = Buffer.alloc(a.info.width * a.info.height);
+      for (let i = 0, j = 0; i < a.data.length; i += 3, j++) {
+        const la = 0.2126 * a.data[i] + 0.7152 * a.data[i + 1] + 0.0722 * a.data[i + 2];
+        const lb = 0.2126 * b.data[i] + 0.7152 * b.data[i + 1] + 0.0722 * b.data[i + 2];
+        n++; const d = lb - la; if (d > 6) { darker++; sum += d; mask[j] = Math.min(255, d * 4); }
+      }
+      await sharp(mask, { raw: { width: a.info.width, height: a.info.height, channels: 1 } }).png().toFile(path.join(out, `${shot.key}--shadowmask.png`));
+      ab = { kind: 'owShadow', shadowedShare: Math.round((darker / n) * 10000) / 10000, meanDarkening: darker ? Math.round((sum / darker) * 10) / 10 : 0 };
+      console.log(`AB ${label} ${shot.key} shadowed=${(100 * ab.shadowedShare).toFixed(2)}% meanDarkening=${ab.meanDarkening}`);
+    }
     report.captures = report.captures.filter(c => c.file !== file);
-    report.captures.push({ pose: shot.pose, time: shot.time, file, utc, iso: new Date(utc).toISOString(), worldSettled: world.settled, streamFrames: world.streamFrames ?? null, pending: world.pending ?? null, telemetry, metrics, blank: metrics.frame.lumaStd < 2.5 });
+    report.captures.push({ pose: shot.pose, time: shot.time, file, utc, iso: new Date(utc).toISOString(), worldSettled: world.settled, streamFrames: world.streamFrames ?? null, pending: world.pending ?? null, telemetry, metrics, ab, blank: metrics.frame.lumaStd < 2.5 });
     save();
     console.log(`CAPTURE ${label} ${file} el=${telemetry.sunElevation.toFixed(2)} calls=${telemetry.render?.calls} tris=${telemetry.render?.triangles} terraZ=${telemetry.terra?.camTileZ}/${telemetry.terra?.targetZ} sharp=${telemetry.terra?.sharp} settled=${world.settled} lumaStd=${metrics.frame.lumaStd}`);
   }
