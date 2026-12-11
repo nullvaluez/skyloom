@@ -12,7 +12,7 @@ register('./_node-resolve.mjs', import.meta.url);
 
 const { physSkyCpu, PHYS_SKY_ACTIVE } = await import('../lib/fly/atmosphere/runtime.js');
 const { createLawSampler, evaluateLight, newLightOut, lum } = await import('../lib/fly/light/law.js');
-const { exposureTargetStops, stepExposureStops, bloomThresholdPre } = await import('../lib/fly/light/exposure.js');
+const { exposureTargetStops, stepExposureStops, bloomThresholdPre, meterIlluminance } = await import('../lib/fly/light/exposure.js');
 const { LIGHT_CONFIG } = await import('../lib/fly/light/config.js');
 const { patchLightCore, CORE_MARKER, CORE_MISSES } = await import('../lib/fly/light/core-glsl.js');
 const { ShaderLib } = await import('three');
@@ -59,9 +59,12 @@ const stops = dark.map((r) => exposureTargetStops(r.o.sceneE));
 const ex = LIGHT_CONFIG.exposure;
 check('10 exposure opens as the scene darkens, within its clamp', stops.every((s, i) => i === 0 || s <= stops[i - 1] + 1e-9) && stops.every((s) => s >= ex.baseStops + ex.minStops - 1e-9 && s <= ex.baseStops + ex.maxStops + 1e-9), stops.map((s) => s.toFixed(2)).join(' '));
 check('11 night stays darker than day after exposure', run(-12).sceneE * 2 ** exposureTargetStops(run(-12).sceneE) < 0.5 * noon.sceneE * 2 ** exposureTargetStops(noon.sceneE));
+// A step smaller than snapStops is damped; a bigger one (a warp, a time pin) is taken at once.
+const small = 0.9 * ex.snapStops;
 let s = 0;
-for (let i = 0; i < 60; i++) s = stepExposureStops(s, 1, 1 / 60);
-check('12 damping approaches the target without overshoot', s > 0.4 && s < 1, s.toFixed(3));
+for (let i = 0; i < 60; i++) s = stepExposureStops(s, small, 1 / 60);
+check('12 damping approaches the target without overshoot', s > 0.4 * small && s < small, `${s.toFixed(3)} of ${small.toFixed(3)}`);
+check('12b a jump past snapStops is taken at once', stepExposureStops(0, 1.1 * ex.snapStops, 1 / 60) === 1.1 * ex.snapStops);
 check('13 a big jump snaps', stepExposureStops(0, 2, 1 / 60) === 2);
 check('14 bloom threshold is divided by exposure', Math.abs(bloomThresholdPre(2) - ex.bloomThreshold / 2) < 1e-12);
 
@@ -87,5 +90,16 @@ for (const lib of ['physical', 'standard', 'lambert', 'phong']) {
   check('19 a program without lighting is left untouched and recorded', !ok && src.fragmentShader === before && /missing/.test(CORE_MISSES.basic));
 }
 
+{
+  // The meter: a low sun keeps the exposure off the ceiling (sun-facing
+  // surfaces), night and twilight meter the sky alone, noon is unchanged.
+  const at = (el) => { const o = run(el); return { o, m: meterIlluminance(o.sceneE, lum(o.sunE)) }; };
+  const g = at(7), n = at(-12), d = at(-3), h = at(40);
+  const cap = LIGHT_CONFIG.exposure.baseStops + LIGHT_CONFIG.exposure.maxStops;
+  console.log(`      meter el 7: sceneE ${g.o.sceneE.toFixed(3)} metered ${g.m.toFixed(3)} stops ${exposureTargetStops(g.m).toFixed(2)} (ceiling ${cap.toFixed(2)})`);
+  check('20 golden hour meters the sun-facing share and stays under the ceiling', g.m > g.o.sceneE && exposureTargetStops(g.m) < cap - 0.25);
+  check('21 night and dusk meter the sky alone', n.m === n.o.sceneE && d.m === d.o.sceneE);
+  check('22 noon meters its own horizontal illuminance', h.m === h.o.sceneE);
+}
 console.log(failed ? `\n${failed} failed` : '\nall passed');
 process.exit(failed ? 1 : 0);

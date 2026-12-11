@@ -23,7 +23,7 @@ import { applyLightCoreImpl, inferLightKind, installOwLight, uninstallOwLightHoo
 import { LIGHT_STATE, LIGHT_UNIFORMS } from '@/lib/fly/light/uniforms';
 import { LIGHT_CONFIG } from '@/lib/fly/light/config';
 import { createLawSampler, evaluateLight, lum, newLightOut } from '@/lib/fly/light/law';
-import { bloomThresholdPre, exposureTargetStops, stepExposureStops } from '@/lib/fly/light/exposure';
+import { bloomThresholdPre, exposureTargetStops, meterIlluminance, stepExposureStops } from '@/lib/fly/light/exposure';
 import { ShadowAtlas, casterCensus, registerCasters } from '@/lib/fly/light/shadow-atlas';
 import { OW_EXPOSURE, OW_WEATHER_MIE } from '@/lib/fly/light/post';
 import { physSkyCpu, PHYS_SKY_ACTIVE, PSKY_UNIFORMS } from '@/lib/fly/atmosphere/runtime';
@@ -135,8 +135,9 @@ export function OwLight({ runtime }) {
 
     // Exposure in one place.
     const epoch = useFlyStore.getState().warpEpoch;
-    const target = exposureTargetStops(out.sceneE);
-    s.stops = stepExposureStops(s.stops, target, Math.min(delta, 0.1), epoch !== s.epoch);
+    const target = exposureTargetStops(meterIlluminance(out.sceneE, lum(out.sunE)));
+    // Real time (to half a second a frame): a slow frame must not stretch the fade.
+    s.stops = stepExposureStops(s.stops, target, Math.min(delta, 0.5), epoch !== s.epoch);
     s.epoch = epoch;
     const exposure = 2 ** s.stops;
     OW_EXPOSURE.value = exposure;
@@ -192,7 +193,7 @@ export function OwLight({ runtime }) {
     LIGHT_STATE.exposureStops = s.stops;
     LIGHT_STATE.targetStops = target;
     LIGHT_STATE.sceneE = out.sceneE;
-    if (process.env.NODE_ENV === 'development' && LIGHT_STATE.frame % 30 === 0 && typeof window !== 'undefined') {
+    if (process.env.NODE_ENV === 'development' && LIGHT_STATE.frame % 4 === 0 && typeof window !== 'undefined') {
       const st = ((window.__flyStats ??= {}).owLight ??= {});
       const c = casterCensus();
       Object.assign(st, {

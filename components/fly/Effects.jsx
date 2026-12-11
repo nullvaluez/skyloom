@@ -21,7 +21,7 @@ import { mobileEnhancedOn, resolveMobileEnhanced } from '@/lib/fly/mobile-enhanc
 import { MobileBloomEffect } from '@/lib/fly/mobile-bloom';
 // ONE WORLD LIGHT (FLY_ONE_WORLD.md 4.1): one haze, exposure in one place, no AO pass.
 import { oneWorldOn } from '@/lib/fly/one-world';
-import { OwAerialEffect, OwExposureEffect } from '@/lib/fly/light/post';
+import { OwAerialEffect, OwDisplayEffect, OwExposureEffect } from '@/lib/fly/light/post';
 
 
 import { forwardRef, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -304,6 +304,14 @@ export function buildPassList(style, tier, ctx = {}) {
       id: 'ow-exposure',
       el: () => <primitive key="ow-exposure" object={ctx.owExposure} dispose={null} />,
       raw: () => new OwExposureEffect(),
+    });
+  }
+  if (ow) {
+    // After the curve (not in PRE_CURVE): the path's fixed display finish.
+    list.push({
+      id: 'ow-display',
+      el: () => <primitive key="ow-display" object={ctx.owDisplay} dispose={null} />,
+      raw: () => new OwDisplayEffect(),
     });
   }
   if (sat && cinemaOn()) {
@@ -664,6 +672,8 @@ export const Effects = memo(function Effects({ runtime }) {
   const owLight = sat && oneWorldOn('light', { mapStyle, visuals });
   const owAerial = useMemo(() => (owLight ? new OwAerialEffect() : null), [owLight]);
   const owExposure = useMemo(() => (owLight ? new OwExposureEffect() : null), [owLight]);
+  const owDisplay = useMemo(() => (owLight ? new OwDisplayEffect() : null), [owLight]);
+  useEffect(() => () => owDisplay?.dispose(), [owDisplay]);
   useEffect(() => {
     owAerial?.bind(runtime, flightCamera);
     return () => owAerial?.dispose();
@@ -916,6 +926,7 @@ export const Effects = memo(function Effects({ runtime }) {
         owLight,
         owAerial,
         owExposure,
+        owDisplay,
       }).map((p) => p.el()),
     [
       mapStyle,
@@ -937,6 +948,7 @@ export const Effects = memo(function Effects({ runtime }) {
       owLight,
       owAerial,
       owExposure,
+      owDisplay,
     ]
   );
 
