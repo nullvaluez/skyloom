@@ -232,7 +232,10 @@ const pending = page => page.evaluate(() => {
         // the legacy showcase elevation loader's (replaced / fallbacks / error) for the
         // Yosemite comparison.
         ground: (() => { try { const g = window.__flyStats?.ground; return g ? JSON.parse(JSON.stringify(g)) : null; } catch { return null; } })(),
-        showcaseElevation: (() => { try { const e = r.earthSurface?.showcase?.elevation; return e ? JSON.parse(JSON.stringify(e)) : null; } catch { return null; } })() };
+        showcaseElevation: (() => { try { const e = r.earthSurface?.showcase?.elevation; return e ? JSON.parse(JSON.stringify(e)) : null; } catch { return null; } })(),
+        // ground stream: the terrain tiles drawn this frame by zoom (count, triangles in
+        // their index ranges), on either path, so a grid or LOD change is costed in counts.
+        terrainTiles: (() => { try { const byZ = {}; let n = 0, tris = 0; r.engine.object.traverse(o => { if (!o.isTile || !o._model || !o._model.visible || !o._inFrustum) return; const g = o._model.geometry; if (!g?.index) return; const t = Math.round(Math.min(g.index.count, g.drawRange?.count ?? Infinity) / 3); const c = (byZ[o.z] ??= { n: 0, tris: 0 }); c.n++; c.tris += t; n++; tris += t; }); return { n, tris, byZ }; } catch (e) { return String(e?.message ?? e); } })() };
     });
     report.captures = report.captures.filter(c => c.file !== file);
     report.captures.push({ pose: shot.pose, time: shot.time, file, utc, iso: new Date(utc).toISOString(), worldSettled: world.settled, streamFrames: world.streamFrames ?? null, pending: world.pending ?? null, telemetry, metrics, blank: metrics.frame.lumaStd < 2.5 });
