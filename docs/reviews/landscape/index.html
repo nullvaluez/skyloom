@@ -151,7 +151,7 @@
     const url='http://127.0.0.1:3864/?fly='+spot+'&aircraft=f35&weather=few&sunUtc='+utc;
     $('#fly').href=url+'&flags=RIDGE_FLOW,WOODLAND,CITY_CHARACTER';
     $('#fly span').textContent='Fly '+name;
-    $('#control').href=url+'&flags=-RIDGE_FLOW,-WOODLAND,-CITY_CHARACTER';
+    $('#control').href=url+'&flags=-TERRAIN_FOREST,-RIDGE_FLOW,-WOODLAND,-CITY_CHARACTER';
     $('#position').textContent=fmt(height)+' M MSL  /  '+String(heading).padStart(3,'0')+'°';
     $('#title').textContent=views[id][0];$('#look').textContent=views[id][1];
     $('#before').src=a.file;$('#after').src=b.file;

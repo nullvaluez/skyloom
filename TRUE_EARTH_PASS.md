@@ -1,5 +1,11 @@
 # True Earth — the browser pass record
 
+### 2026-12-12 — Rooted forests by default
+
+`TERRAIN_FOREST` now ships on. Fly Yosemite with no flags to see the new default. Use `?flags=-TERRAIN_FOREST` for the earlier canopy. The local terrain lookup and selective contact repairs now run for rooted trees independently of `WOODLAND`. The additional distribution, ridge and building previews remain opt-in.
+
+In two matching Yosemite views on the RTX 5080 in desktop Chrome High, the old canopy had 111 cliff placements, 44 more than 4 m above ground and 55 more than 4 m below among 1,722 sampled origins. The default had zero in each category among 2,013 samples at the start and 1,936 at the end. The old samples include grouped patches. In 12-second flights, browser FPS went from 69.0 to 69.7 on the ridge and from 83.6 to 73.4 in the valley. The gain is visual. Valley frame time remains a concern. The compact tier budgets remain in place. A physical iPhone flight is still unverified.
+
 ### 2026-12-12 — Terrain transitions, woodland and Manhattan
 
 Use `?fly=yosemite&aircraft=f35&flags=RIDGE_FLOW,WOODLAND,CITY_CHARACTER` or change the destination to `manhattan`. [Compare four matched views](docs/reviews/landscape/index.html) and [read the test conditions and limits](docs/reviews/landscape/README.md). All three switches ship off pending desktop and iPhone review.
@@ -10,11 +16,11 @@ On the local RTX 5080, Chrome High, 1500 × 900, two short runs per setting aver
 
 ### 2026-12-11 — Mountain forests
 
-Use `?fly=yosemite&aircraft=f35&flags=TERRAIN_FOREST` to fly the opt-in preview. All distances use stems from the same woodland population. Distant trees use individual scanned silhouettes. The renderer thins the population as the ground steepens and measures trunk height on the resident terrain. Yosemite’s wooded slopes use a regional mix of conifer and broadleaf forms. Medium, Low and phone presets use this same placement with smaller pools, sparser candidate spacing and a shorter draw distance.
+This December 11 entry describes the original preview. The December 12 default is recorded above. All distances use stems from the same woodland population. Distant trees use individual scanned silhouettes. The renderer thins the population as the ground steepens and measures trunk height on the resident terrain. Yosemite’s wooded slopes use a regional mix of conifer and broadleaf forms. Medium, Low and phone presets use this same placement with smaller pools, sparser candidate spacing and a shorter draw distance.
 
 In three desktop Chrome views of El Capitan, the ridge and the valley, all 3,131 sampled roots cleared the steep-cliff check and none stood over four metres above the measured ground. Two matching views in the preceding build had 108 sampled trees on cliff-grade terrain and 87 roots over four metres up.
 
-As finer terrain loads, the renderer rechecks affected trees and adjusts or hides them in place. During two 2.4 km F-35 flights in desktop Chrome, all 357 Medium and 717 Ultra root samples cleared both checks. `node scripts/verify-terrain-forest.mjs` checks the repeat pattern in both map axes, LOD identity, bare-rock exclusions, contact repairs during a terrain swap and placement against the packaged Yosemite elevation data. The flag ships off pending owner review on desktop and iPhone.
+As finer terrain loads, the renderer rechecks affected trees and adjusts or hides them in place. During two 2.4 km F-35 flights in desktop Chrome, all 357 Medium and 717 Ultra root samples cleared both checks. `node scripts/verify-terrain-forest.mjs` checks the repeat pattern in both map axes, LOD identity, bare-rock exclusions, contact repairs during a terrain swap and placement against the packaged Yosemite elevation data. The original preview shipped off.
 
 **Started 2026-10-06 · lands straight on `main` behind flags · owner certifies on an RTX 5080 (Chrome) and an A17 Pro-class iPhone (Safari).**
 

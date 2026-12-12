@@ -4,7 +4,7 @@ December 12, 2026 · Enhanced Satellite · [Open the comparison](index.html)
 
 [Fly Yosemite](http://127.0.0.1:3864/?fly=yosemite&aircraft=f35&flags=RIDGE_FLOW,WOODLAND,CITY_CHARACTER&sunUtc=2026-07-26T19:00:00Z&weather=few) · [Fly Manhattan](http://127.0.0.1:3864/?fly=manhattan&aircraft=f35&flags=RIDGE_FLOW,WOODLAND,CITY_CHARACTER&sunUtc=2026-09-22T20:15:00Z&weather=few)
 
-The comparison works offline from this folder. The flight links use the local production preview. The URL selects the region and aircraft. The gallery uses fixed camera positions within those regions. All three preview switches default to off.
+The comparison works offline from this folder. The flight links use the local production preview. The URL selects the region and aircraft. The gallery uses fixed camera positions within those regions. Rooted trees now load by default. Use `?flags=-TERRAIN_FOREST` for the earlier canopy. The three additional scenery switches still default to off.
 
 ## What to look for
 
@@ -63,7 +63,7 @@ For a fresh comparison on one build, run these in another terminal. The two runs
 
 ```powershell
 $env:MOTION='1'
-$env:FLAGS='-RIDGE_FLOW,-WOODLAND,-CITY_CHARACTER'
+$env:FLAGS='-TERRAIN_FOREST,-RIDGE_FLOW,-WOODLAND,-CITY_CHARACTER'
 node scripts/review-landscape.cjs http://127.0.0.1:3864 control
 $env:FLAGS='RIDGE_FLOW,WOODLAND,CITY_CHARACTER'
 node scripts/review-landscape.cjs http://127.0.0.1:3864 candidate

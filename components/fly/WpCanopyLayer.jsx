@@ -178,10 +178,10 @@ export function WpCanopyLayer({ engine, runtime, flight, tier }) {
   const terrain = runtime.engine;
   useEffect(() => {
     if (!roots || !terrain) return;
-    const surface = WOODLAND_ON ? new ForestSurface(terrain) : null;
+    const surface = new ForestSurface(terrain);
     engine.forestSurface = surface;
     const changed = tile => {
-      surface?.invalidate();
+      surface.invalidate();
       engine.forestTerrainChanged(tile);
       roots.terrainChanged(tile);
     };

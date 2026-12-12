@@ -15,7 +15,8 @@ const poses = {
   park: ['manhattan', 40.7735, -73.975, 220, 148, -.095],
 };
 const preset = process.env.TIER || 'high';
-const flags = process.env.FLAGS ?? (arm === 'before' ? '' : 'RIDGE_FLOW,WOODLAND,CITY_CHARACTER');
+const flags = process.env.FLAGS ?? (arm === 'before' ? '-TERRAIN_FOREST' :
+  arm === 'default' ? '' : 'RIDGE_FLOW,WOODLAND,CITY_CHARACTER');
 const url = new URL(origin);
 const save = (name, data) => fs.writeFileSync(path.join(out, name+'.json'), JSON.stringify(data, null, 2));
 
