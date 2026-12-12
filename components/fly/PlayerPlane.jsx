@@ -573,7 +573,8 @@ function Afterburner({ flight, anchors, cfg }) {
     const cinema = cinematicEarthOn();
     const speedPower = Math.max(0, Math.min(1, (flight.speed - cfg.startMps) / (cfg.fullMps - cfg.startMps)));
     // Thrust should be visible on engagement, before the aircraft has accelerated.
-    const target = cinema && flight.boosting ? Math.max(.65, speedPower) : speedPower;
+    const target = flight.dynamics?.active ? (flight.boosting ? Math.max(.65, speedPower) : 0)
+      : cinema && flight.boosting ? Math.max(.65, speedPower) : speedPower;
     const u = exhaust.uniforms;
     u.uExhaustCinema.value = cinema ? 1 : 0;
     u.uExhaustPower.value += (target - u.uExhaustPower.value) * (1 - Math.exp(-Math.min(dt, .1) * 10));

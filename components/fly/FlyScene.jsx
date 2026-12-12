@@ -2193,7 +2193,7 @@ export function FlyScene({ runtime }) {
       menuOpen(flyState) // round 17: the hangar is a soft pause like the atlas (R25: + title)
     )
       input.neutralize();
-    const cmd = input.read();
+    const cmd = input.read(!!flight.dynamics);
     if (!paused && pilotAvailable && input.consumePress('4')) {
       flyState.selectF35View();
     }
@@ -2397,7 +2397,7 @@ export function FlyScene({ runtime }) {
     // verify-fly-formation / verify-inspect-actions gate the closing speeds it
     // produces. So while the autopilot is engaged the meter neither drains nor
     // blocks — it quietly refills.
-    if (BOOST_METER.enabled) {
+    if (BOOST_METER.enabled && !(paused && flight.dynamics)) {
       const apOn = autopilot.mode !== 'off';
       const m = boostRef.current;
       // W1 integration (Fable): the meter meters EFFECTIVE boost — held Shift
@@ -2443,6 +2443,7 @@ export function FlyScene({ runtime }) {
     const assistedFloor = !checkContact || !crashSys.armed;
     const opsOwnMotion = crashRef.current.state === 'tumbling' || operations.advance(delta, flight, cmd, paused);
     if (opsOwnMotion) {
+      if (!paused && flight.dynamics?.active) flight.resetRoll();
       if(frameStep)frameStep.advance(0);
       prevPose.x=flight.pos.x;prevPose.y=flight.pos.y;prevPose.z=flight.pos.z;
       prevAtt.heading=flight.heading;prevAtt.pitch=flight.pitch;prevAtt.bank=flight.bank;
@@ -2453,6 +2454,9 @@ export function FlyScene({ runtime }) {
       prevPose.x=flight.pos.x;prevPose.y=flight.pos.y;prevPose.z=flight.pos.z;
       prevAtt.heading=flight.heading;prevAtt.pitch=flight.pitch;prevAtt.bank=flight.bank;
       publishRenderPose(1);
+    } else if (flight.dynamics && !apCmd && (!operations.profile || operations.freeRoam)) {
+      // This model owns its bounded 120 Hz clock and render pose.
+      flight.step(delta, cmd, assistedFloor);
     } else if (frameStep) {
       const { steps, alpha } = frameStep.advance(delta);
       if (steps === 0) {
@@ -2643,7 +2647,7 @@ export function FlyScene({ runtime }) {
       // the chase rig, whose damped world position is stale by exactly the
       // distance flown while composing.
       chase.snap();
-      chase.update(dt, flight, camera, cmd.freeLook, mercatorScale(flight.latDeg), runtime.groundImmersion);
+      chase.update(dt, renderView(flight), camera, cmd.freeLook, mercatorScale(flight.latDeg), runtime.groundImmersion);
     } else if (owner === 'title') {
       // R25 W0: title orbit, same absolute frame as the cinema rig.
       runtime.titleCam.update(dt, flight, camera, mercatorScale(flight.latDeg), flight.groundElev);
@@ -2662,7 +2666,7 @@ export function FlyScene({ runtime }) {
         flight.groundElev
       );
     } else {
-      chase.update(dt, flight, camera, cmd.freeLook, mercatorScale(flight.latDeg), runtime.groundImmersion);
+      chase.update(dt, renderView(flight), camera, cmd.freeLook, mercatorScale(flight.latDeg), runtime.groundImmersion);
     }
     cameraTransition.update(camera,pilotNow ? 'pilot' : transitionMode(runtime, flyState),flyState.warpEpoch,dt,reduceCameraMotion);
     camera.position.x -= origin.anchor.x;

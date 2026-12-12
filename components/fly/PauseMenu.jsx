@@ -39,7 +39,7 @@ import { GLASS_ON, GLASS_EXIT_MS, GlassKeys, GlassNavItem, closingProps, glassRo
 const CONTROL_ROWS = [
   ['Mouse', 'steer when Mouse + keyboard is selected in Settings'],
   ['WASD / arrows', 'steer — takes over from the mouse'],
-  ['Q / E', 'roll left or right in a fighter. Hold S to pull through a barrel roll.'],
+  ['Q / E', 'roll left or right in a fighter. Pull with S to curve the flight path as you roll.'],
   ['Mouse wheel', 'scroll forward into the cockpit or back to widen the chase view'],
   ['Keyboard / trackpad', 'choose Steering input in Settings; drag the view to look around'],
   ['1 / 2 / 3', 'airport: idle / taxi / takeoff · cruise: slow / cruise / boost'],

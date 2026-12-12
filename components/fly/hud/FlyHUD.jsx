@@ -1,11 +1,12 @@
 'use client';
+import { InputController } from '@/lib/fly/input-controller';
 import { satelliteVisualsOn } from '@/lib/fly/satellite-visuals';
 import { cinematicEarthOn } from '@/lib/fly/cinematic-earth';
 import { cinemaOn } from '@/lib/fly/cinema-policy';
 import { CinemaReviewDock } from './CinemaReviewDock';
 import { CinemaBars, EscortHud } from './EscortHud';
 import { FlightInstruments } from './FlightInstruments';
-import { pilotSeatSelected } from '@/lib/fly/pilot-seat';
+import { cockpitRebuild, pilotSeatSelected } from '@/lib/fly/pilot-seat';
 import { livingWorldOn } from '@/lib/fly/living-world';
 import { CALM, CALM_CFG } from './calm-hud';
 import { CalmHud } from './CalmHud';
@@ -93,7 +94,7 @@ export function FlyHUD({ runtime }) {
       }
       if (presetRef.current) {
         const cmd = runtime.input?.read();
-        presetRef.current.textContent = runtime.operations?.lowSpeed ? `${Math.round(runtime.operations.throttle*100)}%` : cmd?.boost ? 'BOOST' : (cmd?.speedPreset ?? 'cruise').toUpperCase();
+        presetRef.current.textContent = InputController.powerLabel(f, runtime.operations, cmd);
       }
       if (CALM && poiRef.current && placeNameRef.current && placeDistRef.current) {
         const poi = runtime.nearestPoi; // written by PoiLetters at 0.5Hz
@@ -163,6 +164,7 @@ export function FlyHUD({ runtime }) {
         // does not land on it (it did — caught in a landscape screenshot, not
         // by a gate, which is why the gate now knows about this element).
         data-testid="hud-poi"
+        data-deck={pilotSelected && cockpitRebuild() ? '1' : undefined}
         data-cinematic={cinema ? '1' : '0'}
         data-calm={CALM ? mode : undefined}
         className="pointer-events-none absolute left-1/2 top-20 z-10 -translate-x-1/2 font-mono text-xs font-semibold uppercase tracking-[0.2em] text-amber-200/90 transition-opacity duration-500 [text-shadow:0_1px_4px_rgba(0,0,0,0.9)] max-sm:top-[calc(env(safe-area-inset-top)+4.75rem)] phone:top-[calc(env(safe-area-inset-top)+4.75rem)] phone-land:top-[calc(env(safe-area-inset-top)+3.1rem)] phone:w-[92vw] phone:truncate phone:text-center"

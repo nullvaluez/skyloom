@@ -14,6 +14,7 @@ import { useFlyStore } from '@/stores/fly-store';
 import { SkyTrails, trailPersistence } from '@/lib/fly/fleet-trails';
 import { SKY_VIEW } from '@/lib/fly/observation-config';
 import { SKY_TRAILS_ON, SKY_TRAILS_CFG, applyFlightTrailFades, livingContrailStrength, skyTrailLight, skyTrailWind } from '@/lib/fly/sky-trails';
+import { renderView } from '@/lib/fly/render-view';
 import { mercatorScale } from '@/lib/fly/coords';
 
 const attitude = new Euler(0, 0, 0, 'YXZ'), rotation = new Quaternion(), emitter = new Vector3();
@@ -21,7 +22,7 @@ const _src = new Vector3(), _wind = { x: 0, z: 0 };
 
 /** Each sample owns its density, age and wind. Descending leaves a dissipating
  * wake; all engine stations rotate in three axes with the aircraft. */
-export function Contrail({ flight, origin, aircraft, runtime }) {
+export function Contrail({ flight: model, origin, aircraft, runtime }) {
   const titleHidden = useTitleHidden();
   const id = aircraft?.id ?? 'fighter';
   const state = useMemo(() => {
@@ -49,6 +50,7 @@ export function Contrail({ flight, origin, aircraft, runtime }) {
   }, [state]);
 
   useFrame(({ camera, gl }, delta) => {
+    const flight = renderView(model);
     state.renderer = gl;
     const store = useFlyStore.getState();
     const held = store.phase === 'paused' || store.screen !== 'flight' || runtime?.worldLoading ||

@@ -62,8 +62,8 @@ gate('0 FRAME_STEP ships OFF — the consumer opt-in did not land (ledger §8c)'
 
 // ------------------------------------------------------- 1. forced flag off
 const flyScene = readFileSync(path.join(root, 'components/fly/FlyScene.jsx'), 'utf8');
-gate('1 with the flag off the -50 block still calls flight.step(dt, cmd) verbatim',
-  /\} else \{\n\s+flight\.step\(dt, apCmd \?\? cmd\);\n\s+\}/.test(flyScene));
+gate('1 default flight passes through the control owner and crash floor policy',
+  /\} else \{\s+flight\.step\(dt, apCmd \?\? cmd, assistedFloor\);\s+\}/.test(flyScene));
 gate('2 with the flag off no accumulator is created at all',
   /return cfg\.enabled \? createFrameStep\(cfg\) : null;/.test(flyScene));
 gate('3 the sim state is never replaced — the render pose is a NEW field',

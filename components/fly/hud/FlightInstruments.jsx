@@ -1,4 +1,5 @@
 'use client';
+import { InputController } from '@/lib/fly/input-controller';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { addAfterEffect } from '@react-three/fiber';
 import { MPS_TO_KT, M_TO_FT, RAD2DEG, DEG2RAD, mercatorScale } from '@/lib/fly/coords';
@@ -371,7 +372,7 @@ export function FlightInstruments({ runtime }) {
         st.thrT = now;
         const cmd = runtime.input?.read?.();
         const ops = runtime.operations;
-        const thr = ops?.lowSpeed ? `${Math.round(ops.throttle * 100)}%` : cmd?.boost ? 'BOOST' : (cmd?.speedPreset ?? 'cruise').toUpperCase();
+        const thr = InputController.powerLabel(f, ops, cmd);
         put(R.thr.current, 'th', 'text', thr);
         put(R.thr.current, 'thb', 'data-boost', thr === 'BOOST' ? '1' : '0');
       }

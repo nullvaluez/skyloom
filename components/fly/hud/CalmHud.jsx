@@ -1,4 +1,5 @@
 'use client';
+import { InputController } from '@/lib/fly/input-controller';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useFlyStore, inFlight } from '@/stores/fly-store';
 import { hasPilotSeat, pilotSeatSelected } from '@/lib/fly/pilot-seat';
@@ -246,7 +247,7 @@ export function CalmHud({ runtime, mode, isTouch, newEarth, spotting }) {
         put(hdgRef.current, 'hdg', `${String(deg).padStart(3, '0')}°`);
         put(cardRef.current, 'card', cardinal(deg));
         const ops = runtime.operations;
-        const thr = ops?.lowSpeed ? `${Math.round(ops.throttle * 100)}%` : cmd?.boost ? 'BOOST' : (cmd?.speedPreset ?? 'cruise').toUpperCase();
+        const thr = InputController.powerLabel(f, ops, cmd);
         put(thrRef.current, 'thr', thr);
         put(thrRef.current, 'thrs', thr === 'BOOST' ? 'boost' : ops?.lowSpeed ? 'ops' : 'steady', 'data-state');
         const g = runtime.geo;
@@ -258,7 +259,7 @@ export function CalmHud({ runtime, mode, isTouch, newEarth, spotting }) {
       }
 
       // --- calm ---------------------------------------------------------------
-      if (cmd && (Math.abs(cmd.turn) > 0.05 || Math.abs(cmd.pitch) > 0.05 || cmd.boost || cmd.throttleDelta)) L.lastInput = now;
+      if (cmd && (Math.abs(cmd.roll || 0) > 0.05 || Math.abs(cmd.turn) > 0.05 || Math.abs(cmd.pitch) > 0.05 || cmd.boost || cmd.throttleDelta)) L.lastInput = now;
       if (low) L.lastInput = now;
       const quiet = now - Math.max(L.lastInput, lastWake()) > (DIM.afterSec ?? 6) * 1000;
       put(root, 'calm', flying && quiet ? '1' : '0', 'data-calm');

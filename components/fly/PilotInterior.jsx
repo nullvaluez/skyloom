@@ -4,9 +4,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { addAfterEffect, useFrame, useThree } from '@react-three/fiber';
 import { DirectionalLight, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, Vector3 } from 'three';
 import { CockpitPassOwner, prepareCockpitPass, publishCockpitPreparation } from '@/lib/fly/cockpit-warm';
-import { cockpitWantedFor } from '@/lib/fly/pilot-seat';
+import { cockpitRebuild, cockpitWantedFor, DECK_TILT_DEG } from '@/lib/fly/pilot-seat';
 import { pendingDeepLink } from '@/lib/fly/deep-link.mjs';
 import { buildF35Interior } from '@/lib/fly/f35-interior';
+import { createPanoramicDisplays } from '@/lib/fly/panoramic-displays';
 import { createPilotDisplays } from '@/lib/fly/pilot-displays';
 import { buildFleetInterior } from '@/lib/fly/fleet-interior';
 import { useFlyStore } from '@/stores/fly-store';
@@ -49,7 +50,9 @@ function PilotInteriorPass({ runtime, pilot, aircraftId }) {
     bounce.position.set(-.4,.8,1);
     scene.add(fill,sun,bounce);
     const compact = Math.min(gl.domElement.clientWidth, gl.domElement.clientHeight) < 600;
-    const displays = aircraftId === 'f35' ? createPilotDisplays(compact) : null;
+    const rebuilt = cockpitRebuild();
+    const buildDisplays = rebuilt ? createPanoramicDisplays : createPilotDisplays;
+    const displays = aircraftId === 'f35' ? buildDisplays(compact) : null;
     const interior = displays ? buildF35Interior(scene, displays) : buildFleetInterior(aircraftId, scene, compact);
     const controls = interior.controls ?? {stick:[interior.stick], throttle:[interior.throttle], yoke:[], plunger:[]};
     // The bow casts across the instrument tray as the aircraft turns. Its
@@ -70,11 +73,11 @@ function PilotInteriorPass({ runtime, pilot, aircraftId }) {
     });
     let visor;
     if (displays) {
-      visor = new Mesh(new PlaneGeometry(1,206/520), new MeshBasicMaterial({
+      visor = new Mesh(new PlaneGeometry(1,rebuilt ? 396/840 : 206/520), new MeshBasicMaterial({
         map:displays.hud.texture, transparent:true, depthTest:false, depthWrite:false, toneMapped:false,
       }));
       visor.renderOrder=3;
-      visor.position.set(0,.18,-1);
+      visor.position.set(0,rebuilt ? Math.tan(DECK_TILT_DEG*Math.PI/180) : .18,-1);
       optical.add(visor);
     }
     scene.add(optical);
@@ -152,16 +155,26 @@ function PilotInteriorPass({ runtime, pilot, aircraftId }) {
       }
       const cmd = pilot.command;
       const ops = runtime.operations;
-      const thrust = ops?.lowSpeed ? ops.throttle : cmd?.boost || cmd?.speedPreset === 'boost' ? 1 : cmd?.speedPreset === 'slow' ? .15 : .55;
+      const thrust = ops?.lowSpeed ? ops.throttle : rebuilt || runtime.flight?.dynamics?.active
+        ? runtime.flight?.enginePower ?? .55 : cmd?.boost || cmd?.speedPreset === 'boost' ? 1 : cmd?.speedPreset === 'slow' ? .15 : .55;
+      if (displays?.visor) {
+        const span = 2*Math.tan(camera.fov*Math.PI/360)*camera.aspect;
+        const width = Math.min(compact ? 1.03 : .87, span * (compact ? .85 : .72));
+        visor.scale.setScalar(width);
+        displays.visor(runtime,pilot.world,width,visor.position.y);
+      }
       if (now >= nextDisplay) {
-        if (visor) {
+        if (displays?.visor) displays.update(runtime);
+        else if (visor) {
           const width = MathUtils.clamp(2*Math.tan(camera.fov*Math.PI/360)*camera.aspect*.62,.67,compact ? .90 : .68);
           visor.scale.setScalar(width);
           displays.update(runtime,pilot.world,width,visor.position.y);
         } else interior.update(runtime, thrust);
-        nextDisplay = now + (compact ? 100 : 65);
+        const moving = Math.abs(runtime.flight?.rollRate ?? 0) > .1 || Math.abs(runtime.flight?.pitchRate ?? 0) > .1;
+        nextDisplay = now + (rebuilt && moving ? (compact ? 83 : 45) : (compact ? 100 : 65));
       }
       optical.quaternion.copy(pilot.head);
+      optical.position.copy(pilot.eyeShift);
       const sky = runtime.sun;
       const elevation = MathUtils.clamp(sky?.sinEl ?? .72, -1, 1);
       const day = MathUtils.smoothstep(elevation,-.12,.25);
@@ -177,16 +190,25 @@ function PilotInteriorPass({ runtime, pilot, aircraftId }) {
       sun.intensity = .06 + 2.65 * day;
       fill.intensity = .24 + 1.30 * day;
       bounce.color.setRGB(.36+.32*day,.62+.16*day,.56+.30*day);
-      bounce.intensity = .30 + .32 * day;
+      bounce.intensity = rebuilt ? .47 + .62 * day : .30 + .32 * day;
+      if (rebuilt) {
+        // The seat faces a panel in shadow even when the valley is in full
+        // sun. Keep the blue skylight distinct from the warmer direct light.
+        fill.intensity = .32 + 1.68 * day;
+        sun.intensity = .06 + 3.15 * day;
+      }
       if (visor) {
-        interior.panel.emissiveIntensity = .39 + .57 * day;
-        visor.material.opacity = .52 + .46 * day;
+        interior.panel.emissiveIntensity = rebuilt ? .40 + .66 * day : .39 + .57 * day;
+        visor.material.opacity = rebuilt ? .76 + .24 * day : .52 + .46 * day;
       } else interior.illumination(day);
+      if (interior.gearLever) interior.gearLever.rotation.x = -.54 + 1.07*(ops?.gear ?? 0);
       if (cmd) {
-        for (const stick of controls.stick) stick.rotation.set((cmd.pitch ?? 0)*.14,0,-(cmd.turn ?? 0)*.14);
+        const lateral = (rebuilt || runtime.flight?.dynamics?.active) && runtime.flight?.cfg.rollControl && !ops?.lowSpeed
+          ? cmd.roll || cmd.turn || 0 : cmd.turn || 0;
+        for (const stick of controls.stick) stick.rotation.set((cmd.pitch ?? 0)*.14,0,-lateral*.14);
         for (const throttle of controls.throttle) throttle.rotation.x = .39 - .72*thrust;
         for (const yoke of controls.yoke) {
-          yoke.rotation.z = -(cmd.turn ?? 0)*.56;
+          yoke.rotation.z = -lateral*.56;
           yoke.position.z = (cmd.pitch ?? 0)*.055;
         }
         for (const plunger of controls.plunger) plunger.position.z = (1-thrust)*.038;

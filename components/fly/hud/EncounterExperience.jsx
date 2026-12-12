@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Camera, CheckCircle2, Info, LogOut, MapPin, Plane, X } from 'lucide-react';
+import { cockpitRebuild, pilotSeatSelected } from '@/lib/fly/pilot-seat';
 import { useFlyStore } from '@/stores/fly-store';
 import { useEncounterStore } from '@/stores/encounter-store';
 import { useAdventureStore } from '@/stores/adventure-store';
@@ -52,7 +53,7 @@ export function EncounterExperience({ runtime }) {
   const adventure = useAdventureStore((s) => s.progress.active?.status);
   const hidden = nearbyHidden(state, adventure);
   return hidden ? null : (
-    <Nearby runtime={runtime} encounter={encounter} lockState={state.lockState} lockedHex={state.lockedHex} />
+    <Nearby deck={cockpitRebuild() && pilotSeatSelected(state)} runtime={runtime} encounter={encounter} lockState={state.lockState} lockedHex={state.lockedHex} />
   );
 }
 
@@ -145,7 +146,7 @@ const fmtHeight = (ft) =>
       ? 'level'
       : `${Math.abs(ft) >= 1000 ? `${(Math.abs(ft) / 1000).toFixed(1)}k` : Math.round(Math.abs(ft))} ft ${ft > 0 ? 'above' : 'below'}`;
 
-function Nearby({ runtime, encounter, lockState, lockedHex }) {
+function Nearby({ deck, runtime, encounter, lockState, lockedHex }) {
   const { active, offer, result, candidates, nearbyOpen, guidance, moment } = encounter;
   const { isPhone, isTouch } = useDeviceLayout();
   const [hot, setHot] = useState(null);
@@ -217,6 +218,7 @@ function Nearby({ runtime, encounter, lockState, lockedHex }) {
         <button
           type="button"
           className="tgt-scope-btn"
+          data-deck={deck ? '1' : undefined}
           aria-expanded={nearbyOpen}
           data-offer={offer ? '1' : '0'}
           data-testid="nearby-button"
