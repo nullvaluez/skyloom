@@ -53,15 +53,17 @@ import { useFrame } from '@react-three/fiber';
 import { BufferAttribute, BufferGeometry, Color, InstancedBufferAttribute, InstancedMesh, DynamicDrawUsage } from 'three';
 import { applyBendAnchor } from '@/lib/fly/toy-world/world-bend';
 import { buildCinematicTreeGeometry, canopyForm } from '@/lib/fly/cinematic-ground';
-import { worldPassConfig, worldPassRequest } from '@/lib/fly/world-pass';
 import { planCanopy, edgeDensity, SPECIES_FORM } from '@/lib/fly/ground-canopy-select';
 import { CanopyPhoto } from '@/lib/fly/ground-canopy-photo';
 import { canopyColorReference } from '@/lib/fly/r25-ground';
-import { CANOPY_VIEW_LOD_ON, SCENERY_COLOR_ON } from '@/lib/fly/world-clarity';
+import { CANOPY_VIEW_LOD_ON, SCENERY_COLOR_ON, TERRAIN_FOREST_ON, sceneryDepth } from '@/lib/fly/world-clarity';
+import { FOREST_ROOTS } from '@/lib/fly/terrain-forest';
+import { ForestContacts } from '@/lib/fly/forest-contacts';
+import { rootedTreeGeometry, rootedTreeMaterials } from '@/lib/fly/rooted-canopy-mesh';
+import { attachForestAtlas, updateForestAtlas } from '@/lib/fly/forest-atlas';
 import { canopyViewChanged, captureCanopyView } from '@/lib/fly/canopy-view';
 import { createCanopyMaterials } from '@/lib/fly/ground-canopy-material';
 import { DETAIL_CANOPY } from '@/lib/fly/world-detail';
-import { sceneryDepth } from '@/lib/fly/world-clarity';
 import { crownVolume } from '@/lib/fly/crown-volume.mjs';
 import { createStandImpostor } from '@/lib/fly/stand-impostor';
 import { applyNightGroundReceiver } from '@/lib/fly/night-ground';
@@ -86,7 +88,6 @@ const PHOTO_ACTIVE = 3; // photo looks in flight at once (1 during the arrival h
 const SLICE_MS = 1.2; // placement work per frame (checked every 16 writes, so a slice ends near 1.5 ms)
 const CONE_MARGIN = 0.6; // radians beyond the horizontal half field of view
 const TURN_RAD = 0.26; // a camera turn this large re-plans
-const CROWN_TRIS = 34, PATCH_TRIS = DETAIL_CANOPY ? 2 : 10;
 
 const smooth = (a, b, v) => {
   const t = Math.min(1, Math.max(0, (v - a) / Math.max(1e-6, b - a)));
@@ -171,12 +172,14 @@ export function installCascadeZeroShadow(mesh) {
 const newContacts = () => ({ indices: new Uint16Array(NEAR_SUPPORT.canopyPoints), x: new Float64Array(NEAR_SUPPORT.canopyPoints), z: new Float64Array(NEAR_SUPPORT.canopyPoints), ground: new Float32Array(NEAR_SUPPORT.canopyPoints), count: 0, cursor: 0, radius2: 0, maxOffset: 0, baseRadius: Infinity, offset: 0 });
 
 export function WpCanopyLayer({ engine, runtime, flight, tier }) {
-  const setup = useMemo(() => {
-    const cfg = worldPassConfig('ground').canopy;
-    const t = worldPassRequest().tier === 'ultra' ? 'ultra' : 'high';
-    return { cfg, t, tc: cfg[t] };
-  }, []);
-  const { cfg, tc } = setup;
+  const { cfg, tc } = engine.canopyProfile;
+  const roots = useMemo(() => TERRAIN_FOREST_ON ? new ForestContacts() : null, [engine]);
+  const terrain = runtime.engine;
+  useEffect(() => {
+    if (!roots || !terrain) return;
+    const changed = tile => { engine.forestTerrainChanged(tile); roots.terrainChanged(tile); };
+    return terrain.onTileEvents(changed, changed);
+  }, [engine, roots, terrain]);
   const photoRef = useRef(null);
   useLayoutEffect(() => {
     const photo = new CanopyPhoto(() => runtime.engine?.imagerySource, {
@@ -191,18 +194,29 @@ export function WpCanopyLayer({ engine, runtime, flight, tier }) {
   }, [runtime, engine, cfg, flight]);
   const meshes = useMemo(() => {
     const volume = !!sceneryDepth?.crowns;
-    const { material, depth, seasonTexture } = createCanopyMaterials(applyBendAnchor,volume);
-    const nearGeo = volume && seasonTexture ? crownVolume(tc.nearCap) : buildCinematicTreeGeometry(tc.nearCap, CANOPY_VIEW_LOD_ON);
-    const stand = DETAIL_CANOPY ? createStandImpostor(tc.farCap, material, applyBendAnchor,volume) : null;
-    if (stand) {
-      applyNightGroundReceiver(stand.material, 'canopy', { heightM:10, coolFill:.018 });
-      applyDaylightSurface(stand.material, 'canopy');
+    const farCap = tc.farCap * (TERRAIN_FOREST_ON ? FOREST_ROOTS : 1);
+    const { material, depth, seasonTexture } = TERRAIN_FOREST_ON
+      ? rootedTreeMaterials(applyBendAnchor)
+      : createCanopyMaterials(applyBendAnchor, volume);
+    let nearGeo, farGeo, stand = null;
+    if (TERRAIN_FOREST_ON) {
+      nearGeo = rootedTreeGeometry(tc.nearCap, false);
+      farGeo = rootedTreeGeometry(farCap, true);
+    } else {
+      nearGeo = volume && seasonTexture ? crownVolume(tc.nearCap) : buildCinematicTreeGeometry(tc.nearCap, CANOPY_VIEW_LOD_ON);
+      if (DETAIL_CANOPY) {
+        stand = createStandImpostor(farCap, material, applyBendAnchor, volume);
+        if (stand) {
+          applyNightGroundReceiver(stand.material, 'canopy', { heightM: 10, coolFill: .018 });
+          applyDaylightSurface(stand.material, 'canopy');
+        }
+      }
+      farGeo = stand?.geometry ?? buildCanopyPatchGeometry(farCap);
     }
-    const farGeo = stand?.geometry ?? buildCanopyPatchGeometry(tc.farCap);
     nearGeo.setAttribute('aWpDens', new InstancedBufferAttribute(new Float32Array(tc.nearCap * 3), 3));
-    farGeo.setAttribute('aWpDens', new InstancedBufferAttribute(new Float32Array(tc.farCap * 3), 3));
+    farGeo.setAttribute('aWpDens', new InstancedBufferAttribute(new Float32Array(farCap * 3), 3));
     const near = new InstancedMesh(nearGeo, material, tc.nearCap);
-    const far = new InstancedMesh(farGeo, stand?.material ?? material, tc.farCap);
+    const far = new InstancedMesh(farGeo, stand?.material ?? material, farCap);
     near.name = 'wp-canopy-near';
     far.name = 'wp-canopy-far';
     for (const m of [near, far]) {
@@ -222,12 +236,18 @@ export function WpCanopyLayer({ engine, runtime, flight, tier }) {
     // staging: a pass writes here over several frames, then swaps in one
     const stage = {
       nm: new Float32Array(tc.nearCap * 16), nc: new Float32Array(tc.nearCap * 3), np: new Float32Array(tc.nearCap), nd: new Float32Array(tc.nearCap * 3),
-      fm: new Float32Array(tc.farCap * 16), fc: new Float32Array(tc.farCap * 3), fp: new Float32Array(tc.farCap), fd: new Float32Array(tc.farCap * 3),
+      fm: new Float32Array(farCap * 16), fc: new Float32Array(farCap * 3), fp: new Float32Array(farCap), fd: new Float32Array(farCap * 3),
     };
     // the instance colour divides by the material's base colour, read once (never the live value)
     const base = material.color, inv = [1 / (base.r * 0.86), 1 / (base.g * 0.86), 1 / (base.b * 0.86)];
     return { material, depth, seasonTexture, near, far, nearGeo, farGeo, stage, inv, stand };
   }, [tc]);
+  useLayoutEffect(() => {
+    if (TERRAIN_FOREST_ON) {
+      attachForestAtlas(meshes.material);
+      attachForestAtlas(meshes.depth);
+    }
+  }, [meshes]);
   const shadows = SAT_SHADOWS.enabled && (tier === SAT_SHADOWS.minTier || immersiveOn('lighting')) && globalThis.window?.__flySatShadowOverride !== 0;
   useEffect(() => () => {
     meshes.stand?.dispose();
@@ -284,6 +304,14 @@ export function WpCanopyLayer({ engine, runtime, flight, tier }) {
     photo.setMaxActive(held ? 1 : PHOTO_ACTIVE);
     s.stats.held = held;
     const k = mercatorScale(flight.latDeg ?? 0);
+    if (roots) {
+      beginGroundBatch();
+      try {
+        roots.checkMoving(engine, meshes, flight.pos.x, flight.pos.z);
+        if (roots.pending.size) roots.repair(engine, meshes, k, performance.now() + .85 * budgetK());
+      }
+      finally { endGroundBatch(); }
+    }
     s.contacts.radius2 = engine.nearSupport.active ? (NEAR_SUPPORT.radiusM * k) ** 2 : 0;
     s.contacts.offset = -cfg.sinkM;
     if (s.job) {
@@ -300,10 +328,12 @@ export function WpCanopyLayer({ engine, runtime, flight, tier }) {
       const viewChanged = CANOPY_VIEW_LOD_ON && anchor && canopyViewChanged(camera, anchor, s.view, moveStep);
       const due = t - s.t >= SAT_VEG.placeCadenceSec || ((moved2 >= moveStep * moveStep || dyaw > TURN_RAD || viewChanged) && t - s.t >= 0.25) || (s.ramping && t - s.t >= 0.1);
       if (due) {
+        if (TERRAIN_FOREST_ON) updateForestAtlas();
         const eyeAgl = eyeAglVis(runtime, flight);
         const altK = 1 - smooth(SAT_VEG.altFade.onM, SAT_VEG.altFade.offM, eyeAgl);
         // Ready chunks with their photo look and fine grid; ask for the look of the rest.
         const ready = [];
+        let groundChanged = false;
         let all = 0;
         for (const key of Object.keys(photo.seasons)) if (!engine.chunks.has(key)) delete photo.seasons[key];
         // Image and terrain preparation have independent inputs. Start the
@@ -318,11 +348,15 @@ export function WpCanopyLayer({ engine, runtime, flight, tier }) {
           all++;
           if (!ch.canopyLook) continue;
           if (!ch.wpGrid) continue;
+          if (TERRAIN_FOREST_ON) {
+            if (!ch.canopy.roots) continue;
+            if (engine.prepareForestRoots(ch)) groundChanged = true;
+          }
           ready.push(ch);
         }
         const sig = `${ready.length}|${all}|${altK.toFixed(3)}|${engine.wpRevision}|${photo.revision}|${s.sigma.toFixed(3)}`;
         s.t = t;
-        if (sig !== s.sig || moved2 >= 100 || dyaw > TURN_RAD || viewChanged || s.ramping) {
+        if (sig !== s.sig || groundChanged || moved2 >= 100 || dyaw > TURN_RAD || viewChanged || s.ramping) {
           s.sig = sig;
           s.atX = flight.pos.x;
           s.atZ = flight.pos.z;
@@ -334,13 +368,15 @@ export function WpCanopyLayer({ engine, runtime, flight, tier }) {
           if (CANOPY_VIEW_LOD_ON && anchor) {
             s.view = captureCanopyView(camera, anchor, CONE_MARGIN, (ch, x, z) => engine.wpGroundAtLocal(ch, x, z));
           }
-          startJob(s, ready, flight, tc, altK, k, t, cone);
+          startJob(s, ready, flight, tc, altK, k, t, cone, roots);
           stepJob(s, meshes, engine, tc, cfg, k);
         }
       }
     }
-    if (!held) sampleExact(s, meshes.near, runtime, cfg.sinkM, t);
-    updateNearContactMatrices(meshes.near, s.contacts, engine.nearSupport);
+    if (!TERRAIN_FOREST_ON) {
+      if (!held) sampleExact(s, meshes.near, runtime, cfg.sinkM, t);
+      updateNearContactMatrices(meshes.near, s.contacts, engine.nearSupport);
+    }
   };
   useFrame((state) => {
     if (!photoRef.current) return;
@@ -393,7 +429,7 @@ function sampleExact(s, near, runtime, sink, now) {
 }
 
 /** Start a placement pass (a job: plan, writes, swap). */
-function startJob(s, chunks, flight, tc, altK, k, now, cone) {
+function startJob(s, chunks, flight, tc, altK, k, now, cone, roots) {
   const px = flight.pos.x, pz = flight.pos.z;
   const ramp = SETTLE_CALM.enabled ? SETTLE_CALM.births.rampSec : 0;
   let ramping = false;
@@ -411,7 +447,9 @@ function startJob(s, chunks, flight, tc, altK, k, now, cone) {
   for (const key of s.born.keys()) if (!seen.has(key)) s.born.delete(key);
   const o = { k, nearCap: tc.nearCap, farCap: tc.farCap, d0: tc.d0, d1: tc.d1, d2: tc.d2, d3: tc.d3, sigma: s.sigma, cone, view: s.view };
   const live = altK > 0.001 && chunks.length > 0;
+  roots?.begin();
   s.job = {
+    roots,
     it: live ? planCanopy(chunks, px, pz, o, s.scratch, () => performance.now() - s.sliceT0 > SLICE_MS * budgetK()) : null,
     plan: null, q: 0, chunks, px, pz, ox: Math.round(px / 1000) * 1000, oz: Math.round(pz / 1000) * 1000,
     altK, k, now, ramping, nN: 0, nF: 0, exactN: 0, want: [], contacts: s.spare, ms: 0, frames: 0, maxSlice: 0,
@@ -445,7 +483,7 @@ function stepJob(s, meshes, engine, tc, cfg, k) {
     try {
       while (j.q < j.plan.n) {
         writeOp(j, s, meshes, engine, tc, cfg, j.q++);
-        if ((j.q & 15) === 0 && performance.now() - t0 > SLICE_MS * budgetK()) { finish(); return; }
+        if ((j.q & (TERRAIN_FOREST_ON ? 3 : 15)) === 0 && performance.now() - t0 > SLICE_MS * budgetK()) { finish(); return; }
       }
     } finally {
       endGroundBatch();
@@ -466,6 +504,15 @@ function stepJob(s, meshes, engine, tc, cfg, k) {
 /** Write one planned op (a crown or a patch) into the staging arrays. */
 function writeOp(j, s, meshes, engine, tc, cfg, q) {
   const op = s.scratch.op, ch = j.chunks[op.c[q]], lvl = op.l[q], i = op.i[q];
+  if (ch.canopy.roots) {
+    if (lvl === 0) writeRoot(j, meshes.stage, engine, ch, i, true, 1);
+    else {
+      const roots = ch.canopy.roots[lvl], at = i * FOREST_ROOTS;
+      const edge = edgeDensity(j.plan, op.d[q]);
+      for (let n = at; n < at + FOREST_ROOTS && roots[n] >= 0; n++) writeRoot(j, meshes.stage, engine, ch, roots[n], false, edge);
+    }
+    return;
+  }
   const st = meshes.stage, sink = cfg.sinkM, k = j.k;
   const [invR, invG, invB] = meshes.inv;
   // Instance colour = target albedo / (material base x mean vertex shade).
@@ -530,6 +577,31 @@ function writeOp(j, s, meshes, engine, tc, cfg, q) {
   j.nF++;
 }
 
+/** Far and near use the same geographic stem, dimensions, season and heading. */
+function writeRoot(j, stage, engine, ch, id, near, edge) {
+  const stems = ch.canopy.l0, i = id * 5, lx = stems[i], lz = stems[i+1];
+  const seed = hashF(lx, lz);
+  if (edge < 1 && hashF(lz, lx) >= edge) return;
+  const scale = j.altK * ch._wpBk;
+  if (scale < .01) return;
+  const ground = engine.forestRootHeight(ch, id, j.k, seed);
+  if (!Number.isFinite(ground)) return;
+  const index = near ? j.nN++ : j.nF++, at = index * 3;
+  j.roots.add(ch, id, near ? index : ~index, ch.cx+lx, ch.cz+lz);
+  const radius = stems[i+2], height = stems[i+3];
+  writeMatrix(near ? stage.nm : stage.fm, index * 16, ch.cx + lx - j.ox, ground - .38, ch.cz + lz - j.oz,
+    radius * j.k * scale, height * scale, seed * Math.PI * 2);
+  const tint = near ? stage.nc : stage.fc, look = ch.canopyLook, col = look.l0;
+  // The scan already carries its leaf colour. Apply a restrained local tint.
+  for (let c = 0; c < 3; c++) tint[at+c] = .46 + Math.min(.94, 3.2 * col[id*3+c]);
+  (near ? stage.np : stage.fp)[index] = Math.floor(seed * 4);
+  const info = near ? stage.nd : stage.fd;
+  info[at] = look.d0?.[id] ?? 1;
+  info[at+1] = SPECIES_FORM[stems[i+4]] === 1 ? 1 : 0;
+  info[at+2] = 1;
+  j.exactN++;
+}
+
 /** The finished pass replaces the drawn one in a single frame. */
 function swapJob(s, meshes, tc) {
   const j = s.job, { near, far, stage } = meshes;
@@ -554,6 +626,7 @@ function swapJob(s, meshes, tc) {
   rangeUpload(far.instanceMatrix, tf * 16); rangeUpload(far.instanceColor, tf * 3); rangeUpload(far.geometry.attributes.aCanopyPhase, tf); rangeUpload(far.geometry.attributes.aWpDens, tf * 3);
   near.count = nN; near.visible = nN > 0;
   far.count = nF; far.visible = nF > 0;
+  j.roots?.publish();
   s.prevNear = nN; s.prevFar = nF;
   // the new instances' exact-ground queue and near contacts replace the old ones
   s.want = j.want; s.wantAt = 0;
@@ -564,11 +637,12 @@ function swapJob(s, meshes, tc) {
   // screen size: a pass that ran out of pool plans coarser next time; one with room back toward 1
   const p = j.plan;
   if (p && p.cut > 0) s.sigma = Math.max(0.3, s.sigma * 0.85);
-  else if (p && nN < 0.8 * tc.nearCap && nF < 0.8 * tc.farCap) s.sigma = Math.min(1, s.sigma * 1.06);
+  else if (p && (TERRAIN_FOREST_ON ? p.near : nN) < 0.8 * tc.nearCap && (TERRAIN_FOREST_ON ? p.far : nF) < 0.8 * tc.farCap) s.sigma = Math.min(1, s.sigma * 1.06);
   const st = s.stats;
   st.near = nN; st.far = nF; st.exact = j.exactN; st.wantQueued = j.want.length / 3;
   st.cut = p ? p.cut : 0; st.farthestM = p ? Math.round(p.farthest) : 0; st.sigma = +s.sigma.toFixed(3);
   st.edgeM = p ? Math.round(p.edgeB / j.k) : 0;
-  st.triangles = nN * CROWN_TRIS + nF * PATCH_TRIS;
-  st.shadowTriangles = meshes.near.castShadow ? nN * CROWN_TRIS : 0; // cascade 0 submits every crown
+  const nearTris = meshes.nearGeo.index.count / 3, farTris = meshes.farGeo.index.count / 3;
+  st.triangles = nN * nearTris + nF * farTris;
+  st.shadowTriangles = meshes.near.castShadow ? nN * nearTris : 0;
 }

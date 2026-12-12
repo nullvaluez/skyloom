@@ -1,5 +1,13 @@
 # True Earth — the browser pass record
 
+### 2026-12-11 — Mountain forests
+
+Use `?fly=yosemite&aircraft=f35&flags=TERRAIN_FOREST` to fly the opt-in preview. All distances use stems from the same woodland population. Distant trees use individual scanned silhouettes. The renderer thins the population as the ground steepens and measures trunk height on the resident terrain. Yosemite’s wooded slopes use a regional mix of conifer and broadleaf forms. Medium, Low and phone presets use this same placement with smaller pools, sparser candidate spacing and a shorter draw distance.
+
+In three desktop Chrome views of El Capitan, the ridge and the valley, all 3,131 sampled roots cleared the steep-cliff check and none stood over four metres above the measured ground. Two matching views in the preceding build had 108 sampled trees on cliff-grade terrain and 87 roots over four metres up.
+
+As finer terrain loads, the renderer rechecks affected trees and adjusts or hides them in place. During two 2.4 km F-35 flights in desktop Chrome, all 357 Medium and 717 Ultra root samples cleared both checks. `node scripts/verify-terrain-forest.mjs` checks the repeat pattern in both map axes, LOD identity, bare-rock exclusions, contact repairs during a terrain swap and placement against the packaged Yosemite elevation data. The flag ships off pending owner review on desktop and iPhone.
+
 **Started 2026-10-06 · lands straight on `main` behind flags · owner certifies on an RTX 5080 (Chrome) and an A17 Pro-class iPhone (Safari).**
 
 This file is both the plan and the record. Each phase adds what landed, the flags,

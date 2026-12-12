@@ -9,6 +9,7 @@ import { useOverlayBack, anyOverlayOpen } from '@/hooks/use-overlay-back';
 import { dismissTouchInfo, readTouchSurface, setTouchSurface, useTouchSurface } from '@/hooks/use-touch-actions';
 import { useFlyStore } from '@/stores/fly-store';
 import { hasPilotSeat, pilotSeatSelected } from '@/lib/fly/pilot-seat';
+import { resolveAircraft } from '@/lib/fly/player-aircraft';
 import { useEncounterStore } from '@/stores/encounter-store';
 import { TouchActionPanel } from './TouchActionPanel';
 
@@ -22,7 +23,7 @@ function stampPress(key) {
 }
 
 /** One finger owns the stick; a second thumb on Boost cannot steal its drag. */
-function Thumbstick({ runtime, lookMode, reducedMotion }) {
+function Thumbstick({ runtime, lookMode, rollMode, reducedMotion }) {
   const base = useRef(null);
   const pointer = useRef(null);
   const last = useRef({ x: 0, y: 0 });
@@ -40,7 +41,7 @@ function Thumbstick({ runtime, lookMode, reducedMotion }) {
       runtime.input?.addLook((event.clientX - last.current.x) / window.innerWidth,
         (event.clientY - last.current.y) / window.innerHeight);
       last.current = { x: event.clientX, y: event.clientY };
-    } else runtime.input?.setTouchSteer(x / travel, y / travel);
+    } else runtime.input?.setTouchSteer(x / travel, y / travel, rollMode && !runtime.operations?.lowSpeed);
   };
   const release = (event) => {
     event.stopPropagation();
@@ -52,7 +53,7 @@ function Thumbstick({ runtime, lookMode, reducedMotion }) {
   };
   useEffect(() => () => runtime.input?.clearTouchSteer(), [runtime]);
   return (
-    <div ref={base} data-testid="touch-joystick" aria-label={lookMode ? 'Camera look joystick' : 'Flight joystick'}
+    <div ref={base} data-testid="touch-joystick" aria-label={lookMode ? 'Camera look joystick' : rollMode ? 'Roll and pitch joystick' : 'Flight joystick'}
       className="flight-thumbstick hud-glass pointer-events-auto relative grid h-32 w-32 place-items-center rounded-full"
       style={{ touchAction: 'none', border: `1px solid ${lookMode ? 'rgba(249,168,212,0.5)' : 'rgba(125,211,252,0.35)'}`, boxShadow: '0 8px 30px rgba(2,4,10,0.5)' }}
       onPointerDown={(event) => {
@@ -67,7 +68,7 @@ function Thumbstick({ runtime, lookMode, reducedMotion }) {
       onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
       onContextMenu={(event) => event.preventDefault()}>
       <div className="pointer-events-none absolute inset-2 rounded-full border border-white/5" />
-      <span className="pointer-events-none absolute top-2 font-mono text-[9px] uppercase tracking-widest text-blue-100/70">{lookMode ? 'look' : '▲'}</span>
+      <span className="pointer-events-none absolute top-2 font-mono text-[9px] uppercase tracking-widest text-blue-100/70">{lookMode ? 'look' : rollMode ? 'roll' : '▲'}</span>
       <div className="pointer-events-none h-14 w-14 rounded-full" style={{
         transform: `translate(${knob.x}px, ${knob.y}px)`,
         background: lookMode ? 'radial-gradient(circle at 35% 30%, #fce7f3, #f472b88c)' : 'radial-gradient(circle at 35% 30%, #eef5ff, #7dd3fc8c)',
@@ -95,6 +96,10 @@ export function TouchControls({ runtime }) {
   const pilotSelected = useFlyStore(pilotSeatSelected);
   const surface = useTouchSurface();
   const [lookMode, setLookMode] = useState(false);
+  const aircraftId = useFlyStore(s => s.aircraftId);
+  const canRoll = resolveAircraft(aircraftId).cfg.rollControl;
+  const [rollAircraft, setRollAircraft] = useState(null);
+  const rollMode = canRoll && rollAircraft === aircraftId;
   const [inputEpoch, setInputEpoch] = useState(0);
   const fab = useRef(null);
   const previous = useRef({ covered, surface });
@@ -170,6 +175,7 @@ export function TouchControls({ runtime }) {
   const locked = !!lockedHex && lockState !== 'none';
   const chasing = lockState === 'intercepting' || lockState === 'formation';
   const actions = {
+    roll: () => navigate(() => setRollAircraft(rollMode ? null : aircraftId)),
     look: () => {
       runtime.input?.clearTouchSteer();
       setInputEpoch((value) => value + 1);
@@ -191,7 +197,7 @@ export function TouchControls({ runtime }) {
   return (
     <>
       <Zone name="controls-left" className="flight-stick-zone" style={{ left: 'max(var(--touch-safe-left), 18px)', bottom: 'calc(var(--touch-safe-bottom) + 3.25rem)' }}>
-        <Thumbstick key={inputEpoch} runtime={runtime} lookMode={lookMode} reducedMotion={reducedMotion} />
+        <Thumbstick key={inputEpoch} runtime={runtime} lookMode={lookMode} rollMode={rollMode} reducedMotion={reducedMotion} />
       </Zone>
       <Zone name="controls-right" className="flight-menu-zone" style={{ right: 'max(var(--touch-safe-right), 16px)', bottom: 'calc(var(--touch-safe-bottom) + 3.25rem)' }}>
         <button ref={fab} type="button" data-testid="touch-fab" className="hud-glass touch-actions-fab"
@@ -204,7 +210,7 @@ export function TouchControls({ runtime }) {
         </button>
       </Zone>
       {surface === 'actions' && <TouchActionPanel runtime={runtime} speedPreset={speedPreset}
-        actions={actions} lookMode={lookMode} locked={locked} chasing={chasing} seatAvailable={seatAvailable} pilotSelected={pilotSelected}
+        actions={actions} lookMode={lookMode} canRoll={canRoll} rollMode={rollMode} locked={locked} chasing={chasing} seatAvailable={seatAvailable} pilotSelected={pilotSelected}
         cinema={cameraMode === 'cinema'} hangar={HANGAR.enabled} canHideInfo={!!infoCardHex} reducedMotion={reducedMotion} />}
     </>
   );

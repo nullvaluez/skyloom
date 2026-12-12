@@ -19,11 +19,10 @@
  * And that they CAN reach a player flying badly:
  *
  *   3  Full-stick dive at boost -> crash inside 15s, CrashFlash on screen,
- *      respawn at ground+400m at cruise, crashEpoch 1.
+ *      respawn with at least 400 m clearance at cruise, crashEpoch 1.
  *   4  ...and again -> 2. A crash is a beat in a session, not a terminal state.
- *   5  Building crash: satellite only, and only at/above 45 m/s. Driven
- *      through an INJECTED column so the gate is deterministic and does not
- *      wait on A1's sat-building engine (see the note at gate 5).
+ *   5  A slow aircraft crosses a fixed building in satellite style. The
+ *      F-35 browser check covers a wall on a real streamed building.
  *
  * Boost meter:
  *   7  Hold: drains to empty in ~capacitySec, blocks, speed falls back to
@@ -56,10 +55,6 @@ const DIVE_AT = [36.5, -117.5, 3200];
 // here lands the aircraft INSIDE the mountain's shadow volume; the DEM streams
 // in afterwards and shoves the floor up past the aircraft.
 const ALPS = [45.9237, 6.8694, 2500];
-// Read out of CRASH.building by gate 1 — the speed gates below compare against
-// the SHIPPED number rather than a copy that could drift away from it.
-let CRASH_MIN_SPEED = 0;
-
 (async () => {
   // =========================================================================
   // 1. SOURCE GATES — no browser. The arm delay is the fleet-safety invariant;
@@ -80,7 +75,6 @@ let CRASH_MIN_SPEED = 0;
   const capacity = Number((meterBlock.match(/capacitySec:\s*([\d.]+)/) || [])[1]);
   const regen = Number((meterBlock.match(/regenSec:\s*([\d.]+)/) || [])[1]);
   const rearm = Number((meterBlock.match(/rearmFrac:\s*([\d.]+)/) || [])[1]);
-  CRASH_MIN_SPEED = Number((crashBlock.match(/minSpeedMps:\s*([\d.]+)/) || [])[1]);
   gate(
     '1a CRASH.armDelaySec >= 5 and CRASH ships enabled (crashes ON by default)',
     armDelay >= 5 && crashOn,
@@ -111,28 +105,12 @@ let CRASH_MIN_SPEED = 0;
       /F\.speeds\[boosting \? 'boost' : effPreset\]/.test(modelSrc),
     'coercion is an identity at the default'
   );
-  gate(
-    '1d crash-system: queryColumns is optional-chained and satellite-gated',
-    /ctx\.satellite && flight\.speed >= CRASH\.building\.minSpeedMps/.test(sysSrc) &&
-      /ctx\.satBuildings\?\.queryColumns\?\.\(/.test(sysSrc),
-    'building crashes evaporate without A1s engine'
-  );
-  gate(
-    '1d2 crash-system: the autopilot is exempt, and BEFORE any rule runs',
-    // ...and BEFORE the rules, not woven into one of them. (Compared against
-    // the terrain rule's actual statement — `floorContact` appears in this
-    // module's doc block long before any code does.)
-    /if \(ctx\.autopilot\) return null;/.test(sysSrc) &&
-      sysSrc.indexOf('if (ctx.autopilot) return null;') <
-        sysSrc.indexOf('const hit = flight.floorContact;'),
-    'an assist you asked for cannot kill you'
-  );
-  gate(
-    '1e the two new testids exist in source (crash-flash / pause-stakes)',
-    /data-testid="crash-flash"/.test(read('components/fly/CrashFlash.jsx')) &&
-      /testid="pause-stakes"/.test(read('components/fly/PauseMenu.jsx')),
-    ''
-  );
+  gate('1d airborne hull queries the resident building index',
+    sysSrc.includes('ctx.satellite && ctx.satBuildings') && sysSrc.includes('queryColumns?.('));
+  gate('1d2 autopilot is exempt', sysSrc.includes('!this.armed || ctx.autopilot'));
+  gate('1e crash feedback and the collision setting are available',
+    read('components/fly/CrashFlash.jsx').includes('data-testid="crash-flash"') &&
+    read('components/fly/hud/SettingsRows.jsx').includes("'pause-collisions'"));
 
   if (fails.length) {
     console.log(`VERIFY: FAIL (${fails.join(', ')})`);
@@ -154,10 +132,7 @@ let CRASH_MIN_SPEED = 0;
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errs.push(`${label}: ${e.message}`));
     await page.addInitScript((s) => {
-      // SHIP PASS RL-2: crashes are Challenge mode (CHALLENGE_LAYER), and a
-      // fresh profile is calm. Every stakes session pins Challenge ON (inert
-      // with the layer off); the seeded-forgiving session leaves it unpinned so
-      // the one-time fly-crash-mode migration is what turns it off.
+      // Keep scoring deterministic. The saved collision preference is separate.
       if (s !== 'forgiving') window.__flyChallengeOverride = true;
       try {
         localStorage.setItem('fly-quality-tier', 'high');
@@ -320,14 +295,13 @@ let CRASH_MIN_SPEED = 0;
     await page.screenshot({ path: path.join(__dirname, 'r18a5-02-respawn.png') });
     const placedAgl = rs.placed ? rs.placed.y - rs.placed.elev : NaN;
     gate(
-      '3b respawn is placed at EXACTLY ground+400m',
-      Math.abs(placedAgl - 400) < 0.001,
+      '3b respawn has at least 400 m clearance over the new track',
+      placedAgl >= 400 - 0.001,
       `placed y ${rs.placed?.y?.toFixed(1)} over DEM ${rs.placed?.elev?.toFixed(1)} = ${placedAgl.toFixed(3)}m`
     );
     gate(
       '3c ...and flies out of it at cruise, level, well clear of the floor band',
       rs.agl > 200 &&
-        rs.agl < 700 &&
         Math.abs(rs.speed - rs.cruise) < 45 &&
         Math.abs(rs.pitch) < 0.35 &&
         Math.abs(rs.bank) < 0.35 &&
@@ -349,111 +323,24 @@ let CRASH_MIN_SPEED = 0;
     );
 
     // -- 5: buildings ------------------------------------------------------
-    // A1's sat-building engine publishes runtime.satBuildings.queryColumns in
-    // the same wave; this file has to gate its own consumption WITHOUT it, so
-    // the columns are injected. Prefer the real engine when it exists (after
-    // the A1 -> A5 merge, this gate upgrades itself for free).
     const base5 = await settle(page);
     await warpAndArm(page, [40.758, -73.9855, 900]);
-    const real = await page.evaluate(
-      () => typeof window.__fly.satBuildings?.queryColumns === 'function'
-    );
-    // W1 merge fix (Fable): the original fast run flew at 900 m — above every
-    // real column top (heights knee out ~330 m), so the y-test correctly
-    // skipped the whole city and the gate only ever passed against the
-    // injected topY:1e6 stub. With the REAL engine the probe now removes all
-    // flight-path luck: wait for columns to stream, TELEPORT INSIDE the
-    // tallest one 30 m below its top, and pin position+speed there for the
-    // slow phase. The fast phase releases the pin at 200 m/s from inside the
-    // column — the very next armed frame satisfies inside && >= minSpeed.
-    if (real) {
-      const col = await page.evaluate(async () => {
-        const f = window.__fly;
-        for (let i = 0; i < 100; i++) {
-          const cols = f.satBuildings.queryColumns(f.flight.pos.x, f.flight.pos.z, 6000);
-          const tall = cols.filter((c) => c.r >= 8).sort((a, b) => b.topY - a.topY)[0];
-          if (tall) return tall;
-          await new Promise((r) => setTimeout(r, 200));
-        }
-        return null;
-      });
-      if (!col) throw new Error('5a: no real columns streamed within 20s');
-      await page.evaluate((c) => {
-        window.__col = c;
-      }, col);
-    }
-    // Slow: below minSpeedMps, threading the towers is the playground. The
-    // pins drop SYNCHRONOUSLY in the same task that plants the column — an
-    // interval alone loses the race, because a frame can land in the 8 ms
-    // before its first tick and that frame still sees cruise. (It cost a run
-    // to find out: the "slow" phase crashed at 180 m/s and read as a rule
-    // failure rather than a harness one.)
     await page.evaluate(() => {
-      const f = window.__fly;
-      f.flight.speed = 30;
-      if (typeof f.satBuildings?.queryColumns !== 'function') {
-        // one column, centred on the aircraft, tall enough to swallow it
-        f.satBuildings = {
-          queryColumns: (px, pz) => [{ x: px, z: pz, topY: 1e6, r: 200 }],
-        };
-      } else if (window.__col) {
-        f.flight.pos.x = window.__col.x;
-        f.flight.pos.z = window.__col.z;
-        f.flight.pos.y = window.__col.topY - 30;
-        f.flight.pitch = 0;
-      }
-      window.__slowMax = 0;
-      window.__slow = setInterval(() => {
-        window.__slowMax = Math.max(window.__slowMax, f.flight.speed);
-        f.flight.speed = 30;
-        if (window.__col) {
-          // hold the aircraft INSIDE the column — 30 m/s of drift would exit
-          // a 30 m radius long before the 6 s slow window closes
-          f.flight.pos.x = window.__col.x;
-          f.flight.pos.z = window.__col.z;
-          f.flight.pos.y = window.__col.topY - 30;
-        }
-      }, 8);
+      const r = window.__fly, f = r.flight;
+      window.__originalBuildings = r.satBuildings;
+      // A fixed world-space wall just ahead, below the former 45 m/s gate.
+      const column = { x:f.pos.x + Math.sin(f.heading)*16, z:f.pos.z - Math.cos(f.heading)*16, r:3, topY:f.pos.y+20 };
+      r.satBuildings = { queryColumns: () => [column] };
+      r.input.speedPreset = 'slow';
+      f.speed = 22;
     });
-    await page.waitForTimeout(6000);
+    await page.waitForFunction(n => window.__flyStore.getState().crashEpoch > n, base5);
     const slow = await snap(page);
-    const slowMax = await page.evaluate(() => {
-      clearInterval(window.__slow);
-      return window.__slowMax;
-    });
-    // Fast: from INSIDE the column, jump the speed past minSpeedMps in the
-    // same task as the final position re-pin — accelerating naturally from 30
-    // would drift a slim column's radius before crossing 45 m/s.
-    await page.evaluate(() => {
-      const f = window.__fly;
-      if (window.__col) {
-        f.flight.pos.x = window.__col.x;
-        f.flight.pos.z = window.__col.z;
-        f.flight.pos.y = window.__col.topY - 30;
-        f.flight.pitch = 0;
-      }
-      f.flight.speed = 200;
-    });
-    await page.waitForTimeout(6000);
-    const fast = await snap(page);
-    gate(
-      `5a building crash: silent under 45 m/s, fires above it (${real ? 'REAL engine' : 'injected column'})`,
-      base5 === 2 &&
-        slowMax < CRASH_MIN_SPEED &&
-        slow.epoch === base5 &&
-        fast.epoch === base5 + 1 &&
-        fast.last?.kind === 'building',
-      `base ${base5}; slow peaked ${slowMax.toFixed(1)} m/s (< ${CRASH_MIN_SPEED}) epoch ${slow.epoch}; fast ${fast.speed.toFixed(0)} m/s epoch ${fast.epoch} kind ${fast.last?.kind}`
-    );
+    gate('5a a slow aircraft crossing a building restarts once',
+      slow.epoch === base5 + 1 && slow.last?.kind === 'building',
+      `epoch ${base5} -> ${slow.epoch}, ${slow.last?.kind}`);
+    await page.evaluate(() => { window.__fly.satBuildings = window.__originalBuildings; });
 
-    // Style gate: the same column in Neon must do nothing at all.
-    // Pull the stub FIRST. It is planted at the aircraft's own position on
-    // every query, so it re-crashes the respawn about every six seconds — the
-    // world's most patient skyscraper. (A real engine's columns stay where the
-    // buildings are; this is purely an artifact of injecting one.)
-    await page.evaluate(() => {
-      window.__fly.satBuildings = undefined;
-    });
     const base5b = await settle(page);
     await page.evaluate(() => window.__flyStore.getState().setMapStyle('toy'));
     await warpAndArm(page, [40.758, -73.9855, 900]);
@@ -465,8 +352,8 @@ let CRASH_MIN_SPEED = 0;
     const toy = await snap(page);
     gate(
       '5b the same column in toy style never crashes (satellite-only rule)',
-      base5b > 0 && toy.epoch === base5b && toy.speed >= CRASH_MIN_SPEED,
-      `base ${base5b} -> ${toy.epoch} (must not move), speed ${toy.speed.toFixed(0)} m/s (>= ${CRASH_MIN_SPEED})`
+      base5b > 0 && toy.epoch === base5b && toy.speed > 0,
+      `base ${base5b} -> ${toy.epoch}, speed ${toy.speed.toFixed(0)} m/s`
     );
   });
 
@@ -608,30 +495,14 @@ let CRASH_MIN_SPEED = 0;
       `assist: epoch ${apAfter.epoch} (armed ${apAfter.armed}, ${apAfter.agl.toFixed(0)}m AGL); stick: ${ownDive ? `crashed at ${ownDive.tSec.toFixed(1)}s` : 'NO CRASH'}`
     );
 
-    // The pause-menu row, and the evidence shot of it.
     await page.keyboard.press('Escape');
-    await page.waitForSelector('[data-testid="pause-stakes"]', { timeout: 15000 });
-    const rowText = (await page.locator('[data-testid="pause-stakes"]').textContent()).trim();
-    await page.screenshot({ path: path.join(__dirname, 'r18a5-03-pause-stakes.png') });
-    await page.locator('[data-testid="pause-stakes"]').click();
-    await page.waitForTimeout(400);
-    const toggled = await page.evaluate(() => ({
-      text: document.querySelector('[data-testid="pause-stakes"]').textContent.trim(),
-      ls: localStorage.getItem('fly-crash-mode'),
-      challenge: localStorage.getItem('fly-challenge-v1'),
-      layer: window.__flyStats?.challenge?.source !== 'layer-off',
+    const collision = page.getByTestId('pause-collisions');
+    const priorScore = await page.evaluate(() => localStorage.getItem('fly-challenge-v1'));
+    await collision.click();
+    const after = await page.evaluate(() => ({
+      crash: localStorage.getItem('fly-collision-mode'), score: localStorage.getItem('fly-challenge-v1')
     }));
-    // SHIP PASS RL-2: with CHALLENGE_LAYER on, the same testid is the
-    // "Challenge mode" row; a click persists BOTH keys (the Round 18 one in
-    // step, so `?flags=-CHALLENGE_LAYER` follows the last choice).
-    gate(
-      '9a the pause menu carries the stakes row, and a CLICK persists it',
-      toggled.layer
-        ? /Challenge mode.*On/.test(rowText) && /Challenge mode.*Off/.test(toggled.text) &&
-            toggled.ls === 'forgiving' && toggled.challenge === '0'
-        : /Crashes ON/.test(rowText) && /Forgiving/.test(toggled.text) && toggled.ls === 'forgiving',
-      `"${rowText}" -> "${toggled.text}", storage ${toggled.ls} / challenge ${toggled.challenge}`
-    );
+    gate('9a Forgiving persists independently of scoring', after.crash === 'forgiving' && after.score === priorScore);
   });
 
   // -- 9b: Forgiving is round 17, frame for frame ---------------------------

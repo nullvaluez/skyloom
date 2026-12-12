@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, Camera, Crosshair, Eye, EyeOff, Info, ListChecks, Map, Pause, Plane, Radar, Video, Zap } from 'lucide-react';
+import { BookOpen, Camera, Crosshair, Eye, EyeOff, Info, ListChecks, Map, Pause, Plane, Radar, RotateCw, Video, Zap } from 'lucide-react';
 import { getBoostMirror } from '@/lib/fly/juice';
 import { useNearbyEntry } from './EncounterExperience';
 
@@ -94,7 +94,7 @@ function Action({ id, label, Icon, active, disabled, onClick }) {
   );
 }
 
-export function TouchActionPanel({ runtime, speedPreset, actions, lookMode, locked, chasing, cinema, hangar, canHideInfo, reducedMotion, seatAvailable, pilotSelected }) {
+export function TouchActionPanel({ runtime, speedPreset, actions, lookMode, canRoll, rollMode, locked, chasing, cinema, hangar, canHideInfo, reducedMotion, seatAvailable, pilotSelected }) {
   const panel = useRef(null);
   // Nearby lives here on touch: a closed touch HUD keeps one gameplay button.
   const nearby = useNearbyEntry();
@@ -124,6 +124,7 @@ export function TouchActionPanel({ runtime, speedPreset, actions, lookMode, lock
         </fieldset>
         {!runtime.operations?.lowSpeed && <TouchBoost runtime={runtime} />}
         <div className="touch-actions-grid">
+          {canRoll && !runtime.operations?.lowSpeed && <Action id="roll" label="Roll stick" Icon={RotateCw} active={rollMode} onClick={actions.roll} />}
           {seatAvailable && <Action id="seat" label={pilotSelected ? 'Outside view' : 'Cockpit view'} Icon={Plane} onClick={actions.seat} />}
           {ACTIONS.filter(([id]) => (id !== 'hangar' || hangar) && (id !== 'nearby' || nearby.available)).map(([id, label, Icon]) => (
             <Action key={id} id={id} label={id === 'nearby' && nearby.count ? `${label} · ${nearby.count}` : label}

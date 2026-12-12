@@ -4,6 +4,7 @@ import { satelliteVisualsOn } from '@/lib/fly/satellite-visuals';
 import { MONUMENT_MANIFEST } from '@/lib/fly/monument-models';
 
 import { useEffect, useMemo, useRef } from 'react';
+import { collectPlaced, placedBuilding, registerBuildingLayer } from '@/lib/fly/building-contact';
 import { useFrame } from '@react-three/fiber';
 import {
   AdditiveBlending,
@@ -74,6 +75,9 @@ const HALO_POOL = ARCH_COUNT * LANDMARKS_3D.poolPerArchetype;
  * remount — materials never hot-swap mid-life.
  */
 export function LandmarkMonuments({ flight, origin, engine, qualityTier, mapStyle, runtime }) {
+  const buildings = useRef([]);
+  useEffect(() => registerBuildingLayer(runtime, (columns, x, z, r, bottom) =>
+    collectPlaced(columns, buildings.current, x, z, r, bottom)), [runtime]);
   const cinematic = mapStyle === 'satellite' && satelliteVisualsOn('models');
   const isToy = mapStyle !== 'satellite';
   const haloOpacity = isToy
@@ -250,6 +254,7 @@ export function LandmarkMonuments({ flight, origin, engine, qualityTier, mapStyl
     const px = flight.pos.x;
     const pz = flight.pos.z;
     const halo = haloRef.current;
+    buildings.current.length = 0;
     let h = 0;
     for (const arch of LANDMARK_ARCHETYPES) {
       const mesh = meshRefs.current[arch];
@@ -289,6 +294,7 @@ export function LandmarkMonuments({ flight, origin, engine, qualityTier, mapStyl
           _dummy.rotation.set(0, yaw, 0);
           _dummy.updateMatrix();
           mesh.setMatrixAt(n, _dummy.matrix);
+          buildings.current.push(placedBuilding(mesh.geometry, _dummy.matrix, origin.anchor.x, origin.anchor.z));
           n += 1;
         }
         // hero halo under the monument (shared pool, medium/high only)

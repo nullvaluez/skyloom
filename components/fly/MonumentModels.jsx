@@ -7,6 +7,7 @@ import { attachCinematicModelAttributes, createCinematicModelMaterial, updateCin
 
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { collectPlaced, placedBuilding, registerBuildingLayer } from '@/lib/fly/building-contact';
 import { useFrame } from '@react-three/fiber';
 import {
   BufferAttribute,
@@ -110,6 +111,9 @@ function makeEmptyGeometry() {
  * monument harnesses' letter gates still hold.
  */
 export function MonumentModels({ flight, origin, engine, mapStyle, runtime }) {
+  const buildings = useRef([]);
+  useEffect(() => registerBuildingLayer(runtime, (columns, x, z, r, bottom) =>
+    collectPlaced(columns, buildings.current, x, z, r, bottom)), [runtime]);
   const isToy = mapStyle !== 'satellite';
   const [models, setModels] = useState(null);
   const detailCache = useRef(null);
@@ -357,6 +361,7 @@ export function MonumentModels({ flight, origin, engine, mapStyle, runtime }) {
     const az = origin.anchor.z;
     const parts = [];
     const placed = [];
+    buildings.current.length = 0;
     for (const k of keep) {
       const { poi } = k.s;
       const s = Math.max(8, poi.hM || 0) * LANDMARKS_3D.scaleBoost * monumentPresence(poi.name);
@@ -373,6 +378,7 @@ export function MonumentModels({ flight, origin, engine, mapStyle, runtime }) {
       const mk = trueHorizontalK(mercatorScale(poi.lat));
       _scl.set(s * mk, s, s * mk);
       _m.compose(_pos, _q, _scl);
+      buildings.current.push(placedBuilding(k.geometry, _m, ax, az));
       g.applyMatrix4(_m);
       const n = g.attributes.position.count;
       const anchors = new Float32Array(n * 3);

@@ -307,6 +307,7 @@ export function JuiceSystems({ runtime }) {
       const f = runtime.flight;
       if (musicRef.current && f) {
         const st = useFlyStore.getState();
+        const recordedFlight = Boolean(runtime.audio?.profile.recording) && gameplayLive(st);
         musicRef.current.update(
           {
             aglM: Number.isFinite(f.agl) ? f.agl : f.pos.y,
@@ -314,7 +315,8 @@ export function JuiceSystems({ runtime }) {
             speedPreset: runtime.input?.read()?.speedPreset ?? st.speedPreset,
             nearestDistM: S.nearestDistM,
             sunFrac: runtime.sun?.frac ?? null,
-            soundOn: st.soundOn,
+            ambient: !recordedFlight,
+            soundOn: st.soundOn && (!recordedFlight || challengeOn()),
           },
           nowSec
         );

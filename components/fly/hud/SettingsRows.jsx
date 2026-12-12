@@ -12,7 +12,6 @@ import { MAP_STYLE_KEY, MAP_STYLES } from '@/lib/fly/map-style';
 import { crashStakesOn, saveCrashMode, saveQualityTier, saveSoundOn, QUALITY_TIER_KEY } from '@/lib/fly/fly-settings';
 import { worldPassPresetNeedsReload } from '@/lib/fly/world-pass';
 import { CRASH } from '@/lib/fly/fly-constants';
-// SHIP PASS RL-2 (CHALLENGE_LAYER): the stakes row becomes "Challenge mode".
 import { challengeLayerOn, challengeOn, saveChallenge } from '@/lib/fly/challenge';
 import { immersiveOn, readReducedMotion, saveReducedMotion } from '@/lib/fly/immersive';
 import { visualsAvailable, saveVisuals, setVisualsLive } from '@/lib/fly/visuals-profile';
@@ -110,15 +109,10 @@ export function SettingsRows({ sheet = false, includeConditions = true }) {
     saveCrashMode(next); // a CLICKED mode is a choice — persist it
     setStakes(next);
   };
-  // SHIP PASS RL-2: one switch for the arcade layer. Crashes ride it, so the
-  // Round 18 key is written in step (it is also what `?flags=-CHALLENGE_LAYER`
-  // reads, so the pre-pass arm follows the player's last choice).
   const flipChallenge = () => {
     const next = !challenge;
     saveChallenge(next); // a CLICKED mode is a choice — persist it
-    saveCrashMode(next);
     setChallenge(next);
-    setStakes(next);
   };
   const pickChase = (value) => {
     if (seatAvailable) useFlyStore.getState().selectF35View(value === 'pilot');
@@ -305,19 +299,13 @@ export function SettingsRows({ sheet = false, includeConditions = true }) {
     </MenuButton>
   ));
 
-  // Round 18: the stakes switch. Crashes are ON by default (the user's call);
-  // "Forgiving" restores the round-17 flight model exactly — the same read
-  // gate as CRASH.enabled, so nothing about a forgiving session differs from
-  // R17 by a single frame.
+  // Physical contact and arcade scoring are independent player preferences.
   const stakesValue = stakes ? 'Crashes ON' : 'Forgiving';
-  // SHIP PASS RL-2 (CHALLENGE_LAYER on): the same row, testids kept, is
-  // "Challenge mode" — crashes, combos, near-misses, the run summary and the
-  // tower-buzz contracts in one opt-in switch (D2). Calm is the default.
   const challengeValue = challenge ? 'On' : 'Off';
-  const challengeName = `Challenge mode: ${challengeValue} (crashes, combos, near-misses, tower buzzes)`;
-  const stakesRow = challengeLayerOn() ? (GLASS_ON ? (
+  const challengeName = `Challenge scoring ${challengeValue}. Combos, near-misses and tower buzzes.`;
+  const challengeRow = challengeLayerOn() && (GLASS_ON ? (
     <GlassToggle
-      key="stakes"
+      key="challenge"
       testid={sheet ? 'settings-stakes' : 'pause-stakes'}
       label="Challenge mode"
       value={challengeValue}
@@ -327,23 +315,24 @@ export function SettingsRows({ sheet = false, includeConditions = true }) {
       onClick={flipChallenge}
     />
   ) : (
-    <MenuButton key="stakes" testid={sheet ? 'settings-stakes' : 'pause-stakes'} onClick={flipChallenge}>
+    <MenuButton key="challenge" testid={sheet ? 'settings-stakes' : 'pause-stakes'} onClick={flipChallenge}>
       Challenge mode: {challengeValue}
     </MenuButton>
-  )) : CRASH.enabled && (GLASS_ON ? (
+  ));
+  const stakesRow = CRASH.enabled && (GLASS_ON ? (
     <GlassToggle
       key="stakes"
-      testid={sheet ? 'settings-stakes' : 'pause-stakes'}
-      label="Flight stakes"
+      testid={sheet ? 'settings-collisions' : 'pause-collisions'}
+      label="Flight collisions"
       value={stakesValue}
       on={stakes}
       tone="caution"
-      name={`Flight stakes: ${stakesValue}`}
+      name={`Flight collisions ${stakesValue}`}
       onClick={flipStakes}
     />
   ) : (
-    <MenuButton key="stakes" testid={sheet ? 'settings-stakes' : 'pause-stakes'} onClick={flipStakes}>
-      Flight stakes: {stakes ? 'Crashes ON' : 'Forgiving'}
+    <MenuButton key="collisions" testid={sheet ? 'settings-collisions' : 'pause-collisions'} onClick={flipStakes}>
+      Flight collisions · {stakesValue}
     </MenuButton>
   ));
 
@@ -474,6 +463,7 @@ export function SettingsRows({ sheet = false, includeConditions = true }) {
       {soundRow}
       <FlightComfortSettings />
       {reducedRow}
+      {challengeRow}
       {stakesRow}
       <GuestSaveControls />
       {hudRow}
@@ -489,6 +479,7 @@ export function SettingsRows({ sheet = false, includeConditions = true }) {
       {soundRow}
       <FlightComfortSettings />
       {reducedRow}
+      {challengeRow}
       {stakesRow}
       <GuestSaveControls />
       {hudRow}

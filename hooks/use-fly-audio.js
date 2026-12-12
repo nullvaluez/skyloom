@@ -8,6 +8,7 @@ import { AirportAudio } from '@/lib/fly/airport-audio';
 import { immersiveOn } from '@/lib/fly/immersive';
 import { AUDIO } from '@/lib/fly/fly-constants';
 import { resolveAircraft } from '@/lib/fly/player-aircraft';
+import { mercatorScale } from '@/lib/fly/coords';
 import { useFlyStore } from '@/stores/fly-store';
 import { gameplayLive, lockBlipWanted, quietBed, wakeBed } from '@/lib/fly/front-door';
 
@@ -82,21 +83,25 @@ export function useFlyAudio(runtime) {
       // sounds still play. gameplayLive() is constant true with the flag off,
       // so this is today's call sequence exactly.
       const live=gameplayLive(state);
+      const eye = runtime.camera?.position, anchor = runtime.origin?.anchor;
+      const k = mercatorScale(f.latDeg);
+      const distance = eye && anchor ? Math.hypot((eye.x + anchor.x - f.pos.x) / k,
+        eye.y - f.pos.y, (eye.z + anchor.z - f.pos.z) / k) : 40;
       if (live) {
         if (bedQuiet) {
           wakeBed(audio);
           bedQuiet = false;
         }
-        const cmd = runtime.input?.read();
-        audio.update(f.speed, !runtime.operations?.lowSpeed && (!!cmd?.boost || cmd?.speedPreset === 'boost'), runtime.operations);
+        audio.update(f.speed, !runtime.operations?.lowSpeed && f.boosting, runtime.operations,
+          runtime.input?.pilotLook === true, distance, f.enginePower);
       } else {
         quietBed(audio);
         bedQuiet = true;
       }
       const active=state.mapStyle==='satellite'&&immersiveOn('audio');
-      // Pause gates the shared master too, including synthesized fallback and one-shots.
+      // Pause gates the shared master, including field recordings and one-shots.
       mute.sync();
-      immersion.update(runtime,state,active&&live);
+      immersion.update(runtime,state,active&&live,distance);
       airports.update(runtime,state);
     }, 1000 / AUDIO.updateHz);
 

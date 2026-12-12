@@ -21,6 +21,7 @@ import { mercatorScale } from '@/lib/fly/coords';
 import { BEND_LEAD, BUILDING_APPROACH, CHUNK_FADE, GLOBE, LAMBERT_ENV, PARCEL_HOMES, POOL_FAIR, SAT_VEG, SETTLE_CALM, SUBURB_NIGHT, SURFACE_CALM } from '@/lib/fly/fly-constants';
 import { BUILDING_APPROACH_ON } from '@/lib/fly/world-clarity';
 import { chunkFadeOn } from '@/lib/fly/toy-world/chunk-fade';
+import { ParcelBuildingIndex, registerBuildingLayer } from '@/lib/fly/building-contact';
 import { applyBendAnchor } from '@/lib/fly/toy-world/world-bend';
 import {
   applyInstanceEnv,
@@ -142,6 +143,8 @@ function resolvedFrac(s, inFlight) {
  * so a house, its trees and its ground can never disagree.
  */
 export function SatParcelHomes({ engine, residentEngine, runtime, flight, tier }) {
+  const contacts = useMemo(() => new ParcelBuildingIndex(), []);
+  useEffect(() => registerBuildingLayer(runtime, contacts.collect.bind(contacts)), [runtime, contacts]);
   const meshRef = useRef(null);
   const cinematic = useMemo(() => satelliteVisualsOn('ground'), []);
   const arrivalClock = useMemo(() => cinematic && BUILDING_APPROACH_ON ? { value: 0 } : null, [cinematic]);
@@ -310,7 +313,10 @@ export function SatParcelHomes({ engine, residentEngine, runtime, flight, tier }
       // A low tier retains a bounded set of geographically supported homes.
       const activePool = cinematic ? Math.floor(pool * satelliteVisualProfile(useFlyStore.getState().qualityTier).vegetation) : pool;
       if (st.visualPool !== activePool) { st.visualPool = activePool; st.sig = ''; }
-      if (placeHomes(mesh, engine, residentEngine, runtime, flight, st, activePool, t)) resetEnv(envRef.current);
+      if (placeHomes(mesh, engine, residentEngine, runtime, flight, st, activePool, t)) {
+        resetEnv(envRef.current);
+        contacts.reset(mesh, PARCEL_HOMES.footprintM[1] * mercatorScale(flight.latDeg) * 2);
+      }
       // eslint-disable-next-line react-hooks/immutability -- runtime is the scene's mutable bus (FlyScene RUNTIME CONTRACTS (R18))
       runtime.parcelSettle = { mounted: true, resolved: !st.held, placed: st.placed,
         localGapPlaced: st.localGapPlaced ?? 0, anchors: st.anchors,

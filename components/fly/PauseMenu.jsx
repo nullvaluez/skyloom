@@ -39,6 +39,8 @@ import { GLASS_ON, GLASS_EXIT_MS, GlassKeys, GlassNavItem, closingProps, glassRo
 const CONTROL_ROWS = [
   ['Mouse', 'steer when Mouse + keyboard is selected in Settings'],
   ['WASD / arrows', 'steer — takes over from the mouse'],
+  ['Q / E', 'roll left or right in a fighter. Hold S to pull through a barrel roll.'],
+  ['Mouse wheel', 'scroll forward into the cockpit or back to widen the chase view'],
   ['Keyboard / trackpad', 'choose Steering input in Settings; drag the view to look around'],
   ['1 / 2 / 3', 'airport: idle / taxi / takeoff · cruise: slow / cruise / boost'],
   ['+ / −', 'adjust throttle near airports'],
@@ -58,6 +60,7 @@ const CONTROL_ROWS = [
 // Touch scheme — mirrors CONTROL_ROWS for the on-screen controls.
 const TOUCH_CONTROL_ROWS = [
   ['Left stick', 'steer — push where you want to fly (up = climb)'],
+  ['Roll stick', 'in a fighter, select Roll stick in Flight actions to roll and pitch together'],
   ['Throttle', 'tap SLOW / CRUISE / BOOST on the right rail'],
   ['👁 Look', 'toggle free-look, then drag the stick to orbit'],
   ['Tap a plane', 'inspect it — then WARP to it or order a CHASE'],

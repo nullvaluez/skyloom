@@ -228,8 +228,8 @@ console.log('SHIP PASS RELEASE gate (verify-ship-release)\n');
     c.stakes.on === true && c.stakes.wrote === '1' && c.forgiving.on === false && c.forgiving.wrote === '0', `${JSON.stringify(c.stakes)} ${JSON.stringify(c.forgiving)}`);
   gate('A9 flag on: a saved fly-challenge-v1 wins over the legacy key; the pin wins over both',
     c.saved1.on === true && c.saved0.on === false && c.pinOn === true && c.pinOffObject === false, JSON.stringify({ saved1: c.saved1, saved0: c.saved0, pinOn: c.pinOn, pinOff: c.pinOffObject }));
-  gate('A10 flag on: crashes follow Challenge (fresh = no crash; saved stakes = crashes; forgiving = none)',
-    on.stakes.fresh === false && on.stakes.stakes === true && on.stakes.forgiving === false && on.stakes.corrupt === false, JSON.stringify(on.stakes));
+  gate('A10 free flight has physical contact by default and honours saved Forgiving',
+    JSON.stringify(on.stakes) === JSON.stringify(W.stakes), JSON.stringify(on.stakes));
   const calmPool = W.dailyIds.filter((id) => id !== 'buzz-tower' && id !== 'night-buzz');
   gate('A11 flag on: the daily pool is the calm pool (no tower buzz) for every player',
     JSON.stringify(on.dailyIds) === JSON.stringify(calmPool), on.dailyIds.join(', '));
@@ -243,18 +243,19 @@ console.log('SHIP PASS RELEASE gate (verify-ship-release)\n');
 
   // Source contracts the arms cannot see.
   const scene = read('components/fly/FlyScene.jsx');
-  gate('A16 FlyScene arms crashes only through crashStakesOn() (the stakes block decides)',
-    /enabled:[^\n]*CRASH\.enabled && crashStakesOn\(\)/.test(scene));
-  const settings = read('lib/fly/fly-settings.js');
-  const block = settings.slice(settings.indexOf('SHIP PASS RELEASE stakes begin'), settings.indexOf('SHIP PASS RELEASE stakes end'));
-  gate('A17 the fly-settings stakes block acts only with the layer on', /if \(challengeLayerOn\(\)\) _stakesOn = resolveChallenge\(\);/.test(block) && block.split('\n').filter((l) => l.trim() && !l.trim().startsWith('//')).length === 2);
+  gate('A16 manual contact and the assisted floor share the collision setting',
+    scene.includes('const contactsOn = CRASH.enabled && crashStakesOn()') && scene.includes('const assistedFloor = !checkContact'));
+  const rows = read('components/fly/hud/SettingsRows.jsx');
+  const challengeClick = rows.slice(rows.indexOf('const flipChallenge'), rows.indexOf('const pickChase'));
+  gate('A17 scoring can be toggled independently of collision behaviour',
+    challengeClick.includes('saveChallenge(next)') && !challengeClick.includes('saveCrashMode'));
   const js = read('components/fly/JuiceSystems.jsx');
   gate('A18 JuiceSystems: combos, near-miss, run summary and tower-buzz scoring read challengeOn()',
     /scoreEvent\(kind, basePts, nowSec, challengeOn\(\)\)/.test(js) && /!SESSION\.enabled \|\| !challengeOn\(\)/.test(js) &&
       /if \(!touchGo && !challengeOn\(\)\) return;/.test(js) && /runtime\.escort\?\.source !== 'airport' && challengeOn\(\)/.test(js));
-  const rows = read('components/fly/hud/SettingsRows.jsx');
-  gate('A19 Settings: the Challenge row keeps the settings-stakes / pause-stakes testids',
-    /label="Challenge mode"/.test(rows) && (rows.match(/testid=\{sheet \? 'settings-stakes' : 'pause-stakes'\}/g) || []).length === 4);
+  gate('A19 Settings exposes both Challenge and flight collisions',
+    rows.includes('label="Challenge mode"') && rows.includes('label="Flight collisions"') &&
+    rows.includes("'pause-stakes'") && rows.includes("'pause-collisions'"));
   const crash = read('scripts/verify-crash.js');
   const juiceGate = read('scripts/verify-juice.js');
   gate('A20 harness posture: verify-crash and verify-juice pin Challenge on',

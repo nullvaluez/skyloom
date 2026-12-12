@@ -7,6 +7,7 @@ import { getTrueScaleK, setTrueScaleK, toSceneDir } from '@/lib/fly/true-scale';
 import { conditionsOn, conditionsSunTime, publishConditions, solarHour } from '@/lib/fly/player-conditions';
 import { cloudCalmOn, hazeGroundY, stepHazeGround } from '@/lib/fly/cloud-calm';
 import { FlightOperations } from '@/lib/fly/flight-operations';
+import { surfaceAt } from '@/lib/fly/ops/contact';
 import { createSimHold } from '@/lib/fly/sim-hold';
 import { installReviewPoses } from '@/lib/fly/airport-service/review-poses';
 import { connectGateToGate } from '@/lib/fly/gate-to-gate-runtime';
@@ -133,6 +134,9 @@ import { Targeting } from '@/lib/fly/targeting';
 import { Autopilot } from '@/lib/fly/autopilot';
 import { DEG2RAD, expApproach, expApproachAngle, mercatorScale, wrapAngle } from '@/lib/fly/coords';
 import { CrashSystem, respawnPose } from '@/lib/fly/crash-system';
+import { nearbyBuildingSurfaces } from '@/lib/fly/building-contact';
+import { cameraModelSize } from '@/lib/fly/camera-framing';
+import { beginGroundBatch, endGroundBatch } from '@/lib/fly/terrain-ground-query';
 import { crashStakesOn } from '@/lib/fly/fly-settings';
 import { computeSun, moonDirFromSun, nightWeight, SUN_TRUE_AZ_ACTIVE } from '@/lib/fly/sun-model';
 import { adventureSunTime } from '@/lib/fly/adventure-environment.mjs';
@@ -1188,6 +1192,11 @@ export function FlyScene({ runtime }) {
   // pause/photo/atlas reachable, and it must not survive into the next frame's
   // React work. `state` is 'idle' | 'tumbling' | 'recovering'.
   const crashSys = useMemo(() => new CrashSystem(), []);
+  const contactBuildings = useMemo(() => nearbyBuildingSurfaces(runtime), [runtime]);
+  const sampleContactGround = useCallback((x, z) => {
+    const geo = engine.worldToGeo(_warpPos.set(x, 0, z));
+    return engine.getElevationAt(geo.x, geo.y);
+  }, [engine]);
   const crashRef = useRef({ state: 'idle', t: 0, kind: null, track: null });
   // The boost METER. Plain object, published straight onto runtime.boost —
   // A4's BoostBar reads {frac, armed} at HUD cadence. Never store, never state.
@@ -1602,8 +1611,12 @@ export function FlyScene({ runtime }) {
   // placed by warpTo/warpToGeo or a pinScene built on one, so this single
   // subscription is what makes the whole fleet crash-immune by construction.)
   useEffect(
-    () => useFlyStore.subscribe((s) => s.warpEpoch, () => crashSys.disarm()),
-    [crashSys]
+    () => useFlyStore.subscribe((s) => s.warpEpoch, () => {
+      crashSys.disarm();
+      crashRef.current.state = 'idle';
+      flight.resetRoll();
+    }),
+    [crashSys, flight]
   );
 
   // Mini-planet curvature: patch every tile material (now + as tiles
@@ -2420,7 +2433,16 @@ export function FlyScene({ runtime }) {
     // instead of dilating time, and (b) an INTERPOLATED pose published as NEW
     // fields for render consumers to opt into. No consumer opts in yet — see
     // scripts/r24-a-pace.md §8c for why that half is not this round's.
-    if (operations.advance(delta, flight, cmd, paused)) {
+    const contactsOn = CRASH.enabled && crashStakesOn();
+    const playerFlying = !paused && !crashing && autopilot.mode === 'off';
+    const checkContact = contactsOn && playerFlying && !operations.grounded &&
+      (operations.phase === 'airborne' || operations.phase === 'approach');
+    const contactScale = mercatorScale(flight.latDeg);
+    const bodySize = cameraModelSize(flight);
+    if (checkContact) crashSys.beginStep(flight, contactScale, bodySize);
+    const assistedFloor = !checkContact || !crashSys.armed;
+    const opsOwnMotion = crashRef.current.state === 'tumbling' || operations.advance(delta, flight, cmd, paused);
+    if (opsOwnMotion) {
       if(frameStep)frameStep.advance(0);
       prevPose.x=flight.pos.x;prevPose.y=flight.pos.y;prevPose.z=flight.pos.z;
       prevAtt.heading=flight.heading;prevAtt.pitch=flight.pitch;prevAtt.bank=flight.bank;
@@ -2444,12 +2466,12 @@ export function FlyScene({ runtime }) {
           prevAtt.heading = flight.heading;
           prevAtt.pitch = flight.pitch;
           prevAtt.bank = flight.bank;
-          flight.step(frameStep.fixed, apCmd ?? cmd);
+          flight.step(frameStep.fixed, apCmd ?? cmd, assistedFloor);
         }
         publishRenderPose(alpha);
       }
     } else {
-      flight.step(dt, apCmd ?? cmd);
+      flight.step(dt, apCmd ?? cmd, assistedFloor);
     }
     // GATE TO GATE: flight.presentation and the one operations event fan-out.
     runtime.presentation?.update(dt, flight, operations);
@@ -2463,29 +2485,33 @@ export function FlyScene({ runtime }) {
     runtime.encounters?.tick(dt);
 
     // --- Round 18 (A5 GRAVITY): CRASH -------------------------------------
-    // Detection reads flight.floorContact, which the model wrote microseconds
-    // ago in the step above and clears every frame — so this call site is the
-    // only place it is ever valid. The sequence then drives the model
-    // DIRECTLY (the step has already displaced this frame; the tumble is a
-    // cinematic laid over the top of it), which is why it lives here and not
-    // in a separate priority.
+    // Sweep only the movement just integrated; a paused frame or a warp
+    // cannot become a segment joining two unrelated positions.
     const crash = crashRef.current;
     if (crash.state === 'idle') {
-      const hit = crashSys.update(dt, {
-        enabled: !paused && !operations.lowSpeed && operations.phase !== 'crashed' && CRASH.enabled && crashStakesOn(),
-        autopilot: autopilot.mode !== 'off', // an assist must not kill you
-        flight,
-        satellite: flyState.mapStyle === 'satellite',
-        satBuildings: runtime.satBuildings,
-        mercK: mercatorScale(flight.latDeg),
-      });
+      let hit;
+      beginGroundBatch();
+      try {
+        hit = crashSys.update(paused ? 0 : dt, {
+          enabled: checkContact && !operations.grounded && operations.phase !== 'crashed',
+          terrain: !opsOwnMotion || (checkContact && !operations.grounded &&
+            surfaceAt(operations, flight.pos.x, flight.pos.z)?.kind !== 'runway'),
+          flight, size: bodySize, sampleGround: sampleContactGround,
+          satellite: flyState.mapStyle === 'satellite', satBuildings: contactBuildings, mercK: contactScale,
+        });
+      } finally { endGroundBatch(); }
+      if (!hit && checkContact && crashSys.armed && operations.freeRoam && operations.phase === 'crashed') {
+        hit = { kind: 'terrain', topY: sampleContactGround(flight.pos.x, flight.pos.z) ?? flight.groundElev };
+        operations.warp(flight);
+      }
       if (hit) {
         crash.state = 'tumbling';
         crash.t = 0;
         crash.kind = hit.kind;
         // Capture the track AT IMPACT — the tumble is about to scramble both,
         // and the respawn is measured back along the line you were flying.
-        crash.track = { x: flight.pos.x, z: flight.pos.z, heading: flight.heading };
+        crash.track = { x: flight.pos.x, z: flight.pos.z, heading: flight.heading,
+          topY: hit.topY, cruise: flight.cfg.speeds.cruise };
         crash.spinSign = Math.sign(flight.bank) || 1;
         autopilot.disengage(); // nothing flies a wreck
         // Both optional-chained twice: A4 lands juice + the thud in parallel,
@@ -2493,7 +2519,7 @@ export function FlyScene({ runtime }) {
         runtime.juice?.onCrash?.(hit.kind);
         runtime.audio?.crashThud?.();
       }
-    } else if (crash.state === 'tumbling') {
+    } else if (!paused && crash.state === 'tumbling') {
       crash.t += dt;
       const S = CRASH.sequence;
       // Ballistic: the spin decays linearly to nothing, the nose falls toward
@@ -2512,29 +2538,29 @@ export function FlyScene({ runtime }) {
       flight.pitchRate = 0;
       if (crash.t >= S.tumbleSec) {
         // --- the cut: flash, respawn, re-arm --------------------------------
-        // Ground under the RESPAWN point, not under the wreck. `?? groundElev`
-        // rather than warpToGeo's `?? 0`: 2 km away the current elevation is a
-        // far better guess than sea level, and it keeps an Alpine respawn out
-        // of the rock while the DEM catches up.
         const k = mercatorScale(flight.latDeg);
-        const pose = respawnPose(crash.track, flight.groundElev, k);
-        const geoR = engine.worldToGeo(_warpPos.set(pose.x, pose.y, pose.z));
-        const elev = engine.getElevationAt(geoR.x, geoR.y) ?? flight.groundElev;
-        flight.pos.set(pose.x, elev + CRASH.respawn.aglM, pose.z);
-        // The pose AS PLACED. verify-crash gates the exact aglM off this
-        // rather than off the live AGL a moment later: 2 km back along the
-        // track the terrain is simply somewhere else, and over Owens Valley
-        // that is worth ~100 m of honest relief the constant is not
-        // responsible for. Also the first thing to read when a live respawn
-        // ever lands somewhere strange.
+        const pose = respawnPose(crash.track, flight.groundElev, k, sampleContactGround, contactBuildings);
+        const elev = pose.elev;
+        flight.pos.set(pose.x, pose.y, pose.z);
         crash.respawn = { y: flight.pos.y, elev };
         flight.heading = crash.track.heading;
         flight.pitch = 0;
         flight.bank = 0;
+        flight.resetRoll();
         flight.turnRate = 0;
         flight.pitchRate = 0;
         flight.speed = flight.cfg.speeds.cruise;
         flight.groundElev = elev;
+        flight.agl = pose.y - elev;
+        flight.armWarpTrim(pose.y);
+        input.reset('cruise');
+        if (operations.lowSpeed) operations.warp(flight);
+        if (frameStep) {
+          frameStep.reset();
+          Object.assign(prevPose, { x: pose.x, y: pose.y, z: pose.z });
+          Object.assign(prevAtt, { heading: flight.heading, pitch: 0, bank: 0 });
+          publishRenderPose(1);
+        }
         const geo = engine.worldToGeo(flight.pos);
         flight.latDeg = geo.y;
         runtime.geo = geo;
@@ -2553,7 +2579,7 @@ export function FlyScene({ runtime }) {
         useFlyStore.getState().bumpCrashEpoch({ at: Date.now(), kind: crash.kind });
         crash.state = 'recovering';
       }
-    } else {
+    } else if (!paused) {
       // 'recovering': the flash is up and the stick stays neutralized while
       // the instructor flies it straight and level out of the cut.
       crash.t += dt;
@@ -2590,6 +2616,13 @@ export function FlyScene({ runtime }) {
     }
     // GATE TO GATE: one precedence for who drives the camera (lib/fly/camera-mode.js).
     const owner = cameraOwner(runtime, flyState, { photoMode, photoExit: () => photo.handoff(), hasTarget: !!targeting.target, ops: operations });
+    if (owner !== 'photo') {
+      const wheel = input.consumeZoom();
+      if (!paused && !crashing && (owner === 'chase' || owner === 'pilot')) {
+        const seat = chase.scroll(wheel, owner === 'pilot', pilotAvailable);
+        if (seat !== null) flyState.selectF35View(seat);
+      }
+    }
     const pilotNow = owner === 'pilot' && pilot.ready;
     const seatCut = pilot.active !== pilotNow;
     if (seatCut) {
