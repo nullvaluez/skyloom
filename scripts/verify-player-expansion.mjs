@@ -35,6 +35,7 @@ const PLAYER_IDS=['fighter','military','warbird-jet','warbird-prop','prop','glid
 const near=(actual,want,tolerance,label)=>assert.ok(Math.abs(actual-want)<=tolerance,`${label}: ${actual} != ${want} ± ${tolerance}`);
 const storage=()=>{const map=new Map();return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)};};
 const receipt=JSON.parse(fs.readFileSync(new URL('../public/models/adventure-fleet-v1.json',import.meta.url),'utf8'));
+const current=JSON.parse(fs.readFileSync(new URL('../public/models/adventure-fleet-v5.json',import.meta.url),'utf8'));
 const loaded=new Map();
 const [{ChaseCamera},{FlightModel},{useFlyStore},{registerCameraModel}]=await Promise.all([
   import('../lib/fly/chase-camera.js'),import('../lib/fly/flight-model.js'),
@@ -60,7 +61,7 @@ function census(root){
       a.fromBufferAttribute(p,index?index.getX(j):j);b.fromBufferAttribute(p,index?index.getX(j+1):j+1);c.fromBufferAttribute(p,index?index.getX(j+2):j+2);
       assert.ok(b.sub(a).cross(c.sub(a)).lengthSq()>1e-16,`${o.name}: degenerate triangle ${j/3}`);
     }
-    triangles+=count/3;
+    triangles+=count/3*(o.isInstancedMesh?o.count:1);
   });
   return {triangles,draws};
 }
@@ -121,6 +122,24 @@ test('fleet receipts are complete, unique, nonempty and point to shipped assets'
   }
 });
 
+test('both sizes of all thirteen default models match the current build receipt',async()=>{
+  const expected=PLAYER_IDS.flatMap(id=>['hero','mobile'].map(lod=>`${id}/${lod}`));
+  assert.deepEqual(current.map(r=>`${r.id}/${r.lod}`).sort(),expected.sort());
+  for(const row of current){
+    const {entry,scene,bytes}=await load(row.id,row.lod);
+    const measured=census(scene);
+    assert.equal(entry.url,row.url);
+    assert.equal(entry.revision,5);
+    assert.equal(row.bytes,bytes.length);
+    assert.equal(row.triangles,measured.triangles);
+    assert.equal(row.draws,measured.draws);
+    const gear=gearModule.buildFleetGear(row.id,profiles.operationsProfile(row.id));
+    try{
+      assert.ok(measured.triangles+gear.triangles<=(row.lod==='mobile'?6000:20000),row.url);
+    }finally{gear.dispose();}
+  }
+});
+
 for(const [id,want] of Object.entries(EXPECTED)){
   test(`${id}: authored runtime entry, device LODs, effects and credits stay connected`,async()=>{
     const resolved=player.resolveAircraft(id),def=fleet.FLEET_PRESENTATION[id];
@@ -132,7 +151,7 @@ for(const [id,want] of Object.entries(EXPECTED)){
     assert.ok(fs.statSync(new URL(`../public${def.thumbnail}`,import.meta.url)).size>100);
     for(const lod of ['hero','mobile']){
       const {entry}=await load(id,lod);
-      assert.equal(entry.url,lod==='mobile'?def.mobileUrl:def.url);
+      assert.equal(entry.url,`/models/player-${def.slug}-${lod}-v5.glb`);
       // PlayerPlane consumes entry.engines directly, scaled by its correction;
       // this contract must survive the presentation merge on both devices.
       assert.deepEqual(entry.engines,want.engines);
@@ -142,7 +161,7 @@ for(const [id,want] of Object.entries(EXPECTED)){
   });
 
   for(const lod of ['hero','mobile'])test(`${id}/${lod}: shipped mesh dimensions, topology and complete gear budget`,async()=>{
-    const {scene,entry,bytes}=await load(id,lod),measured=census(scene),row=receipt.find(r=>r.id===id&&r.lod===lod);
+    const {scene,entry,bytes}=await load(id,lod),measured=census(scene),row=current.find(r=>r.id===id&&r.lod===lod);
     const bounds=new Box3().setFromObject(scene,true),size=bounds.getSize(new Vector3());
     near(size.x,want.span,.02,`${id}: measured wingspan`);near(size.z,want.length,.02,`${id}: measured length`);
     const correction=modelLoader.computeModelCorrection(scene,entry.targetLenM,entry.yawFixRad??null,entry.extraYawRad??0);

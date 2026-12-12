@@ -1,5 +1,17 @@
 Skyloom aircraft realism review
 
+Fleet fidelity comparison
+  node scripts/review-aircraft-realism.cjs
+  http://127.0.0.1:3166/?version=5
+
+The version=5 view compares v3 (Vector v4) with the opt-in v5 models.
+Press an engine state to audition the new voice. Change aircraft to compare
+the same power setting. Switch perspective or stop at any time. Whisper uses
+airspeed for its three positions. The audition isolates the recording from
+runway, weather, movement and other in-game effects.
+
+Earlier comparison
+
 Run: node scripts/review-aircraft-realism.cjs
 Open: http://127.0.0.1:3166/?aircraft=f35&view=rear
 

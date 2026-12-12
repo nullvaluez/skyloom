@@ -8,7 +8,10 @@ const { chromium } = require('playwright');
     const page = await browser.newPage({ viewport: { width: 1000, height: 650 }, serviceWorkers: 'block' });
     const wait = fn => page.waitForFunction(fn, null, { timeout: 90000 });
     const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
+    page.on('pageerror', error => {
+      errors.push(error.message);
+      console.error('Browser error', (error.stack || error.message).slice(0, 650));
+    });
     await page.addInitScript(() => {
       localStorage.setItem('fly-quality-tier', 'low');
       localStorage.setItem('fly-sound-on', '1');
@@ -68,7 +71,7 @@ const { chromium } = require('playwright');
     });
 
     const url = new URL(process.env.FLY_URL || 'http://127.0.0.1:3000');
-    url.search = 'fly=yosemite&aircraft=f35&graphicsReview=1';
+    for (const [key, value] of Object.entries({fly:'yosemite', aircraft:'f35', graphicsReview:'1'})) url.searchParams.set(key, value);
     await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 180000 });
     await wait(() => window.__flyStore?.getState().screen === 'flight' && !window.__fly?.worldLoading);
     await page.keyboard.press('2');
@@ -111,11 +114,12 @@ const { chromium } = require('playwright');
       boost: boost.recording.median, cockpit: cockpit.recording.median, releaseSpeed });
 
     await page.evaluate(() => window.__flyStore.getState().setAircraftId('prop'));
-    await wait(() => window.__fly.audio.engGain.gain.value > 0.04 && window.__fly.audio._lfo);
-    await wait(() => window.__fly.immersiveAudio?.status === 'ready');
+    await wait(() => window.__fly.audio.recording.url?.endsWith('/skylark-states.flac') &&
+      !!window.__fly.audio.recording.voice && !window.__fly.audio._lfo);
+    await page.waitForTimeout(850);
     const prop = await page.evaluate(() => window.sampleEngineMix(1.3));
-    assert.ok(prop.defaultEngine.median > -50 && prop.music.peak > -55);
-    assert.ok(Object.keys(prop).some(k => k.startsWith('texture-') && prop[k].peak > -85));
+    assert.ok(prop.recording.median > -60 && prop.defaultEngine.peak < -85 && prop.music.peak < -85);
+    assert.ok(Object.keys(prop).every(k => !k.startsWith('texture-') || prop[k].peak < -85));
 
     let releaseDownload;
     const hold = new Promise(resolve => { releaseDownload = resolve; });

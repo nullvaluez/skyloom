@@ -1,0 +1,122 @@
+/** Exercise the actual player profiles, including the handoff to runway physics. */
+import assert from 'node:assert/strict';
+import {register} from 'node:module';
+import {test} from 'node:test';
+import {createHash} from 'node:crypto';
+import fs from 'node:fs';
+register('./_node-resolve.mjs',import.meta.url);
+const {PLAYER_AIRCRAFT, resolveAircraft}=await import('../lib/fly/player-aircraft.js');
+const {FlightModel}=await import('../lib/fly/flight-model.js');
+const {FlightOperations}=await import('../lib/fly/flight-operations.js');
+const {airportFrame,airportPoint,RUNWAY_MINIMA}=await import('../lib/fly/operations-airports.js');
+const fleet=PLAYER_AIRCRAFT.map(a=>resolveAircraft(a.id));
+const cmd={turn:0,pitch:0,boost:false,speedPreset:'cruise'};
+
+test('every player aircraft has distinct handling and a complete, unique recording',()=>{
+  const banks=new Set(), handling=new Set();
+  for(const {audio,cfg} of fleet){
+    const bank=fs.readFileSync(new URL('../public'+audio.recording.url,import.meta.url));
+    assert.equal(bank.toString('ascii',0,4),'fLaC');
+    const rate=bank.readUIntBE(18,3)>>>4;
+    const frames=bank.readUIntBE(21,5)%2**36;
+    assert.ok(audio.recording.coreStart>0 && audio.recording.coreStart<audio.recording.exhaustStart);
+    assert.ok(frames/rate>audio.recording.exhaustStart+1);
+    banks.add(createHash('sha256').update(bank).digest('hex'));
+    handling.add(JSON.stringify(cfg.handling));
+  }
+  assert.equal(banks.size,fleet.length);
+  assert.equal(handling.size,fleet.length);
+});
+
+for(const {id,cfg} of fleet){
+  test(id+' free flight, trim, boost, release and change of aircraft',()=>{
+    const f=new FlightModel(cfg);
+    f.pos.y=2500;
+    f.step(1/60,cmd);
+    assert.equal(f.engineSpool,cfg.handling.trim);
+    if(cfg.unpowered){
+      assert.ok(f.pos.y<2500);
+      assert.equal(new FlightOperations().begin(f,id,'KLCK'),false);
+    }
+    const v=f.speed;
+    for(let i=0;i<60;i++)f.step(1/60,{...cmd,boost:true});
+    assert.ok(f.speed>v);
+    if(cfg.unpowered){
+      assert.equal(f.boosting,false);
+      assert.equal(f.engineSpool,0);
+      assert.ok(f.pos.y+f.speed**2/19.62<2500+v**2/19.62);
+    }else{
+      assert.ok(f.boosting && f.enginePower===1 && f.engineSpool<1);
+      assert.ok(Math.abs(f.engineSpool-(1+(cfg.handling.trim-1)*Math.exp(-1/cfg.handling.up)))<1e-8);
+    }
+    const spool=f.engineSpool;
+    f.step(1/60,cmd);
+    assert.ok(!f.boosting && f.speed>v);
+    if(!cfg.unpowered)assert.ok(f.enginePower<f.engineSpool && f.engineSpool<spool);
+    f.bank=Math.PI/2;
+    f.setConfig(resolveAircraft('glider').cfg);
+    const y=f.pos.y;
+    f.step(1/60,cmd);
+    assert.equal(f.engineSpool,0);
+    assert.ok(Math.abs(f.pos.y-y)<1);
+  });
+  if(cfg.unpowered)continue;
+  test(id+' loaded turn costs airspeed, unloading restores cruise',()=>{
+    const f=new FlightModel(cfg);
+    f.pos.y=2500;
+    for(let i=0;i<300;i++)f.step(1/60,{...cmd,turn:1});
+    assert.ok(f.speed<cfg.speeds.cruise && f.speed>cfg.speeds.slow);
+    assert.ok(f.engineSpool>cfg.handling.trim);
+    const deficit=cfg.speeds.cruise-f.speed;
+    for(let i=0;i<600;i++)f.step(1/60,cmd);
+    // The assisted F-35 autothrottle converges exponentially. Verify
+    // recovery at ten seconds as well as the final trim error.
+    assert.ok(Math.abs(f.speed-cfg.speeds.cruise)<deficit*.005);
+    if(f.dynamics?.active)for(let i=0;i<120;i++)f.step(1/60,cmd);
+    assert.ok(Math.abs(f.speed-cfg.speeds.cruise)<.01);
+  });
+  test(id+' taxi, spool, rotation, approach, landing and braking',()=>{
+    const results=[];
+    for(const hz of [30,60,144]){
+      const dt=1/hz, f=new FlightModel(cfg), o=new FlightOperations();
+      assert.ok(o.begin(f,id,'KLCK'));
+      assert.equal(f.engineSpool,0);
+      assert.ok(o.startTaxi());
+      for(let i=0;i<3*hz;i++)o.advance(dt,f,{});
+      assert.ok(f.speed>0 && f.speed<o.profile.taxiSpeed*1.2);
+      assert.ok(o.lineUp(f) && o.startTakeoff(f));
+      assert.equal(f.engineSpool,0);
+      for(let i=0;i<50*hz&&o.phase==='takeoffRoll';i++)o.advance(dt,f,{throttle:1,pitch:.65});
+      assert.equal(o.phase,'airborne',o.reason);
+      const event=o.events.find(e=>e.type==='takeoff');
+      assert.ok(event.rollM>0 && event.rollM+65<RUNWAY_MINIMA[id].length,id+' roll '+event.rollM);
+      assert.ok(f.engineSpool>.9 && f.engineSpool===o.telemetry.thrustFrac);
+      results.push(event.rollM);
+      o.advance(1/30,f,{throttle:0});
+      assert.ok(f.engineSpool>0 && f.engineSpool<1 && f.enginePower===0);
+      assert.ok(o.retry(f));
+      assert.equal(f.engineSpool,o.throttle);
+      const approachSpool=f.engineSpool;
+      assert.ok(o.goAround(f));
+      for(let i=0;i<hz;i++)o.advance(dt,f,{});
+      assert.ok(f.engineSpool>approachSpool && f.enginePower===1 && o.vy>0);
+      assert.ok(o.retry(f));
+      const p=airportPoint(o.airport,600);
+      f.pos.set(p.x,p.y+o.profile.clearance+8,p.z);
+      f.heading=airportFrame(o.airport).heading;
+      f.speed=o.profile.approach;
+      f.pitch=-Math.PI/60;
+      o.vy=Math.sin(f.pitch)*f.speed;
+      o.setPowerPreset(0);
+      // Same change in attitude for the different pitch rates.
+      const flare=Math.round(.04/cfg.handling.approach*hz);
+      for(let i=0;i<hz*35&&!o.grounded&&o.phase!=='crashed';i++)o.advance(dt,f,{pitch:i<flare?1:0});
+      assert.equal(o.phase,'landingRoll',o.reason);
+      for(let i=0;i<hz*40&&f.speed>.01&&o.phase!=='crashed';i++)o.advance(dt,f,{throttle:0,brake:1});
+      assert.notEqual(o.phase,'crashed',o.reason);
+      assert.ok(f.speed<=.01);
+      assert.equal(o.events.filter(e=>e.type==='touchdown').length,1);
+    }
+    assert.ok(Math.max(...results)-Math.min(...results)<.01);
+  });
+}

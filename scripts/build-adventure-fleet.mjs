@@ -2,6 +2,7 @@
  * Smooth lofted hulls, cambered wings, recessed engines and articulated surfaces.
  * Geometry is authored in normalized airframe lengths; export is in metres. */
 import fs from 'node:fs';
+import {pathToFileURL} from 'node:url';
 import {finishAircraft,station} from './aircraft-surface.mjs';
 import {BufferGeometry,Float32BufferAttribute,Group,Mesh,MeshStandardMaterial,SphereGeometry,CylinderGeometry,TorusGeometry,BoxGeometry,Vector3,Quaternion} from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -10,7 +11,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {FLEET_PRESENTATION} from '../lib/fly/fleet-aircraft.mjs';
 globalThis.FileReader=class{readAsArrayBuffer(b){b.arrayBuffer().then(v=>{this.result=v;this.onloadend?.();});}readAsDataURL(b){b.arrayBuffer().then(v=>{this.result=`data:${b.type};base64,${Buffer.from(v).toString('base64')}`;this.onloadend?.();});}};
 
-function build(def,low){
+export function build(def,low,fidelity=false){
   const root=new Group(),L=def.length,n=low?12:28;
   root.name=`Skyloom ${def.slug}`;root.userData={author:'Skyloom',license:'MIT',revision:3,lod:low?'mobile':'hero',units:'metres',nose:'-Z'};
   const mats=Object.fromEntries(Object.entries({...def.colors,metal:'#6d7d83',dark:'#12242c',glass:'#244858',cabin:'#132c3c'}).map(([name,color])=>[name,new MeshStandardMaterial({name,color,roughness:name==='cabin'?.7:name==='glass'?.14:name==='metal'?.28:.38,metalness:name==='cabin'?0:name==='metal'?.75:name==='glass'?.3:.12})]));
@@ -29,7 +30,7 @@ function build(def,low){
   function prism(points,thickness,role='hull',vertical=false,part=null){const p=[],ix=[],s=points.length;for(const d of [-1,1])for(const [x,y,z] of points)p.push(x+(vertical?d*thickness/2:0),y+(vertical?0:d*thickness/2),z);for(let i=1;i<s-1;i++)ix.push(0,i+1,i,s,s+i,s+i+1);for(let i=0;i<s;i++){const j=(i+1)%s;ix.push(i,j,s+i,j,s+j,s+i);}const a=new Vector3(...points[2]).sub(new Vector3(...points[0])),b=new Vector3(...points[1]).sub(new Vector3(...points[0]));if(a.cross(b).getComponent(vertical?0:1)>0)for(let i=0;i<ix.length;i+=3)[ix[i+1],ix[i+2]]=[ix[i+2],ix[i+1]];const g=new BufferGeometry();g.setAttribute('position',new Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();add(g,role,[0,0,0],[0,0,0],part);}
   // Airfoil rings, with rounded leading edge and tapered trailing edge.
   function wing(stations,side,role='hull',part=null,pivot=[0,0,0],u0=0,u1=1){
-    const p=[],ix=[],steps=low?6:16;
+    const p=[],ix=[],steps=low?(fidelity&&def.type==='freighter'?5:6):16;
     for(const [span,lead,chord,y,thick] of stations){for(let j=0;j<steps*2;j++){
       const a=j/(steps*2)*Math.PI*2,u=u0+(u1-u0)*(1-Math.cos(a))/2;
       const h=thick*(.2969*Math.sqrt(u)-.126*u-.3516*u*u+.2843*u**3-.1036*u**4)/.1;
@@ -55,26 +56,29 @@ function build(def,low){
   function engine(x,y,z,r,length){
     const front=z-length/2,back=z+length/2;
     loft([[front,r*.88,r*.88],[front+length*.08,r*.97,r*.97],[front+length*.24,r,r],[front+length*.65,r*.91,r*.91],[back,r*.68,r*.68]],'hull',x,y);
-    add(new TorusGeometry(r*.865,r*.035,low?4:6,n),'metal',[x,y,front]);
+    // Save the four repeated lip rings on the mobile freighter for its
+    // multi-wheel gear. The outside of the nacelle keeps the full loft.
+    const compactLip=low&&fidelity&&def.type==='freighter';
+    add(new TorusGeometry(r*.865,r*(fidelity?.05:.035),compactLip?3:low?4:6,compactLip?10:n),'metal',[x,y,front]);
     const duct=new CylinderGeometry(r*.82,r*.73,length*.25,n,1,true),indices=duct.index.array;
     for(let i=0;i<indices.length;i+=3)[indices[i+1],indices[i+2]]=[indices[i+2],indices[i+1]];duct.computeVertexNormals();
     add(duct,'dark',[x,y,front+length*.125],[Math.PI/2,0,0]);
     add(new CylinderGeometry(r*.74,r*.74,.001,n),'dark',[x,y,front+length*.27],[Math.PI/2,0,0]);
     ball([x,y,front+length*.235],[r*.19,r*.19,r*.26],'metal');
     // Swept fan blades, not thick radial spokes. All blades merge into metal.
-    const blades=low?14:28,fanZ=front+length*.245;
+    const blades=low?(fidelity?10:14):28,fanZ=front+length*.245;
     for(let i=0;i<blades;i++){
       const a=i/blades*Math.PI*2,point=(rad,angle,dz)=>[x+Math.cos(angle)*r*rad,y+Math.sin(angle)*r*rad,fanZ+dz];
       const q=[point(.20,a,0),point(.75,a+.31,-r*.04),point(.75,a+.44,-r*.035),point(.23,a+.2,r*.025)];
       const g=new BufferGeometry();g.setAttribute('position',new Float32BufferAttribute(q.flat(),3));g.setIndex([0,2,1,0,3,2]);g.computeVertexNormals();add(g,'metal');
     }
-    add(new TorusGeometry(r*.65,r*.025,4,n),'metal',[x,y,back]);
+    add(new TorusGeometry(r*.65,r*.025,fidelity?3:4,low&&fidelity?10:n),'metal',[x,y,back]);
     const lining=new CylinderGeometry(r*.62,r*.43,length*.18,n,1,true),ids=lining.index.array;
     for(let i=0;i<ids.length;i+=3)[ids[i+1],ids[i+2]]=[ids[i+2],ids[i+1]];lining.computeVertexNormals();
     add(lining,'dark',[x,y,back-length*.09],[Math.PI/2,0,0]);
     add(new CylinderGeometry(r*.45,r*.45,.001,n),'dark',[x,y,back-length*.18],[Math.PI/2,0,0]);
     ball([x,y,back-length*.09],[r*.22,r*.22,length*.10],'metal');
-    if(!low)for(const offset of [.34]){let last;for(let j=0;j<=n;j++){const a=j/n*Math.PI*2,q=[x+Math.cos(a)*r*(offset<.5?.991:.895),y+Math.sin(a)*r*(offset<.5?.991:.895),front+length*offset];if(last)rod(last,q,.00027,'trim');last=q;}}
+    if(!low&&!fidelity)for(const offset of [.34]){let last;for(let j=0;j<=n;j++){const a=j/n*Math.PI*2,q=[x+Math.cos(a)*r*(offset<.5?.991:.895),y+Math.sin(a)*r*(offset<.5?.991:.895),front+length*offset];if(last)rod(last,q,.00027,'trim');last=q;}}
   }
   const heavy=['widebody','freighter','business'].includes(def.type),glider=def.type==='sailplane',prop=['high-wing','warbird'].includes(def.type),high=def.type==='high-wing',war=def.type==='warbird',delta=def.type==='delta',twin=def.type==='twin-jet';
   const r=heavy?(def.type==='business'?.047:def.type==='freighter'?.052:.052):glider?.020:high?.056:war?.055:.058;
@@ -91,20 +95,34 @@ function build(def,low){
   }
   if(high)body.splice(0,body.length,...[[-.5,.002,.002,0],[-.46,.035,.031,0],[-.36,.050,.041,.004],[-.28,.055,.063,.015],[-.20,.056,.069,.020],[-.07,.053,.063,.018],[.03,.044,.044,.009],[.18,.030,.029,0],[.38,.013,.017,0],[.5,.001,.001,0]]);
   if(war)body.splice(0,body.length,...[[-.5,.001,.001],[-.45,.031,.033],[-.39,.047,.049],[-.27,.055,.060],[-.12,.052,.054],[.03,.045,.051],[.22,.029,.036],[.4,.012,.019],[.5,.001,.001]]);
+  if(fidelity&&delta){
+    // Terminate the rear fuselage at the jet pipe. A closed spindle extending
+    // past the nozzle used to fill the entire exhaust opening.
+    body.splice(-2,2,[.34,.042,.043],[.394,.035,.035],[.425,.029,.029]);
+  }
+  if(fidelity&&heavy){
+    const f=def.type==='freighter',b=def.type==='business';
+    body[0]=[-.5,.001,.001,-.011];
+    body[1]=[-.49,r*(b?.28:.42),r*.30,-.009];
+    body.splice(2,0,[-.47,r*.70,r*.61+(f?.006:0),f?.002:-.004]);
+  }
   loft(body);
   // Cabin glazing follows the hull surface; raised ellipsoids look like beads.
-  function windowPatch(side,y,z,hy,hz,role='cabin',offset=.0007){
+  function windowPatch(side,y,z,hy,hz,role='cabin',offset=.0007,front=false){
     const outline=[[-.65,-1],[.65,-1],[1,-.65],[1,.65],[.65,1],[-.65,1],[-1,.65],[-1,-.65]].map(([a,b])=>[y+a*hy,z+b*hz]);
     const base=buckets.hull[0],pp=base.attributes.position,nn=base.attributes.normal,p=[],norm=[];
     const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
     for(let i=0;i<pp.count;i+=3){
       const pts=[0,1,2].map(k=>new Vector3().fromBufferAttribute(pp,i+k).multiplyScalar(1/L));
-      if(pts.every(p=>p.y<y-hy)||pts.every(p=>p.y>y+hy)||pts.every(p=>p.z<z-hz)||pts.every(p=>p.z>z+hz))continue;
-      const face=new Vector3().subVectors(pts[1],pts[0]).cross(new Vector3().subVectors(pts[2],pts[0])).normalize();if(face.x*side<.01)continue;
+      // Front panes are clipped in X/Y across the actual rounded nose, with
+      // a raked lower edge and a central mullion. They meet the side glass.
+      const uv=p=>front?[p.y+side*p.x*.14,side*p.x]:[p.y,p.z];
+      if(front?pts.some(p=>p.z>(high?-.23:-.40)):pts.every(p=>p.z<z-hz)||pts.every(p=>p.z>z+hz))continue;
+      const face=new Vector3().subVectors(pts[1],pts[0]).cross(new Vector3().subVectors(pts[2],pts[0])).normalize();if((front?-face.z:face.x*side)<.01)continue;
       let poly=pts.map((q,k)=>({p:q,n:new Vector3().fromBufferAttribute(nn,i+k)}));
       for(let e=0;e<outline.length&&poly.length;e++){
         const a=outline[e],b=outline[(e+1)%outline.length],out=[];
-        for(let j=0;j<poly.length;j++){const p=poly[j],q=poly[(j+1)%poly.length],u=cross(a,b,[p.p.y,p.p.z]),v=cross(a,b,[q.p.y,q.p.z]);if(u>=0)out.push(p);if((u>=0)!==(v>=0)){const t=u/(u-v);out.push({p:p.p.clone().lerp(q.p,t),n:p.n.clone().lerp(q.n,t).normalize()});}}poly=out;
+        for(let j=0;j<poly.length;j++){const p=poly[j],q=poly[(j+1)%poly.length],u=cross(a,b,uv(p.p)),v=cross(a,b,uv(q.p));if(u>=0)out.push(p);if((u>=0)!==(v>=0)){const t=u/(u-v);out.push({p:p.p.clone().lerp(q.p,t),n:p.n.clone().lerp(q.n,t).normalize()});}}poly=out;
       }
       for(let j=1;j<poly.length-1;j++){
         const q=[poly[0],poly[j],poly[j+1]];if(q[1].p.clone().sub(q[0].p).cross(q[2].p.clone().sub(q[0].p)).lengthSq()<1e-18)continue;
@@ -121,7 +139,20 @@ function build(def,low){
     const stations=war?[[r*.5,lead,chord,wy,.015],[span*.38,lead+.006,.22,wy+.008,.012],[span*.76,lead+.025,.18,wy+.022,.007],[span*.94,lead+.060,.105,wy+.032,.003],[span,lead+.095,.036,wy+.035,.0015]]:
       [[r*.5,lead,chord,wy,heavy?.014:glider?.007:.017],[span*.38,lead+sweep*.30,chord*.82,wy+.009,glider?.005:.011],[span*.70,lead+sweep*.66,chord*.48,wy+.025,glider?.0035:.006],[span,lead+sweep,tipChord,wy+.035,glider?.0018:.0025]];
     const a=span*.60,b=span*.94,sa=[a,...station(stations,a)],sb=[b,...station(stations,b)];
-    wing([...stations.filter(q=>q[0]<a),sa],side);
+    const inner=[...stations.filter(q=>q[0]<a),sa];
+    if(fidelity&&(high||heavy||war)){
+      // Inboard flaps occupy an actual airfoil cut, pivoted at the inner
+      // trailing edge. Keep the sweep in the hinge axis for the animator.
+      const start=span*(high?.13:.18),row=[start,...station(stations,start)];
+      const flapRows=[row,...inner.filter(q=>q[0]>start)];
+      wing([inner[0],row],side);
+      wing(flapRows,side,'hull',null,[0,0,0],0,.735);
+      const pivot=[side*start,row[3],row[1]+row[2]*.74];
+      const flap=new Group();flap.name=side<0?'flap-left':'flap-right';
+      flap.position.set(...pivot.map(v=>v*L));
+      flap.userData.hinge=new Vector3(side*a,sa[3],sa[1]+sa[2]*.74).sub(new Vector3(...pivot)).normalize().multiplyScalar(side).toArray();
+      root.add(flap);wing(flapRows,side,'hull',flap,pivot,.747,1);
+    }else wing(inner,side);
     wing([sa,...stations.filter(q=>q[0]>a&&q[0]<b),sb],side,'hull',null,[0,0,0],0,.76);
     wing([sb,...stations.filter(q=>q[0]>b)],side);
     const hinge=[side*a,sa[3],sa[1]+sa[2]*.775],aileron=new Group();aileron.name='aileron-'+(side<0?'left':'right');aileron.position.set(...hinge.map(v=>v*L));root.add(aileron);
@@ -139,8 +170,16 @@ function build(def,low){
     wing(tailRows,side,'hull',null,[0,0,0],0,.76);
     const ep=[0,tailY,.443],elevator=new Group();elevator.name='elevator-'+(side<0?'left':'right');elevator.position.set(...ep.map(v=>v*L));root.add(elevator);wing(tailRows,side,'hull',elevator,ep,.79,1);
     // Small recognition panels preserve the house liveries without thick caps.
-    wing([[span*.93,lead+sweep*.80+.018,tipChord*.30,wy+.033,.002],[span*.985,lead+sweep*.96+.01,tipChord*.32,wy+.037,.002]],side,'accent');
-    if(high){rod([side*.04,-.035,.02],[side*span*.59,wy-.009,-.04],.0024,'metal');}
+    if(!fidelity)wing([[span*.93,lead+sweep*.80+.018,tipChord*.30,wy+.033,.002],[span*.985,lead+sweep*.96+.01,tipChord*.32,wy+.037,.002]],side,'accent');
+    if(high){
+      const foot=[side*.041,-.018,-.11],saddle=[side*span*.57,.106,-.087];
+      if(fidelity){
+        rod(foot,saddle,.0036,'metal');
+        const brace=foot.map((v,i)=>(v+saddle[i])/2);
+        rod([side*.044,.001,-.04],brace,.0019,'trim');
+        rod(brace,[brace[0],.104,brace[2]],.0018,'metal');
+      }else rod([side*.04,-.035,.02],[side*span*.59,wy-.009,-.04],.0024,'metal');
+    }
   }
   if(twin){for(const side of [-1,1]){prism([[side*.062,.025,.20],[side*.112,.21,.35],[side*.121,.18,.43],[side*.075,.03,.42]],.004,'hull',true);moving(`rudder-${side<0?'left':'right'}`,[[side*.075,.03,.425],[side*.121,.18,.435],[side*.123,.18,.472],[side*.075,.03,.46]],[side*.075,.03,.425],true,heavy?'trim':'hull');engine(side*.060,-.010,.30,.041,.28);
       // Trapezoidal inlet lip and chine fairing distinguish the twin-jet body.
@@ -151,19 +190,27 @@ function build(def,low){
   else{const finHeight=glider?.16:high?.19:heavy?.205:.22;prism([[0,.02,.27],[0,finHeight,.37],[0,finHeight*.98,.435],[0,.025,.46]],.005,heavy?'trim':'hull',true);moving('rudder',[[0,.025,.461],[0,finHeight*.98,.436],[0,finHeight*.93,.485],[0,.03,.50]],[0,.025,.46],true,'accent');}
   if(heavy){
     // Wraparound cockpit and regular inset cabin windows, clearly separate from paint.
-    for(const side of [-1,1]){windowPatch(side,def.type==='freighter'?.042:.027,-.442,.008,.014);windowPatch(side,def.type==='freighter'?.051:.030,-.413,.008,.011);
+    for(const side of [-1,1]){
+      const upper=def.type==='freighter';
+      if(fidelity)windowPatch(side,upper?.044:.026,upper?.012:.014,upper?.0075:.008,upper?.0108:.0128,'cabin',.001,true);
+      windowPatch(side,upper?.042:.027,-.442,.008,.014);windowPatch(side,upper?.051:.030,-.413,.008,.011);
       const count=def.type==='business'?7:def.type==='freighter'?9:27;
-      for(let i=0;i<count;i++)windowPatch(side,.018,-.32+i*(def.type==='business'?.077:.023),.0052,.0037);
+      for(let i=0;i<count;i++)windowPatch(side,.018,-.32+i*(def.type==='business'?.077:.023),fidelity&&def.type==='business'?.009:.0052,fidelity&&def.type==='business'?.007:.0037);
+      if(fidelity&&upper)for(let i=0;i<5;i++)windowPatch(side,.052,-.345+i*.022,.004,.0033);
       for(const z of [-.36,.30]){windowPatch(side,.004,z,.027,.012,'trim');windowPatch(side,.004,z,.0255,.0105,'hull',.0012);}
       rod([side*r*.997,-.009,-.35],[side*r*.997,-.009,.27 ],.0011,'accent');
       if(def.type==='business'){prism([[side*.035,.015,.23],[side*.14,.035,.25],[side*.14,.028,.33],[side*.035,.01,.34]],.01);engine(side*.13,.026,.295,.039,.195);}
-      else{const xs=def.type==='freighter'?[.16,.29]:[.19];for(const x of xs){const z=-.11+x*.45;prism([[side*x,-.025,z-.018],[side*x,-.075,z-.08],[side*x,-.071,z+.1],[side*x,-.018,z+.09]],.009,'metal',true);engine(side*x,-.087,z,.036,.15);} }
+      else{const xs=def.type==='freighter'?[.16,.29]:[.19];for(const x of xs){const z=-.11+x*.45;
+        const mount=fidelity?wy+.006+.032*(x/span):-.025;
+        prism([[side*x,mount,z-.018],[side*x,-.075,z-(fidelity?.06:.08)],[side*x,-.071,z+(fidelity?.064:.1)],[side*x,fidelity?mount:-.018,z+.09]],fidelity?.014:.009,'metal',true);
+        engine(side*x,-.087,z,.036,.15);} }
     }
 
   }else{
     if(high){
       // Enclosed utility cabin: sloped windscreen, two side windows, door seams.
       for(const side of [-1,1]){
+        if(fidelity)windowPatch(side,.061,.024,.014,.022,'glass',.0013,true);
         windowPatch(side,.056,-.253,.022,.036,'glass',.0012);
         windowPatch(side,.059,-.163,.023,.039,'glass',.0012);
         windowPatch(side,.047,-.063,.019,.025,'glass',.0012);
@@ -218,6 +265,7 @@ function thumbnail(root){
   const scale=Math.min(220/w,98/h),x=(240-w*scale)/2,y=(120-h*scale)/2;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120"><title>${root.name}</title>${faces.sort((a,b)=>b.depth-a.depth).map(f=>`<path fill="${f.color}" d="M${f.points.map(p=>`${((p[0]-minX)*scale+x).toFixed(1)},${((p[1]-minY)*scale+y).toFixed(1)}`).join('L')}Z"/>`).join('')}</svg>`;
 }
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
 const exporter=new GLTFExporter(),receipt=[];
 // `custom` airframes (the Umbra) have their own builder; keep their files and receipt rows.
 const customRows=JSON.parse(fs.readFileSync('public/models/adventure-fleet-v1.json','utf8')).filter(r=>FLEET_PRESENTATION[r.id]?.custom);
@@ -230,3 +278,4 @@ fs.writeFileSync('public/models/adventure-fleet-v1.json',JSON.stringify([...rece
 const vector=fs.readFileSync('public/models/player-vector-mobile-v4.glb');
 const vectorScene=await new GLTFLoader().parseAsync(vector.buffer.slice(vector.byteOffset,vector.byteOffset+vector.byteLength),'');
 fs.writeFileSync('public/models/player-vector-v4.svg',thumbnail(vectorScene.scene));
+}

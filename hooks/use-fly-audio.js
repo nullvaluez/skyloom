@@ -93,7 +93,7 @@ export function useFlyAudio(runtime) {
           bedQuiet = false;
         }
         audio.update(f.speed, !runtime.operations?.lowSpeed && f.boosting, runtime.operations,
-          runtime.input?.pilotLook === true, distance, f.enginePower, f.dynamics);
+          runtime.input?.pilotLook === true, distance, f.enginePower, f.dynamics, f.engineSpool);
       } else {
         quietBed(audio);
         bedQuiet = true;

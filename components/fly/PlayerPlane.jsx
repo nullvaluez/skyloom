@@ -435,6 +435,8 @@ function PlayerModel({ flight, aircraft }) {
           flight={flight}
           anchors={anchors}
           cfg={aircraft.afterburner}
+          fidelity={entry.revision === 5}
+          aircraftId={aircraft.id}
         />
       )}
     </group>
@@ -564,8 +566,10 @@ function PlayerLights({ anchors, flight }) {
  * flame at 200, not the fighter's 250→720), and `scale` sizes the plume to the
  * airframe. The fighter's cfg is PLAYER.afterburner's own values at scale 1.
  */
-function Afterburner({ flight, anchors, cfg }) {
-  const exhaust = useMemo(() => createEngineExhaust(anchors.engines, cfg.scale ?? 1, cfg.radius), [anchors, cfg]);
+const plumeRadius = { fighter: .55, military: .40, 'warbird-jet': .29, concorde: .63 };
+function Afterburner({ flight, anchors, cfg, fidelity, aircraftId }) {
+  const radius = fidelity ? plumeRadius[aircraftId] ?? cfg.radius : cfg.radius;
+  const exhaust = useMemo(() => createEngineExhaust(anchors.engines, cfg.scale ?? 1, radius), [anchors, cfg, radius]);
   useEffect(() => () => exhaust.dispose(), [exhaust]);
   useEffect(() => registerSkyOverlay(exhaust.mesh), [exhaust]);
   useFrame((_, dt) => {
@@ -573,13 +577,15 @@ function Afterburner({ flight, anchors, cfg }) {
     const cinema = cinematicEarthOn();
     const speedPower = Math.max(0, Math.min(1, (flight.speed - cfg.startMps) / (cfg.fullMps - cfg.startMps)));
     // Thrust should be visible on engagement, before the aircraft has accelerated.
-    const target = flight.dynamics?.active ? (flight.boosting ? Math.max(.65, speedPower) : 0)
+    const fullPower = flight.operations?.lowSpeed ? flight.enginePower > .95 : flight.boosting;
+    const target = fidelity ? (fullPower ? smoothBand(.72, 1, flight.engineSpool) : 0)
+      : flight.dynamics?.active ? (flight.boosting ? Math.max(.65, speedPower) : 0)
       : cinema && flight.boosting ? Math.max(.65, speedPower) : speedPower;
     const u = exhaust.uniforms;
     u.uExhaustCinema.value = cinema ? 1 : 0;
     u.uExhaustPower.value += (target - u.uExhaustPower.value) * (1 - Math.exp(-Math.min(dt, .1) * 10));
     u.uExhaustTime.value += Math.min(dt, .1);
-    exhaust.mesh.visible = u.uExhaustPower.value > .015 && !flight.operations?.grounded;
+    exhaust.mesh.visible = u.uExhaustPower.value > .015 && (fidelity || !flight.operations?.grounded);
   });
   return <primitive object={exhaust.mesh} dispose={null} />;
 }

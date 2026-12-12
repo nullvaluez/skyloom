@@ -5,8 +5,8 @@
  *  (1) Flags OFF: every entry point returns null and touches nothing — on a
  *      real clone of every hangar GLB the materials keep their hooks, program
  *      keys, blending and colours, no mesh is hidden or added; the old wingtip
- *      ribbons keep their strength; PlayerPlane's block is the only edit to
- *      that file.
+ *      ribbons keep their strength; the original integration only added the
+ *      marked block and that block is intact today.
  *  (2) Flags ON: the survey finds what each hangar aircraft really has (a
  *      bubble canopy and a pilot, flush glazing or none; propellers and their
  *      blade counts; both wings), the finish carries every addition (one
@@ -78,6 +78,7 @@ function serialUniforms(u) {
 
 async function runLeg(on) {
   globalThis.window = { location: { search: '', href: 'http://localhost/' }, __flyVaporFxOverride: { enabled: on }, __flyAirframeDetailOverride: { enabled: on } };
+  if (process.argv.includes('--fidelity')) window.__flyFleetFidelityOverride = { enabled: true };
   globalThis.self = globalThis.window;
   register('./_node-resolve.mjs', import.meta.url);
   register('./_alias-loader.mjs', import.meta.url);
@@ -100,6 +101,7 @@ async function runLeg(on) {
   async function cloneOf(id) {
     const aircraft = PLAYER_AIRCRAFT.find((a) => a.id === id);
     const entry = aircraftPresentation({ id, entry: aircraft }, false, { mapStyle: 'satellite', visuals: 'enhanced' });
+    if (process.argv.includes('--fidelity') && entry.revision !== 5) throw Error('Missing V5 ' + id);
     if (!glbs.has(entry.url)) {
       const b = fs.readFileSync(path.join(ROOT, 'public', entry.url));
       glbs.set(entry.url, await new Promise((res, rej) => loader.parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '', res, rej)));
@@ -406,7 +408,7 @@ if (leg) {
 
 let pass = 0, fail = 0;
 const check = (name, ok, detail = '') => { (ok ? pass++ : fail++); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  — ${detail}` : ''}`); };
-const run = (l) => JSON.parse(execFileSync(process.execPath, ['--no-warnings', fileURLToPath(import.meta.url), `--leg=${l}`], { cwd: ROOT, maxBuffer: 256 << 20 }).toString());
+const run = (l) => JSON.parse(execFileSync(process.execPath, ['--no-warnings', fileURLToPath(import.meta.url), `--leg=${l}`, ...process.argv.slice(2).filter(a=>a==='--fidelity')], { cwd: ROOT, maxBuffer: 256 << 20 }).toString());
 const off = run('off');
 const on = run('on');
 const ids = Object.keys(EXPECT);
@@ -419,21 +421,26 @@ check('(1d) flags off: the wingtip ribbons keep their strength', off.ribbonsBefo
 {
   const src = fs.readFileSync(path.join(ROOT, 'components/fly/PlayerPlane.jsx'), 'utf8');
   const begins = src.split(BEGIN).length - 1, ends = src.split(END).length - 1;
-  let headSrc = null;
+  let headSrc = null, integrated = null;
   try {
-    // The newest committed PlayerPlane.jsx WITHOUT the block (the file before this workstream).
+    // Compare the actual integration to its predecessor. Later passes add
+    // lighting, shadows and exhaust code outside the protected block.
     const log = execFileSync('git', ['log', '--format=%H', '--', 'components/fly/PlayerPlane.jsx'], { cwd: ROOT }).toString().trim().split('\n');
     for (const sha of log) {
       const text = execFileSync('git', ['show', `${sha}:components/fly/PlayerPlane.jsx`], { cwd: ROOT, maxBuffer: 64 << 20 }).toString();
       if (!text.includes(BEGIN)) { headSrc = text; break; }
+      integrated = text;
     }
   } catch { /* not a checkout */ }
   const norm = (s) => s.replace(/\r\n/g, '\n');
-  const a = norm(src), i = a.indexOf(BEGIN), j = a.indexOf(END);
+  const a = norm(integrated ?? src), i = a.indexOf(BEGIN), j = a.indexOf(END);
   const lineStart = a.lastIndexOf('\n', i) + 1, lineEnd = a.indexOf('\n', j) + 1;
   const stripped = a.slice(0, lineStart) + a.slice(lineEnd);
-  check('(1e) PlayerPlane.jsx: one marked block, and the file outside it is the previous file byte for byte',
+  check('(1e) PlayerPlane.jsx: original integration added only the marked block, byte for byte',
     begins === 1 && ends === 1 && i < j && headSrc != null && stripped === norm(headSrc), headSrc == null ? 'no pre-block history found' : `${begins}/${ends} markers`);
+  const live=norm(src);
+  check('(1f) the original airframe block remains intact in the live renderer',
+    live.slice(live.indexOf(BEGIN),live.indexOf(END)+END.length)===a.slice(i,j+END.length));
 }
 
 // (2) on
@@ -485,6 +492,7 @@ const linuxExe = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 const win = process.platform === 'win32';
 const browser = await chromium.launch({
   executablePath: fs.existsSync(linuxExe) ? linuxExe : undefined,
+  channel: win && !fs.existsSync(chromium.executablePath()) ? 'chrome' : undefined,
   headless: true,
   args: win ? ['--use-angle=d3d11', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
 });

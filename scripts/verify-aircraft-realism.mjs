@@ -8,25 +8,72 @@ import {Box3,Vector3,MeshPhysicalMaterial,ShaderLib,UniformsUtils} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 register('./_node-resolve.mjs',import.meta.url);
 const {FLEET_PRESENTATION}=await import('../lib/fly/fleet-aircraft.mjs');
-const {VECTOR_PRESENTATION}=await import('../lib/fly/cinematic-earth.js');
+const {VECTOR_PRESENTATION,aircraftPresentation}=await import('../lib/fly/cinematic-earth.js');
 const {aircraftSurfaceParameters}=await import('../lib/fly/aircraft-surface.js');
-const {applyFleetLivery,attachVectorControls,disposeFleetGeometry}=await import('../lib/fly/fleet-animation.js');
+const {applyFleetLivery,attachVectorControls,disposeFleetGeometry,fleetAnimator}=await import('../lib/fly/fleet-animation.js');
 const {applyPainterlyAircraft}=await import('../lib/fly/painterly-aircraft.js');
 const {createEngineExhaust}=await import('../lib/fly/aircraft-presentation.js');
 const {HANGAR}=await import('../lib/fly/fly-constants.js');
 const defs={fighter:{...VECTOR_PRESENTATION,length:20,span:17.8},...FLEET_PRESENTATION};
+const fidelity=process.argv.includes('--fidelity');
+if(fidelity){
+  const {resolveAircraft}=await import('../lib/fly/player-aircraft.js');
+  const state={mapStyle:'satellite',visuals:'enhanced'};
+  globalThis.window={};
+  for(const id of Object.keys(defs)){
+    const aircraft=resolveAircraft(id);
+    const legacy=aircraftPresentation(aircraft,false,{...state,visuals:'classic'});
+    assert.equal(legacy.url,defs[id].url);
+    const hero=aircraftPresentation(aircraft,false,state),mobile=aircraftPresentation(aircraft,true,state);
+    window.__flyFleetFidelityOverride={enabled:false};
+    assert.equal(aircraftPresentation(aircraft,false,state).url.replace('-bay.glb','.glb'),defs[id].url);
+    assert.equal(aircraftPresentation(aircraft,true,state).url.replace('-bay.glb','.glb'),defs[id].mobileUrl);
+    delete window.__flyFleetFidelityOverride;
+    assert.match(hero.url,/-hero-v5\.glb$/);
+    assert.match(mobile.url,/-mobile-v5\.glb$/);
+    assert.equal(mobile.url,hero.mobileUrl);
+    defs[id]={...defs[id],url:hero.url,mobileUrl:mobile.url,parts:hero.parts};
+  }
+  delete globalThis.window;
+}
 const load=async url=>{const b=fs.readFileSync(new URL(`../public${url}`,import.meta.url));return(await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'')).scene;};
 for(const[id,def]of Object.entries(defs))for(const low of [false,true]){
   test(`${id}/${low?'mobile':'hero'}: valid compact geometry, rig and persistent authored finish`,async()=>{
     const url=low?def.mobileUrl:def.url,root=await load(url);
     assert.ok(fs.statSync(new URL(`../public${url}`,import.meta.url)).size<650000,'compact GLB');
     if(id==='fighter')attachVectorControls(root);
+    if(fidelity){
+      assert.equal(root.getObjectByName('service-markings').parent.userData.revision,5);
+      if(['cargo','c17','airliner','bizjet'].includes(id)){
+        const fans=root.getObjectByName('fan-rotors');
+        assert.ok(fans?.isInstancedMesh);
+        assert.equal(fans.count,def.engines.length);
+        const before=fans.instanceMatrix.array.slice();
+        fleetAnimator(root,def.parts)({engineSpool:.8},1/60);
+        for(let i=0;i<fans.count;i++){
+          const j=i*16;
+          assert.notEqual(before[j],fans.instanceMatrix.array[j]);
+          assert.deepEqual(before.slice(j+12,j+15),fans.instanceMatrix.array.slice(j+12,j+15));
+        }
+      }
+      if(['prop','airliner'].includes(id))assert.ok(root.getObjectByName('hull').geometry.attributes._bay_access);
+      if(['prop','warbird-prop','airliner','bizjet','cargo'].includes(id)){
+        const animate=fleetAnimator(root,def.parts);
+        for(const [phase,flaps,angle] of [['takeoffRoll',1,.24],['approach',1,.49],['airborne',0,0]]){
+          for(let i=0;i<300;i++)animate({operations:{phase,flaps}},1/60);
+          for(const side of ['left','right']){
+            const flap=root.getObjectByName('flap-'+side);
+            assert.ok(Math.abs(flap.quaternion.w-Math.cos(angle/2))<1e-5,phase);
+          }
+        }
+      }
+    }
     const b=new Box3().setFromObject(root,true),size=b.getSize(new Vector3());
     assert.ok(Math.abs(size.z-def.length)<def.length*.09,`${id} length ${size.z}`);
     assert.ok(Math.abs(size.x-def.span)<def.span*.03,`${id} span ${size.x}`);
     for(const names of Object.values(def.parts||{}))for(const name of (Array.isArray(names)?names:names?[names]:[]))assert.ok(root.getObjectByName(name),name);
     let triangles=0,draws=0;const materials=new Map(),a=new Vector3(),b0=new Vector3(),c=new Vector3();
-    root.traverse(o=>{if(!o.isMesh)return;draws++;const g=o.geometry,p=g.attributes.position,n=g.attributes.normal,ix=g.index,count=ix?.count??p.count;triangles+=count/3;
+    root.traverse(o=>{if(!o.isMesh)return;draws++;const g=o.geometry,p=g.attributes.position,n=g.attributes.normal,ix=g.index,count=ix?.count??p.count;triangles+=count/3*(o.isInstancedMesh?o.count:1);
       for(const attr of Object.values(g.attributes))for(const v of attr.array)assert.ok(Number.isFinite(v),`${id} finite attribute`);
       for(let i=0;i<n.count;i++)assert.ok(Math.abs(Math.hypot(n.getX(i),n.getY(i),n.getZ(i))-1)<.002,`${id} unit normal`);
       for(let i=0;i<count;i+=3){const v=j=>ix?ix.getX(i+j):i+j;a.fromBufferAttribute(p,v(0));b0.fromBufferAttribute(p,v(1));c.fromBufferAttribute(p,v(2));assert.ok(b0.sub(a).cross(c.sub(a)).lengthSq()>1e-18,`${id} non-collapsed triangle`);}

@@ -1,0 +1,210 @@
+[
+  {
+    "id": "fighter",
+    "lod": "hero",
+    "url": "/models/player-vector-hero-v5.glb",
+    "triangles": 16135,
+    "draws": 7,
+    "bytes": 446536
+  },
+  {
+    "id": "fighter",
+    "lod": "mobile",
+    "url": "/models/player-vector-mobile-v5.glb",
+    "triangles": 4664,
+    "draws": 7,
+    "bytes": 137664
+  },
+  {
+    "id": "military",
+    "lod": "hero",
+    "url": "/models/player-talon-hero-v5.glb",
+    "triangles": 14464,
+    "draws": 13,
+    "bytes": 457024
+  },
+  {
+    "id": "military",
+    "lod": "mobile",
+    "url": "/models/player-talon-mobile-v5.glb",
+    "triangles": 3840,
+    "draws": 13,
+    "bytes": 137780
+  },
+  {
+    "id": "warbird-jet",
+    "lod": "hero",
+    "url": "/models/player-dart-hero-v5.glb",
+    "triangles": 12662,
+    "draws": 12,
+    "bytes": 408192
+  },
+  {
+    "id": "warbird-jet",
+    "lod": "mobile",
+    "url": "/models/player-dart-mobile-v5.glb",
+    "triangles": 3276,
+    "draws": 12,
+    "bytes": 120896
+  },
+  {
+    "id": "warbird-prop",
+    "lod": "hero",
+    "url": "/models/player-mustang-hero-v5.glb",
+    "triangles": 11772,
+    "draws": 14,
+    "bytes": 391156
+  },
+  {
+    "id": "warbird-prop",
+    "lod": "mobile",
+    "url": "/models/player-mustang-mobile-v5.glb",
+    "triangles": 3432,
+    "draws": 14,
+    "bytes": 132556
+  },
+  {
+    "id": "prop",
+    "lod": "hero",
+    "url": "/models/player-skylark-hero-v5.glb",
+    "triangles": 10555,
+    "draws": 14,
+    "bytes": 354128
+  },
+  {
+    "id": "prop",
+    "lod": "mobile",
+    "url": "/models/player-skylark-mobile-v5.glb",
+    "triangles": 3207,
+    "draws": 14,
+    "bytes": 124488
+  },
+  {
+    "id": "glider",
+    "lod": "hero",
+    "url": "/models/player-whisper-hero-v5.glb",
+    "triangles": 9034,
+    "draws": 10,
+    "bytes": 307196
+  },
+  {
+    "id": "glider",
+    "lod": "mobile",
+    "url": "/models/player-whisper-mobile-v5.glb",
+    "triangles": 2540,
+    "draws": 10,
+    "bytes": 98204
+  },
+  {
+    "id": "bizjet",
+    "lod": "hero",
+    "url": "/models/player-meridian-hero-v5.glb",
+    "triangles": 12408,
+    "draws": 14,
+    "bytes": 410788
+  },
+  {
+    "id": "bizjet",
+    "lod": "mobile",
+    "url": "/models/player-meridian-mobile-v5.glb",
+    "triangles": 3580,
+    "draws": 14,
+    "bytes": 134608
+  },
+  {
+    "id": "airliner",
+    "lod": "hero",
+    "url": "/models/player-stratoliner-hero-v5.glb",
+    "triangles": 12932,
+    "draws": 14,
+    "bytes": 442840
+  },
+  {
+    "id": "airliner",
+    "lod": "mobile",
+    "url": "/models/player-stratoliner-mobile-v5.glb",
+    "triangles": 3880,
+    "draws": 14,
+    "bytes": 153328
+  },
+  {
+    "id": "cargo",
+    "lod": "hero",
+    "url": "/models/player-leviathan-hero-v5.glb",
+    "triangles": 17054,
+    "draws": 14,
+    "bytes": 558444
+  },
+  {
+    "id": "cargo",
+    "lod": "mobile",
+    "url": "/models/player-leviathan-mobile-v5.glb",
+    "triangles": 4614,
+    "draws": 14,
+    "bytes": 172536
+  },
+  {
+    "id": "flying-wing",
+    "lod": "hero",
+    "url": "/models/player-umbra-hero-v5.glb",
+    "triangles": 14172,
+    "draws": 11,
+    "bytes": 428964
+  },
+  {
+    "id": "flying-wing",
+    "lod": "mobile",
+    "url": "/models/player-umbra-mobile-v5.glb",
+    "triangles": 3836,
+    "draws": 11,
+    "bytes": 127308
+  },
+  {
+    "id": "f35",
+    "lod": "hero",
+    "url": "/models/player-f35-hero-v5.glb",
+    "triangles": 16580,
+    "draws": 13,
+    "bytes": 521516
+  },
+  {
+    "id": "f35",
+    "lod": "mobile",
+    "url": "/models/player-f35-mobile-v5.glb",
+    "triangles": 4576,
+    "draws": 13,
+    "bytes": 161400
+  },
+  {
+    "id": "c17",
+    "lod": "hero",
+    "url": "/models/player-c17-hero-v5.glb",
+    "triangles": 17942,
+    "draws": 13,
+    "bytes": 587732
+  },
+  {
+    "id": "c17",
+    "lod": "mobile",
+    "url": "/models/player-c17-mobile-v5.glb",
+    "triangles": 4602,
+    "draws": 13,
+    "bytes": 180084
+  },
+  {
+    "id": "concorde",
+    "lod": "hero",
+    "url": "/models/player-concorde-hero-v5.glb",
+    "triangles": 17946,
+    "draws": 13,
+    "bytes": 614372
+  },
+  {
+    "id": "concorde",
+    "lod": "mobile",
+    "url": "/models/player-concorde-mobile-v5.glb",
+    "triangles": 4164,
+    "draws": 13,
+    "bytes": 188044
+  }
+]

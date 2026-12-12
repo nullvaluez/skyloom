@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {Matrix3, Matrix4, Quaternion, Vector3} from 'three';
 import {buildTriBvh} from './_tri-bvh.mjs';
 
@@ -19,7 +19,7 @@ const padded=(b,fill=0)=>Buffer.concat([b,Buffer.alloc((-b.length)&3,fill)]);
 const buf32=v=>{const b=Buffer.alloc(4);b.writeUInt32LE(v);return b};
 const paint=name=>/^(hull|trim|accent)$/.test(name);
 const rot=new Matrix3(),vec=new Vector3();
-function bake(file) {
+export function bake(file, output=file.replace('.glb','-bay.glb')) {
   const original=fs.readFileSync(path.join(dir,file)),n=original.readUInt32LE(12);
   const gltf=JSON.parse(original.subarray(20,20+n)),bin=original.subarray(28+n),chunks=[bin];
   assert.equal(gltf.buffers.length,1);assert.equal(gltf.buffers[0].byteLength,bin.length);
@@ -87,8 +87,9 @@ function bake(file) {
   const header=padded(Buffer.from(JSON.stringify(gltf)),32);
   const out=Buffer.concat([original.subarray(0,8),buf32(28+header.length+offset),buf32(header.length),Buffer.from('JSON'),header,
     buf32(offset),Buffer.from('BIN\0'),...chunks]);
-  const outPath=path.join(dir,file.replace('.glb','-bay.glb'));
+  const outPath=path.join(dir,output);
   if(check)assert.ok(fs.readFileSync(outPath).equals(out),file+' differs');else fs.writeFileSync(outPath,out);
   console.log(file,{vertices,triCount,open,occluded,lowest,addedBytes:out.length-original.length});
 }
-for(const aircraft of ['skylark','stratoliner'])for(const lod of ['hero','mobile'])bake('player-'+aircraft+'-'+lod+'-v3.glb');
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)
+  for(const aircraft of ['skylark','stratoliner'])for(const lod of ['hero','mobile'])bake('player-'+aircraft+'-'+lod+'-v3.glb');

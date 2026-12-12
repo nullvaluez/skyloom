@@ -178,7 +178,8 @@ const assert = require('node:assert/strict');
     await page.evaluate(() => window.__flyStore.getState().setSoundOn(true));
     await wait(() => window.__fly.audio.master.gain.value > 0.01);
     await page.evaluate(() => window.__flyStore.getState().setAircraftId('prop'));
-    await wait(() => !window.__fly.audio.recording.voice && !window.__fly.audio.recording.url);
+    await wait(() => window.__fly.audio.recording.url?.endsWith('/skylark-states.flac') &&
+      !!window.__fly.audio.recording.voice && !window.__fly.audio._lfo);
     const media = '**/audio/immersive/f35a-engine-states.flac';
     await page.route(media, route => route.fulfill({status: 503, body: ''}));
     await page.evaluate(() => window.__flyStore.getState().setAircraftId('f35'));

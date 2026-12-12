@@ -65,6 +65,7 @@ test('store saves per-plane picks, rejects forged choices and reports unavailabl
 for(const aircraft of PLAYER_AIRCRAFT)for(const phone of [false,true])test(`${aircraft.id}/${phone?'mobile':'hero'}: paint owns its resources and follows real control geometry`,async()=>{
   const priorWindow=globalThis.window;
   globalThis.window={...priorWindow,__flyCommercialPaintOverride:{enabled:true}};
+  if(process.argv.includes('--fidelity'))globalThis.window.__flyFleetFidelityOverride={enabled:true};
   const resolved=resolveAircraft(aircraft.id),entry=aircraftPresentation(resolved,phone,{mapStyle:'satellite',visuals:'enhanced'});
   const bytes=fs.readFileSync(new URL(`../public${entry.url}`,import.meta.url));
   const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
