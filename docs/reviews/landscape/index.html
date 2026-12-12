@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Skyloom · Scenery review</title>
+  <style>
+    *{box-sizing:border-box}
+    :root{color-scheme:dark;--sky:#98e4fb;--white:#f2f8fa;--fog:#a8beca;--rule:#324552;--mono:Consolas,'SFMono-Regular',monospace}
+    body{margin:0;background:#0e1a23;color:var(--white);font:16px/1.55 'Segoe UI',system-ui,sans-serif}
+    main{width:min(94%,1750px);margin:0 auto;padding:clamp(14px,3vw,44px) 0 32px}
+    header,nav,.tools,.buttons,.brand,.under{display:flex;align-items:center}
+    header,.tools,.under{justify-content:space-between}
+    header{padding-bottom:clamp(14px,2.4vw,34px)}
+    .brand{font:600 24px Bahnschrift,'Segoe UI',sans-serif;gap:10px;letter-spacing:-.5px}
+    .brand svg{color:var(--sky);width:40px}
+    h1{font:400 15px 'Segoe UI',sans-serif;letter-spacing:.01em;border-left:1px solid #536876;padding-left:18px;margin:0 0 0 10px;color:var(--fog)}
+    a,button{font:inherit;color:inherit}
+    a{text-underline-offset:4px}
+    button{background:none;border:0;cursor:pointer;padding:0}
+    button:hover,a:hover{color:white}
+    button:focus-visible,a:focus-visible,.wipe:focus-within{outline:3px solid var(--sky);outline-offset:4px}
+    #fly{background:var(--sky);color:#072a38;display:inline-flex;align-items:center;gap:24px;font-size:15px;font-weight:650;text-decoration:none;border-radius:6px;padding:10px 18px}
+    #fly:hover{background:#caf3ff}
+    nav{gap:clamp(18px,3vw,50px);border-bottom:1px solid var(--rule);margin-bottom:22px}
+    nav button{border-bottom:3px solid transparent;color:var(--fog);margin-bottom:-1px;padding:8px 0 14px;font-size:16px}
+    nav b{font:13px var(--mono);margin-right:9px;opacity:.77}
+    nav button[aria-pressed=true]{border-color:var(--sky);color:var(--sky)}
+    .work{display:grid;grid-template-columns:minmax(0,1fr) clamp(246px,21vw,332px);gap:clamp(24px,3vw,48px)}
+    figure{margin:0;min-width:0}
+    .wipe{--split:50%;position:relative;aspect-ratio:5/3;background:#223744;overflow:hidden;isolation:isolate;border-radius:5px}
+    .wipe img,.wipe input{display:block;position:absolute;inset:0;width:100%;height:100%;user-select:none}
+    #after{clip-path:inset(0 0 0 var(--split))}
+    .wipe input{appearance:none;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+    .wipe input::-webkit-slider-thumb{appearance:none;width:1px;height:48px}
+    .wipe input::-moz-range-thumb{width:1px;height:48px;border:0}
+    .divider{position:absolute;top:0;bottom:0;left:var(--split);width:2px;background:white;translate:-50% 0;box-shadow:0 0 7px #07182499}
+    .divider svg{position:absolute;top:41%;left:1px;translate:-50% -50%;width:42px;background:white;border-radius:100%;padding:10px;box-shadow:0 2px 12px #0005}
+    .tag{position:absolute;top:14px;left:14px;background:#061724df;padding:5px 10px;font:600 12px/1.4 'Segoe UI',sans-serif;color:white;border-radius:4px;letter-spacing:.04em}
+    .tag.right{left:auto;right:6%;color:var(--sky)}
+    .tools{gap:14px;padding:14px 0;color:var(--fog);font-size:14px}
+    .buttons{border:1px solid #435865;border-radius:5px;overflow:hidden}
+    .buttons button{min-width:68px;padding:7px 12px}
+    .buttons button[aria-pressed=true]{color:var(--white);background:#304757}
+    .buttons button:focus-visible{outline-offset:-3px}
+    .tools a{display:inline-flex;align-items:center;gap:7px;text-decoration:none}
+    .small{font:13px/1.5 var(--mono);color:var(--sky);letter-spacing:.05em}
+    h2{font:600 clamp(29px,2.5vw,42px)/1.09 Bahnschrift,'Segoe UI',sans-serif;letter-spacing:-.038em;margin:14px 0}
+    p{margin:0 0 18px;color:#c6d5de}
+    aside{padding:4px 0;align-self:start}
+    aside p{font-size:clamp(15px,1.1vw,18px)}
+    table{border-collapse:collapse;width:100%;margin:28px 0 18px;font-size:14px;font-variant-numeric:tabular-nums}
+    th,td{text-align:right;border-bottom:1px solid var(--rule);padding:9px 0}
+    th{font-weight:400;color:var(--fog)}
+    th:first-child{text-align:left}
+    td:last-child,th:last-child{color:var(--sky)}
+    td{font:15px var(--mono)}
+    .note{font-size:14px;color:var(--fog);line-height:1.55}
+    footer{border-top:1px solid var(--rule);padding-top:16px;margin-top:18px}
+    .under{gap:12px;flex-wrap:wrap}
+    .under a{white-space:nowrap}
+    @media(max-width:1050px){
+      main{max-width:900px}.work{grid-template-columns:1fr;gap:10px}
+      aside{display:grid;grid-template-columns:1fr 1fr;column-gap:36px}table{margin:0}
+      .note#finding{grid-column:1/-1;margin-top:12px}nav{justify-content:space-between;gap:8px}
+    }
+    @media(max-width:700px){
+      main{width:92%}h1,nav b,.hint{display:none}.brand{font-size:21px;gap:6px}.brand svg{width:29px}
+      nav{display:grid;grid-template-columns:1fr 1fr;gap:3px 18px;margin:0 0 16px}nav button{text-align:left;font-size:14px;padding:6px 0}
+      #fly{font-size:13px;padding:9px 12px;gap:7px}.tools{font-size:13px;gap:5px}.buttons button{min-width:0;padding:8px 11px}
+      .tag{left:7px;top:7px;font-size:10px;padding:2px 6px}.tag.right{right:9%}.divider svg{width:30px;padding:5px}
+      aside{display:block}h2{margin:8px 0 12px}.under{font-size:13px}
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand">
+      <svg aria-hidden="true" viewBox="0 0 48 32" fill="currentColor"><path d="M1 14 46 1 23 17 1 14Zm5 6 15 2L46 5 24 30l-4-5z"/></svg>
+      Skyloom <h1>Scenery review</h1>
+    </div>
+    <a id="fly" target="_blank" rel="noopener"><span></span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 13 13 3M3 3h10v10"/></svg></a>
+  </header>
+  <nav aria-label="Flight view">
+    <button data-scene="grove"><b>01</b>Yosemite Valley</button>
+    <button data-scene="ridge"><b>02</b>High Sierra</button>
+    <button data-scene="midtown"><b>03</b>Midtown</button>
+    <button data-scene="downtown"><b>04</b>Lower Manhattan</button>
+  </nav>
+  <div class="work">
+    <figure>
+      <div class="wipe">
+        <img id="before" draggable="false" alt="">
+        <img id="after" draggable="false" alt="">
+        <span class="tag left">Before</span><span class="tag right">After</span>
+        <div class="divider"><svg aria-hidden="true" viewBox="0 0 22 22" fill="none" stroke="#0c3245" stroke-width="2"><path d="m7 5-6 6 6 6m8-12 6 6-6 6"/></svg></div>
+        <input id="split" type="range" min="0" max="100" value="50" aria-label="Percentage of the original scene visible">
+      </div>
+      <figcaption class="tools">
+        <div class="buttons"><button data-value="100">Before</button><button data-value="50">Split</button><button data-value="0">After</button></div>
+        <span class="hint">Drag the divider or use the arrow keys</span>
+        <a id="original" target="_blank" rel="noopener">Full size <svg width="14" height="14" aria-hidden="true" stroke="currentColor" stroke-width="1.4" fill="none"><path d="M1 5V1h4M9 1h4v4M1 9v4h4m4 0h4V9"/></svg></a>
+      </figcaption>
+    </figure>
+    <aside aria-live="polite">
+      <div>
+        <div id="position" class="small"></div>
+        <h2 id="title"></h2>
+        <p id="look"></p>
+      </div>
+      <table aria-label="Twelve-second flight sample">
+        <thead><tr><th>Flight sample</th><th>Before</th><th>After</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p id="finding" class="note"></p>
+    </aside>
+  </div>
+  <footer class="note">
+    <p class="under"><span>Enhanced Satellite · High · 1500 × 900 · RTX 5080 · Chrome</span><a id="control" target="_blank" rel="noopener">Fly with the original settings ↗</a></p>
+    The camera, sun and weather match within each pair. Traffic and streaming can vary. Timing comes from separate 12-second flights at 135 m/s. FPS counts browser animation callbacks. Triangle and draw counts are frame averages. Flight links start in the selected region.
+  </footer>
+</main>
+<script src="measurements.js"></script>
+<script>
+  const $=s=>document.querySelector(s);
+  const views={
+    grove:['Yosemite Valley','Follow the shaded cliff on the right. The new trees stand on measured ground and thin out where the valley walls turn to bare rock.'],
+    ridge:['High Sierra','Look along the foreground ridge. Forests break into smaller stands. In flight, finer mountain tiles now ease into shape over a quarter of a second.'],
+    midtown:['Midtown','Check the black tower to the right of the jet. Its roof steps back from the street. Nearby buildings vary in window width, stone colour and glass tint.'],
+    downtown:['Lower Manhattan','Compare the roofs along the waterfront. The new shapes keep each building’s original height. Tagged materials and mapped building parts take priority.']
+  };
+  const range=$('#split');
+  function reveal(value){
+    range.value=value;
+    $('.wipe').style.setProperty('--split',value+'%');
+    $('.divider').hidden=value===0||value===100;
+    $('.left').hidden=value<18;$('.right').hidden=value>78;
+    range.setAttribute('aria-valuetext',value+'% before, '+(100-value)+'% after');
+    document.querySelectorAll('[data-value]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.value===value));
+    $('#original').href=value===100?$('#before').src:$('#after').src;
+    $('#original').setAttribute('aria-label',value===100?'Open full-size original':'Open full-size preview');
+  }
+  range.oninput=()=>reveal(+range.value);
+  document.querySelectorAll('[data-value]').forEach(b=>b.onclick=()=>reveal(+b.dataset.value));
+  const fmt=n=>n.toLocaleString('en-US');
+  function choose(id) {
+    const {pose,passes}=window.flights[id], [spot,,,height,heading]=pose;
+    const [a,b]=passes, city=spot==='manhattan', name=city?'Manhattan':'Yosemite';
+    const utc=city?'2026-09-22T20:15:00Z':'2026-07-26T19:00:00Z';
+    const url='http://127.0.0.1:3864/?fly='+spot+'&aircraft=f35&weather=few&sunUtc='+utc;
+    $('#fly').href=url+'&flags=RIDGE_FLOW,WOODLAND,CITY_CHARACTER';
+    $('#fly span').textContent='Fly '+name;
+    $('#control').href=url+'&flags=-RIDGE_FLOW,-WOODLAND,-CITY_CHARACTER';
+    $('#position').textContent=fmt(height)+' M MSL  /  '+String(heading).padStart(3,'0')+'°';
+    $('#title').textContent=views[id][0];$('#look').textContent=views[id][1];
+    $('#before').src=a.file;$('#after').src=b.file;
+    $('#before').alt=views[id][0]+' in the original game';$('#after').alt=views[id][0]+' in the scenery preview';
+    const rows=[['FPS',x=>x.fps.toFixed(1)],['P95 frame',x=>x.p95.toFixed(1)+' ms'],['Triangles',x=>x.triangles<1e6?Math.round(x.triangles/1000)+'k':(x.triangles/1e6).toFixed(2)+'M'],['Draw calls',x=>x.draws]];
+    if(a.repeat && b.repeat) rows.push(['Repeat FPS',x=>x.repeat.fps.toFixed(1)]);
+    if(!city) rows.push(['Cliff samples',x=>x.trees.cliff],['Above ground¹',x=>x.trees.air]);
+    $('tbody').replaceChildren();
+    for(const [label,read] of rows){
+      const row=$('tbody').insertRow(),th=document.createElement('th');th.scope='row';th.textContent=label;row.append(th);
+      for(const sample of passes)row.insertCell().textContent=read(sample);
+    }
+    const saving=Math.round(100*(1-b.triangles/a.triangles));
+    $('#finding').textContent=city?
+      'The renderer submitted '+saving+'% fewer triangles per frame on this route. Nearby shadows update every frame. Distant shadows can reuse a recent frame.':
+      '¹ More than 4 m above the ground. Sampled '+fmt(a.trees.samples)+' tree positions before and '+fmt(b.trees.samples)+' after. The flight crossed '+b.refinements+' terrain transitions with height blending.';
+    document.querySelectorAll('[data-scene]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.scene===id));
+    reveal(50);
+  }
+  for(const b of document.querySelectorAll('[data-scene]'))b.onclick=()=>{location.hash=b.dataset.scene;};
+  function route(){const key=location.hash.slice(1);choose(Object.hasOwn(views,key)?key:'grove');}
+  window.onhashchange=route;route();
+</script>
+</body>
+</html>

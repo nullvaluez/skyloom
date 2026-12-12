@@ -28,7 +28,7 @@ import { ShaderChunk } from 'three';
 // node cannot resolve on its own. Registering the alias hook keeps this gate on
 // the REAL module rather than downgrading it to source-parsing — and text
 // identity is the whole claim here, so parsing would not do.
-register('./_alias-loader.mjs', import.meta.url);
+register('./_node-resolve.mjs', import.meta.url);
 const { applyBendFade, applyHillshade, r24VariantKey } = await import('../lib/fly/toy-world/world-bend.js');
 const { lodUvRect, lodStats } = await import('../lib/fly/lod-crossfade.js');
 const CONSTS = await import('../lib/fly/fly-constants.js');
@@ -80,11 +80,17 @@ console.log('[1] vendor patches: present, placed, and INSERT-ONLY');
 const vendored = fs.readFileSync(path.join(ROOT, 'lib/fly/vendor/three-tile/index.js'), 'utf8');
 const ledger = fs.readFileSync(path.join(ROOT, 'lib/fly/vendor/three-tile/VENDOR.md'), 'utf8');
 
-const markers = [...vendored.matchAll(/\/\/\s*R24\s+D\s+PATCH\s+(\d+)\s*\(([^)]+)\)/g)].map((m) => m[1]);
+// The later loader recovery rewrote the async control flow and removed
+// markers 6 and 7. Check the historical insert-only claim on the integration
+// commit. Check the live refine, merge and cancellation paths below.
+const INTEGRATION = 'fa380fd8';
+const original = execFileSync('git', ['show', INTEGRATION+':lib/fly/vendor/three-tile/index.js'],
+  { cwd: ROOT, maxBuffer: 32 * 1024 * 1024, encoding: 'utf8' });
+const markers = [...original.matchAll(/\/\/\s*R24\s+D\s+PATCH\s+(\d+)\s*\(([^)]+)\)/g)].map((m) => m[1]);
 ok('the three D patch markers are present (5 is the holder + its export)',
   [...new Set(markers)].sort().join(',') === '5,6,7', `markers=[${markers.join(',')}]`);
 ok('every D marker names LOD_CROSSFADE as its switch',
-  [...vendored.matchAll(/\/\/\s*R24\s+D\s+PATCH\s+\d+\s*\(([^)]+)\)/g)].every((m) => m[1] === 'LOD_CROSSFADE'));
+  [...original.matchAll(/\/\/\s*R24\s+D\s+PATCH\s+\d+\s*\(([^)]+)\)/g)].every((m) => m[1] === 'LOD_CROSSFADE'));
 for (const n of ['5', '6', '7']) {
   ok(`VENDOR.md has a ledger row for D patch ${n}`,
     new RegExp(`^\\|\\s*${n}\\s*\\|\\s*D\\s*\\|`, 'm').test(ledger));
@@ -99,7 +105,7 @@ for (const n of ['5', '6', '7']) {
 // budget.
 const VENDOR_COMMIT = 'b64457b';
 try {
-  const diff = execFileSync('git', ['diff', '-U0', VENDOR_COMMIT, '--', 'lib/fly/vendor/three-tile/index.js'],
+  const diff = execFileSync('git', ['diff', '-U0', VENDOR_COMMIT, INTEGRATION, '--', 'lib/fly/vendor/three-tile/index.js'],
     { cwd: ROOT, maxBuffer: 32 * 1024 * 1024 }).toString('utf8');
   const hunks = diff.split(/^@@/m).slice(1);
   const dHunks = hunks.filter((h) =>
@@ -121,10 +127,14 @@ const refineHook = vendored.indexOf('ir && ir.onRefine(this, o, h);');
 const refineRet = vendored.indexOf('return h ? this.unloadSubTiles()');
 ok('patch 6 calls the hook BEFORE the refine return (the parent map is still alive)',
   refineHook > 0 && refineRet > refineHook, `hook@${refineHook} return@${refineRet}`);
-const mergeBlock = vendored.slice(vendored.indexOf('const _w = ir.onMerge(this, o);'), vendored.indexOf('return l ? this.unloadModel()'));
+const mergeHook = vendored.indexOf('const wait = ir.onMerge(this, o);');
+const mergeRet = vendored.indexOf('return l ? this.unloadModel()');
+const mergeBlock = vendored.slice(mergeHook, mergeRet);
 ok('patch 7 holds _loadState at "loading" across its await (freezes the subtree)',
-  /_loadState = "loading";[\s\S]*await _w;[\s\S]*_loadState = "loaded";/.test(mergeBlock));
-ok('patch 7 runs before the merge return expression', mergeBlock.length > 0 && mergeBlock.length < 800);
+  /_loadState = "loading";[\s\S]*await wait;[\s\S]*_loadState = "loaded";/.test(mergeBlock));
+ok('patch 7 runs before the merge return expression', mergeHook>0 && mergeRet>mergeHook && !mergeBlock.includes('async _'));
+ok('a completed merge rechecks the camera and restores cancelled children',
+  /ir\.onMergeEnd\?\.\(this, o\);[\s\S]*_LODEvaluate\(r, n, s\)[\s\S]*this\._subTiles = kids/.test(mergeBlock));
 ok('the hook holder defaults to null (the off-state)', /let ir = null;/.test(vendored));
 ok('the library reads the hook nowhere else',
   (vendored.match(/\bir\b(?!\s*=\s*null)/g) ?? []).filter((x) => x).length > 0 &&

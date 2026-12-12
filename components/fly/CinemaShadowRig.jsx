@@ -13,6 +13,7 @@ import { useFlyStore } from '@/stores/fly-store';
 import { lookShadowAglWeight, lookShadowAoSun, lookShadowCloudGate, lookShadowKeyGain, lookShadowLightDepthAt, lookShadowRangeM } from '@/lib/fly/look-shadow';
 import { DEPTH_PASS } from '@/lib/fly/fly-constants';
 import {PHOTO_LIGHT_ON} from '@/lib/fly/photo-flags';
+import { CITY_CHARACTER_ON } from '@/lib/fly/world-clarity';
 import { DETAIL_SUBMISSIONS } from '@/lib/fly/world-detail';
 import { scheduleWorldShadows } from '@/lib/fly/world-shadow-cache';
 import { visitRenderables } from '@/lib/fly/composer-preflight';
@@ -115,7 +116,7 @@ export function CinemaShadowRig({runtime,sunRef}){
     camera.updateMatrixWorld();r.update();
     const fullPhotoShadow=profile.name==='high'||profile.name==='ultra';
     r.updatePhotoScales(lookK,fullPhotoShadow);
-    if (DETAIL_SUBMISSIONS && r.cascades > 1) scheduleWorldShadows(r,runtime.origin?.anchor,performance.now()/1000);
+    if ((DETAIL_SUBMISSIONS || CITY_CHARACTER_ON) && r.cascades > 1) scheduleWorldShadows(r,runtime.origin?.anchor,performance.now()/1000);
     runtime.shadowRadiusM=rangeM;
     // LOOK PASS B (SHADOW): city-scale AO by day, today's AO at low sun.
     const ao=runtime.aoPass?.configuration;

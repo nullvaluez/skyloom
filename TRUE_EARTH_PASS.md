@@ -1,5 +1,13 @@
 # True Earth — the browser pass record
 
+### 2026-12-12 — Terrain transitions, woodland and Manhattan
+
+Use `?fly=yosemite&aircraft=f35&flags=RIDGE_FLOW,WOODLAND,CITY_CHARACTER` or change the destination to `manhattan`. [Compare four matched views](docs/reviews/landscape/index.html) and [read the test conditions and limits](docs/reviews/landscape/README.md). All three switches ship off pending desktop and iPhone review.
+
+`RIDGE_FLOW` projects incoming terrain onto the old triangles and eases the height change on the existing imagery clock. `WOODLAND` enables rooted forests with spatially related species, age, minimum spacing and land-cover checks. Local height lookups and regional cache invalidation reduce repeated contact work. `CITY_CHARACTER` adds tower setbacks, regional materials, different window spacing, block culling and reuse of distant shadows and reflections. Flight controls and physical terrain contact remain unchanged.
+
+On the local RTX 5080, Chrome High, 1500 × 900, two short runs per setting averaged 39% fewer submitted triangles in Midtown and 32% fewer in Lower Manhattan. The average browser animation rate rose in both city views and in the valley. The ridge averaged 73.1 → 70.4 callbacks per second despite 12% less geometry. Across the two published Yosemite stills, the cliff and floating placement counts fell from 128 and 48 to zero. Direct tests cover the split geometry, tree spacing and placement, building height limits, camera changes, a full roll and terrain and building collision recovery. The remaining visual checks include exposed rock, tile merges and shadow stability through hard turns.
+
 ### 2026-12-11 — Mountain forests
 
 Use `?fly=yosemite&aircraft=f35&flags=TERRAIN_FOREST` to fly the opt-in preview. All distances use stems from the same woodland population. Distant trees use individual scanned silhouettes. The renderer thins the population as the ground steepens and measures trunk height on the resident terrain. Yosemite’s wooded slopes use a regional mix of conifer and broadleaf forms. Medium, Low and phone presets use this same placement with smaller pools, sparser candidate spacing and a shorter draw distance.

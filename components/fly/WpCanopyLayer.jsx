@@ -56,7 +56,8 @@ import { buildCinematicTreeGeometry, canopyForm } from '@/lib/fly/cinematic-grou
 import { planCanopy, edgeDensity, SPECIES_FORM } from '@/lib/fly/ground-canopy-select';
 import { CanopyPhoto } from '@/lib/fly/ground-canopy-photo';
 import { canopyColorReference } from '@/lib/fly/r25-ground';
-import { CANOPY_VIEW_LOD_ON, SCENERY_COLOR_ON, TERRAIN_FOREST_ON, sceneryDepth } from '@/lib/fly/world-clarity';
+import { CANOPY_VIEW_LOD_ON, SCENERY_COLOR_ON, TERRAIN_FOREST_ON, WOODLAND_ON, sceneryDepth } from '@/lib/fly/world-clarity';
+import { ForestSurface } from '@/lib/fly/forest-surface';
 import { FOREST_ROOTS } from '@/lib/fly/terrain-forest';
 import { ForestContacts } from '@/lib/fly/forest-contacts';
 import { rootedTreeGeometry, rootedTreeMaterials } from '@/lib/fly/rooted-canopy-mesh';
@@ -177,8 +178,15 @@ export function WpCanopyLayer({ engine, runtime, flight, tier }) {
   const terrain = runtime.engine;
   useEffect(() => {
     if (!roots || !terrain) return;
-    const changed = tile => { engine.forestTerrainChanged(tile); roots.terrainChanged(tile); };
-    return terrain.onTileEvents(changed, changed);
+    const surface = WOODLAND_ON ? new ForestSurface(terrain) : null;
+    engine.forestSurface = surface;
+    const changed = tile => {
+      surface?.invalidate();
+      engine.forestTerrainChanged(tile);
+      roots.terrainChanged(tile);
+    };
+    const unsubscribe = terrain.onTileEvents(changed, changed);
+    return () => { unsubscribe(); engine.forestSurface = null; };
   }, [engine, roots, terrain]);
   const photoRef = useRef(null);
   useLayoutEffect(() => {
@@ -580,8 +588,8 @@ function writeOp(j, s, meshes, engine, tc, cfg, q) {
 /** Far and near use the same geographic stem, dimensions, season and heading. */
 function writeRoot(j, stage, engine, ch, id, near, edge) {
   const stems = ch.canopy.l0, i = id * 5, lx = stems[i], lz = stems[i+1];
-  const seed = hashF(lx, lz);
-  if (edge < 1 && hashF(lz, lx) >= edge) return;
+  const seed = hashF(lx, lz), variation = WOODLAND_ON || edge < 1 ? hashF(lz,lx) : 0;
+  if (edge < 1 && variation >= edge) return;
   const scale = j.altK * ch._wpBk;
   if (scale < .01) return;
   const ground = engine.forestRootHeight(ch, id, j.k, seed);
@@ -593,7 +601,8 @@ function writeRoot(j, stage, engine, ch, id, near, edge) {
     radius * j.k * scale, height * scale, seed * Math.PI * 2);
   const tint = near ? stage.nc : stage.fc, look = ch.canopyLook, col = look.l0;
   // The scan already carries its leaf colour. Apply a restrained local tint.
-  for (let c = 0; c < 3; c++) tint[at+c] = .46 + Math.min(.94, 3.2 * col[id*3+c]);
+  const light = WOODLAND_ON ? .78 + .21*variation : 1;
+  for (let c = 0; c < 3; c++) tint[at+c] = light*(.46 + Math.min(.94, 3.2 * col[id*3+c]));
   (near ? stage.np : stage.fp)[index] = Math.floor(seed * 4);
   const info = near ? stage.nd : stage.fd;
   info[at] = look.d0?.[id] ?? 1;
