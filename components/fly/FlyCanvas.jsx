@@ -35,6 +35,7 @@ import { installContextResourceLifetime } from '@/lib/fly/context-resource-lifet
 // SHIP PASS FRAME (FR-1, FR-2, FR-4): shader-error policy, census, error telemetry.
 import { installFrameRenderer } from '@/lib/fly/census';
 import { installUniformDedupe, loopLeanLive, setLoopLeanLive } from '@/lib/fly/frame-loop-lean';
+import { installUltraSubmission, ultraReviewControls } from '@/lib/fly/ultra-submission';
 import { graphicsReviewOn } from '@/lib/fly/satellite-visuals';
 import { deepCensusWanted } from '@/lib/fly/program-census';
 import { CensusRig } from './CensusRig';
@@ -251,6 +252,7 @@ export function FlyCanvas({ runtime }) {
         // verify-true-scale (14) wiring window holds; it wraps only the
         // context's uniform* methods, which nothing above calls.
         const dedupe = installUniformDedupe(gl.getContext());
+        if (installUltraSubmission(gl) && graphicsReviewOn()) window.__flyUltraReview = ultraReviewControls(gl);
         // The in-session A/B the pixel proof needs (scripts/bench-frame-loop.cjs
         // --proof). Review builds only; it can turn the lean off, never on.
         if (graphicsReviewOn()) window.__flyFrameLoopLean = { set: setLoopLeanLive, get: loopLeanLive, uniforms: dedupe };

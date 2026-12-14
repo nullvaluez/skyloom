@@ -10,6 +10,7 @@ import { cockpitRebuild, pilotSeatSelected } from '@/lib/fly/pilot-seat';
 import { livingWorldOn } from '@/lib/fly/living-world';
 import { CALM, CALM_CFG } from './calm-hud';
 import { CalmHud } from './CalmHud';
+import { ultraPaths } from '@/lib/fly/ultra-cpu';
 
 
 import { useEffect, useRef } from 'react';
@@ -173,7 +174,10 @@ export function FlyHUD({ runtime }) {
       >
         {CALM && (
           <>
-            <span className="calm-place-name" ref={placeNameRef} />
+            {/* Keep just this changing glyph run on a stable compositor layer.
+                The text, inherited shadows, blur keyframes and timing stay live. */}
+            <span className="calm-place-name" ref={placeNameRef}
+              style={ultraPaths.place && !isTouch ? { willChange: 'filter, opacity, transform' } : undefined} />
             <span className="calm-place-sep"> · </span>
             <span className="calm-place-dist" ref={placeDistRef} />
           </>

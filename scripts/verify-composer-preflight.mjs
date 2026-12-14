@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { BackSide, BoxGeometry, DirectionalLight, DoubleSide, Group, Mesh, MeshDepthMaterial, MeshStandardMaterial, PerspectiveCamera, Scene, ShaderMaterial, Texture, WebGLRenderTarget } from 'three';
 import { createComposerPreflight, shadowWarmMaterial } from '../lib/fly/composer-preflight.js';
+import { ultraPaths } from '../lib/fly/ultra-cpu.js';
 import { createCriticalTerrainGate, previewTerrainTile } from '../lib/fly/critical-terrain-prewarm.mjs';
 import { KawaseBlurPass, MipmapBlurPass, Pass } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
@@ -41,6 +42,14 @@ function fixture(parallel = true) {
 }
 let count = 0;
 function check(name, run) { run(); console.log('PASS ' + name); count++; }
+
+function checkSource(entry, source) {
+  if (!ultraPaths.preflight) return assert.equal(Object.getPrototypeOf(entry), source);
+  assert.equal(entry.source, source);
+  assert.notEqual(Object.getPrototypeOf(entry), source);
+  assert.equal(entry.geometry, source.geometry);
+  assert.equal(entry.material, source.material);
+}
 
 check('exact color/depth/post batches wait for links without rendering or reparenting', () => {
   const f = fixture(), parent = f.object.parent;
@@ -87,7 +96,7 @@ check('async additions compile only new renderables and removed objects are forg
   next.material.customProgramCacheKey = () => 'new-async-variant'; group.add(next); f.scene.add(group);
   f.gl.ready = false; const start = f.gl.calls.length; assert.equal(f.warm.prepare(), false);
   assert.equal(f.gl.calls.length, start + 1); assert.equal(f.gl.calls.at(-1).objects.length, 1);
-  assert.equal(Object.getPrototypeOf(f.gl.calls.at(-1).objects[0]), next);
+  checkSource(f.gl.calls.at(-1).objects[0], next);
   f.gl.ready = true; f.warm.prepare(); f.scene.remove(group); const end = f.gl.calls.length;
   next.material.needsUpdate = true; f.warm.prepare(); assert.equal(f.gl.calls.length, end);
   next.material.dispose(); f.dispose();
@@ -200,7 +209,7 @@ check('hidden ancestors, camera layers and held materials warm on their first el
   f.gl.ready = true; f.warm.prepare();
   assert.equal(f.gl.calls[0].objects.length, 1, 'Only the visible live object belongs to the initial color batch');
   let before = f.gl.calls.length; hidden.visible = true; f.warm.prepare();
-  assert.equal(f.gl.calls.length, before + 1); assert.equal(Object.getPrototypeOf(f.gl.calls.at(-1).objects[0]), dormant);
+  assert.equal(f.gl.calls.length, before + 1); checkSource(f.gl.calls.at(-1).objects[0], dormant);
   before = f.gl.calls.length; otherLayer.layers.set(0); f.warm.prepare(); assert.equal(f.gl.calls.length, before + 1);
   before = f.gl.calls.length; held.material.visible = true; f.warm.prepare(); assert.equal(f.gl.calls.length, before + 1);
   dormant.material.dispose(); otherLayer.material.dispose(); held.material.dispose(); f.dispose();

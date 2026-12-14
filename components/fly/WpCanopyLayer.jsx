@@ -1,4 +1,5 @@
 'use client';
+import { registerRangeHooks } from '@/lib/fly/ultra-shadow-list';
 /**
  * WORLD PASS E (GROUND), M1 `ground.trees`: the ONE tree placer while
  * WORLD_GROUND is on (desktop High and Ultra, latched; FLY_WORLD_PASS.md).
@@ -168,6 +169,7 @@ export function installCascadeZeroShadow(mesh) {
     if (Number.isFinite(lastMin) && w > lastMin * 1.001) mesh.count = 0;
   };
   mesh.onAfterShadow = () => { mesh.count = saved; };
+  registerRangeHooks(mesh);
 }
 
 const newContacts = () => ({ indices: new Uint16Array(NEAR_SUPPORT.canopyPoints), x: new Float64Array(NEAR_SUPPORT.canopyPoints), z: new Float64Array(NEAR_SUPPORT.canopyPoints), ground: new Float32Array(NEAR_SUPPORT.canopyPoints), count: 0, cursor: 0, radius2: 0, maxOffset: 0, baseRadius: Infinity, offset: 0 });

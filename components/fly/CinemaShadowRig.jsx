@@ -16,7 +16,8 @@ import {PHOTO_LIGHT_ON} from '@/lib/fly/photo-flags';
 import { CITY_CHARACTER_ON } from '@/lib/fly/world-clarity';
 import { DETAIL_SUBMISSIONS } from '@/lib/fly/world-detail';
 import { scheduleWorldShadows } from '@/lib/fly/world-shadow-cache';
-import { visitRenderables } from '@/lib/fly/composer-preflight';
+import { registerSceneMaterials, visitRenderables } from '@/lib/fly/composer-preflight';
+import { ultraActive, ultraLive } from '@/lib/fly/ultra-cpu';
 
 export function CinemaShadowRig({runtime,sunRef}){
   const rig=useRef(null),legacyShadow=useRef(false),mobileRange=useRef(null),lookAo=useRef({});
@@ -91,6 +92,7 @@ export function CinemaShadowRig({runtime,sunRef}){
     const scanStart=performance.now();r.scanObjects=0;
     r.countingRegister??=object=>{r.scanObjects++;r.registerObject(object);};
     if (DETAIL_SUBMISSIONS) visitRenderables(scene,r.countingRegister);
+    else if (ultraLive && ultraActive.scene) registerSceneMaterials(scene,r.countingRegister);
     else scene.traverse(r.countingRegister);
     // Prewarm's retained twins intentionally live outside the scene graph.
     // They still need this same material patch: matching lights without the

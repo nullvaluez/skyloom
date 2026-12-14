@@ -22,6 +22,7 @@ import { GLOBE, SKY_OVERLAYS, TRACERS } from '@/lib/fly/fly-constants';
 import { satelliteVisualsOn, SATELLITE_VISUALS } from '@/lib/fly/satellite-visuals';
 import { applyBendAir, getBend } from '@/lib/fly/toy-world/world-bend';
 import { registerSkyOverlay } from '@/lib/fly/sky-overlay-pass';
+import { ultraActive, ultraLive } from '@/lib/fly/ultra-cpu';
 import {
   TRACER_SPOT_UNIFORMS,
   appendSpot,
@@ -390,6 +391,14 @@ function SpotTracers({ runtime, flight, origin }) {
     if (sorted) state.keys.subarray(0, nc).sort();
 
     // ---- PASS 2: emit ranks 0..n−1 ----
+    // A hidden navigation mesh is excluded from both the world and the
+    // sky overlay. Keep recording, ranking and sweeping every trail. Its
+    // entire live vertex prefix is rebuilt before any visible submission.
+    const hidden = ultraLive && ultraActive.trails && !mesh.visible;
+    if (hidden && gl.__flyUltraCPU) {
+      gl.__flyUltraCPU.stats.trailFrames++;
+      gl.__flyUltraCPU.stats.trailSlots += n;
+    }
     const pa = pos.array;
     const ca = col.array;
     let nNear = 0;
@@ -415,6 +424,7 @@ function SpotTracers({ runtime, flight, origin }) {
       rec.near = near;
       rec.slotFrame = state.frame;
       if (near) nNear += 1;
+      if (hidden) continue;
       const t = items[state.cItem[c]];
       const m = gatherSpot(rec, near ? 1 : S.farStride, t.rx, t.ryd ?? t.ry, t.rz, _spts);
       const cap = near ? RING + 1 : S.farPairs;
@@ -567,7 +577,7 @@ function SpotTracers({ runtime, flight, origin }) {
     mesh.geometry.setDrawRange(0, spotDrawCount(n));
     // An empty sky uploads nothing: addUpdateRange(0, 0) would mean "to the
     // end of the array" to WebGL2's bufferSubData — the whole 19,200 verts.
-    if (vUsed > 0) {
+    if (vUsed > 0 && !hidden) {
       pos.clearUpdateRanges();
       pos.addUpdateRange(0, vUsed * 3);
       pos.needsUpdate = true;
