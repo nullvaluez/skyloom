@@ -17,7 +17,7 @@ if (mode==='recovery' && site!=='paris') throw Error('Recovery uses the Paris da
 assert.match(label,/^[a-z0-9_-]+$/i);
 assert.ok(['127.0.0.1','localhost'].includes(new URL(base).hostname));
 const size = site==='valley'?'2560x1440':'1440x900';
-const candidate = process.env.ULTRA_FLAGS || 'ULTRA_CPU';
+const candidate = process.env.ULTRA_FLAGS || 'ULTRA_SCENE,ULTRA_TRAILS,ULTRA_MASK,ULTRA_PREFLIGHT,ULTRA_GLSL,ULTRA_RASTER';
 const control = process.env.ULTRA_CONTROL || '-ULTRA_CPU,-ULTRA_SCENE,-ULTRA_TERRAIN,-ULTRA_CITY,-ULTRA_CONTACTS,-ULTRA_SHADOWS,-ULTRA_TRAILS,-ULTRA_MASK,-ULTRA_PREFLIGHT,-ULTRA_PLACE,-ULTRA_GLSL,-ULTRA_RASTER';
 function run(script,args=[],env={}) {
   const child = spawnSync(process.execPath,['--no-warnings',script,...args],{cwd:root,stdio:'inherit',env:{...process.env,...env}});
@@ -38,6 +38,11 @@ function launch(id,flightMode,flags) {
   assert.ok(Number.isFinite(seconds)&&seconds>0);
   const calibration=process.env.ULTRA_CALIBRATION||((mode==='live'||mode==='all')?path.join(raw,label+'-device.json'):'');
   const trace = ['entry','warp'].includes(mode) ? '1' : ['stalls','warmstalls'].includes(mode) ? 'motion' : '0';
+  // A named comparison arm is an exact list. Keep older four-path controls
+  // from silently inheriting newly enabled paths from the player defaults.
+  const pins=flags.split(',');
+  if (pins.some(k=>k.startsWith('ULTRA_')) && !pins.includes('ULTRA_CPU') && !pins.includes('-ULTRA_CPU'))
+    flags='-ULTRA_CPU,'+flags;
   run(flight,[base,site,flightMode,id,size],{ ULTRA_FLAGS:flags, ULTRA_TRACE:trace,
     ULTRA_NATIVE:'1', ULTRA_CALIBRATION:calibration, STILL:'8', MOVE:String(seconds) });
 }

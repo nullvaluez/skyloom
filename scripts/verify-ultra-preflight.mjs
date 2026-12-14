@@ -4,7 +4,7 @@ import { BoxGeometry, Color, InstancedMesh, Line, LineBasicMaterial, Mesh, MeshD
 import { WebGLPrograms } from 'three/src/renderers/webgl/WebGLPrograms.js';
 import { installUrlFlags } from '../lib/fly/fly-pins.js';
 
-globalThis.window = { location: { search: '?flags=ULTRA_PREFLIGHT' } };
+globalThis.window = { location: { search: '?flags=-ULTRA_CPU,ULTRA_PREFLIGHT' } };
 installUrlFlags(window);
 const { compileView } = await import('../lib/fly/composer-preflight.js');
 const { setUltraReview, ultraPaths } = await import('../lib/fly/ultra-cpu.js');

@@ -1,9 +1,18 @@
-// Deterministic checks for the opt-in, same-output Ultra paths. No GPU needed.
+// Deterministic checks for the shipped and experimental Ultra paths. No GPU needed.
 import assert from 'node:assert/strict';
 import { BoxGeometry, BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { installUrlFlags } from '../lib/fly/fly-pins.js';
 import { buildContactOffsets, CONTACT_REVISION } from '../lib/fly/contact-offsets.js';
 
+const shipped = await import('../lib/fly/ultra-cpu.js?shipped');
+assert.equal(shipped.ultraLive, true);
+assert.deepEqual(shipped.ultraPaths, { scene: true, city: false, terrain: false, contacts: false, shadows: false, trails: true, mask: true, preflight: true, place: false, glsl: true, raster: true });
+globalThis.window = { location: { search: '?flags=-ULTRA_GLSL,-ULTRA_RASTER' } };
+installUrlFlags(window);
+const previous = await import('../lib/fly/ultra-cpu.js?previous');
+assert.deepEqual(previous.ultraPaths, { ...shipped.ultraPaths, glsl: false, raster: false });
+globalThis.window = { location: { search: '?flags=-ULTRA_CPU' } };
+installUrlFlags(window);
 const control = await import('../lib/fly/ultra-cpu.js?control');
 assert.equal(control.ultraEnabled, false);
 assert.equal(control.setUltraReview(true), false);

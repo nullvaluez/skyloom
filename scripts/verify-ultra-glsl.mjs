@@ -5,7 +5,7 @@ import { MeshStandardMaterial, PerspectiveCamera, Scene, ShaderChunk, ShaderLib 
 import { installUrlFlags } from '../lib/fly/fly-pins.js';
 
 register('./_node-resolve.mjs', import.meta.url);
-globalThis.window = { location: { search: '?flags=ULTRA_GLSL' }, matchMedia: () => ({ matches: false }),
+globalThis.window = { location: { search: '?flags=-ULTRA_CPU,ULTRA_GLSL' }, matchMedia: () => ({ matches: false }),
   __flyLightDeviceClass: 'dgpu', __flyWorldPassTierOverride: { preset: 'ultra', mobile: false } };
 installUrlFlags();
 const { setUltraReview, ultraPaths } = await import('../lib/fly/ultra-cpu.js');
