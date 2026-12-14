@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Touchdown • Skyloom</title>
+<!-- LICENSES -->
+<!-- STYLE -->
+</head>
+<body>
+<main id="preview">
+  <canvas id="film" aria-label="Stratoliner on final at Columbus, Runway 28L"></canvas>
+  <div id="scrim"></div>
+  <header>
+    <div id="brand">
+      <svg viewBox="0 0 44 32" width="42" height="32" aria-hidden="true">
+        <path fill="currentColor" d="M1 13 43 1 24 16 13 16zM13 20h12L40 8 24 25h-6zM19 28h6l8-8-8 12h-3z"/>
+      </svg>
+      <div><b>Skyloom</b><span id="mode">Landing replay</span></div>
+    </div>
+    <div id="tools">
+      <div id="cameras" role="group" aria-label="Camera">
+        <button data-camera="runway" aria-pressed="true">Runway</button>
+        <button data-camera="chase" aria-pressed="false">Chase</button>
+        <button data-camera="gear" aria-pressed="false">Wheels</button>
+      </div>
+      <button id="sound" aria-pressed="false" aria-label="Sound" title="Sound">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M11 4 5.6 9H2v6h3.6L11 20Z"/>
+          <path class="off" d="m16 10 5 5m0-5-5 5"/><path class="on" d="M15 8q4 4 0 8M18 5q7 7 0 14"/></svg>
+      </button>
+    </div>
+  </header>
+  <div id="review">
+    <div id="summary">
+      <div id="route"><span>Columbus</span><svg class="icon" viewBox="0 0 24 24">
+        <path d="M3 20h18M3 6l1 6 13 4q4.5 1 4-1.8L19 12l-4-1-4-8-2-.5 1.2 7L5 8Z"/></svg>
+        KCMH &nbsp;28L<i></i>Stratoliner</div>
+      <h1 id="quality"></h1>
+      <p id="tip" role="status"></p>
+      <div id="metrics">
+        <div><span id="sinkLabel">Sink rate</span><b id="sink"></b></div>
+        <div><span>Touchdown</span><b id="distance"></b></div>
+        <div><span>Flare height</span><b id="flareHeight"></b></div>
+      </div>
+    </div>
+    <div id="transport">
+      <button id="play" aria-label="Play replay" title="Play or pause">
+        <svg class="icon" viewBox="0 0 24 24"><path class="off" fill="currentColor" d="M6 3 21 12 6 21Z"/>
+          <path class="on" stroke-width="4" d="M7 5v14m10-14v14"/></svg>
+      </button>
+      <div id="track">
+        <svg viewBox="0 0 1000 44" preserveAspectRatio="none" aria-hidden="true">
+          <defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+            <stop stop-color="#8fe5ff" stop-opacity=".28"/><stop offset="1" stop-color="#8fe5ff" stop-opacity="0"/>
+          </linearGradient><clipPath id="cut"><rect width="0" height="44" id="played"/></clipPath></defs>
+          <path id="shadow" fill="url(#fade)"/><path id="trace"/><path id="progress" clip-path="url(#cut)"/>
+        </svg>
+        <span id="holdSpan"></span><span id="playhead"></span>
+        <input id="seek" type="range" min="0" step="0.001" aria-label="Replay time">
+        <button id="flareMark" class="mark" title="Jump to flare">Flare</button>
+        <button id="touchMark" class="mark" title="Jump to contact">Touchdown</button>
+      </div>
+      <button id="speed" title="Change playback speed">1×</button>
+      <button id="fly" class="primary">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M3 20h18M3 6l1 6 13 4q4.5 1 4-1.8L19 12l-4-1-4-8-2-.5 1.2 7L5 8Z"/></svg>
+        <span>Fly the landing</span>
+      </button>
+    </div>
+  </div>
+  <div id="practice" hidden>
+    <div id="lesson">
+      <h2 id="prompt">Pull in green</h2>
+      <p id="hint">Hold in green, then release in gold.</p>
+      <div id="meter"><div id="band"></div><div id="personal" hidden></div><div id="pin"></div></div>
+      <div id="elevation"></div>
+    </div>
+    <button id="flare" class="primary">Hold to flare <kbd>Space</kbd></button>
+    <button id="exit">Exit practice</button>
+  </div>
+  <div id="loading" role="status">Preparing the approach…</div>
+</main>
+<!-- PLAYER -->
+</body>
+</html>
