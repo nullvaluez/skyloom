@@ -8,6 +8,7 @@ import { bayPaintShader } from '@/lib/fly/bay-light';
 import { PHOTO_LIGHT_ON } from '@/lib/fly/photo-flags';
 import { photoFinish,patchPhotoAircraft } from '@/lib/fly/photo-aircraft';
 import { CINEMA_UNIFORMS } from '@/lib/fly/cinema-frame';
+import { CITY_NIGHT_ON, CITY_NIGHT_KEY } from '@/lib/fly/city-night';
 import { cinematicAircraftParameters } from '@/lib/fly/cinematic-models';
 import { satelliteVisualsOn } from '@/lib/fly/satellite-visuals';
 import { registerCameraModel } from '@/lib/fly/camera-framing';
@@ -205,10 +206,12 @@ function gradeHullMaterial(src, isCanopy, hasVC = false, metresPerUnit = 1, bake
     m.customProgramCacheKey=()=>bakedSkyAccess?'photo-finish-occluded-v1':'photo-finish-v1';
     return m;
   }
+  const nightHull = CITY_NIGHT_ON && cinemaOn() && !isCanopy;
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uRimColor = _hullRim.uRimColor;
     shader.uniforms.uRimStrength = _hullRim.uRimStrength;
     shader.uniforms.uRimPower = _hullRim.uRimPower;
+    if (nightHull) shader.uniforms.uHullLight = CINEMA_UNIFORMS.uCinemaLight;
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -221,14 +224,23 @@ function gradeHullMaterial(src, isCanopy, hasVC = false, metresPerUnit = 1, bake
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec3 vRimNormal;\nvarying vec3 vRimView;\nuniform vec3 uRimColor;\nuniform float uRimStrength;\nuniform float uRimPower;'
+        '#include <common>\nvarying vec3 vRimNormal;\nvarying vec3 vRimView;\nuniform vec3 uRimColor;\nuniform float uRimStrength;\nuniform float uRimPower;' +
+        (nightHull ? '\nuniform vec4 uHullLight;' : '')
       )
       .replace(
         '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\nfloat rimF = pow( 1.0 - clamp( dot( normalize( vRimNormal ), normalize( vRimView ) ), 0.0, 1.0 ), uRimPower );\ntotalEmissiveRadiance += uRimColor * rimF * uRimStrength;'
+        '#include <emissivemap_fragment>\nfloat rimF = pow( 1.0 - clamp( dot( normalize( vRimNormal ), normalize( vRimView ) ), 0.0, 1.0 ), uRimPower );\ntotalEmissiveRadiance += uRimColor * rimF * uRimStrength;' +
+        (nightHull ? `
+// Soft sky reflection on exposed shoulders. Keep paint markings, windows
+// and the unlit nozzle distinct even when the moon is below the horizon.
+vec3 hullN=inverseTransformDirection(normal,viewMatrix);
+float skyAccess=smoothstep(-.22,.91,hullN.y);
+vec3 hullSky=vec3(.42,.69,1.)*(.006+.042*rimF)*skyAccess;
+totalEmissiveRadiance+=hullSky*uHullLight.y*(.12+min(vec3(.88),diffuseColor.rgb*3.));
+` : '')
       );
   };
-  m.customProgramCacheKey = () => 'player-hull-rim';
+  m.customProgramCacheKey = () => 'player-hull-rim' + (nightHull ? CITY_NIGHT_KEY : '');
   applyPainterlyAircraft(m,isCanopy,metresPerUnit);
   if(BAY_LIGHT_ON && cinemaOn() && !isCanopy && /^(hull|accent|trim)$/i.test(src?.name??'')){
     const prior=m.onBeforeCompile, key=m.customProgramCacheKey();

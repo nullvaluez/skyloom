@@ -1,5 +1,43 @@
 # True Earth — the browser pass record
 
+### 2026-12-14 — City night enabled by default
+
+Enhanced Satellite now uses City Night by default at the owner's request for phone testing. Use `?flags=-CITY_NIGHT` for the previous lighting on one load. The experimental `PHOTO_LIGHT` pipeline still takes precedence. Use this path for the northbound Dubai approach and press **4** for the outside view on desktop.
+
+```text
+/?at=25.2082,55.2709,2630&aircraft=f35&sunUtc=2026-12-14T18%3A30%3A00Z&weather=scattered
+```
+
+The recent visibility change in `15e71e36` remains in effect. The old night view combined bright daytime imagery, strong shadow fill, a blue scattering floor and a narrow transition to the distant light field. The new light balance follows the existing solar ramp from −2° to −12°. It preserves reported visibility, cloud coverage, the lunar key and the daylight exposure. City light warms the cloud base and horizon and fades with altitude. Open water and dark countryside retain cooler shadows. Broad streets carry amber shoulder lamps and moving, filtered opposing traffic. Windows, ground spill and occasional tower accents use stable building identities. The aircraft picks up soft blue light on upward-facing surfaces.
+
+No extra render pass, geometry, texture allocation or tile source. The existing city lookup supplies the local glow. Where the VIIRS atlas is already resident, [city-night.js](lib/fly/city-night.js) reads 64 CPU-side texels once a second to steer the glow toward the built-up shore. Low selected at launch and mobile retain the cheaper city lookup. Low reached by reducing a High preset can retain VIIRS.
+
+**Reproduce the captures** with a running local production build. [The review script](scripts/review-city-night.cjs) holds the two reported positions, headings and speeds, uses 38% cloud and 24 km visibility, hides live traffic and keeps the quality tier fixed. These weather values approximate the screenshots. The first flight covers 2.40 km and the second covers 2.32 km. The PNGs and measurements go to `.graphics-review/city-night/`.
+
+```powershell
+$env:SETTLE_MS='11000'
+$env:FLIGHT_MS='12000'
+node scripts/review-city-night.cjs http://127.0.0.1:3430 coast:off coast:on adaptive:on adaptive:off
+$env:SETTLE_MS='10000'
+$env:FLIGHT_MS='14000'
+node scripts/review-city-night.cjs http://127.0.0.1:3430 creek:on creek:off
+$env:CITY_NIGHT_RUN='reverse'
+node scripts/review-city-night.cjs http://127.0.0.1:3430 creek:off creek:on
+```
+
+**Desktop measurements.** Each pair below shows previous lighting → City Night on a production build in headless Chrome using an RTX 5080 through D3D11 at 1668 × 1260. Frame intervals come from successive composer renders. GPU times sample one in eight frames with asynchronous WebGL timer queries. Both arms streamed real imagery. Terrain and building counts varied slightly between loads.
+
+| Dubai route and run order | Median draws | Median frame ms | 95th percentile ms | Median GPU ms |
+| --- | ---: | ---: | ---: | ---: |
+| Coast, Medium, off first | 215 → 215 | 16.2 → 16.8 | 22.3 → 22.4 | 2.25 → 2.53 |
+| Creek, High stepped to Low, on first | 163 → 163 | 11.9 → 8.8 | 18.8 → 14.6 | 7.80 → 6.37 |
+| Creek, Low, on first | 158 → 158 | 8.3 → 9.2 | 9.8 → 14.9 | 5.60 → 5.55 |
+| Creek, Low, off first | 158 → 158 | 10.0 → 10.7 | 15.5 → 15.7 | 6.59 → 7.08 |
+
+Allow for some extra shading cost. Low showed a 0.7–0.9 ms higher median frame interval in both orders. The large change in the first Low run's 95th percentile did not repeat. The short samples and variation between boots limit what can be inferred about sustained play.
+
+**Verification.** The [city night test](scripts/verify-city-night.mjs) checks both the default and the opt-out. Dubai daylight captures had the same exposure and median foreground and sky brightness. Other checks covered moonlight, 1.2 km visibility, a dark desert, Ultra and a touch viewport in desktop Chrome. The latter still runs on a desktop GPU. Physical iPhone checks remain open for motion over the interchange, the shoreline through a turn, twilight transitions and sustained frame pacing.
+
 ### 2026-12-13 — Playable airfields and landing
 
 `?flags=RUNWAY_FLIGHT` enables the [Takeoff & Landing preview](FLY_RUNWAY_FLIGHT.md). Use `?flags=RUNWAY_FLIGHT,LOUNGE_GALLERY` to include the [observation lounge gallery](FLY_LOUNGE_GALLERY.md). Both remain off by default. The playable runway and the wheels follow one grade across streaming updates. Flight mode now reuses airfield materials, taxiways, lighting and authored terminal scenery. The same switch enables the new ground roll, rotation, flare, braking and cameras. Flight instruments flank the runway in both views. The centre control strip moves under the right thumb on phones. The record includes real-input browser runs and the remaining desktop and physical iPhone checks.

@@ -53,6 +53,7 @@ if (legArg) {
   const leg = legArg.slice(6);
   const pins = {};
   pins.__flyPhysSkyOverride = { enabled: leg !== 'off' };
+  if (leg === 'previous-night') pins.__flyCityNightOverride = { enabled: false };
   pins.__flySkyDepthOverride = { enabled: false }; // compare the underlying shader variants byte for byte
   pins.__flyTwilightFixOverride = { enabled: false };
   pins.__flyHdrGuardOverride = { enabled: false };
@@ -93,21 +94,22 @@ if (legArg) {
     aerialLen: aerialText.length,
     cloudLen: cloudText.length,
   };
-  if (leg === 'on') {
+  if (leg === 'on' || leg === 'previous-night') {
     // (10) the lighting, through the real cinema environment + art
     const CE = await imp('lib/fly/cinema-environment.js');
     const CA = await imp('lib/fly/cinema-art.js');
     const lumF = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-    const at = (elDeg, wx = {}) => {
+    const at = (elDeg, wx = {}, cityBounce = 0) => {
       const e = CE.createCinemaEnvironment();
       const s = Math.sin((elDeg * Math.PI) / 180);
       CE.evaluateCinemaEnvironment(e, { sinEl: s, az: 0.3 }, wx, RTm.PHYS_TWILIGHT);
       CA.applyCinemaArt(e);
+      e.cityBounce = cityBounce;
       const legacyFloor = lumF(e.fillColor) * 0.045;
       RTm.applyPhysicalSky(e, { camera: { position: { y: 300 } } }, RTm.PHYS_TWILIGHT);
       return { key: [...e.keyColor], sun: e.sun, horizon: lumF(e.horizon), zenith: lumF(e.zenith), ground: lumF(RTm.PSKY_UNIFORMS.uPskyGround.value.toArray()), legacyFloor, veil: RTm.PSKY_UNIFORMS.uPskyGrade.value.y, night: RTm.PSKY_UNIFORMS.uPskyGrade.value.z };
     };
-    out.lighting = { noon: at(55), low: at(2), night: at(-20), overcast: at(55, { overcastT: 1 }) };
+    out.lighting = { noon: at(55), low: at(2), night: at(-20), city: at(-20, {}, 1), overcast: at(55, { overcastT: 1 }) };
   }
   console.log(JSON.stringify(out));
   process.exit(0);
@@ -513,6 +515,7 @@ check('(7) the newer physical atmosphere is enabled', RT.physSkyOn() === true &&
     );
   const off = runLeg('off');
   const on = runLeg('on');
+  const previous = runLeg('previous-night').lighting;
   const onTs = runLeg('on-ts');
   check(
     '(8) flag off: sky texts, shared uniforms and both programs unchanged',
@@ -531,7 +534,10 @@ check('(7) the newer physical atmosphere is enabled', RT.physSkyOn() === true &&
     ratio(L.noon.key) > 0.75 && L.noon.key[0] >= L.noon.key[1] && L.noon.key[1] >= L.noon.key[2] &&
     ratio(L.low.key) < 0.25 && L.low.sun < 0.25 * L.noon.sun &&
     Math.abs(L.noon.horizon / 0.4207 - 1) < 0.12 &&
-    Math.abs(L.night.horizon / 0.0277 - 1) < 0.25 &&
+    Math.abs(previous.night.horizon / 0.0277 - 1) < 0.25 &&
+    L.noon.horizon === previous.noon.horizon &&
+    Math.abs(L.night.horizon / 0.0076 - 1) < 0.05 &&
+    L.city.horizon > 1.8 * L.night.horizon && L.city.horizon < previous.night.horizon &&
     L.overcast.veil > 0.8 &&
     L.noon.ground > 5 * L.noon.legacyFloor;
   check(
