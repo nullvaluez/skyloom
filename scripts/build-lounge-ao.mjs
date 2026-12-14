@@ -1,7 +1,7 @@
 /**
  * Observation lounge — offline ambient-occlusion bake (first-party).
  *
- *   node scripts/build-lounge-ao.mjs [--pier] [--fidelity] [--rays 48] [--floor-rays 64] [--out <file>]
+ *   node scripts/build-lounge-ao.mjs [--pier] [--fidelity] [--gallery] [--rays 48] [--floor-rays 64] [--out <file>]
  *
  * Builds the room exactly as the game does (lib/fly/lounge/room-build.js),
  * raycasts the real triangles through a BVH and writes
@@ -30,9 +30,10 @@ const FLOOR_RAYS = arg('floor-rays', 64);
 const OBJECT_RANGE = 0.42; // metres: crevices and contact
 const FLOOR_RANGE = 0.85; // metres: the soft pool under a seat or table
 
-const variant = process.argv.includes('--pier') ? 'pier' : 'classic';
-const fidelity = process.argv.includes('--fidelity');
-globalThis.window = { __flyLoungeFidelityOverride: { enabled: fidelity } };
+const gallery = process.argv.includes('--gallery');
+const variant = gallery || process.argv.includes('--pier') ? 'pier' : 'classic';
+const fidelity = gallery || process.argv.includes('--fidelity');
+globalThis.window = { __flyLoungeFidelityOverride: { enabled: fidelity }, __flyLoungeGalleryOverride: { enabled: gallery } };
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // --out writes elsewhere (scripts/verify-lounge-walk.mjs --bake compares a fresh bake with the shipped file).
 const outArg = process.argv.indexOf('--out');

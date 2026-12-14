@@ -115,6 +115,15 @@ await check('the listener is the observer\'s eye: standing 12 m from the seat, a
 await check('the room has a bed and a PA chime',()=>{const before=started;clock+=SOUNDSCAPE.chime.maxSec+1;ctx.currentTime+=1;audio.nextUpdate=0;audio.update(runtime,state);assert.ok(started>before,'chime oscillators scheduled');assert.equal(audio.graph.bus.gain.value,1);});
 await check('mute and a hidden tab silence the room and every voice',()=>{for(const [sound,hidden] of [[false,false],[true,true]]){state.soundOn=sound;document.hidden=hidden;step(0.5);assert.equal(audio.graph.bus.gain.value,0);assert.ok(audio.voices.every(v=>v.gain.gain.value===0));}state.soundOn=true;document.hidden=false;step(0.5);assert.equal(audio.graph.bus.gain.value,1);});
 await check('interface cues play only while sound is up and clean up after themselves',()=>{const before=allocated;base.muted=true;audio.cue('select');assert.equal(allocated,before);base.muted=false;audio.cue('select');audio.cue('raise');assert.ok(allocated>before);});
+await check('journal shutter respects mute and stops both curtains',()=>{
+  const before=allocated, ends=stopped;
+  base.muted=true;
+  audio.cue('shutter');
+  assert.equal(allocated,before);
+  base.muted=false;
+  audio.cue('shutter');
+  assert.equal(stopped,ends+2);
+});
 await check('footsteps: a step is a short scuff into the room bus (so it fades and mutes with the room) at WALK.footstepGain within 20 %, stops itself, and is silent while muted',()=>{
   const made=[],cg=ctx.createGain;
   ctx.createGain=()=>{const n=cg(),c=n.connect;n.connect=t=>{n.to=t;return c(t);};made.push(n);return n;};

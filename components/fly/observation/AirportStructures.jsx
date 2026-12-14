@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Vector2, Vector3 } from 'three';
 import { useFlyStore } from '@/stores/fly-store';
@@ -34,10 +34,15 @@ import { siteToWorld, worldToSite } from '@/lib/fly/lounge-site';
  * Stands default to occupied (bridges docked, turnaround gear out) unless
  * FLEET_VIEW.parkedScenery === false; FLEET may call setOccupied() per stand.
  */
-export function AirportStructures({ runtime }) {
-  const airportId = useFlyStore((s) => s.airportWatch?.id ?? null);
+function registerSet(runtime, key, record) {
+  runtime[key] = record;
+  return () => { if (runtime[key] === record) delete runtime[key]; };
+}
+
+export function AirportStructures({ runtime, flightSite = null }) {
+  const airportId = useFlyStore((s) => flightSite?.airportId ?? s.airportWatch?.id ?? null);
   const { gl, camera, scene } = useThree();
-  const [set, setSet] = useState(null);
+  const active = useRef(null);
   const frame = useRef({ group: null, nextGround: 0, groundDone: false, startedAt: 0, nextSweep: 0, size: new Vector2(), cam: new Vector3(), lastLog: 0, airfieldVersion: 0 });
 
   // Build the set for this airport. Created inside an effect (not useMemo) so
@@ -45,7 +50,7 @@ export function AirportStructures({ runtime }) {
   // second: BatchedMesh.dispose() releases textures it cannot recreate.
   useEffect(() => {
     if (!AIRFIELD.structures.enabled) return undefined;
-    const site = runtime.airportWatch?.site;
+    const site = flightSite ?? runtime.airportWatch?.site;
     if (!site || !airportId) return undefined;
     const t0 = performance.now();
     const layout = airportLayout(site);
@@ -66,9 +71,10 @@ export function AirportStructures({ runtime }) {
     const reach = Math.max(layout.apron.x1, ...plan.hangars.map((h) => h.x + h.w / 2 + 12));
     built.ground = new SetGround({ x0: layout.apron.x0 - 10, x1: reach + 10, z0: layout.apron.z0 - 8, z1: Math.max(layout.terminal.z1, ...layout.aprons.map((a) => a.z1)) + 8 }, 8);
     built.setGround(built.ground);
-    const parked = FLEET_VIEW.parkedScenery !== false;
+    const parked = !flightSite && FLEET_VIEW.parkedScenery !== false;
     plan.stands.forEach((s) => built.setOccupied(s.index, parked));
-    runtime.airportSet = {
+    const key = flightSite ? 'runwayTerminal' : 'airportSet';
+    const release = registerSet(runtime, key, {
       site, layout, plan, object: built.group,
       setOccupied: (index, occupied) => built.setOccupied(index, !!occupied),
       // The ground under the set, metres above the apron plane at a room-local
@@ -77,39 +83,40 @@ export function AirportStructures({ runtime }) {
       groundAt: (lx, lz) => built.ground.at(lx, lz),
       apronY: () => (runtime.airportWatch?.validated ? runtime.airportWatch.floorY - site.floorM : site.groundY),
       get stats() { return { buildMs: built.buildMs, triangles: built.triangles, atlasMiB: built.atlasBytes / 1048576, retiredVertices: retirement.retired, lights: built.lights.n, groundPasses: built.ground.passes, groundDone: built.ground.done }; },
-    };
-    setSet(built);
+    });
+    const group = frame.current.group;
+    active.current = built;
+    group.add(built.group);
+    const off = built.lights.glow.overlay();
+    let cancelled = false;
+    // Warm after CSM has adopted the new materials on its next traverse.
+    const id = requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!cancelled && gl.compileAsync) gl.compileAsync(built.group, camera, scene).catch(() => {});
+    }));
     return () => {
       retirement.restore();
-      if (runtime.airportSet?.plan === plan) delete runtime.airportSet;
+      cancelled = true;
+      cancelAnimationFrame(id);
+      active.current = null;
+      off?.();
+      release();
+      group.remove(built.group);
       built.dispose();
-      setSet(null);
     };
-  }, [airportId, runtime]);
-
-  // The light set draws after the cloud composite (sky-overlay pass).
-  useEffect(() => (set ? set.lights.glow.overlay() : undefined), [set]);
-
-  // Warm the programs once the CSM rig has adopted the materials (it does so
-  // on its next scene traverse), before the room is validated and revealed.
-  useEffect(() => {
-    if (!set || !gl.compileAsync) return undefined;
-    let cancelled = false;
-    const id = requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (!cancelled) gl.compileAsync(set.group, camera, scene).catch(() => {});
-    }));
-    return () => { cancelled = true; cancelAnimationFrame(id); };
-  }, [set, gl, camera, scene]);
+  }, [airportId, runtime, flightSite, gl, camera, scene]);
 
   useFrame((state) => {
+    const set = active.current;
     const g = frame.current.group;
     const w = runtime.airportWatch;
     if (!g || !set) return;
-    if (!w?.active || !w.site) { g.visible = false; return; }
+    if (flightSite ? w?.active : (!w?.active || !w.site)) { g.visible = false; return; }
     const site = set.site;
     const f = frame.current;
-    g.visible = !!w.validated;
-    const apronY = w.validated ? w.floorY - site.floorM : site.groundY;
+    const field = flightSite ? runtime.runwayField : null;
+    g.visible = flightSite ? field?.state==='ready' : !!w.validated;
+    const apronY = flightSite ? (field?.surfaceY(site.x,site.z) ?? site.groundY)
+      : w.validated ? w.floorY - site.floorM : site.groundY;
     g.position.set(site.x, apronY, site.z);
     g.rotation.set(0, site.heading, 0);
     g.scale.set(site.k, 1, site.k);
@@ -122,8 +129,9 @@ export function AirportStructures({ runtime }) {
     // drawn surface and bumps its version when that surface moves (the terrain
     // under it refines to z17-z18 after this field has settled at z16):
     // sample again so markings, vehicles and parked aircraft stay on it.
-    const airfieldVersion = runtime.airfieldGround?.version ?? 0;
-    if (airfieldVersion !== f.airfieldVersion) {
+    const airfieldVersion = field?.heights?.version ?? runtime.airfieldGround?.version ?? 0;
+    if (airfieldVersion !== f.airfieldVersion || f.field !== field) {
+      f.field = field;
       f.airfieldVersion = airfieldVersion;
       set.ground.done = false;
       set.ground.passes = 0;
@@ -176,10 +184,5 @@ export function AirportStructures({ runtime }) {
     set.update({ t: now / 1000, night, wind, cam: f.cam, camera, heightPx: f.size.y });
   }, -30);
 
-  if (!set) return null;
-  return (
-    <group ref={(o) => { frame.current.group = o; }} name="airport-structures" visible={false}>
-      <primitive object={set.group} dispose={null} />
-    </group>
-  );
+  return <group ref={(o) => { frame.current.group = o; }} name="airport-structures" visible={false} />;
 }

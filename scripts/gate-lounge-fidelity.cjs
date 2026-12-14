@@ -51,14 +51,15 @@ check(/const half = Math\.max\(VIEW\.markers\.minHalfPx, \(wingspanFor\(t\.meta\
 
 // --- 3. the room source -------------------------------------------------------
 const room = read('lib/fly/lounge/room-build.js');
-check(/import \{ loungeFidelityOn \} from '\.\.\/lounge-fidelity\.js';/.test(room), 'room-build.js must import loungeFidelityOn');
+check(/import \{ (?:galleryRoom, )?loungeFidelityOn \} from '\.\.\/lounge-fidelity\.js';/.test(room), 'room-build.js must import loungeFidelityOn');
 check(/^let FID = false;$/m.test(room), 'room-build.js: FID must default to false');
 check(/export function buildLoungeRoom\([^)]*\) \{\s*FID = loungeFidelityOn\(\);/.test(room), 'room-build.js: FID must be read once at the start of each build');
 const fidUses = room.match(/\bFID\b/g) || [];
 notes.push(`room-build.js FID references: ${fidUses.length}`);
 for (const line of room.split('\n')) {
   if (!/\bFID\b/.test(line) || /^\s*\/\//.test(line)) continue;
-  const guarded = /if \(FID\)|FID \?|fine: FID|FID = |let FID|= FID\s*$/.test(line);
+  const guarded = /if \(FID\)|FID \?|fine: FID|FID = |let FID|= FID\s*$/.test(line)
+    || line.trim() === 'gallery = galleryRoom(variant, FID);';
   if (!guarded) failures.push(`room-build.js: unguarded FID use: ${line.trim().slice(0, 120)}`);
 }
 const BUCKETS = ['stone', 'wood', 'metal', 'leather', 'fabric', 'plaster', 'small', 'foliage', 'emissive'];
@@ -82,9 +83,9 @@ check(!/new (DataTexture|CanvasTexture|Texture)\b|TextureLoader/.test(room), 'ro
     const { LOUNGE_BUDGETS } = await import(url('lib/fly/observation-config.js'));
     const budget = LOUNGE_BUDGETS.room;
     const hadWindow = 'window' in globalThis, prevWindow = globalThis.window;
-    const build = (variant, pin) => {
+    const build = (variant, pin, gallery = false) => {
       if (pin === undefined) delete globalThis.window;
-      else globalThis.window = { __flyLoungeFidelityOverride: pin };
+      else globalThis.window = { __flyLoungeFidelityOverride: pin, __flyLoungeGalleryOverride: { enabled: gallery } };
       try {
         const r = buildLoungeRoom({ variant });
         return { sig: geometrySignature(r.buckets), tris: r.stats.triangles, buckets: Object.keys(r.buckets).sort().join(','), lights: r.practicals.length };
@@ -95,6 +96,11 @@ check(!/new (DataTexture|CanvasTexture|Texture)\b|TextureLoader/.test(room), 'ro
     for (const variant of ['classic', 'pier']) {
       const off = build(variant, { enabled: false }), off2 = build(variant, { enabled: false });
       const on = build(variant), onPin = build(variant, { enabled: true });
+      const enhanced = build(variant, { enabled: true }, true);
+      check(build(variant, { enabled: false }, true).sig === off.sig, `${variant}: gallery must respect the fidelity rollback`);
+      check((enhanced.sig !== on.sig) === (variant === 'pier'), `${variant}: only the pier has gallery fixtures`);
+      check(enhanced.buckets === on.buckets && enhanced.lights === on.lights && enhanced.tris <= budget.triangles,
+        `${variant}: gallery exceeded the original draw, fixture or triangle budget`);
       check(off.sig === off2.sig, `${variant}: flag-off build is not deterministic`);
       check(on.sig === onPin.sig && on.tris === onPin.tris, `${variant}: the default and explicitly enabled room must match`);
       check(on.buckets === off.buckets, `${variant}: flag on changed the bucket set (draws): ${on.buckets} vs ${off.buckets}`);

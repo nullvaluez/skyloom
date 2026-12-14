@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skyloom · Runway flight review</title>
+<style>
+*{box-sizing:border-box}
+html{background:#07131f;color:#eef7fa;font:16px/1.45 system-ui,sans-serif}
+body{margin:0 auto;padding:clamp(14px,3vw,38px);max-width:1300px}
+header,nav,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{padding-bottom:18px;border-bottom:1px solid #354855}
+header b{font-size:21px;letter-spacing:-.04em}
+header svg{vertical-align:middle;margin-right:7px;color:#a7eafa}
+a,button{font:inherit;font-size:14px;text-decoration:none;color:#bbf1fb;cursor:pointer;border:1px solid #375263;border-radius:9px;background:none;padding:11px 14px}
+a,button[aria-pressed=true]{background:#bceffc;color:#081826;border-color:transparent}
+button:hover{border-color:#bbf1fb}
+:focus-visible{outline:3px solid #ffcf91;outline-offset:4px}
+h1{letter-spacing:-.045em;font-size:clamp(27px,4vw,44px);line-height:1.06;margin:24px 0 8px;font-weight:570}
+p,footer{color:#afc5d4;margin:0;font-size:14px}
+nav{justify-content:start;margin:18px 0 12px;gap:6px}
+nav button{flex:0 1 auto}
+figure{--split:26%;position:relative;overflow:hidden;aspect-ratio:1.6;margin:0;background:#02070c;border-radius:12px}
+figure img{display:block;width:100%;height:100%;object-fit:contain}
+#old{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#divider{position:absolute;left:var(--split);top:0;bottom:0;width:2px;background:#f7fcff;box-shadow:0 0 7px #081826}
+#divider::before{content:'‹  ›';position:absolute;top:50%;left:1px;transform:translate(-50%,-50%);display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#f7fcff;color:#07131f;font-size:24px;font-weight:600;white-space:pre}
+#split{position:absolute;inset:0;margin:0;width:100%;height:100%;cursor:ew-resize;opacity:0}
+figure:focus-within{outline:3px solid #ffcf91;outline-offset:3px}
+footer{margin:11px 0 4px;font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:600px){nav button{flex:1 0 40%}#divider::before{width:30px;height:30px;font-size:18px}footer{font-size:11px}}
+</style>
+<header>
+<b><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 11 21 3 13 22l-2-9zM11 13 21 3"/></svg>Skyloom</b>
+<a href="http://127.0.0.1:3398/?flags=RUNWAY_FLIGHT,LOUNGE_GALLERY">Play locally ↗</a>
+</header>
+<main>
+<h1>Takeoff &amp; Landing</h1>
+<p id="caption" aria-live="polite">Meridian on Columbus 28L. Drag the divider to compare the previous left panel and the new runway instruments.</p>
+<nav aria-label="Flight views">
+<button aria-pressed="true">Control layout</button>
+<button aria-pressed="false">Original runway</button>
+<button aria-pressed="false">Short final</button>
+<button aria-pressed="false">Night arrival</button>
+<button aria-pressed="false">Touch controls</button>
+<button aria-pressed="false">Landing report</button>
+</nav>
+<figure>
+<img id="current" src="columbus.jpg" alt="Columbus departure with two curved instruments beside the runway and the controls below">
+<div id="compare">
+<img id="old" src="left-deck.jpg" alt="Previous departure with the controls in a panel at lower left">
+<span id="divider"></span>
+<input type="range" id="split" min="0" max="100" value="26" aria-label="Percentage of earlier view visible">
+</div>
+</figure>
+<footer id="legend"><span id="previous">← Left panel</span><span>Same aircraft and runway</span><span>New controls →</span></footer>
+</main>
+<script>
+const views=[
+  ['columbus.jpg',document.querySelector('#caption').textContent,document.querySelector('#current').alt],
+  ['columbus.jpg','The original Takeoff & Landing experience alongside the complete runway overhaul.',document.querySelector('#current').alt],
+  ['short-final.jpg','Columbus 28L from the chase camera, about 1.25 km before the threshold.','Meridian descending over the river towards Columbus'],
+  ['san-francisco.jpg','San Francisco 19L over the bay. The green threshold bar and red and white approach indicators are visible from the cockpit.','Runway and taxi lights at San Francisco after dark'],
+  ['touch.jpg','Chrome phone emulation in landscape. The stick stays clear of the power and brake controls.','Touch controls during the takeoff roll'],
+  ['report.jpg','After rollout, check the landing and start another circuit.','Touchdown measurements, retry, departure and hangar controls']
+];
+const input=document.querySelector('#split');
+input.oninput=()=>document.querySelector('figure').style.setProperty('--split',input.value+'%');
+const buttons=[...document.querySelectorAll('nav button')];
+buttons.forEach((button,i)=>button.onclick=()=>{
+  buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+  document.querySelector('#compare').hidden=document.querySelector('#legend').hidden=i>1;
+  const old=document.querySelector('#old');
+  old.src=i===1?'before.jpg':'left-deck.jpg';
+  old.alt=i===1?'Original departure with the large flight panel':'Prior runway preview with left panel';
+  document.querySelector('#previous').textContent=i===1?'← Original':'← Left panel';
+  const [file,caption,alt]=views[i], image=document.querySelector('#current');
+  image.src=file; image.alt=alt;
+  document.querySelector('#caption').textContent=caption;
+});
+</script>
+</html>

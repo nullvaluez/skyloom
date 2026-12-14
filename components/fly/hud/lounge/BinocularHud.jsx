@@ -1,7 +1,7 @@
 'use client';
 import { memo, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ChevronsDown, Gauge, Smartphone } from 'lucide-react';
+import { Camera, ChevronsDown, Gauge, Smartphone } from 'lucide-react';
 import { useFlyStore } from '@/stores/fly-store';
 import { VIEW, LOUNGE_ROOM } from '@/lib/fly/observation-config';
 import { DEG } from '@/lib/fly/airport-watch-camera.mjs';
@@ -60,12 +60,17 @@ function read(runtime) {
  * figure the mask draws (PhoneBinocularHud). `insets` and `notice` are the
  * phone's: the safe areas and the status line, shown inside the band there.
  */
-export function BinocularHud({ runtime, layout = 'desktop', insets, notice }) {
-  if (layout !== 'desktop') return <PhoneBinocularHud runtime={runtime} layout={layout} insets={insets} notice={notice} />;
-  return <DesktopBinocularHud runtime={runtime} />;
+export function BinocularHud({ runtime, layout = 'desktop', insets, notice, onPhoto, saving }) {
+  const shutter = onPhoto && (
+    <button type="button" className="sj-shutter" data-testid="binocular-shutter" aria-label="Save to spotter’s journal" title="Save photo (P)" onClick={onPhoto} disabled={saving} aria-busy={saving}>
+      <Camera size={19} />{layout === 'desktop' && 'Photo'}
+    </button>
+  );
+  if (layout !== 'desktop') return <PhoneBinocularHud runtime={runtime} layout={layout} insets={insets} notice={notice} shutter={shutter} />;
+  return <DesktopBinocularHud runtime={runtime} shutter={shutter} />;
 }
 
-function DesktopBinocularHud({ runtime }) {
+function DesktopBinocularHud({ runtime, shutter }) {
   const observatory = useObservatory(runtime, runtime.airportWatch?.airport?.id);
   const target = useFlyStore((s) => s.airportWatch?.mag ?? 1);
   const [s, setS] = useState(() => read(runtime));
@@ -117,6 +122,7 @@ function DesktopBinocularHud({ runtime }) {
             {m}×
           </button>
         ))}
+        {shutter}
         <button type="button" className="bino-lower" onClick={() => w?.binoculars(false)} title="Lower the binoculars (B or Esc)">
           Lower <span className="tgt-kbd">B</span>
         </button>
@@ -255,7 +261,7 @@ function phoneView(runtime) {
   return view;
 }
 
-function PhoneBinocularHud({ runtime, layout, insets, notice }) {
+function PhoneBinocularHud({ runtime, layout, insets, notice, shutter }) {
   const observatory = useObservatory(runtime, runtime.airportWatch?.airport?.id);
   const [s, setS] = useState(() => phoneView(runtime));
   const [motionLook, setMotionLook] = useState(() => motionState(runtime));
@@ -379,6 +385,7 @@ function PhoneBinocularHud({ runtime, layout, insets, notice }) {
   const side = (observatory ? 1 : 0) + (motionLook ? 1 : 0);
   return (
     <motion.div className="bino-hud bino-phone" data-layout={layout} data-testid="binocular-view" data-status={status} style={vars || undefined} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+      {shutter}
       {layout === 'landscape' ? (
         <>
           <div className="bp-col bp-col-left" data-lounge-avoid="">

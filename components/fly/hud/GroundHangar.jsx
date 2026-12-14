@@ -14,7 +14,8 @@ import { RouteTrace } from './AdventureExperience';
 import { useAdventureStore } from '@/stores/adventure-store';
 import { contentAccess } from '@/lib/fly/content-access.mjs';
 import { stageHangarCockpit } from '@/lib/fly/pilot-seat';
-import { airportEligible,airportById } from '@/lib/fly/operations-airports';
+import { runwayFlightOn } from '@/lib/fly/runway-flight';
+import { airportEligible,airportById,airportFrame } from '@/lib/fly/operations-airports';
 // The departure list: one row per airport, the selected catalog runway shown once.
 import { airportChoices } from '@/lib/fly/ops-labels.mjs';
 import { operationsProfile } from '@/lib/fly/operations-profiles';
@@ -45,8 +46,9 @@ function HangarBody({runtime}){
   const [ready,setReady]=useState(false),[failed,setFailed]=useState(false),[live,setLive]=useState(false),[retry,setRetry]=useState(0);
   const [exteriorReady,setExteriorReady]=useState(false);
   const exteriorLoaded=useCallback(()=>setExteriorReady(true),[]);
-  const [startMode,setStartMode]=useState(()=>airportById(airport)?.authored===false?'runway':'apron'),[view,setView]=useState('quarter');
-  useEffect(()=>{if(airportById(airport)?.authored===false&&startMode==='apron')setStartMode('runway');},[airport,startMode]);
+  const runwayPreview = runwayFlightOn();
+  const [requestedMode,setStartMode]=useState(()=>runwayPreview||airportById(airport)?.authored===false?'runway':'apron'),[view,setView]=useState('quarter');
+  const startMode=airportById(airport)?.authored===false&&requestedMode==='apron'?'runway':requestedMode;
   const [confirmReturn,setConfirmReturn]=useState(()=>!draft&&!!runtime.operations && !['hangar','completed'].includes(runtime.operations.phase));
   useEffect(() => {
     if (!confirmReturn) return stageHangarCockpit(useFlyStore,id);
@@ -126,15 +128,16 @@ function HangarBody({runtime}){
     <div className="ops-views" aria-label="Inspect aircraft"><Rotate3D size={16}/>{[['quarter','Overview'],['front','Front'],['side','Side'],['rear','Rear']].map(([key,label])=><button key={key} aria-pressed={view===key} onClick={()=>setView(key)}>{label}</button>)}<button ref={customizeButton} type="button" data-testid="hangar-customize" aria-expanded={customizing} onClick={()=>setCustomizing(v=>!v)}>Customize</button></div>
     {customizing&&<AircraftCustomization key={id} id={id} name={aircraft.entry.name} onClose={closeCustomization}/>}
     {!ready&&!failed&&<div className="ops-preview-loading" role="status"><LoaderCircle size={18}/>Preparing your aircraft</div>}
-    {adventure?<div className="ops-dispatch journey-dispatch"><div className="ops-dispatch-scroll"><p className="journey-meta">Adventure · {adventure.place}</p><h2>{adventure.name}</h2><RouteTrace route={adventure}/><p>{aircraftAdvice(id,adventure.aircraftId)}</p><p className="journey-duration">About {adventureMinutes(adventure,id)} minutes <span>+ optional activities</span></p><p className="journey-meta" data-testid="journey-live-conditions">Real time and live weather at your destination.</p><p className="journey-meta">Three optional activities. All aircraft are free to fly.</p></div><div className="ops-dispatch-action">{restart&&<p role="alert">Changing aircraft restarts this journey. Earned rewards stay yours.</p>}<button data-testid="hangar-fly" className="ops-primary" disabled={!ready||!live} onClick={start}>{!ready?'Loading aircraft…':!live?'Preparing flight…':restart?'Restart with '+aircraft.entry.name:active?.id===adventure.id?'Continue adventure':'Fly '+adventure.place}<ArrowUpRight size={18}/></button>{restart&&<button onClick={()=>{pick(active.aircraftId);setRestart(false);}}>Keep current setup</button>}<p className="ops-help">{stage.state==='ready'?'World ready':stage.state==='staging'?'Preparing scenery · '+stage.pct+'%':'Airborne start. Your journey awaits.'}</p>{launchError&&<p role="alert">{launchError}</p>}{failed&&<p role="alert">Aircraft preview could not load. <button onClick={()=>{useGLTF.clear(aircraft.entry.url);setFailed(false);setRetry(v=>v+1);}}>Retry</button></p>}</div></div>:free?<FreeDispatch dest={dest} query={query} setQuery={v=>{setQuery(v);setCursor(0);}} results={results} cursor={cursor} onSearchKey={searchKey} choose={chooseDest} stage={stage} ready={ready} live={live} failed={failed} retryPreview={()=>{useGLTF.clear(aircraft.entry.url);setFailed(false);setRetry(v=>v+1);}} start={start}/>:<div className="ops-dispatch">
+    {adventure?<div className="ops-dispatch journey-dispatch"><div className="ops-dispatch-scroll"><p className="journey-meta">Adventure · {adventure.place}</p><h2>{adventure.name}</h2><RouteTrace route={adventure}/><p>{aircraftAdvice(id,adventure.aircraftId)}</p><p className="journey-duration">About {adventureMinutes(adventure,id)} minutes <span>+ optional activities</span></p><p className="journey-meta" data-testid="journey-live-conditions">Real time and live weather at your destination.</p><p className="journey-meta">Three optional activities. All aircraft are free to fly.</p></div><div className="ops-dispatch-action">{restart&&<p role="alert">Changing aircraft restarts this journey. Earned rewards stay yours.</p>}<button data-testid="hangar-fly" className="ops-primary" disabled={!ready||!live} onClick={start}>{!ready?'Loading aircraft…':!live?'Preparing flight…':restart?'Restart with '+aircraft.entry.name:active?.id===adventure.id?'Continue adventure':'Fly '+adventure.place}<ArrowUpRight size={18}/></button>{restart&&<button onClick={()=>{pick(active.aircraftId);setRestart(false);}}>Keep current setup</button>}<p className="ops-help">{stage.state==='ready'?'World ready':stage.state==='staging'?'Preparing scenery · '+stage.pct+'%':'Airborne start. Your journey awaits.'}</p>{launchError&&<p role="alert">{launchError}</p>}{failed&&<p role="alert">Aircraft preview could not load. <button onClick={()=>{useGLTF.clear(aircraft.entry.url);setFailed(false);setRetry(v=>v+1);}}>Retry</button></p>}</div></div>:free?<FreeDispatch dest={dest} query={query} setQuery={v=>{setQuery(v);setCursor(0);}} results={results} cursor={cursor} onSearchKey={searchKey} choose={chooseDest} stage={stage} ready={ready} live={live} failed={failed} retryPreview={()=>{useGLTF.clear(aircraft.entry.url);setFailed(false);setRetry(v=>v+1);}} start={start}/>:<div className={'ops-dispatch'+(runwayPreview?' runway-dispatch':'')}>
       <div className="ops-dispatch-scroll">
-        <div className="ops-dispatch-heading"><PlaneTakeoff size={20}/><h3>Make it your flight</h3></div>
-        <AirportPicker value={airport} aircraftId={id} runtime={runtime} onChange={value=>{setAirport(value);setStartMode(airportById(value)?.authored===false?'runway':'apron');setExteriorReady(false);}} />
-        <label htmlFor="departure-airport">Departure runway</label>
+        <div className="ops-dispatch-heading"><PlaneTakeoff size={20}/><h3>{runwayPreview?'Choose your runway':'Make it your flight'}</h3></div>
+        <AirportPicker value={airport} aircraftId={id} runtime={runtime} onChange={value=>{setAirport(value);setStartMode(runwayPreview?startMode==='approach'?'approach':'runway':airportById(value)?.authored===false?'runway':'apron');setExteriorReady(false);}} />
+        <label htmlFor="departure-airport">{runwayPreview?'Airport':'Departure runway'}</label>
         <div className="ops-airport-select"><MapPin size={16}/><select id="departure-airport" value={airport} onChange={e=>{setAirport(e.target.value);setExteriorReady(false);}} disabled={!profile}>
           {airportById(airport)?.authored===false&&<option value={airport}>{airportById(airport).name}</option>}
           {airportChoices(aircraft.id,{ineligible:true,exclude:airportById(airport)?.authored===false?airport:null}).map(a=><option key={a.id} value={a.id} disabled={!airportEligible(a,aircraft.id)}>{a.id} · {a.name}{!airportEligible(a,aircraft.id)?' — unavailable':''}</option>)}
         </select></div>
+        {runwayPreview&&profile&&airportById(airport)&&<RunwayBrief airport={airportById(airport)} start={startMode} profile={profile}/>}
         {profile?<><fieldset className="ops-start-options"><legend>Choose your starting point</legend>{modes.filter(([key])=>key!=='apron'||airportById(airport)?.authored!==false).map(([key,label,Icon])=><label key={key} className={startMode===key?'selected':''}><input type="radio" name="departure-mode" value={key} checked={startMode===key} onChange={()=>setStartMode(key)}/><Icon size={20}/><strong>{label}</strong>{startMode===key&&<Check className="ops-mode-check" size={12}/>}</label>)}</fieldset><p className="ops-mode-description">{modeHelp[startMode]}</p></>:<p className="ops-mode-description">A quiet start above Ohio State University. Find a thermal and explore.</p>}
       </div>
       <div className="ops-dispatch-action">
@@ -152,6 +155,25 @@ const DEST_GLYPH={canyon:Mountain,peak:MountainSnow,valley:TreePine,fjord:Waves,
 const KIND_LABEL={city:'City',airport:'Airport',landmark:'Landmark',military:'Military field',hotspot:'Spotting hotspot',featured:'Featured'};
 const STAGE_TEXT={idle:'Choose a destination',pending:'Preparing the world…',staging:'Streaming the world',ready:'World ready — cleared for departure',unstaged:'The world streams in on arrival'};
 /** R25 B: the Free Flight dispatch panel (destination search + featured grid). */
+function RunwayBrief({airport:a,start,profile}) {
+  const {length}=airportFrame(a);
+  const speed=Math.round((start==='approach'?profile.approach:profile.rotate)*1.94384);
+  return <div className="rwy-brief" aria-label="Runway details">
+    <div><strong>{a.runway}</strong>
+      <svg viewBox="0 0 190 18" aria-hidden="true">
+        <rect x="0" y="2" width="190" height="14" rx="2" fill="currentColor" opacity=".16"/>
+        <path d="M2 2H188 M2 16H188 M14 9H176" fill="none" opacity=".85" stroke="currentColor" strokeDasharray="6 4"/>
+        {[0,1].map(end=><g key={end} transform={end?'translate(190 0) scale(-1 1)':undefined}>
+          <g transform={'translate('+Math.round(190*((end?a.thresholdB:a.thresholdA)||0)/length)+' 0)'}>
+            <path stroke="currentColor" strokeWidth="7" strokeDasharray="1 1" d="M7 4V14"/>
+            <path stroke="currentColor" strokeWidth="2" d="M21 5H28 M21 13H28"/>
+          </g>
+        </g>)}
+      </svg><strong>{a.reciprocal}</strong></div>
+    <div><span>{Math.round(length).toLocaleString('en-US')} × {Math.round(a.width)} m</span><span>{start==='approach'?'Final':'Rotate'} · {speed} kt</span></div>
+  </div>;
+}
+
 export function FreeDispatch({dest,query,setQuery,results,cursor,onSearchKey,choose,stage,ready,live,failed,retryPreview,start}){
   const ft=dest?Math.round(dest.altM*3.28084/100)*100:0;
   return <div className="ops-dispatch ops-free">

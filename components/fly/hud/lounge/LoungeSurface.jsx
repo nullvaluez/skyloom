@@ -90,7 +90,9 @@ export function pickAt(picker, x, y, mag, radius = pickRadius) {
 /** A control's own element (a touch on its icon is a touch on it). */
 const CONTROL = 'button, a[href], input, select, textarea, [role="button"], [role="slider"], [role="switch"], [role="tab"]';
 
-export function LoungeSurface({ runtime, picker, onNotice }) {
+export function LoungeSurface({ runtime, picker, onNotice, gallery, journalOpen }) {
+  const actions = useRef(null);
+  useEffect(() => { actions.current = gallery; }, [gallery]);
   const ref = useRef(null);
   const press = useRef(null);
   const lastClick = useRef(null);
@@ -130,6 +132,12 @@ export function LoungeSurface({ runtime, picker, onNotice }) {
     };
     const onDown = (e) => {
       const w = runtime.airportWatch;
+      if (journalOpen) {
+        // The native modal owns focus, arrows and Escape. Don't let a
+        // second listener on the window turn Escape into leaving the room.
+        if (e.key === 'Escape') e.stopImmediatePropagation();
+        return;
+      }
       // A range owns arrows and movement keys while focused, but Escape still
       // follows the lounge's overlay/optics hierarchy.
       if (!w?.active || e.metaKey || e.ctrlKey || e.altKey || (isTyping(e.target) && e.key !== 'Escape')) return;
@@ -160,6 +168,16 @@ export function LoungeSurface({ runtime, picker, onNotice }) {
         if (walkKey) {
           releaseMove();
           consume(e);
+        }
+        return;
+      }
+      const tools = actions.current;
+      if (tools && (lower === 'p' || lower === 'j' || (lower === 'escape' && tools.quiet))) {
+        consume(e);
+        if (!e.repeat) {
+          if (lower === 'p') tools.photo();
+          else if (lower === 'j') tools.openJournal();
+          else tools.restore();
         }
         return;
       }
@@ -301,7 +319,7 @@ export function LoungeSurface({ runtime, picker, onNotice }) {
       runtime.airportWatch?.setLookKeys(0, 0);
       runtime.airportWatch?.setMoveKeys(0, 0, false);
     };
-  }, [runtime, picker, onNotice]);
+  }, [runtime, picker, onNotice, journalOpen]);
 
   // --- touch ------------------------------------------------------------------
   const ndc = (x, y) => {
@@ -311,6 +329,15 @@ export function LoungeSurface({ runtime, picker, onNotice }) {
   };
   /** A finger's pick: a fingertip's radius (held to MOBILE_TOUCH.pick.binocularMaxPx with the glasses up). */
   const touchPick = (w, x, y) => pickAt(picker, x, y, w.optics.mag, (m) => touchPickRadius(m, w.binocular));
+  const activateTableItem = (w, x, y) => {
+    if (!actions.current || w.binocular || !w.walk) return false;
+    const p = ndc(x, y);
+    const item = p && w.walk.tableAt?.(p.u, p.v);
+    if (item === 'journal') actions.current.openJournal();
+    else if (item === 'lamp') w.observatory.toggleNight();
+    else if (item === 'binoculars') w.binoculars(true);
+    return !!item;
+  };
   /**
    * A single tap: the click (a station, an aircraft, a chair, the décor),
    * with a fingertip's radius. For a double-tap it remembers what it found
@@ -327,6 +354,7 @@ export function LoungeSurface({ runtime, picker, onNotice }) {
     const dom = root ? new Set(root.querySelectorAll('*')) : null;
     dom?.add(root);
     lastTap.current = { hex: null, held: false, used: false, dom };
+    if (activateTableItem(w, x, y)) { lastTap.current.used = true; return; }
     if (w.observatory && !w.binocular) {
       const p = ndc(x, y);
       const id = p && w.observatory.stationAt(p.u, p.v);
@@ -544,6 +572,7 @@ export function LoungeSurface({ runtime, picker, onNotice }) {
   const click = (x, y, now) => {
     const w = runtime.airportWatch;
     if (!w) return;
+    if (activateTableItem(w, x, y)) { lastClick.current = null; return; }
     const prev = lastClick.current;
     const double = prev && now - prev.t < VIEW.pick.doubleMs && Math.hypot(prev.x - x, prev.y - y) < VIEW.pick.doublePx;
     if (double) {
@@ -615,6 +644,13 @@ export function LoungeSurface({ runtime, picker, onNotice }) {
         picker.pointer.y = e.clientY;
         picker.pointer.over = true;
         const p = press.current;
+        if (!p && gallery) {
+          const u = 2 * e.clientX / window.innerWidth - 1, v = 1 - 2 * e.clientY / window.innerHeight;
+          const item = runtime.airportWatch?.walk?.tableAt?.(u, v);
+          e.currentTarget.style.cursor = item ? 'pointer' : '';
+          e.currentTarget.title = item === 'journal' ? 'Open spotter’s journal (J)' :
+            item === 'lamp' ? 'Toggle lounge lighting' : item ? 'Raise binoculars (B)' : '';
+        }
         if (!p || p.id !== e.pointerId) return;
         const now = performance.now();
         if (!p.drag && (Math.hypot(e.clientX - p.x, e.clientY - p.y) >= VIEW.pick.clickMovePx || now - p.t > VIEW.pick.clickMs)) {

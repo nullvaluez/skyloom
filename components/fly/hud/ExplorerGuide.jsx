@@ -98,7 +98,7 @@ export function ExplorerGuide({runtime}){
   const laneShown=CALM&&!observing&&flying&&!photo&&readyEpoch===epoch&&prefs.tutorial!=='new'&&!guidedJourney?lane:null;
   useEffect(()=>{if(CALM)publishNotice(laneShown);},[laneShown]);
   useEffect(()=>()=>{if(CALM)publishNotice(null);},[]);
-  if(observing||!flying||photo||readyEpoch!==epoch)return null;
+  if(observing||!flying||photo||readyEpoch!==epoch||runtime.operations?.runway&&runtime.operations?.profile)return null;
   return <>
     {prefs.tutorial==='new'&&!guidedJourney&&<aside className="explorer-guide" aria-label="First-flight tips" data-testid="explorer-guide" data-calm={CALM?'1':undefined}>
       <p className="text-xs text-cyan-100/70">First flight · {step+1} of {STEPS.length}</p><strong>{STEPS[step][0]}</strong><p>{STEPS[step][1]}</p>

@@ -9,7 +9,12 @@ export function LandingGear({flight,aircraftId,preview=false}){
   useEffect(()=>()=>gear.dispose(),[gear]);
   useFrame(()=>{const deployed=preview||aircraftId==='prop'||aircraftId==='glider'?1:(flight.operations?.gear??0);
     gear.root.visible=deployed>.01;const fold=1-deployed*deployed*(3-2*deployed);
-    gear.legs.forEach((leg,i)=>{leg.rotation.set(i===2?-fold*1.4:0,0,i===2?0:(i===0?1:-1)*fold*1.4);});
+    const state=!preview && flight.presentation?.onStrip ? flight.presentation : null;
+    gear.legs.forEach((leg,i)=>{
+      leg.userData.restY ??= leg.position.y;
+      leg.position.y=leg.userData.restY+(state?.oleo[i]||0);
+      leg.rotation.set(i===2?-fold*1.4:0,i===2?(state?.noseSteerRad||0):0,i===2?0:(i===0?1:-1)*fold*1.4);
+    });
   });
   return <primitive object={gear.root} dispose={null}/>;
 }

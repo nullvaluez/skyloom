@@ -1,5 +1,9 @@
 # True Earth — the browser pass record
 
+### 2026-12-13 — Playable airfields and landing
+
+`?flags=RUNWAY_FLIGHT` enables the [Takeoff & Landing preview](FLY_RUNWAY_FLIGHT.md). Use `?flags=RUNWAY_FLIGHT,LOUNGE_GALLERY` to include the [observation lounge gallery](FLY_LOUNGE_GALLERY.md). Both remain off by default. The playable runway and the wheels follow one grade across streaming updates. Flight mode now reuses airfield materials, taxiways, lighting and authored terminal scenery. The same switch enables the new ground roll, rotation, flare, braking and cameras. Flight instruments flank the runway in both views. The centre control strip moves under the right thumb on phones. The record includes real-input browser runs and the remaining desktop and physical iPhone checks.
+
 ### 2026-12-12 — Rooted forests by default
 
 `TERRAIN_FOREST` now ships on. Fly Yosemite with no flags to see the new default. Use `?flags=-TERRAIN_FOREST` for the earlier canopy. The local terrain lookup and selective contact repairs now run for rooted trees independently of `WOODLAND`. The additional distribution, ridge and building previews remain opt-in.

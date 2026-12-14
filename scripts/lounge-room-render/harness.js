@@ -54,6 +54,9 @@ import { createObservatoryInstruments } from '../../lib/fly/lounge/observatory-i
 import { ROOM_LOOK, VIEW } from '../../lib/fly/observation-config.js';
 import { createCinemaEnvironment, evaluateCinemaEnvironment } from '../../lib/fly/cinema-environment.js';
 import { resolvePose } from './poses.mjs';
+import { installUrlFlags } from '../../lib/fly/fly-pins.js';
+
+installUrlFlags();
 
 /** Fixed suns (room-local = scene: the harness room has heading 0 and scale 1). */
 export const TODS = Object.freeze({

@@ -321,7 +321,9 @@ export function LabelCanvas({ runtime }) {
       drawEncounter(ctx, w, h, runtime, useFlyStore.getState(), airDrop);
       if (!traffic || !camera || !flight || !origin) return;
 
-      reticlePrev = drawReticle(ctx, w, h, runtime, reticlePrev, isTouch);
+      const ops=flight.operations;
+      const runway=ops?.runway && ops.profile && (ops.grounded || ops.phase==='approach' || ops.phase==='completed' || (ops.lowSpeed && flight.agl<110));
+      if (!runway) reticlePrev = drawReticle(ctx, w, h, runtime, reticlePrev, isTouch);
 
       // Wider pool than the labels: every on-screen plane in it is hoverable
       // and clickable even when it doesn't earn one of the 15 labels —
@@ -392,7 +394,7 @@ export function LabelCanvas({ runtime }) {
         // Keep the hero readable; all aircraft remain clickable and selected
         // traffic always earns its full label, even inside the protected area.
         if (cinema && !important && sx > w*.32 && sx < w*.68 && sy > h*.49 && sy < h*.8) continue;
-        if (labeled >= labelLimit && !important) continue; // all tracks stay pickable
+        if (runway || (labeled >= labelLimit && !important)) continue; // all tracks stay pickable
         const cell = `${Math.round(sx / LABELS.cellW)}:${Math.round(sy / LABELS.cellH)}`;
         if (grid.has(cell) && !important) continue;
         grid.add(cell);

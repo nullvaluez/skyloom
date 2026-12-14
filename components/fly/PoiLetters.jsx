@@ -1,5 +1,6 @@
 'use client';
 import { satelliteVisualsOn } from '@/lib/fly/satellite-visuals';
+import { loungeGalleryOn } from '@/lib/fly/lounge-fidelity';
 
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -295,6 +296,9 @@ export function PoiLetters({ runtime, flight, origin }) {
     const altM = Math.max(0, flight.pos.y);
     const horizonD = k > 1e-9 ? Math.sqrt(altM / k) : Infinity;
     const cullD = Math.max(LETTERS.minVisM, horizonD * LETTERS.horizonFrac);
+    // Keep town names off the physical skyline and out of photographs.
+    // The slots stay warm for the flight the player returns to.
+    const inGallery = (runtime.airportWatch?.active && loungeGalleryOn()) || (runtime.operations?.runway && runtime.operations?.lowSpeed);
     const FSc = LETTERS.farScale;
     for (let i = 0; i < SLOTS; i++) {
       const g = groupRefs.current[i];
@@ -311,7 +315,7 @@ export function PoiLetters({ runtime, flight, origin }) {
       // Sunk past the rim → hide (keep the name so re-showing doesn't re-pop).
       // Selection / runtime.poiSlots are untouched: this is purely visual, so
       // letter stability (verify-poi) is preserved.
-      if (d > cullD) {
+      if (inGallery || d > cullD) {
         g.visible = false;
         g.userData.name = poi.name;
         continue;

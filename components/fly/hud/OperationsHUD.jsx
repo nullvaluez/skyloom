@@ -1,6 +1,7 @@
 'use client';
 import { useDeviceLayout } from '@/hooks/use-device-layout';
 import { anyOverlayOpen } from '@/hooks/use-overlay-back';
+import { RunwayDeck } from './RunwayDeck';
 import { MobileFlightDeck } from './MobileFlightDeck';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Navigation, PlaneTakeoff, PlaneLanding } from 'lucide-react';
@@ -50,6 +51,7 @@ export function OperationsHUD({runtime}){
     if(o?.profile&&runtime.flight){const context=operationsContext(o,runtime.flight),typing=body.current?.contains(document.activeElement)&&document.activeElement?.matches('input,select,textarea');setDisclosure(s=>advanceOperationsDisclosure(s,context,performance.now(),typing));}},100);return()=>clearInterval(timer);},[runtime]);
   const o=runtime.operations,f=runtime.flight;
   if(covered||open||phase==='paused'||photo||!o?.profile||o.phase==='hangar'||!f)return null;
+  if(o.runway)return <RunwayDeck runtime={runtime} touch={isTouch}/>;
   if(isTouch)return <MobileFlightDeck runtime={runtime} titles={titles} BrakeButton={BrakeButton} ApproachCue={ApproachCue}/>;
   const p=o.profile,approach=o.phase==='approach',path=approach?o.approachGuidance(f):null;
   const destinations=airportChoices(p.id,{include:o.destination});

@@ -8,6 +8,7 @@ import { AIRCRAFT_EFFECTS as FX, contrailStrength, liveEngineOffsets } from '@/l
 import { WakeBatch, WakeHistory } from '@/lib/fly/aircraft-wake';
 import { SkyTrails, trailPersistence } from '@/lib/fly/fleet-trails';
 import { SKY_VIEW } from '@/lib/fly/observation-config';
+import { loungeGalleryOn } from '@/lib/fly/lounge-fidelity';
 import { registerSkyOverlay } from '@/lib/fly/sky-overlay-pass';
 import { patchAirWake } from '@/lib/fly/tracer-spot';
 import { getR25Sky } from '@/lib/fly/r25-sky';
@@ -245,12 +246,15 @@ function skyFrame(state, runtime, origin, camera, renderer, items, store, now) {
   if (wind > SKY_VIEW.windMaxMps) { _wind.x *= SKY_VIEW.windMaxMps / wind; _wind.z *= SKY_VIEW.windMaxMps / wind; }
   // m/s to scene units (Mercator x/z at the observer's latitude).
   const kSite = runtime.airportWatch?.site?.k ?? 1;
+  // Let the aircraft stand out against long, backlit trails. This batch
+  // belongs to the lounge. The separate free-flight batch is unchanged.
+  const densityScale = SKY_VIEW.density * (loungeGalleryOn() ? .52 : 1);
   _wind.x *= kSite; _wind.z *= kSite;
   // Persistence bands re-roll every hour of the (real) day.
   const hourKey = Math.floor(Date.now() / 3600000);
   for (const t of state.skyChosen) {
     const fix = t.fix1, speed = Math.hypot(fix.vE, fix.vN);
-    const density = contrailStrength(t.ry, speed, t.flags & 1) * SKY_VIEW.density;
+    const density = contrailStrength(t.ry, speed, t.flags & 1) * densityScale;
     const k = Number.isFinite(fix.latRad) ? 1 / Math.cos(fix.latRad) : 1;
     const spec = resolveLiveType(t);
     const f = spec ? LIVE_AIRCRAFT[spec.family] : null;

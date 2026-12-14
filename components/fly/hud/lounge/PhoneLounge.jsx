@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { BookOpen, EyeOff } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotionConfig } from 'framer-motion';
 import { Binoculars, Camera, ChevronUp, Clapperboard, Crosshair, Ellipsis, Eye, Hand, ListOrdered, LocateFixed, Map as MapIcon, Moon, MousePointerClick, Move, RotateCcw, Sun, Volume2, VolumeX, X, ZoomIn } from 'lucide-react';
 import { useFlyStore } from '@/stores/fly-store';
@@ -97,7 +98,7 @@ export function PhoneDock({ runtime, watch, sheet, selection, onBoard, onMore, o
 }
 
 /** The lounge menu sheet: the rest of the controls, the conditions, Airports and Leave. */
-export function LoungeMenuSheet({ runtime, watch, observatory, director, sound, savingPhoto, onPhoto, faceLabel, conditions, feed, airport, leaveLabel, onAirports, onLeave, onClose }) {
+export function LoungeMenuSheet({ runtime, watch, observatory, director, sound, savingPhoto, onPhoto, faceLabel, conditions, feed, airport, leaveLabel, onAirports, onLeave, onClose, gallery }) {
   const w = runtime.airportWatch;
   // Reduced motion (LoungeHud's MotionConfig): the sheet is simply there.
   const still = useReducedMotionConfig();
@@ -159,6 +160,10 @@ export function LoungeMenuSheet({ runtime, watch, observatory, director, sound, 
           </button>
         )}
         <LoungeBridgeBar runtime={runtime} watch={watch} />
+        {gallery && <>
+          <button type="button" className="lms-tile" data-testid="lounge-journal" onClick={act(gallery.openJournal)}><BookOpen size={20} /><span>Journal</span></button>
+          <button type="button" className="lms-tile" onClick={act(gallery.hide)}><EyeOff size={20} /><span>Hide controls</span></button>
+        </>}
       </div>
       <div className="lms-exit">
         <button type="button" className="lms-wide" onClick={onAirports} data-testid="lounge-airports">

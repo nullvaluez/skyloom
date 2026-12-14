@@ -1,7 +1,7 @@
 'use client';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
-import { Binoculars, Camera, Crosshair, ListOrdered, Map as MapIcon, Moon, RotateCcw, Sun, Volume2, VolumeX } from 'lucide-react';
+import { Binoculars, BookOpen, Camera, Crosshair, Eye, EyeOff, ListOrdered, Map as MapIcon, Moon, RotateCcw, Sun, Volume2, VolumeX } from 'lucide-react';
 import { useFlyStore } from '@/stores/fly-store';
 import { getRuntimeAction } from '@/lib/fly/runtime-bus';
 import { exitToTitle } from '@/lib/fly/front-door';
@@ -43,6 +43,10 @@ import { binoLayoutOf, loungeLayoutOf, useSafeInsets } from './lounge-layout';
 import { useLoungeBack } from './use-lounge-back';
 import { prefersReducedMotion } from '@/lib/fly/airport-watch-camera.mjs';
 import './lounge-mobile.css';
+import { loungeGalleryOn } from '@/lib/fly/lounge-fidelity';
+import { downloadPhoto, exposureNotes, FULL, saveExposure } from '@/lib/fly/lounge/spotter-journal';
+import { JournalReceipt, SpotterJournal } from './SpotterJournal';
+import './gallery.css';
 
 const DIRECTOR_ON = playPassOn('LOUNGE_DIRECTOR');
 
@@ -82,6 +86,15 @@ function helpHints(watch) {
 }
 
 export function LoungeHud({ runtime, watch }) {
+  const gallery = loungeGalleryOn();
+  const [journal, setJournal] = useState(false);
+  const [receipt, setReceipt] = useState(null);
+  const [quiet, setQuiet] = useState(null);
+  useEffect(() => {
+    if (!receipt) return undefined;
+    const timer = setTimeout(() => setReceipt(null), 4200);
+    return () => clearTimeout(timer);
+  }, [receipt]);
   const observatory = useObservatory(runtime, watch.id);
   const instrumentOpen = !!observatory?.active;
   const feel = useWalkFeel(runtime, watch.id);
@@ -100,7 +113,8 @@ export function LoungeHud({ runtime, watch }) {
   const [conditions, setConditions] = useState({ clock: null, sun: null, weather: null });
   const [tab, setTab] = useState('arrivals');
   const [boardOpen, setBoardOpen] = useState(() => runtime.airportWatch?.observatory ? false : readBoardPref());
-  const [notice, setNotice] = useState('');
+  const [messageAt, setMessageAt] = useState(null);
+  const notice = messageAt?.id === watch.id ? messageAt?.text : '';
   const [savingPhoto, setSavingPhoto] = useState(false);
   const autoTab = useRef(true);
   const noticeTimer = useRef(null);
@@ -127,14 +141,13 @@ export function LoungeHud({ runtime, watch }) {
   const [cardExpanded, setCardExpanded] = useState({ hex: null, open: false });
 
   const flash = useCallback((message) => {
-    setNotice(message);
+    setMessageAt(message ? { id: watch.id, text: message } : null);
     clearTimeout(noticeTimer.current);
-    if (message) noticeTimer.current = setTimeout(() => setNotice(''), 4200);
-  }, []);
+    if (message) noticeTimer.current = setTimeout(() => setMessageAt(null), 4200);
+  }, [watch.id]);
   useEffect(() => () => clearTimeout(noticeTimer.current), []);
   useEffect(() => {
     autoTab.current = true;
-    setNotice('');
   }, [watch.id]);
 
   // 1 Hz: board, feed state, local clock, sun and weather at the field.
@@ -168,27 +181,46 @@ export function LoungeHud({ runtime, watch }) {
     return () => clearInterval(id);
   }, [runtime, picker, watch.id]);
 
+  const w = runtime.airportWatch;
+  const seat = watch.walk ? w?.seats?.find((s) => s.id === watch.seat) ?? null : null;
+  const pier = w?.site?.variant === 'pier';
+  const place = !watch.walk ? 'Window lounge' : watch.posture === 'seated' && seat ? seat.label : watch.posture === 'gliding' ? 'Changing seats' : pier ? pierPlace(feel.floorId ?? w?.walk?.floorId) : w?.walk?.floorId === 'upper' ? 'Upper lounge' : w?.walk?.floorId === 'stairs' ? 'Staircase' : 'Standing';
   const photo = useCallback(async () => {
-    if (savingPhoto) return;
+    if (savingPhoto || !runtime.airportWatch?.validated) return;
     setSavingPhoto(true);
-    flash('Saving photograph…');
+    if (!gallery) flash('Saving photograph…');
     try {
       const capture = getRuntimeAction('capturePhoto');
       if (!capture) throw Error('The camera is not ready.');
+      const notes = gallery && exposureNotes(runtime, place, Number.isFinite(window.__flySunOverride) ? window.__flySunOverride : Date.now());
       const { blob, filename } = await capture();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
-      flash('Photograph saved.');
+      if (gallery) {
+        const frame = { ...notes, blob, filename };
+        try {
+          await saveExposure(frame);
+          setReceipt(frame);
+          runtime.airportAudio?.cue?.('shutter');
+          flash('');
+        } catch (error) {
+          downloadPhoto(blob, filename);
+          flash((error.message === FULL ? 'Journal full.' : 'Journal unavailable.') + ' Downloading the original.');
+        }
+      } else {
+        downloadPhoto(blob, filename);
+        flash('Photograph saved.');
+      }
     } catch (e) {
       flash(e.message);
     } finally {
       setSavingPhoto(false);
     }
-  }, [savingPhoto, flash]);
+  }, [savingPhoto, flash, runtime, place, gallery]);
+  const openJournal = () => {
+    setSheetState(null);
+    setReceipt(null);
+    setQuiet(null);
+    setJournal(true);
+  };
 
   // Leave goes back where the lounge was entered from (watch.exit(): the
   // title today).
@@ -197,13 +229,6 @@ export function LoungeHud({ runtime, watch }) {
     if (live?.exit) live.exit();
     else exitToTitle(runtime);
   };
-  const w = runtime.airportWatch;
-  // The seat you are in (LOUNGE_WALK), for the header and the face button.
-  const seat = watch.walk ? w?.seats?.find((s) => s.id === watch.seat) ?? null : null;
-  const pier = w?.site?.variant === 'pier';
-  // Standing in the pier room, the header names the floor (or the stair) as
-  // you climb; the classic room reads as it always has.
-  const place = !watch.walk ? 'Window lounge' : watch.posture === 'seated' && seat ? seat.label : watch.posture === 'gliding' ? 'Changing seats' : pier ? pierPlace(feel.floorId ?? w?.walk?.floorId) : w?.walk?.floorId === 'upper' ? 'Upper lounge' : w?.walk?.floorId === 'stairs' ? 'Staircase' : 'Standing';
   const decorOpen = pier && watch.walk && watch.posture === 'standing' && feel.open && !watch.binocular && !watch.seatMenu && !inspecting && !covered && !instrumentOpen ? feel.open : null;
   // One prompt at a time: a chair or an instrument within reach keeps the floor (Enter asks the same).
   const decorOffer = pier && !feel.open && !inspecting && !covered && decorTurn(w, observatory) ? feel.offer : null;
@@ -229,19 +254,25 @@ export function LoungeHud({ runtime, watch }) {
   // a décor card, the instruments, inspect, the full panels, pause and the
   // binoculars block in every layout.
   const sideSheets = layout === 'phone-landscape';
-  const blocked = mobile && ((!sideSheets && (!!sheet || spotterUp)) || runtimeLayer || inspecting || covered || paused || !!watch.binocular);
+  const clearView = !!quiet && quiet.airport === watch.id && quiet.target === watch.selected &&
+    !watch.binocular && !auto && !runtimeLayer && !sheet && !covered;
+  const blocked = mobile && (journal || clearView || (!sideSheets && (!!sheet || spotterUp)) || runtimeLayer || inspecting || covered || paused || !!watch.binocular);
+  const tools = gallery ? { photo, openJournal, quiet: clearView, restore: () => setQuiet(null),
+    hide: () => setQuiet({ airport: watch.id, target: watch.selected }) } : null;
   const boardCount = board.arrivals.length + board.departures.length + board.ground.length + board.overhead.length + board.local.length;
 
   // Android Back on a touch device (use-lounge-back.js): the topmost lounge
   // layer closes first; at the root it leaves the lounge as desktop Esc does.
   const layers = useRef({ sheet: null, expanded: false });
   useEffect(() => {
-    layers.current = { sheet, expanded: expanded && spotterUp };
-  }, [sheet, expanded, spotterUp]);
+    layers.current = { sheet, expanded: expanded && spotterUp, journal, clearView };
+  }, [sheet, expanded, spotterUp, journal, clearView]);
   const backStep = useCallback(() => {
     const w = runtime.airportWatch;
     if (!w?.active) return;
-    if (useFlyStore.getState().airportBrowserOpen) {
+    if (layers.current.journal) setJournal(false);
+    else if (layers.current.clearView) setQuiet(null);
+    else if (useFlyStore.getState().airportBrowserOpen) {
       w.cancelPending?.();
       useFlyStore.setState({ airportBrowserOpen: false });
     } else if (layers.current.sheet) setSheetState(null);
@@ -271,12 +302,12 @@ export function LoungeHud({ runtime, watch }) {
     return () => window.removeEventListener('pointerdown', onDown, true);
   }, [phone, sheet, expanded]);
 
-  // Phone and tablet: the attribution strip's height, measured (it wraps with
+  // The attribution strip's height is measured (it wraps with
   // the width), so the dock and the thumb zone sit above the credit and never
   // on it.
   useEffect(() => {
     const section = sectionRef.current;
-    if (!mobile || !section || typeof ResizeObserver === 'undefined') return undefined;
+    if ((!mobile && !gallery) || !section || typeof ResizeObserver === 'undefined') return undefined;
     const credit = document.querySelector('[data-zone="attribution"] > div');
     if (!credit) return undefined;
     const set = () => section.style.setProperty('--lounge-attr-h', `${Math.ceil(credit.getBoundingClientRect().height)}px`);
@@ -287,7 +318,7 @@ export function LoungeHud({ runtime, watch }) {
       ro.disconnect();
       section.style.removeProperty('--lounge-attr-h');
     };
-  }, [mobile, layout]);
+  }, [mobile, layout, gallery]);
 
   // Tablet: the desktop header wraps on a narrower screen (the conditions strip
   // takes two rows), so the cue, the board and the status line below it follow
@@ -314,6 +345,8 @@ export function LoungeHud({ runtime, watch }) {
       aria-label="Airport lounge"
       data-overlay="airport-observation"
       data-testid="airport-observation"
+      data-gallery={gallery ? '1' : undefined}
+      data-quiet={clearView ? '1' : undefined}
       data-binocular={watch.binocular ? '1' : '0'}
       data-instruments={observatory ? '1' : '0'}
       data-auto={auto ? '1' : undefined}
@@ -332,7 +365,7 @@ export function LoungeHud({ runtime, watch }) {
       onWheelCapture={auto ? () => w?.director?.handBack() : undefined}
     >
       <PhoneMotion mobile={mobile} reduced={reduced}>
-      <LoungeSurface runtime={runtime} picker={picker} onNotice={flash} />
+      <LoungeSurface runtime={runtime} picker={picker} onNotice={flash} gallery={tools} journalOpen={journal} />
       <LoungeOverlay runtime={runtime} picker={picker} binoLayout={binoLayout} insets={mobile ? insets : null} />
       {/* LOUNGE MOBILE slot: `blocked` is true while a sheet or panel covers
           the thumb zone. */}
@@ -445,7 +478,10 @@ export function LoungeHud({ runtime, watch }) {
         )}
       </AnimatePresence>
 
-      <AnimatePresence>{watch.binocular && <BinocularHud key="bino" runtime={runtime} layout={binoLayout} insets={insets} notice={binoLayout !== 'desktop' ? status : undefined} />}</AnimatePresence>
+      <AnimatePresence>{watch.binocular && <BinocularHud key="bino" runtime={runtime} layout={binoLayout} insets={insets} notice={binoLayout !== 'desktop' ? status : undefined} onPhoto={gallery && !auto ? photo : undefined} saving={savingPhoto} />}</AnimatePresence>
+      {clearView && <button type="button" className="sj-restore" onClick={tools.restore} aria-label="Show lounge controls" title="Show controls (Esc)"><Eye size={20} /></button>}
+      {receipt && !journal && !covered && !auto && !runtimeLayer && !sheet && <JournalReceipt frame={receipt} onOpen={openJournal} />}
+      {journal && <SpotterJournal onClose={() => setJournal(false)} onPhoto={photo} saving={savingPhoto} />}
 
       {!phone && !watch.binocular && !auto && (
         <footer className="lounge-bar lounge-panel" aria-label="Lounge controls">
@@ -469,10 +505,12 @@ export function LoungeHud({ runtime, watch }) {
             <Crosshair size={16} aria-hidden="true" />
             <span>{watch.tracking ? 'Following' : 'Follow'}</span>
           </button>
-          <button type="button" className="lounge-btn" disabled={savingPhoto || !watch.validated} aria-busy={savingPhoto} onClick={photo}>
+          <button type="button" className="lounge-btn" title={gallery ? 'Save a photo to the journal (P)' : undefined} disabled={savingPhoto || !watch.validated} aria-busy={savingPhoto} onClick={photo}>
             <Camera size={16} aria-hidden="true" />
             <span>Photo</span>
           </button>
+          {gallery && <button type="button" className="lounge-btn" data-testid="lounge-journal" onClick={openJournal} title="Spotter’s journal (J)"><BookOpen size={17} /><span>Journal</span></button>}
+          {gallery && <button type="button" className="lounge-btn lounge-btn-icon" aria-label="Hide lounge controls" title="Hide controls" onClick={tools.hide}><EyeOff size={17} /></button>}
           <button type="button" className="lounge-btn lounge-btn-icon" onClick={() => useFlyStore.getState().setSoundOn(!sound)} aria-label={sound ? 'Mute sound' : 'Enable sound'} title={sound ? 'Mute' : 'Sound on'}>
             {sound ? <Volume2 size={17} /> : <VolumeX size={17} />}
           </button>
@@ -507,6 +545,7 @@ export function LoungeHud({ runtime, watch }) {
         {sheet === 'more' && (
           <LoungeMenuSheet
             key="more"
+            gallery={tools}
             runtime={runtime}
             watch={watch}
             observatory={observatory}

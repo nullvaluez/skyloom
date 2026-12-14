@@ -1,0 +1,273 @@
+/* The hangar briefing shares runway speeds with the in-flight instruments. */
+.runway-dispatch .ops-dispatch-heading { margin-bottom:16px }
+.runway-dispatch #airport-search { margin-bottom:10px;border-radius:9px;font-size:12px;padding:0 12px }
+.runway-dispatch [aria-label="Worldwide airports"] button { font-size:12px;line-height:1.25 }
+.runway-dispatch .ops-start-options { margin-top:15px;grid-template-columns:repeat(auto-fit,minmax(70px,1fr)) }
+.runway-dispatch .ops-mode-description { min-height:0;margin:12px 0 16px }
+.rwy-brief { margin-top:14px;color:#c2e5ed }
+.rwy-brief>div { display:flex;gap:12px;align-items:center;justify-content:space-between;font-size:13px;font-variant-numeric:tabular-nums }
+.rwy-brief>div+div { margin-top:5px;color:#acc2d6;font-size:11px }
+.rwy-brief svg { flex:1;min-width:0 }
+@media (pointer:fine) and (min-width:761px) and (min-height:821px) {
+  .ops-hangar .runway-dispatch { top:auto;bottom:166px;max-height:calc(100% - 270px);transform:none }
+}
+@media (max-width:760px) {
+  .runway-dispatch .rwy-brief,.runway-dispatch .ops-mode-description,.runway-dispatch [aria-label="Worldwide airports"] label,.runway-dispatch label[for="departure-airport"] { display:none }
+  .runway-dispatch .ops-start-options { margin:8px 0 }
+  .ops-hangar .runway-dispatch { max-height:302px }
+}
+@media (orientation:portrait) and (max-width:760px) {
+  [data-device="phone"] .ops-hangar .runway-dispatch { max-height:243px }
+  [data-device="phone"] .ops-hangar:has(.runway-dispatch) .ops-views { bottom:calc(env(safe-area-inset-bottom,0px) + 350px) }
+  .ops-hangar .runway-dispatch .ops-dispatch-heading { display:none }
+  .ops-hangar .runway-dispatch label[for] { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);display:block }
+  .ops-hangar .runway-dispatch #airport-search { font-size:16px;margin-bottom:7px }
+  .ops-hangar .runway-dispatch .ops-airport-select { margin:0 }
+}
+
+/* Keep one set of flight instruments in both cameras. */
+[data-fly-root]:has(.rwy-deck .rwy-debrief) .flight-stick-zone,
+[data-fly-root]:has(.rwy-deck[data-phase]) [data-testid="hud-poi"][data-calm],
+[data-fly-root]:has(.rwy-deck) [data-testid="hud-poi"],
+[data-fly-root]:has(.rwy-deck[data-cruise="0"]) :is(.fi,.calm-cluster,.calm-keys,.calm-spotting:not(.calm-view),[data-testid="boost-bar"]),
+[data-fly-root]:has(.rwy-deck[data-touch="1"]) :is(.cinema-spotting,[data-zone="minimap"],[data-testid="flight-stats-strip"]) { display:none }
+[data-fly-root]:has(.rwy-deck[data-cruise="0"]) .calm-dock {
+  top:16px;left:18px;bottom:auto;transform:none;align-items:flex-start
+}
+.rwy-deck {
+  --cyan:#89e5ff;--white:#f3faff;--dim:#c2d6e3;--mint:#90f1c6;--amber:#ffd089;
+  --rim:rgb(190 225 255 / .2);--ink:#061c29;--cue:var(--white);
+  --wing:min(20vw,337px);--level:44%;--read:clamp(36px,3.1vw,48px);
+  --top:max(18px,env(safe-area-inset-top));--bottom:calc(63px + env(safe-area-inset-bottom));
+  --panel:linear-gradient(120deg,#132c3edb,#081929ed 62%,#102838e8);
+  position:absolute;inset:0;z-index:16;pointer-events:none;user-select:none;
+  color:var(--white);font-weight:500;font-size:13px;line-height:1.22;font-variant-numeric:tabular-nums;
+}
+.rwy-deck[data-status="go"] { --cue:var(--amber) }
+.rwy-deck[data-status="good"] { --cue:var(--mint) }
+.rwy-deck[data-status="warning"] { --cue:#ffae92 }
+.rwy-deck :is(button,select,input) { pointer-events:auto;cursor:pointer;font:inherit;color:inherit;touch-action:manipulation }
+.rwy-deck button {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;line-height:1.14;
+  min-height:44px;border-radius:10px;padding:0 13px;color:var(--white);font-weight:600;
+  border:1px solid var(--rim);background:rgb(193 225 255 / .065);-webkit-tap-highlight-color:transparent;
+  transition:color .16s,background-color .16s,border-color .16s,box-shadow .16s;white-space:nowrap;
+}
+.rwy-deck button svg { flex:none }
+.rwy-deck button:is([aria-pressed="true"],[data-held]) { color:var(--mint);border-color:#93ffd184;background:#2d77604d }
+.rwy-deck button.rwy-primary { background:var(--cyan);color:var(--ink);border-color:#e7faff85 }
+.rwy-deck button.rwy-hot { background:var(--amber);color:#301e0b;border-color:#fff2daab }
+.rwy-deck button.rwy-hold { position:relative;touch-action:none;overflow:hidden;-webkit-touch-callout:none }
+.rwy-deck button.rwy-hold::after {
+  content:'';position:absolute;bottom:0;left:0;height:4px;width:var(--load);
+  background:currentColor;transition:width .1s linear
+}
+@media (hover:hover) {
+  .rwy-deck button:hover { border-color:#e2f6fdab;background-color:#405e74 }
+  .rwy-deck button:is(.rwy-primary,.rwy-hot):hover { background:#ecfaff }
+}
+.rwy-deck button:active { box-shadow:inset 0 2px 8px #0813245e }
+.rwy-deck :is(button,select,input):focus-visible { outline:2px solid var(--amber);outline-offset:2px }
+.rwy-deck kbd {
+  display:inline-grid;place-items:center;min-width:20px;height:21px;padding:0 5px;
+  border:1px solid currentColor;border-radius:5px;opacity:.8;font-family:inherit;font-size:11px;line-height:1
+}
+
+/* The centre of the windshield stays transparent from the cue to the console. */
+.rwy-guide,.rwy-console { position:absolute;left:50%;transform:translateX(-50%);width:max-content }
+.rwy-guide,.rwy-controls,.rwy-setup,.rwy-debrief {
+  background:var(--panel);border:1px solid var(--rim);box-shadow:inset 0 1px #d9f3ff12,0 5px 18px #06132442;
+  border-radius:16px;
+}
+.rwy-guide {
+  top:var(--top);z-index:1;display:flex;align-items:center;gap:15px;max-width:calc(100% - 310px);
+  padding:7px 19px 7px 7px;
+}
+.rwy-deck .rwy-ident { flex-direction:column;gap:2px;padding:5px 11px;align-items:stretch;color:var(--cyan) }
+.rwy-ident span,.rwy-ident b { display:flex;justify-content:space-between;align-items:center;gap:9px }
+.rwy-ident span { font-size:10px;letter-spacing:.09em;font-weight:650 }
+.rwy-ident b { font-size:17px;letter-spacing:.02em }
+.rwy-call { display:grid;gap:4px;min-width:162px }
+.rwy-call strong { font-size:19px;line-height:1.06;letter-spacing:-.024em;font-weight:650;color:var(--cue) }
+.rwy-call span,.rwy-call small { font-size:12.5px;color:var(--dim) }
+.rwy-course {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font-size:11px;color:var(--white);border-left:1px solid var(--rim);padding-left:15px;white-space:nowrap
+}
+.rwy-course svg { width:76px;height:38px }
+.rwy-dial {
+  position:absolute;top:var(--level);display:flex;align-items:center;isolation:isolate;
+  height:calc(var(--read) * 3.55);font-size:14px;font-weight:600;
+  text-shadow:0 1px 3px #001120ed,0 0 10px #001120b5
+}
+.rwy-speed { right:calc(50% + var(--wing));transform:translateY(-50%);text-align:right;flex-direction:row-reverse }
+.rwy-height { left:calc(50% + var(--wing));transform:translateY(-50%) }
+.rwy-dial::before {
+  content:'';position:absolute;inset:-19% -26%;z-index:-1;
+  background:radial-gradient(ellipse closest-side,#051520b0 0%,#04162876 49%,#07152100 100%)
+}
+.rwy-dial>svg { height:100%;filter:drop-shadow(0 1px 2px #052537cc) }
+.rwy-height>svg { transform:scaleX(-1) }
+.rwy-sweep { transition:stroke-dashoffset .1s linear }
+.rwy-reading { display:grid;gap:4px;white-space:nowrap }
+.rwy-reading>span { font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.13em;white-space:nowrap }
+.rwy-reading b { font-size:var(--read);letter-spacing:-.05em;line-height:1.02;font-weight:650 }
+.rwy-reading small { font-size:13px;font-weight:650;white-space:nowrap;line-height:17px }
+.rwy-reading em { color:var(--amber);font-style:normal }
+.rwy-strip { width:102px;height:16px;filter:drop-shadow(0 1px 2px #061725) }
+.rwy-console { bottom:var(--bottom);max-width:calc(100% - 32px);display:grid;justify-items:center;gap:10px }
+.rwy-controls,.rwy-actions,.rwy-power { display:flex;align-items:center;gap:8px }
+.rwy-controls { padding:8px;pointer-events:auto;max-width:100% }
+/* Keep the reject/go-around and throttle hit areas stationary as cues change. */
+@media (min-width:951px) {
+  .rwy-deck[data-phase="approach"][data-touch="0"] .rwy-actions button:first-child { min-width:164px }
+}
+.rwy-power { gap:14px;margin-left:10px;padding-right:13px;margin-right:5px;border-right:1px solid var(--rim) }
+.rwy-power label { min-width:125px;width:clamp(140px,12vw,197px);height:44px;display:grid;align-items:center }
+.rwy-power span { display:flex;gap:6px;align-items:center;line-height:16px;color:var(--dim);font-size:12px }
+.rwy-power b { margin-left:auto;color:var(--white);font-size:14px;font-weight:650 }
+.rwy-power input {
+  --rail:linear-gradient(to right,var(--cyan) var(--power),#c7e6ff42 var(--power));
+  appearance:none;display:block;margin:0;width:100%;height:24px;border:0;
+  cursor:ew-resize;touch-action:none;background:none;
+}
+.rwy-power input::-webkit-slider-runnable-track {
+  height:8px;border-radius:2px;background:repeating-linear-gradient(90deg,transparent 0 7px,#0f2237 7px 9px),var(--rail)
+}
+.rwy-power input::-webkit-slider-thumb {
+  appearance:none;width:10px;height:18px;margin-top:-5px;border-radius:3px;background:#f7fcff;
+  border:1px solid #ecf5ff;box-shadow:0 1px 4px #0217258a
+}
+.rwy-power input::-moz-range-track { height:8px;background:var(--rail) }
+.rwy-power input::-moz-range-thumb { background:#f7fcff;width:10px;height:18px;border-radius:3px;border:none }
+.rwy-deck[data-cruise="1"][data-touch="0"] .rwy-console { left:18px;transform:none }
+.rwy-deck[data-cruise="1"] .rwy-guide:has(.rwy-ident:only-child) { padding:0;border:0;border-radius:10px }
+.rwy-deck[data-cruise="1"] .rwy-ident { flex-direction:row;align-items:center;gap:12px }
+.rwy-setup {
+  position:absolute;left:max(16px,env(safe-area-inset-left));top:calc(var(--top) + 52px);z-index:2;
+  pointer-events:auto;display:grid;gap:12px;
+  width:clamp(302px,21vw,335px);padding:16px;background:#091c2bf7;max-height:calc(100dvh - 170px);overflow:auto;overscroll-behavior:contain
+}
+@media (min-width:951px) and (max-width:1540px) and (min-height:700px) {
+  .rwy-deck:has(.rwy-setup) .rwy-speed { top:max(515px,52%) }
+}
+.rwy-setup header,.rwy-setup>div { display:flex;align-items:center;justify-content:space-between;gap:8px }
+.rwy-setup header { font-weight:650;font-size:17px }
+.rwy-setup button { flex:1;padding-inline:8px;font-size:12px }
+.rwy-setup header button { flex:none;width:44px }
+.rwy-setup label { min-width:0;font-size:13px }
+.rwy-setup select { width:100%;height:44px;border-radius:9px;padding:0 8px;color-scheme:dark;background:#162f42;margin-top:6px }
+.rwy-setup small { color:var(--dim);font-size:12px }
+.rwy-debrief { text-align:center;padding:22px 28px;min-width:min(386px,94vw);max-width:100%;background:#091b2deb }
+.rwy-debrief small { color:var(--dim);letter-spacing:.09em;font-size:12px }
+.rwy-debrief strong { display:block;margin:6px 0 3px;font-weight:650;font-size:26px;letter-spacing:-.04em;color:var(--cue) }
+.rwy-debrief p { font-size:14px;margin:0 }
+.rwy-debrief>div { display:flex;gap:14px;justify-content:space-between;margin-top:18px;padding-top:15px;border-top:1px solid var(--rim) }
+.rwy-debrief span { color:var(--dim);font-size:12px }
+.rwy-debrief b { display:block;font-size:18px;color:var(--white);margin-bottom:4px }
+@media (prefers-reduced-motion:no-preference) {
+  .rwy-call strong { animation:rwy-announce .2s ease-out }
+  @keyframes rwy-announce { from { transform:translateY(3px);opacity:.78 } }
+}
+@media (prefers-reduced-motion:reduce) {
+  .rwy-deck button,.rwy-sweep,.rwy-deck button.rwy-hold::after { transition:none }
+}
+
+/* Smaller desktop windows and devices that use the on-screen stick. */
+@media (max-width:1100px) {
+  .rwy-controls { gap:6px }
+  .rwy-controls button { padding:0 9px;gap:5px;font-size:12px }
+  .rwy-power { gap:9px;margin-left:6px;padding-right:9px;margin-right:3px }
+  .rwy-power label { min-width:108px;width:12vw }
+  .rwy-console .rwy-actions button:not(.rwy-park)>svg { display:none }
+  .rwy-deck[data-cruise="1"][data-touch="0"] .rwy-console { bottom:128px }
+}
+@media (max-width:950px) {
+  [data-fly-root]:has(.rwy-deck[data-cruise="0"]) [data-zone="minimap"] { display:none }
+  .rwy-controls kbd { display:none }
+  .rwy-guide { max-width:calc(100% - 175px) }
+}
+.rwy-deck[data-touch="1"] {
+  --top:calc(10px + env(safe-area-inset-top));--bottom:calc(90px + env(safe-area-inset-bottom));
+  --read:32px;--level:36%;--wing:23vw
+}
+.rwy-deck[data-touch="1"] .rwy-console:not([data-ended="1"]) {
+  left:auto;right:max(12px,env(safe-area-inset-right));transform:none;width:min(288px,calc(100vw - 144px))
+}
+.rwy-deck[data-touch="1"] .rwy-controls { flex-direction:column;gap:6px;width:100%;padding:7px;border-radius:16px }
+.rwy-deck[data-touch="1"] .rwy-actions { width:100%;gap:5px }
+.rwy-deck[data-touch="1"] .rwy-power { width:100%;border:0;padding:0;margin:0;gap:9px }
+.rwy-deck[data-touch="1"] .rwy-power label { flex:1;margin-left:5px;min-width:0 }
+.rwy-deck[data-touch="1"] .rwy-actions button { flex:auto;white-space:normal }
+.rwy-deck[data-touch="1"] .rwy-controls button { min-width:44px;padding-inline:7px;font-size:12px }
+.rwy-deck[data-touch="1"][data-phase="approach"] .rwy-actions button { flex:1 }
+.rwy-deck[data-touch="1"] .rwy-actions .rwy-park { flex:0 0 auto }
+.rwy-deck[data-touch="1"] .rwy-controls :is(kbd,button:not(.rwy-park)>svg) { display:none }
+@media (min-height:601px) {
+  .rwy-deck[data-touch="1"] .rwy-actions:has(> :nth-child(4)) { display:grid;grid-template-columns:1fr 1.4fr }
+}
+.rwy-deck[data-touch="1"] .rwy-guide { max-width:calc(100vw - 130px);gap:10px;padding:5px 12px 5px 5px }
+.rwy-deck[data-touch="1"] .rwy-call { min-width:0;gap:2px }
+.rwy-deck[data-touch="1"] .rwy-call strong { font-size:16px }
+.rwy-deck[data-touch="1"] .rwy-call span { font-size:12px }
+.rwy-deck[data-touch="1"] .rwy-setup { top:calc(var(--top) + 70px) }
+.rwy-deck[data-touch="1"] .rwy-setup select { font-size:16px }
+.rwy-deck[data-touch="1"] .rwy-debrief { padding:13px 16px }
+.rwy-deck[data-touch="1"] .rwy-debrief strong { font-size:21px }
+.rwy-deck[data-touch="1"] .rwy-debrief>div { margin-top:10px;padding-top:10px }
+.rwy-deck[data-touch="1"] .rwy-debrief b { font-size:16px }
+@media (max-width:700px) and (orientation:portrait) {
+  .rwy-deck { --level:28%;--wing:19vw;--read:28px;--bottom:98px }
+  .rwy-deck[data-touch="1"] { --level:28%;--wing:min(19vw,calc(50vw - 116px));--read:28px }
+  .rwy-deck .rwy-guide,.rwy-deck[data-touch="1"] .rwy-guide {
+    left:12px;right:64px;width:auto;transform:none;max-width:none
+  }
+  .rwy-deck .rwy-guide:has(.rwy-course) { padding-right:5px;gap:7px }
+  .rwy-guide .rwy-ident { padding:4px 7px }
+  .rwy-ident span { gap:4px }
+  .rwy-call span { line-height:1.2 }
+  .rwy-course { width:80px;padding-left:6px;white-space:normal;text-align:center;font-size:10px;flex:none }
+  .rwy-course svg { width:60px;height:30px }
+  .rwy-deck .rwy-setup { left:12px;width:min(335px,calc(100vw - 24px)) }
+  .rwy-dial { font-size:12px }
+  .rwy-reading>span { font-size:9px;letter-spacing:.07em }
+  .rwy-reading small { font-size:11px;line-height:14px }
+  .rwy-reading { gap:2px }
+  .rwy-strip { max-width:76px;height:12px }
+  .rwy-deck[data-cruise="1"] .rwy-guide { right:auto }
+}
+@media (max-height:600px) {
+  .rwy-deck,.rwy-deck[data-touch="1"] { --level:38%;--read:26px;--wing:min(26vw,calc(50vw - 135px));--bottom:calc(48px + env(safe-area-inset-bottom));--top:max(7px,env(safe-area-inset-top)) }
+  .rwy-deck[data-touch="1"] .rwy-console:not([data-ended="1"]) { width:min(270px,42vw) }
+  .rwy-deck[data-touch="1"] .rwy-actions:has(> :nth-child(4)) button { padding-inline:4px;font-size:11px }
+  .rwy-deck .rwy-setup {
+    max-height:calc(100dvh - 112px - env(safe-area-inset-bottom));padding:8px 12px;gap:6px
+  }
+  .rwy-deck[data-touch="1"] .rwy-setup {
+    left:max(calc(env(safe-area-inset-left) + 130px),calc(50% - 344px));width:min(305px,calc(50% - 141px));
+    top:calc(var(--top) + 62px);gap:5px;padding:7px 9px;
+    max-height:calc(100dvh - 110px - env(safe-area-inset-bottom))
+  }
+  .rwy-setup header { font-size:14px }
+  .rwy-setup small { font-size:11px }
+  .rwy-setup select { margin:0 }
+  .rwy-setup button { padding-inline:5px }
+  .rwy-setup label { font-size:0 }
+  .rwy-setup>div { gap:5px }
+  .rwy-reading>span { font-size:10px }
+  .rwy-reading small { font-size:11px }
+  .rwy-course { font-size:10px;padding-left:9px }
+  .rwy-course svg { height:30px;width:60px }
+  .rwy-deck .rwy-dial { font-size:12px }
+}
+@media (max-height:600px) and (max-width:750px) {
+  .rwy-deck[data-touch="1"] .rwy-setup {
+    left:calc(50% - 143px);width:min(286px,92vw)
+  }
+}
+@media (max-width:365px) and (orientation:portrait) {
+   .rwy-deck[data-touch="1"] { --read:24px;--wing:min(16vw,calc(50vw - 110px));--bottom:calc(100px + env(safe-area-inset-bottom)) }
+  .rwy-deck[data-touch="1"] .rwy-controls button { padding-inline:4px;font-size:11px }
+  .rwy-deck[data-touch="1"] .rwy-call strong { font-size:14px }
+  .rwy-deck[data-touch="1"] .rwy-call span { font-size:11px }
+}

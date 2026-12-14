@@ -2193,6 +2193,8 @@ export function FlyScene({ runtime }) {
       menuOpen(flyState) // round 17: the hangar is a soft pause like the atlas (R25: + title)
     )
       input.neutralize();
+    const runwayControl = operations.runway && operations.profile && operations.lowSpeed;
+    input.syncRunwayPhase(runwayControl ? operations.phase : null);
     const cmd = input.read(!!flight.dynamics);
     if (!paused && pilotAvailable && input.consumePress('4')) {
       flyState.selectF35View();
@@ -2200,7 +2202,7 @@ export function FlyScene({ runtime }) {
     cmd.toggleParkingBrake = !paused && input.consumePress('b');
     // GATE TO GATE: gear (G), reverse (R) and the camera cycle (V) exist only behind their flags.
     cmd.gearToggle = !paused && opsFeel().enabled === true && input.consumePress('g');
-    cmd.reverseToggle = !paused && opsFeel().enabled === true && input.consumePress('r');
+    cmd.reverseToggle = !paused && (!!operations.runway || opsFeel().enabled === true) && input.consumePress('r');
     cmd.cameraCycle = !paused && cameraDirector().enabled === true && input.consumePress('v');
     for (let i=0;i<3;i++) if (!paused && input.consumePress(String(i+1))) cmd.powerPreset=i;
     if (operations.grounded || operations.phase === 'approach' || menuOpen(flyState)) autopilot.disengage();

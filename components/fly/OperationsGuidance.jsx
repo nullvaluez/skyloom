@@ -67,7 +67,9 @@ export function OperationsGuidance({runtime}) {
   useEffect(()=>()=>{state.current.geometry?.dispose();resources.empty.dispose();resources.gate.dispose();resources.pathMaterial.dispose();resources.gateMaterial.dispose();},[resources]);
   useFrame(()=>{
     const o=runtime.operations,f=runtime.flight;if(!path.current||!gates.current||!f)return;
-    const mode=operationsPathMode(o,f);
+    let mode=operationsPathMode(o,f);
+    // The lit strip and flight instruments replace the airborne gate tunnel.
+    if (o.runway && mode!=='ground') mode=null;
     path.current.visible=!!mode;gates.current.visible=mode==='approach'||mode==='departure';
     if(!mode){state.current.key='';return;}
     const a=o.airport,frame=airportFrame(a),origin=airportPoint(a,0);

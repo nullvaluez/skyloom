@@ -124,7 +124,7 @@ function sheet(files, out, tile, labels) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
-  const { POSES, resolvePose } = await import(path.join(ROOT, 'scripts/lounge-room-render/poses.mjs'));
+  const { POSES, resolvePose } = await import('./lounge-room-render/poses.mjs');
   if (opts.list) {
     for (const v of ['pier', 'classic']) console.log(`${v}: ${POSES.filter((p) => p.variants.includes(v)).map((p) => p.name).join(', ')}`);
     return;
@@ -136,7 +136,10 @@ async function main() {
   const { chromium } = require('playwright');
   const server = await serve();
   const port = server.address().port;
-  const browser = await chromium.launch({ executablePath: CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const browser = await chromium.launch({
+    ...(fs.existsSync(CHROME) ? { executablePath: CHROME } : process.platform === 'win32' ? { channel: 'chrome' } : {}),
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  });
   const failures = [];
   const consoleWarnings = [];
   let exitCode = 0;
