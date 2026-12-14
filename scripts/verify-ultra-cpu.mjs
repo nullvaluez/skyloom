@@ -10,7 +10,7 @@ assert.equal(control.setUltraReview(true), false);
 globalThis.window = { location: { search: '?flags=ULTRA_CPU,-ULTRA_TERRAIN' } };
 installUrlFlags(window);
 const isolated = await import('../lib/fly/ultra-cpu.js?isolated');
-assert.deepEqual(isolated.ultraPaths, { scene: true, city: true, terrain: false, contacts: true, shadows: true, trails: true, mask: true, preflight: true, place: true });
+assert.deepEqual(isolated.ultraPaths, { scene: true, city: true, terrain: false, contacts: true, shadows: true, trails: true, mask: true, preflight: true, place: true, glsl: true, raster: true });
 delete window.__flyUltraTerrainOverride;
 const { setUltraReview, ultraPaths } = await import('../lib/fly/ultra-cpu.js');
 assert.ok(Object.values(ultraPaths).every(Boolean));

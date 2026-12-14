@@ -27,7 +27,7 @@ const dir=path.join(__dirname,'raw'), save=(suffix,data)=>fs.writeFileSync(path.
 fs.mkdirSync(dir,{recursive:true});
 fs.mkdirSync(path.join(__dirname,'screenshots'),{recursive:true});
 assert.ok(!fs.existsSync(path.join(dir,id+'.json')),'Use a new run id to preserve earlier measurements.');
-const setup=({mode,plan,player,benchmark})=>{
+const setup=({mode,plan,player,benchmark,bare})=>{
   if(benchmark)localStorage.setItem('fly-gpu-benchmark-v1',JSON.stringify(benchmark));
   if(mode==='proof')window.__flyCloudFreeze=true;
   localStorage.setItem('fly-quality-tier','ultra');
@@ -56,7 +56,7 @@ const setup=({mode,plan,player,benchmark})=>{
       return b;
     };
   }
-  for (const name of ['keydown','keyup']) addEventListener(name,e=>{
+  if(!bare)for (const name of ['keydown','keyup']) addEventListener(name,e=>{
     s.inputs.push({name,code:e.code,t:e.timeStamp,received:performance.now(),seq:sample});
   },true);
   if(mode==='detail'){
@@ -82,7 +82,7 @@ const setup=({mode,plan,player,benchmark})=>{
   const h0=heading*rad,k=1/Math.cos(lat*rad),omega=turn*rad,v=knots/1.94384449;
   let flight,composer,gl,ext,prev=0,sample=0,nowRow;
   const queue=[], known=new WeakSet(), raf=window.requestAnimationFrame.bind(window);
-  new PerformanceObserver(list=>{for(const t of list.getEntries())s.long.push([t.startTime,t.duration])}).observe({type:'longtask'});
+  if(!bare)new PerformanceObserver(list=>{for(const t of list.getEntries())s.long.push([t.startTime,t.duration])}).observe({type:'longtask'});
   s.snapshot=()=>{
     const c=window.__flyComposer,r=window.__fly,store=window.__flyStore?.getState(),renderer=c?.renderer,gov=window.__flyGov?.state?.();
     const b=r?.satBuildings?.stats,sky=r?.satSkyline?.stats,sh=r?.cinemaShadows;
@@ -106,6 +106,7 @@ const setup=({mode,plan,player,benchmark})=>{
       cadence:window.__flyFrame?.cadenceTruthState?.(),waiting:!!document.querySelector('[data-testid="warp-hold"]'),
       frames:renderer?.info.render.frame,programs:renderer?.info.programs?.length};
   };
+  if(bare)return; // No rAF loop, composer hooks, telemetry or frame retention.
   function poll(){
     if (!ext||!queue.length)return;
     if(gl.getParameter(ext.GPU_DISJOINT_EXT))s.disjoint++;
@@ -226,7 +227,10 @@ try{
  const benchPath=process.env.ULTRA_CALIBRATION;
  const prior=benchPath&&fs.existsSync(benchPath)?JSON.parse(fs.readFileSync(benchPath,'utf8')):null;
  if(prior)assert.equal(prior.benchmark.score.grade,'high');
- await p.addInitScript(setup,{mode,plan,player,benchmark:prior?.benchmark});
+ const bare=process.env.ULTRA_MEMORY==='bare';
+ if(bare)assert.ok(mode==='player'&&!tracing);
+ await p.addInitScript(setup,{mode,plan,player,benchmark:prior?.benchmark,bare});
+ if(process.env.ULTRA_LABEL_PROOF)await p.addInitScript(require('./place-parity.cjs').observe);
  if(mode==='replay')await p.addInitScript(motion.recordArrivals);
  if(tracing)await p.addInitScript(require(path.resolve('scripts/ultra-entry.cjs')).markFirstUse);
  if(process.env.ULTRA_TEST_LAYER==='1')await p.addInitScript(()=>{
@@ -237,7 +241,9 @@ try{
    },{once:true});
  });
  if(process.env.ULTRA_PROBE_FILTERS){
-   const {warmPlaceFilters}=await import(process.env.ULTRA_PROBE_FILTERS==='raster'?'./place-raster-trial.mjs':'./place-warm-trial.mjs');
+   const probe=process.env.ULTRA_PROBE_FILTERS;
+   const kernels=['grid','animated','edge','spread','pass','sweep','center','bands'].includes(probe);
+   const {warmPlaceFilters}=await import(probe==='raster'?'./place-raster-trial.mjs':kernels?'./place-kernel-trial.mjs':'./place-warm-trial.mjs');
    await p.addInitScript({content:`{
      const warm=${warmPlaceFilters};
      const observer=new MutationObserver(()=>{
@@ -248,7 +254,7 @@ try{
        group.style.cssText='position:absolute;z-index:41;top:20px;left:20px;width:640px;height:124px;overflow:hidden;pointer-events:none;mask-image:linear-gradient(transparent,transparent)';
        group.setAttribute('aria-hidden','true');
        boot.before(group);
-       const stop=warm(group);
+       const stop=warm(group,${JSON.stringify(probe)});
        const remove=new MutationObserver(()=>{if(!boot.isConnected||boot.dataset.stage!=='loading'){
          remove.disconnect();stop?.();group.remove();
        }});
@@ -266,6 +272,10 @@ try{
   return s.screen==='flight'&&s.ready&&s.terrain==='ready'&&s.sharp&&s.clouds&&s.wx===weather&&['ready','unsupported'].includes(s.shader);
  },{player:player&&!review,weather},{timeout:120000,polling:450});
  await p.waitForTimeout(player?2500:6200);
+ if(bare)await p.evaluate(()=>{
+   const gl=window.__flyComposer.renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info');
+   window.audit.gpu=gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
+ });
  const start=await p.evaluate(()=>window.audit.snapshot());
  start.placeLayer=await p.evaluate(()=>{
    const name=document.querySelector('[data-testid="hud-poi"] .calm-place-name');
@@ -328,6 +338,12 @@ try{
    save('-proof.json',{build,url:url.href,gpu:await p.evaluate(()=>window.audit.gpu),...proof});
    console.log(JSON.stringify(proof));
    assert.ok(proof.pass,'Same-frame verification failed');
+   if(process.env.ULTRA_LABEL_PROOF){
+     const audit=await p.evaluate(()=>window.labelAudit);
+     const shots=await require('./place-parity.cjs').verify(p);
+     save('-label.json',{build,audit,shots});
+     assert.ok(!audit.present&&audit.masked&&!!audit.frames===!!proof.paths.raster);
+   }
    if(proof.paths.place||process.env.ULTRA_HUD_MATRIX) {
      const hud=await require('./place-proof.cjs')(p);
      save('-hud.json',{build,hud});
@@ -368,9 +384,12 @@ try{
  for(const [phase,seconds] of [['park',Number(process.env.STILL||8)],['flight',Number(process.env.MOVE||24)]]){
    if(!seconds)continue;
    phaseName=phase;
+   const memory=phase==='flight'&&(bare?'gc':process.env.ULTRA_MEMORY);
+   if(memory)await require('./memory.cjs').start(cdp,memory);
    if(timed)await cdp.send('Profiler.start');
    const before=await read();
    const t=await p.evaluate(phase=>{const s=window.audit;s.phase=phase;s.since=performance.now();return s.since},phase);
+   const first=bare?await p.evaluate(()=>window.audit.snapshot()):null;
    const wallStart=Date.now();
    if(mode==='low'&&phase==='flight'){
      for(let left=seconds;left>0;left-=20){
@@ -412,6 +431,8 @@ try{
    }else await p.waitForTimeout(seconds*1000);
    const stop=await p.evaluate(()=>{const s=window.audit;s.phase='end';return {t:performance.now(),scene:s.snapshot()}});
    const after=await read();metrics[phase]={before,after};phases[phase]={t,stop,wallStart,wallEnd:Date.now()};
+   if(bare)phases[phase].first=first;
+   if(memory)await require('./memory.cjs').finish(cdp,memory,save);
    if(timed)save('-'+phase+'.cpuprofile',(await cdp.send('Profiler.stop')).profile);
  }
  await p.waitForTimeout(500);
@@ -425,6 +446,13 @@ try{
  delete data.tape;
  Object.assign(data,{start,phases,metrics,network,traffic,errors,build,route,url:url.href,plan,size,mode,visible,chrome:b.version()});
  save('.json',data);
+ if(bare){
+   const {first,stop}=phases.flight;
+   assert.ok(!data.rows.length&&!data.telemetry.length&&!data.glError&&stop.scene.main>first.main&&traffic.some(r=>r.n>0));
+   assert.ok([first,stop.scene].every(s=>s.dpr===1.5&&!s.hidden&&!s.waiting&&s.rung===0&&s.buf.join()===start.buf.join()));
+   console.log('Bare player, no frame observer, world draws',stop.scene.main-first.main);
+   return;
+ }
  if(cruiseCuts){
    let prev=0, from=metrics.flight.before;
    const minutes=cruiseCuts.map(({offset,after,...scene})=>{
@@ -436,6 +464,7 @@ try{
    save('-minutes.json',{build,minutes});
  }
  if(mode==='replay'){
+   if(process.env.ULTRA_LABEL_PROOF)save('-label.json',{build,audit:await p.evaluate(()=>window.labelAudit)});
    assert.ok(tape.poses.length>0,'Missing replay poses');
    const report=motion.reportMotion(tape,stats);
    if(start.ultra.paths.mask){

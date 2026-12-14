@@ -18,14 +18,14 @@ assert.match(label,/^[a-z0-9_-]+$/i);
 assert.ok(['127.0.0.1','localhost'].includes(new URL(base).hostname));
 const size = site==='valley'?'2560x1440':'1440x900';
 const candidate = process.env.ULTRA_FLAGS || 'ULTRA_CPU';
-const control = process.env.ULTRA_CONTROL || '-ULTRA_CPU,-ULTRA_SCENE,-ULTRA_TERRAIN,-ULTRA_CITY,-ULTRA_CONTACTS,-ULTRA_SHADOWS,-ULTRA_TRAILS,-ULTRA_MASK,-ULTRA_PREFLIGHT,-ULTRA_PLACE';
+const control = process.env.ULTRA_CONTROL || '-ULTRA_CPU,-ULTRA_SCENE,-ULTRA_TERRAIN,-ULTRA_CITY,-ULTRA_CONTACTS,-ULTRA_SHADOWS,-ULTRA_TRAILS,-ULTRA_MASK,-ULTRA_PREFLIGHT,-ULTRA_PLACE,-ULTRA_GLSL,-ULTRA_RASTER';
 function run(script,args=[],env={}) {
   const child = spawnSync(process.execPath,['--no-warnings',script,...args],{cwd:root,stdio:'inherit',env:{...process.env,...env}});
   if (child.error) throw child.error;
   if (child.status!==0) throw Error(script+' failed ('+child.status+')');
 }
 if (mode==='check' || mode==='all') {
-  for (const name of ['ultra-cpu','ultra-preflight','ultra-trails','ultra-mask','tracer-spot','composer-preflight','coastal-prewarm','critical-terrain-prewarm','frame-loop','terrain-ground-query','worker-window','import-integrity','flight-cpu']) {
+  for (const name of ['ultra-cpu','ultra-preflight','ultra-glsl','ultra-trails','ultra-mask','tracer-spot','composer-preflight','coastal-prewarm','critical-terrain-prewarm','frame-loop','terrain-ground-query','worker-window','import-integrity','flight-cpu']) {
     run(path.join(__dirname,'verify-'+name+'.mjs'));
   }
 }

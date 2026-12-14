@@ -47,7 +47,7 @@ function installMotion({period}) {
   const view=state.camera, lod=rt.engine.map;
   // A streamed object's JS shape is a launch-time property. A second draw
   // cannot rewind that history. Use independent launches for its CPU cost.
-  const singles=Object.keys(api.paths).filter(k=>api.paths[k] && !['contacts','trails','mask','preflight','place'].includes(k));
+  const singles=Object.keys(api.paths).filter(k=>api.paths[k] && !['contacts','trails','mask','preflight','place','glsl','raster'].includes(k));
   const variants=api.select && singles.length>1 ? [...singles,'all'] : ['all'];
   let last=-Infinity;
   const info=renderer.info.render;

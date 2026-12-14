@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ARRIVAL_GATE, BOOT, FRONT_DOOR, MOBILE_UI, PREWARM } from '@/lib/fly/fly-constants';
 import { useDeviceLayout } from '@/hooks/use-device-layout';
+import { ultraPaths } from '@/lib/fly/ultra-cpu';
+import { preparePlaceRaster } from '@/lib/fly/ultra-place-raster';
 import { arrivalOn, arrivalTerms, markReveal } from '@/lib/fly/settle';
 import { useFlyStore } from '@/stores/fly-store';
 import { worldReadiness, retryWorldContent } from '@/lib/fly/world-readiness';
@@ -87,6 +89,11 @@ export function BootScreen({ runtime }) {
   // Read through useDeviceLayout (not a media query) so it agrees with the
   // rest of the HUD about what a phone is, including in landscape.
   const { isPhone } = useDeviceLayout();
+  const rasterHost = useRef(null);
+  const prepareLabel = ultraPaths.raster && !isPhone && stage === 'loading';
+  useEffect(() => {
+    if (prepareLabel) return preparePlaceRaster(rasterHost.current);
+  }, [prepareLabel]);
   const compact = useFlyStore(bootCompactFor);
   const starCount = isPhone ? MOBILE_UI.boot.phoneStars : 70;
   const streakCount = isPhone ? MOBILE_UI.boot.phoneStreaks : 9;
@@ -354,6 +361,7 @@ export function BootScreen({ runtime }) {
 
   return (
     <>
+    {prepareLabel && <div ref={rasterHost} className="absolute" aria-hidden="true" inert data-place-raster="" />}
     <div
       className={`${compact ? 'pointer-events-none' : 'pointer-events-auto'} absolute inset-0 z-40`}
       data-testid="boot-screen"
