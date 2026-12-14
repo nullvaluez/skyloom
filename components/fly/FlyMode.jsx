@@ -3,6 +3,8 @@ import { RecoveryNotice } from './hud/RecoveryNotice';
 import { OperationsHUD } from './hud/OperationsHUD';
 import { ExplorerGuide } from './hud/ExplorerGuide';
 import './hud/explorer.css';
+import './hud/flight-ui.css';
+import { quickInspectOn } from '@/lib/fly/inspect-model';
 import { AirportExperience } from './hud/AirportExperience';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -329,6 +331,7 @@ export function FlyMode({ onClose }) {
       // device="desktop" / orient="portrait|landscape" and NO variant matches,
       // so every desktop pixel is unchanged.
       data-fly-root=""
+      data-flight-ui={quickInspectOn() ? '' : undefined}
       data-device={deviceAttr(device)}
       data-orient={device.orientation}
       data-touch={isTouch ? '1' : undefined}

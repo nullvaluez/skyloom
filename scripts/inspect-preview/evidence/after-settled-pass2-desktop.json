@@ -1,0 +1,182 @@
+{
+  "arm": "after",
+  "view": "desktop",
+  "width": 1440,
+  "height": 900,
+  "errors": [],
+  "rows": [
+    {
+      "kind": "open",
+      "hex": "a01c01",
+      "t": 53506.5,
+      "dom": 60.399999998509884,
+      "ready": 60.399999998509884,
+      "speed": 60.399999998509884,
+      "model": 60.399999998509884,
+      "gap": 241.70000000298023,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c02",
+      "t": 55874.10000000149,
+      "dom": 15.399999998509884,
+      "ready": 15.399999998509884,
+      "speed": 15.399999998509884,
+      "model": 15.399999998509884,
+      "gap": 55.5,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c03",
+      "t": 58043.300000000745,
+      "dom": 7.5,
+      "ready": 7.5,
+      "speed": 7.5,
+      "model": 7.5,
+      "gap": 64.5,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c02",
+      "t": 59430.800000000745,
+      "dom": 7.099999997764826,
+      "ready": 7.099999997764826,
+      "speed": 7.099999997764826,
+      "model": 7.099999997764826,
+      "gap": 35.69999999925494,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c01",
+      "t": 60785.5,
+      "dom": 4.5,
+      "ready": 4.5,
+      "speed": 4.5,
+      "model": 4.5,
+      "gap": 25.699999999254942,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c02",
+      "t": 62159.699999999255,
+      "dom": 5.400000002235174,
+      "ready": 5.400000002235174,
+      "speed": 5.400000002235174,
+      "model": 5.400000002235174,
+      "gap": 52.29999999701977,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c03",
+      "t": 63535.5,
+      "dom": 4.800000000745058,
+      "ready": 4.800000000745058,
+      "speed": 4.800000000745058,
+      "model": 4.800000000745058,
+      "gap": 36.5,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c02",
+      "t": 64890.10000000149,
+      "dom": 4.899999998509884,
+      "ready": 4.899999998509884,
+      "speed": 4.899999998509884,
+      "model": 4.899999998509884,
+      "gap": 27,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c01",
+      "t": 66258.39999999851,
+      "dom": 9.400000002235174,
+      "ready": 9.400000002235174,
+      "speed": 9.400000002235174,
+      "model": 9.400000002235174,
+      "gap": 49.80000000074506,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "close",
+      "hex": null,
+      "t": 67583.10000000149,
+      "returned": 2.199999999254942,
+      "gap": 211.89999999850988,
+      "contexts": 0,
+      "contextMs": 0
+    }
+  ],
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 (0x00002C02) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "tier": "high",
+  "contexts": [],
+  "sceneRemounts": 0,
+  "escort": {
+    "hex": "a01c01",
+    "lock": "intercepting",
+    "camera": "cinema",
+    "inspect": null,
+    "order": "a01c01"
+  },
+  "warp": {
+    "epoch": 2,
+    "inspect": null
+  },
+  "photoKeepsCanvas": true,
+  "layout": {
+    "rect": {
+      "x": 950.890625,
+      "y": 71,
+      "width": 456,
+      "height": 740,
+      "top": 71,
+      "right": 1406.890625,
+      "bottom": 811,
+      "left": 950.890625
+    },
+    "overflow": 0,
+    "scroll": 0,
+    "controls": 7,
+    "smallest": 44,
+    "credit": {
+      "x": 8,
+      "y": 852,
+      "width": 1432,
+      "height": 40,
+      "top": 852,
+      "right": 1440,
+      "bottom": 892,
+      "left": 8
+    },
+    "action": {
+      "x": 1204.5,
+      "y": 733,
+      "width": 177.390625,
+      "height": 55,
+      "top": 733,
+      "right": 1381.890625,
+      "bottom": 788,
+      "left": 1204.5
+    }
+  },
+  "rotated": true,
+  "rapid": "a01c03",
+  "frozen": true,
+  "autoClosed": true
+}

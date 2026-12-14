@@ -1,0 +1,182 @@
+{
+  "arm": "after",
+  "view": "landscape",
+  "width": 844,
+  "height": 390,
+  "errors": [],
+  "rows": [
+    {
+      "kind": "open",
+      "hex": "a01c01",
+      "t": 36194.5,
+      "dom": 162.39999999850988,
+      "ready": 162.39999999850988,
+      "speed": 162.39999999850988,
+      "model": 1654,
+      "gap": 202.89999999850988,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c02",
+      "t": 38862,
+      "dom": 13.100000001490116,
+      "ready": 13.100000001490116,
+      "speed": 13.100000001490116,
+      "model": 139.89999999850988,
+      "gap": 68,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c03",
+      "t": 41026.199999999255,
+      "dom": 12.600000001490116,
+      "ready": 12.600000001490116,
+      "speed": 12.600000001490116,
+      "model": 12.600000001490116,
+      "gap": 89.5,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c02",
+      "t": 42346.60000000149,
+      "dom": 9.699999999254942,
+      "ready": 9.699999999254942,
+      "speed": 9.699999999254942,
+      "model": 9.699999999254942,
+      "gap": 25.899999998509884,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c01",
+      "t": 43682.89999999851,
+      "dom": 8.100000001490116,
+      "ready": 8.100000001490116,
+      "speed": 8.100000001490116,
+      "model": 37.80000000074506,
+      "gap": 28.600000001490116,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c02",
+      "t": 44962.60000000149,
+      "dom": 9,
+      "ready": 9,
+      "speed": 9,
+      "model": 9,
+      "gap": 136.70000000298023,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c03",
+      "t": 46270.300000000745,
+      "dom": 8.199999999254942,
+      "ready": 8.199999999254942,
+      "speed": 8.199999999254942,
+      "model": 8.199999999254942,
+      "gap": 110.5,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c02",
+      "t": 47586.10000000149,
+      "dom": 8.899999998509884,
+      "ready": 8.899999998509884,
+      "speed": 8.899999998509884,
+      "model": 8.899999998509884,
+      "gap": 25.300000000745058,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c01",
+      "t": 48904,
+      "dom": 7.399999998509884,
+      "ready": 7.399999998509884,
+      "speed": 7.399999998509884,
+      "model": 35.899999998509884,
+      "gap": 58.29999999701977,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "close",
+      "hex": null,
+      "t": 50226.60000000149,
+      "returned": 4.199999999254942,
+      "gap": 33.19999999925494,
+      "contexts": 0,
+      "contextMs": 0
+    }
+  ],
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 (0x00002C02) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "tier": "medium",
+  "contexts": [],
+  "sceneRemounts": 0,
+  "escort": {
+    "hex": "a01c01",
+    "lock": "intercepting",
+    "camera": "cinema",
+    "inspect": null,
+    "order": "a01c01"
+  },
+  "warp": {
+    "epoch": 2,
+    "inspect": null
+  },
+  "photoKeepsCanvas": true,
+  "layout": {
+    "rect": {
+      "x": 416,
+      "y": 6,
+      "width": 420,
+      "height": 341,
+      "top": 6,
+      "right": 836,
+      "bottom": 347,
+      "left": 416
+    },
+    "overflow": 0,
+    "scroll": 0,
+    "controls": 7,
+    "smallest": 44,
+    "credit": {
+      "x": 8,
+      "y": 351,
+      "width": 828,
+      "height": 39,
+      "top": 351,
+      "right": 836,
+      "bottom": 390,
+      "left": 8
+    },
+    "action": {
+      "x": 650.5625,
+      "y": 295,
+      "width": 170.4375,
+      "height": 44,
+      "top": 295,
+      "right": 821,
+      "bottom": 339,
+      "left": 650.5625
+    }
+  },
+  "rotated": true,
+  "rapid": "a01c03",
+  "frozen": true,
+  "autoClosed": true
+}

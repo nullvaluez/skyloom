@@ -1,0 +1,215 @@
+{
+  "arm": "after",
+  "view": "portrait",
+  "width": 390,
+  "height": 844,
+  "errors": [],
+  "rows": [
+    {
+      "kind": "open",
+      "hex": "a01c01",
+      "t": 38394.599999997765,
+      "dom": 160.60000000149012,
+      "ready": 160.60000000149012,
+      "speed": 160.60000000149012,
+      "model": 160.60000000149012,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c02",
+      "t": 40814.89999999851,
+      "dom": 17.800000000745058,
+      "ready": 17.800000000745058,
+      "speed": 17.800000000745058,
+      "model": 17.800000000745058,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c03",
+      "t": 42919.5,
+      "dom": 12.399999998509884,
+      "ready": 12.399999998509884,
+      "speed": 12.399999998509884,
+      "model": 12.399999998509884,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c02",
+      "t": 44261.29999999702,
+      "dom": 9.200000002980232,
+      "ready": 9.200000002980232,
+      "speed": 9.200000002980232,
+      "model": 9.200000002980232,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c01",
+      "t": 45578.199999999255,
+      "dom": 8.899999998509884,
+      "ready": 8.899999998509884,
+      "speed": 8.899999998509884,
+      "model": 35,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c02",
+      "t": 46879,
+      "dom": 10.299999997019768,
+      "ready": 10.299999997019768,
+      "speed": 10.299999997019768,
+      "model": 10.299999997019768,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c03",
+      "t": 48189.699999999255,
+      "dom": 9.399999998509884,
+      "ready": 9.399999998509884,
+      "speed": 9.399999998509884,
+      "model": 9.399999998509884,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c02",
+      "t": 49512.89999999851,
+      "dom": 8.300000000745058,
+      "ready": 8.300000000745058,
+      "speed": 8.300000000745058,
+      "model": 8.300000000745058,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c01",
+      "t": 50826.39999999851,
+      "dom": 7.899999998509884,
+      "ready": 7.899999998509884,
+      "speed": 7.899999998509884,
+      "model": 30.199999999254942,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "close",
+      "hex": null,
+      "t": 52125.29999999702,
+      "returned": 2.7000000029802322,
+      "contexts": 0,
+      "contextMs": 0
+    }
+  ],
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 (0x00002C02) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "tier": "medium",
+  "contexts": [],
+  "sceneRemounts": 0,
+  "escort": {
+    "hex": "a01c01",
+    "lock": "intercepting",
+    "camera": "cinema",
+    "inspect": null,
+    "order": "a01c01"
+  },
+  "warp": {
+    "epoch": 2,
+    "inspect": null
+  },
+  "photoKeepsCanvas": true,
+  "layout": {
+    "rect": {
+      "x": 0,
+      "y": 275.96875,
+      "width": 390,
+      "height": 485.03125,
+      "top": 275.96875,
+      "right": 390,
+      "bottom": 761,
+      "left": 0
+    },
+    "overflow": 0,
+    "scroll": 0,
+    "controls": 7,
+    "smallest": 44,
+    "credit": {
+      "x": 8,
+      "y": 761,
+      "width": 374,
+      "height": 83,
+      "top": 761,
+      "right": 382,
+      "bottom": 844,
+      "left": 8
+    },
+    "action": {
+      "x": 217.34375,
+      "y": 705,
+      "width": 155.65625,
+      "height": 48,
+      "top": 705,
+      "right": 373,
+      "bottom": 753,
+      "left": 217.34375
+    }
+  },
+  "rotated": true,
+  "detailEvents": [
+    "pointerdown",
+    "pointerup",
+    "click"
+  ],
+  "cycles": [
+    {
+      "from": "a01c01",
+      "key": "e",
+      "expected": "a01c03",
+      "flight": "DAL219"
+    },
+    {
+      "from": "a01c03",
+      "key": "e",
+      "expected": "a01c02",
+      "flight": "SWA821"
+    },
+    {
+      "from": "a01c02",
+      "key": "q",
+      "expected": "a01c03",
+      "flight": "DAL219"
+    },
+    {
+      "from": "a01c03",
+      "key": "e",
+      "expected": "a01c02",
+      "flight": "SWA821"
+    },
+    {
+      "from": "a01c02",
+      "key": "q",
+      "expected": "a01c03",
+      "flight": "DAL219"
+    },
+    {
+      "from": "a01c03",
+      "key": "e",
+      "expected": "a01c02",
+      "flight": "SWA821"
+    }
+  ],
+  "rapid": "a01c02",
+  "frozen": true,
+  "autoClosed": true
+}

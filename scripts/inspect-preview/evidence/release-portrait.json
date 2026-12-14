@@ -1,0 +1,215 @@
+{
+  "arm": "after",
+  "view": "portrait",
+  "width": 390,
+  "height": 844,
+  "errors": [],
+  "rows": [
+    {
+      "kind": "open",
+      "hex": "a01c01",
+      "t": 35631.90000000596,
+      "dom": 130.70000000298023,
+      "ready": 130.70000000298023,
+      "speed": 130.70000000298023,
+      "model": 130.70000000298023,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c02",
+      "t": 38134.79999999702,
+      "dom": 14.800000011920929,
+      "ready": 14.800000011920929,
+      "speed": 14.800000011920929,
+      "model": 14.800000011920929,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c03",
+      "t": 40123.79999999702,
+      "dom": 5.300000011920929,
+      "ready": 5.300000011920929,
+      "speed": 5.300000011920929,
+      "model": 5.300000011920929,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c02",
+      "t": 41428.79999999702,
+      "dom": 4.100000008940697,
+      "ready": 4.100000008940697,
+      "speed": 4.100000008940697,
+      "model": 4.100000008940697,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c01",
+      "t": 42716.29999999702,
+      "dom": 4.800000011920929,
+      "ready": 4.800000011920929,
+      "speed": 4.800000011920929,
+      "model": 36.1000000089407,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c02",
+      "t": 44001.5,
+      "dom": 2.7999999970197678,
+      "ready": 2.7999999970197678,
+      "speed": 2.7999999970197678,
+      "model": 2.7999999970197678,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c03",
+      "t": 45299.5,
+      "dom": 6.600000008940697,
+      "ready": 6.600000008940697,
+      "speed": 6.600000008940697,
+      "model": 6.600000008940697,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c02",
+      "t": 46582.60000000894,
+      "dom": 6.799999997019768,
+      "ready": 6.799999997019768,
+      "speed": 6.799999997019768,
+      "model": 6.799999997019768,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c01",
+      "t": 47864.90000000596,
+      "dom": 7.899999991059303,
+      "ready": 7.899999991059303,
+      "speed": 7.899999991059303,
+      "model": 22.5,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "close",
+      "hex": null,
+      "t": 49152.70000000298,
+      "returned": 2.0999999940395355,
+      "contexts": 0,
+      "contextMs": 0
+    }
+  ],
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 (0x00002C02) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "tier": "medium",
+  "contexts": [],
+  "sceneRemounts": 0,
+  "escort": {
+    "hex": "a01c01",
+    "lock": "intercepting",
+    "camera": "cinema",
+    "inspect": null,
+    "order": "a01c01"
+  },
+  "warp": {
+    "epoch": 2,
+    "inspect": null
+  },
+  "photoKeepsCanvas": true,
+  "layout": {
+    "rect": {
+      "x": 0,
+      "y": 275.96875,
+      "width": 390,
+      "height": 485.03125,
+      "top": 275.96875,
+      "right": 390,
+      "bottom": 761,
+      "left": 0
+    },
+    "overflow": 0,
+    "scroll": 0,
+    "controls": 7,
+    "smallest": 44,
+    "credit": {
+      "x": 8,
+      "y": 761,
+      "width": 374,
+      "height": 83,
+      "top": 761,
+      "right": 382,
+      "bottom": 844,
+      "left": 8
+    },
+    "action": {
+      "x": 217.34375,
+      "y": 705,
+      "width": 155.65625,
+      "height": 48,
+      "top": 705,
+      "right": 373,
+      "bottom": 753,
+      "left": 217.34375
+    }
+  },
+  "rotated": true,
+  "detailEvents": [
+    "pointerdown",
+    "pointerup",
+    "click"
+  ],
+  "cycles": [
+    {
+      "from": "a01c01",
+      "key": "e",
+      "expected": "a01c02",
+      "flight": "SWA821"
+    },
+    {
+      "from": "a01c02",
+      "key": "e",
+      "expected": "a01c04",
+      "flight": "N781PT"
+    },
+    {
+      "from": "a01c04",
+      "key": "q",
+      "expected": "a01c02",
+      "flight": "SWA821"
+    },
+    {
+      "from": "a01c02",
+      "key": "e",
+      "expected": "a01c04",
+      "flight": "N781PT"
+    },
+    {
+      "from": "a01c04",
+      "key": "q",
+      "expected": "a01c02",
+      "flight": "SWA821"
+    },
+    {
+      "from": "a01c02",
+      "key": "e",
+      "expected": "a01c04",
+      "flight": "N781PT"
+    }
+  ],
+  "rapid": "a01c04",
+  "frozen": true,
+  "autoClosed": true
+}

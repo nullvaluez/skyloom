@@ -22,6 +22,7 @@ import {
 import { useFlyStore } from '@/stores/fly-store';
 import { useAdventureStore } from '@/stores/adventure-store';
 import { FRONT_DOOR } from '@/lib/fly/fly-constants';
+import { quickInspectOn } from '@/lib/fly/inspect-model';
 import { attributionsFor } from '@/lib/fly/tile-sources';
 import { CITIES } from '@/lib/fly/poi';
 import { OPERATIONS_AIRPORTS, airportById } from '@/lib/fly/operations-airports';
@@ -1032,7 +1033,7 @@ function CinemaBody({ runtime }) {
               }}
             >
               <span className="tcn-row-no" aria-hidden="true">
-                {pad2(i + 1)}
+                {quickInspectOn() ? <m.Icon size={20} strokeWidth={1.8} /> : pad2(i + 1)}
               </span>
               <span className="tcn-row-text">
                 <strong>{m.label}</strong>

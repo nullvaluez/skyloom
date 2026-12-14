@@ -1,0 +1,539 @@
+[
+  {
+    "arm": "gray-high",
+    "fixed": {
+      "seconds": 8,
+      "frames": 306,
+      "fps": 38.2,
+      "p50Ms": 16.8,
+      "p95Ms": 33.5,
+      "p99Ms": 66.7,
+      "over50": 9,
+      "tiers": [
+        "high/high/1",
+        "high/medium/0.875"
+      ],
+      "widths": [
+        1749
+      ],
+      "medianDraws": 164,
+      "medianTris": 915985,
+      "tileZ": [
+        7,
+        8,
+        9,
+        10,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    "moving": {
+      "seconds": 18,
+      "frames": 592,
+      "fps": 32.9,
+      "p50Ms": 25.1,
+      "p95Ms": 58.2,
+      "p99Ms": 83.5,
+      "over50": 31,
+      "tiers": [
+        "high/medium/0.875",
+        "high/low/0.75",
+        "high/high/1"
+      ],
+      "widths": [
+        1749
+      ],
+      "medianDraws": 218,
+      "medianTris": 1017601,
+      "tileZ": [
+        16,
+        17
+      ]
+    },
+    "errors": []
+  },
+  {
+    "arm": "off-high",
+    "fixed": {
+      "seconds": 8,
+      "frames": 249,
+      "fps": 31,
+      "p50Ms": 25.2,
+      "p95Ms": 41.9,
+      "p99Ms": 91.6,
+      "over50": 8,
+      "tiers": [
+        "high/high/1"
+      ],
+      "widths": [
+        1749
+      ],
+      "medianDraws": 269,
+      "medianTris": 2956679,
+      "tileZ": [
+        16
+      ]
+    },
+    "moving": {
+      "seconds": 18,
+      "frames": 491,
+      "fps": 27.2,
+      "p50Ms": 33.3,
+      "p95Ms": 58.5,
+      "p99Ms": 92.1,
+      "over50": 35,
+      "tiers": [
+        "high/medium/0.875",
+        "high/high/1"
+      ],
+      "widths": [
+        1749
+      ],
+      "medianDraws": 287,
+      "medianTris": 1642042,
+      "tileZ": [
+        16,
+        17,
+        18
+      ]
+    },
+    "errors": []
+  },
+  {
+    "arm": "gray",
+    "fixed": {
+      "seconds": 8,
+      "frames": 223,
+      "fps": 27.9,
+      "p50Ms": 25.2,
+      "p95Ms": 42,
+      "p99Ms": 91.5,
+      "over50": 8,
+      "tiers": [
+        "medium/medium/1",
+        "medium/medium/0.875"
+      ],
+      "widths": [
+        1749
+      ],
+      "medianDraws": 230,
+      "medianTris": 1969840,
+      "tileZ": [
+        16
+      ]
+    },
+    "moving": {
+      "seconds": 18,
+      "frames": 234,
+      "fps": 13,
+      "p50Ms": 33.3,
+      "p95Ms": 74.9,
+      "p99Ms": 258.4,
+      "over50": 18,
+      "tiers": [
+        "medium/medium/0.875",
+        "medium/low/0.75"
+      ],
+      "widths": [
+        1749
+      ],
+      "medianDraws": 206,
+      "medianTris": 1008474,
+      "tileZ": [
+        16,
+        15
+      ]
+    },
+    "errors": []
+  },
+  {
+    "arm": "off",
+    "fixed": {
+      "seconds": 8,
+      "frames": 414,
+      "fps": 51.7,
+      "p50Ms": 16.7,
+      "p95Ms": 25.1,
+      "p99Ms": 25.4,
+      "over50": 5,
+      "tiers": [
+        "medium/medium/1",
+        "medium/medium/0.875",
+        "medium/low/0.75"
+      ],
+      "widths": [
+        1749
+      ],
+      "medianDraws": 223,
+      "medianTris": 1551406,
+      "tileZ": [
+        16
+      ]
+    },
+    "moving": {
+      "seconds": 18,
+      "frames": 722,
+      "fps": 40.1,
+      "p50Ms": 25,
+      "p95Ms": 33.4,
+      "p99Ms": 66.6,
+      "over50": 14,
+      "tiers": [
+        "medium/low/0.75",
+        "medium/medium/1"
+      ],
+      "widths": [
+        1749
+      ],
+      "medianDraws": 224,
+      "medianTris": 698196,
+      "tileZ": [
+        16,
+        15
+      ]
+    },
+    "errors": []
+  },
+  {
+    "arm": "new-locked-high",
+    "fixed": {
+      "seconds": 8,
+      "frames": 438,
+      "fps": 54.7,
+      "p50Ms": 16.7,
+      "p95Ms": 25,
+      "p99Ms": 33.3,
+      "over50": 0,
+      "maxMs": 50,
+      "tiers": [
+        "high/high/1"
+      ],
+      "widths": [
+        1749
+      ],
+      "medianDraws": 289,
+      "medianTris": 3081895,
+      "tileZ": [
+        16
+      ]
+    },
+    "moving": {
+      "seconds": 18,
+      "frames": 649,
+      "fps": 36.1,
+      "p50Ms": 25,
+      "p95Ms": 41.7,
+      "p99Ms": 66.6,
+      "over50": 16,
+      "maxMs": 475.1,
+      "tiers": [
+        "high/high/1"
+      ],
+      "widths": [
+        1749
+      ],
+      "medianDraws": 296,
+      "medianTris": 2042667,
+      "tileZ": [
+        16,
+        17,
+        15
+      ]
+    },
+    "roofShaders": 3,
+    "errors": []
+  },
+  {
+    "arm": "off-locked-high",
+    "fixed": {
+      "seconds": 8,
+      "frames": 404,
+      "fps": 50.5,
+      "p50Ms": 16.7,
+      "p95Ms": 25.1,
+      "p99Ms": 41.6,
+      "over50": 4,
+      "maxMs": 74.9,
+      "tiers": [
+        "high/high/1"
+      ],
+      "widths": [
+        1749
+      ],
+      "medianDraws": 287,
+      "medianTris": 2988521,
+      "tileZ": [
+        16
+      ]
+    },
+    "moving": {
+      "seconds": 18,
+      "frames": 876,
+      "fps": 48.6,
+      "p50Ms": 16.7,
+      "p95Ms": 33.4,
+      "p99Ms": 58.3,
+      "over50": 12,
+      "maxMs": 141.6,
+      "tiers": [
+        "high/high/1"
+      ],
+      "widths": [
+        1749
+      ],
+      "medianDraws": 304,
+      "medianTris": 2207039,
+      "tileZ": [
+        16,
+        17,
+        15
+      ]
+    },
+    "roofShaders": 0,
+    "errors": []
+  },
+  {
+    "arm": "off-locked",
+    "fixed": {
+      "seconds": 8,
+      "frames": 454,
+      "fps": 56.7,
+      "p50Ms": 16.7,
+      "p95Ms": 25.1,
+      "p99Ms": 25.2,
+      "over50": 2,
+      "maxMs": 58.4,
+      "tiers": [
+        "medium/medium/1"
+      ],
+      "widths": [
+        1749
+      ],
+      "medianDraws": 232,
+      "medianTris": 2348805,
+      "tileZ": [
+        16
+      ]
+    },
+    "moving": {
+      "seconds": 18,
+      "frames": 932,
+      "fps": 51.8,
+      "p50Ms": 16.7,
+      "p95Ms": 25.1,
+      "p99Ms": 50,
+      "over50": 10,
+      "maxMs": 475.1,
+      "tiers": [
+        "medium/medium/1"
+      ],
+      "widths": [
+        1749
+      ],
+      "medianDraws": 238,
+      "medianTris": 1382370,
+      "tileZ": [
+        16,
+        15
+      ]
+    },
+    "roofShaders": 0,
+    "errors": []
+  },
+  {
+    "arm": "new-locked",
+    "fixed": {
+      "seconds": 8,
+      "frames": 392,
+      "fps": 48.9,
+      "p50Ms": 16.7,
+      "p95Ms": 25,
+      "p99Ms": 66.6,
+      "over50": 5,
+      "maxMs": 1200,
+      "tiers": [
+        "medium/medium/1"
+      ],
+      "widths": [
+        1749
+      ],
+      "medianDraws": 233,
+      "medianTris": 2365787,
+      "tileZ": [
+        16
+      ]
+    },
+    "moving": {
+      "seconds": 18,
+      "frames": 851,
+      "fps": 47.3,
+      "p50Ms": 16.7,
+      "p95Ms": 33.3,
+      "p99Ms": 75,
+      "over50": 14,
+      "maxMs": 91.8,
+      "tiers": [
+        "medium/medium/1"
+      ],
+      "widths": [
+        1749
+      ],
+      "medianDraws": 241,
+      "medianTris": 1397829,
+      "tileZ": [
+        16,
+        15,
+        14
+      ]
+    },
+    "roofShaders": 2,
+    "errors": []
+  },
+  {
+    "arm": "legacy-repeat-locked-high",
+    "fixed": {
+      "seconds": 8,
+      "frames": 446,
+      "fps": 55.7,
+      "p50Ms": 16.7,
+      "p95Ms": 25,
+      "p99Ms": 33.3,
+      "over50": 1,
+      "maxMs": 66.6,
+      "tiers": [
+        "high/high/1"
+      ],
+      "widths": [
+        1749
+      ],
+      "medianDraws": 288,
+      "medianTris": 3023556,
+      "tileZ": [
+        16
+      ]
+    },
+    "moving": {
+      "seconds": 18,
+      "frames": 685,
+      "fps": 38,
+      "p50Ms": 25,
+      "p95Ms": 41.7,
+      "p99Ms": 66.7,
+      "over50": 18,
+      "maxMs": 100,
+      "tiers": [
+        "high/high/1"
+      ],
+      "widths": [
+        1749
+      ],
+      "medianDraws": 300,
+      "medianTris": 2073333,
+      "tileZ": [
+        16,
+        17,
+        15
+      ]
+    },
+    "repeat": {
+      "seconds": 18,
+      "frames": 432,
+      "fps": 24,
+      "p50Ms": 33.4,
+      "p95Ms": 83.4,
+      "p99Ms": 158.3,
+      "over50": 65,
+      "maxMs": 300,
+      "tiers": [
+        "high/high/1"
+      ],
+      "widths": [
+        1749
+      ],
+      "medianDraws": 311,
+      "medianTris": 2007152,
+      "tileZ": [
+        16,
+        17,
+        15
+      ]
+    },
+    "roofShaders": 0,
+    "errors": []
+  },
+  {
+    "arm": "new-repeat-locked-high",
+    "fixed": {
+      "seconds": 8,
+      "frames": 485,
+      "fps": 60.6,
+      "p50Ms": 16.6,
+      "p95Ms": 25,
+      "p99Ms": 33.3,
+      "over50": 2,
+      "maxMs": 825,
+      "tiers": [
+        "high/high/1"
+      ],
+      "widths": [
+        1749
+      ],
+      "medianDraws": 289,
+      "medianTris": 2967997,
+      "tileZ": [
+        16
+      ]
+    },
+    "moving": {
+      "seconds": 18,
+      "frames": 728,
+      "fps": 40.4,
+      "p50Ms": 25,
+      "p95Ms": 41.7,
+      "p99Ms": 58.4,
+      "over50": 17,
+      "maxMs": 466.7,
+      "tiers": [
+        "high/high/1"
+      ],
+      "widths": [
+        1749
+      ],
+      "medianDraws": 305,
+      "medianTris": 2099079,
+      "tileZ": [
+        16,
+        17,
+        15
+      ]
+    },
+    "repeat": {
+      "seconds": 18,
+      "frames": 753,
+      "fps": 41.8,
+      "p50Ms": 25,
+      "p95Ms": 41.6,
+      "p99Ms": 66.7,
+      "over50": 14,
+      "maxMs": 191.6,
+      "tiers": [
+        "high/high/1"
+      ],
+      "widths": [
+        1749
+      ],
+      "medianDraws": 315,
+      "medianTris": 2170866,
+      "tileZ": [
+        16,
+        17,
+        15,
+        18
+      ]
+    },
+    "roofShaders": 3,
+    "errors": []
+  }
+]

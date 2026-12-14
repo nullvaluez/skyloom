@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import { motion, useDragControls } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Crosshair, X, Zap } from 'lucide-react';
@@ -22,6 +22,9 @@ import { relativeTo, startEscort } from '@/lib/fly/escort';
 import { countryFlag } from './inspect/card-bits';
 import { Facts, RelativeRow, RouteStrip, TelemetryTiles } from './inspect/dossier-bits';
 import { ModelTurntable, preloadTurntable } from './inspect/ModelTurntable';
+import { quickInspectOn } from '@/lib/fly/inspect-model';
+import { nearestTracks } from '@/lib/fly/traffic-engine';
+import { InspectFrame, InspectFlight } from './inspect/InspectFlight';
 import './target-ui.css';
 
 /**
@@ -53,20 +56,43 @@ import './target-ui.css';
  */
 export function InspectModal({ runtime }) {
   const inspectHex = useFlyStore((s) => s.inspectHex);
+  const quick = quickInspectOn();
 
   // Pre-parse the hovered/locked plane's GLB so the card opens instantly
   // (HTTP is already immutable-cached; this warms the parse).
   useEffect(() => {
     const id = setInterval(() => {
-      const hex = runtime.hoverHex ?? useFlyStore.getState().lockedHex;
+      const store = useFlyStore.getState();
+      if (quick && (store.inspectHex || !runtime.liveFleetReady || runtime.worldLoading)) return;
+      const hex = runtime.hoverHex ?? store.lockedHex;
       if (!hex) return;
       const t = runtime.traffic?.tracks.get(hex);
-      if (t) preloadTurntable(t.archetype);
+      if (t && quick) runtime.inspectModel?.request(t);
+      else if (t) preloadTurntable(t.archetype);
     }, 500);
     return () => clearInterval(id);
-  }, [runtime]);
+  }, [runtime, quick]);
+
+  // A common move after inspecting a contact is to sample the next one.
+  // One idle request after a dwell; rapid Q/E presses cancel it.
+  useEffect(() => {
+    if (!quick || !inspectHex) return;
+    const id = setTimeout(() => {
+      const list = cycleList(runtime);
+      const next = list[(list.indexOf(inspectHex) + 1) % list.length];
+      if (next && next !== inspectHex) runtime.inspectModel?.request(runtime.traffic.tracks.get(next));
+    }, 380);
+    return () => clearTimeout(id);
+  }, [inspectHex, quick, runtime]);
 
   if (!inspectHex) return null;
+  if (quick) {
+    return (
+      <InspectFrame runtime={runtime} hex={inspectHex} cycle={cycleTarget}>
+        <ModalBody key={inspectHex} hex={inspectHex} runtime={runtime} quick />
+      </InspectFrame>
+    );
+  }
   // keyed: per-plane state (spot capture, odometers, retry arm) never leaks
   // across targets when ‹ › cycles to the next contact
   return <ModalBody key={inspectHex} hex={inspectHex} runtime={runtime} />;
@@ -78,14 +104,33 @@ let factsOpenPref = false;
 /** Nearby contacts ordered by range, for ‹ › cycling. */
 function cycleList(runtime) {
   const items = runtime.traffic?.items ?? [];
-  return items
-    .filter((t) => t.meta && t.stale !== 2)
-    .sort((a, b) => a.distM - b.distM)
-    .slice(0, 40)
-    .map((t) => t.hex);
+  return nearestTracks(items.filter(t => t.meta && t.stale !== 2), 40).map(t => t.hex);
 }
 
-function ModalBody({ hex, runtime }) {
+function cycleTarget(runtime, hex, dir, minContacts = 1) {
+  const list = cycleList(runtime);
+  if (list.length < minContacts) return;
+  const i = list.indexOf(hex);
+  const next = list[i < 0 ? 0 : (i + dir + list.length) % list.length];
+  if (next && next !== hex) useFlyStore.getState().setInspectHex(next);
+}
+
+function readTelemetry(runtime, t, closingKt = null) {
+  if (!t?.fix1) return null;
+  const rel = relativeTo(runtime, t);
+  const heading = runtime.flight ? (((runtime.flight.heading * RAD2DEG) % 360) + 360) % 360 : 0;
+  return {
+    altFt: Math.round(t.ry * M_TO_FT),
+    gsKt: Math.round(Math.hypot(t.fix1.vE, t.fix1.vN) * MPS_TO_KT),
+    vsFpm: Math.round(t.fix1.vUp * M_TO_FT * 60),
+    hdg: Math.round((((t.yaw * RAD2DEG) % 360) + 360) % 360),
+    distNm: t.distM / 1852,
+    closingKt,
+    rel: rel && { ...rel, offDeg: rel.bearing - heading },
+  };
+}
+
+function ModalBody({ hex, runtime, quick = false }) {
   const runtimeReady = useFlyStore((s) => s.runtimeReady);
   const isSheet = useSheetLayout();
   const { isPhone, isTouch, orientation } = useDeviceLayout();
@@ -105,8 +150,8 @@ function ModalBody({ hex, runtime }) {
   // Live telemetry at 500 ms — the ONLY recurring React state here (plus the
   // frozen flag). stale is read BEFORE the fix1 gate so ESCORT can
   // disable-with-reason even when telemetry never acquired.
-  const [live, setLive] = useState(null);
-  const [frozen, setFrozen] = useState(false);
+  const [live, setLive] = useState(() => quick ? readTelemetry(runtime, track) : null);
+  const [frozen, setFrozen] = useState(quick && track?.stale === 2);
   const vsSamplesRef = useRef([]);
   const rangeRef = useRef(null);
   useEffect(() => {
@@ -123,22 +168,18 @@ function ModalBody({ hex, runtime }) {
       const prev = rangeRef.current;
       const closingKt = prev && now - prev.t > 0.2 ? ((prev.d - t.distM) / (now - prev.t)) * MPS_TO_KT : null;
       rangeRef.current = { d: t.distM, t: now };
-      const rel = relativeTo(runtime, t);
-      const heading = runtime.flight ? (((runtime.flight.heading * RAD2DEG) % 360) + 360) % 360 : 0;
-      setLive({
-        altFt: Math.round(t.ry * M_TO_FT),
-        gsKt: Math.round(Math.hypot(t.fix1.vE, t.fix1.vN) * MPS_TO_KT),
-        vsFpm,
-        hdg: Math.round((((t.yaw * RAD2DEG) % 360) + 360) % 360),
-        distNm: t.distM / 1852,
-        closingKt,
-        rel: rel && { ...rel, offDeg: rel.bearing - heading },
-      });
+      setLive({ ...readTelemetry(runtime, t, closingKt), samples: ring.slice() });
     };
-    read();
+    // The flight strip read the initial fix during render. Preserve the first
+    // rate sample for the graph without scheduling a duplicate React commit.
+    const initial = quick && runtime.traffic?.tracks.get(hex);
+    if (initial?.fix1) {
+      vsSamplesRef.current = [Math.round(initial.fix1.vUp * M_TO_FT * 60)];
+      rangeRef.current = { d: initial.distM, t: performance.now() / 1000 };
+    } else read();
     const id = setInterval(read, 500);
     return () => clearInterval(id);
-  }, [hex, runtime]);
+  }, [hex, runtime, quick]);
 
   // Passport: capture BEFORE logging (dedup is per hex per hour), then log
   // this sighting — inspecting a plane counts as spotting it.
@@ -169,6 +210,7 @@ function ModalBody({ hex, runtime }) {
   }, [hex, meta]);
 
   // Geo shim for the shared data hooks (gs/track feed ETA/progress)
+  const missingSpeed = live?.gsKt == null;
   const aircraftShim = useMemo(() => {
     if (!meta) return null;
     const t = runtime.traffic?.tracks.get(hex);
@@ -191,7 +233,7 @@ function ModalBody({ hex, runtime }) {
       track: live?.hdg,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hex, meta, live?.gsKt == null]);
+  }, [hex, meta, missingSpeed]);
 
   const { route, isLoading: routeLoading } = useRoute(aircraftShim);
   const { data: photo, isPending: photoPending } = useAircraftPhoto(hex);
@@ -200,8 +242,9 @@ function ModalBody({ hex, runtime }) {
 
   // ---- Actions -------------------------------------------------------------
   const [notice, setNotice] = useState(null); // { key, msg } | null
+  const fail = msg => setNotice(prev => ({ key: (prev?.key ?? 0) + 1, msg }));
   const retryTimer = useRef(null);
-  useEffect(() => () => clearTimeout(retryTimer.current), []);
+  useLayoutEffect(() => () => clearTimeout(retryTimer.current), []);
 
   const resolveAction = (name) => {
     const fn = getRuntimeAction(name);
@@ -214,9 +257,16 @@ function ModalBody({ hex, runtime }) {
     return 'Warp failed';
   };
   const runAction = (kind, isRetry = false) => {
-    if(runtime.airportWatch?.active){
-      if(kind==='warp'){runtime.airportWatch.selected=hex;runtime.airportWatch.track(true);return;}
-      const result=runtime.airportWatch.join(hex);if(!result.ok)setNotice({key:Date.now(),msg:result.message});return;
+    if (runtime.airportWatch?.active) {
+      if (kind === 'warp') {
+        const watch = runtime.airportWatch;
+        Object.assign(watch, { selected: hex });
+        watch.track(true);
+        return;
+      }
+      const result = runtime.airportWatch.join(hex);
+      if (!result.ok) fail(result.message);
+      return;
     }
     if (kind === 'chase') {
       const res = startEscort(runtime, hex, { cinematic: true, source: 'inspect' });
@@ -227,7 +277,7 @@ function ModalBody({ hex, runtime }) {
       }
       // Only a remount window is worth one silent retry; the rest are facts.
       const retriable = res.reason === 'scene' || res.reason === 'failed';
-      setNotice({ key: Date.now(), msg: `${res.message}${retriable && !isRetry ? ' Retrying…' : ''}` });
+      fail(`${res.message}${retriable && !isRetry ? ' Retrying…' : ''}`);
       if (retriable && !isRetry) {
         clearTimeout(retryTimer.current);
         retryTimer.current = setTimeout(() => runAction(kind, true), INSPECT.actionRetryMs);
@@ -240,7 +290,7 @@ function ModalBody({ hex, runtime }) {
       setNotice(null);
       return; // warp closes the card via warpTo itself
     }
-    setNotice({ key: Date.now(), msg: `${warpFailMsg()}${isRetry ? ' — retry failed' : ' — retrying…'}` });
+    fail(`${warpFailMsg()}${isRetry ? ' — retry failed' : ' — retrying…'}`);
     if (!isRetry) {
       clearTimeout(retryTimer.current);
       retryTimer.current = setTimeout(() => runAction(kind, true), INSPECT.actionRetryMs);
@@ -251,21 +301,19 @@ function ModalBody({ hex, runtime }) {
 
   const cycle = useCallback(
     (dir) => {
-      const list = cycleList(runtime);
-      if (list.length < 2) return;
-      const i = list.indexOf(hex);
-      const next = list[(i < 0 ? 0 : i + dir + list.length) % list.length];
-      if (next && next !== hex) useFlyStore.getState().setInspectHex(next);
+      cycleTarget(runtime, hex, dir, quick ? 1 : 2);
     },
-    [runtime, hex],
+    [runtime, hex, quick],
   );
 
   // Keyboard: F escort · G warp · Q/E (or [ ]) cycle. Capture phase + stop,
   // so the flight input never also sees the key (an F reaching FlyScene the
   // next frame would release the escort it just started).
   const actionsRef = useRef({});
-  actionsRef.current = { onEscort, onWarp, cycle, frozen, warpReady: runtimeReady };
-  useEffect(() => {
+  useLayoutEffect(() => {
+    actionsRef.current = { onEscort, onWarp, cycle, frozen, warpReady: runtimeReady };
+  });
+  useLayoutEffect(() => {
     const onKey = (e) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = e.target?.tagName;
@@ -372,6 +420,17 @@ function ModalBody({ hex, runtime }) {
       'inspect-spot-log',
     ],
   ];
+
+  if (quick) return (
+    <InspectFlight
+      runtime={runtime} track={track} title={title} operator={operatorLine} type={typeCode}
+      model={modelPrimary} reg={reg} rarity={rarity} spot={spot}
+      live={live} frozen={frozen} samples={live?.samples}
+      route={route} routeLoading={routeLoading} photo={photo} photoSrc={photoSrc} photoPending={photoPending}
+      facts={facts} factsOpen={factsOpen} toggleFacts={toggleFacts} info={info} infoPending={infoPending}
+      onEscort={onEscort} onWarp={onWarp} warpReady={warpReady} notice={notice}
+    />
+  );
 
   return (
     <motion.aside
@@ -591,7 +650,7 @@ function ModalBody({ hex, runtime }) {
         </motion.div>
 
         <motion.div variants={rise}>
-          <RelativeRow live={live} samples={vsSamplesRef.current} />
+          <RelativeRow live={live} samples={live?.samples} />
         </motion.div>
 
         <motion.div variants={rise}>

@@ -6,7 +6,7 @@ register('./_node-resolve.mjs', import.meta.url);
 globalThis.window = { location: { search: '?graphicsReview=1' }, __flyBuildingRealismOverride: { enabled: true }, __flyPhysSkyOverride: { enabled: false } };
 const { createCinemaEnvironment, evaluateCinemaEnvironment } = await import('../lib/fly/cinema-environment.js');
 const { applyCinemaArt } = await import('../lib/fly/cinema-art.js');
-const { applyArchitecturalDaylight } = await import('../lib/fly/architectural-daylight.js');
+const { applyArchitecturalDaylight, balanceDaylight } = await import('../lib/fly/architectural-daylight.js');
 
 let passed = 0;
 const check = (name, test) => { test(); passed++; console.log(`PASS ${name}`); };
@@ -65,6 +65,7 @@ check('continuous finite response through sunrise, weather and sunset', () => {
 
 // The actual frame writer must use the correction, not only the pure helper.
 const { updateCinemaFrame, CINEMA_UNIFORMS } = await import('../lib/fly/cinema-frame.js');
+const { cityMaterialDay } = await import('../lib/fly/city-materials.js');
 const { useFlyStore } = await import('../stores/fly-store.js');
 check('Enhanced frame publishes the corrected key; Classic and Neon retain their renderer', () => {
   const runtime = { sun: { sinEl: 0.8, az: 1.2 }, weather: { wx: {} }, flight: { latDeg: 40, pos: { x: 0, y: 700, z: 0 } }, origin: { anchor: { x: 0, z: 0 } } };
@@ -72,9 +73,16 @@ check('Enhanced frame publishes the corrected key; Classic and Neon retain their
   const e = updateCinemaFrame(runtime, useFlyStore.getState());
   assert.ok(e.keyColor[2] / e.keyColor[0] >= 0.9);
   assert.deepEqual(CINEMA_UNIFORMS.uCinemaKeyColor.value.toArray(), e.keyColor);
+  assert.equal(cityMaterialDay.value, 1);
+  for (const sinEl of [-.55, .08, .16]) {
+    runtime.sun.sinEl = sinEl;
+    updateCinemaFrame(runtime, useFlyStore.getState());
+    assert.equal(cityMaterialDay.value, 0);
+  }
   for (const [mapStyle, visuals] of [['satellite', 'classic'], ['toy', 'enhanced']]) {
     useFlyStore.setState({ mapStyle, visuals });
     assert.equal(updateCinemaFrame(runtime, useFlyStore.getState()), null);
+    assert.equal(cityMaterialDay.value, 0);
   }
 });
 const { applyPhysicalSky } = await import('../lib/fly/atmosphere/runtime.js');
@@ -86,6 +94,21 @@ check('physical atmosphere retains authority over the solar spectrum and intensi
     assert.deepEqual(after.keyColor, before.keyColor);
     assert.equal(after.sun, before.sun);
     assert.ok(after.fill > before.fill);
+  }
+});
+check('daylight adaptation preserves sunset, night, intensity and key luminance', () => {
+  const lum = c => c[0] * .2126 + c[1] * .7152 + c[2] * .0722;
+  for (const degrees of [-45,-8,0,4,9,12,17,23,28,45,80]) for (const overcastT of [0,.5,1]) {
+    const e = applyPhysicalSky(corrected(degrees, { overcastT }), { flight: { pos: { y: 747 } } });
+    const before = structuredClone(e);
+    balanceDaylight(e);
+    if (degrees <= 9) assert.deepEqual(e,before);
+    assert.ok(Math.abs(lum(e.keyColor)-lum(before.keyColor)) < 1e-10);
+    assert.deepEqual(e,{ ...before, keyColor:e.keyColor, fillColor:e.fillColor });
+    if (degrees >= 28) {
+      const spread = c => Math.max(...c) - Math.min(...c);
+      assert.ok(spread(e.keyColor) <= spread(before.keyColor)*.15+1e-10);
+    }
   }
 });
 delete globalThis.window;

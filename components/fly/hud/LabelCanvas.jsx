@@ -2,6 +2,7 @@
 /* eslint-disable react-hooks/immutability -- The flight runtime is an imperative scene bus; HUD_SYNC registers its draw callback there without React state. */
 import { cinematicEarthOn } from '@/lib/fly/cinematic-earth';
 import { cinemaOn } from '@/lib/fly/cinema-policy';
+import { quickInspectOn } from '@/lib/fly/inspect-model';
 
 import { useEffect, useRef } from 'react';
 import { Vector3 } from 'three';
@@ -167,6 +168,7 @@ export function LabelCanvas({ runtime }) {
     let raf = 0;
     let losCursor = 0;
     let reticlePrev = null;
+    const quick = quickInspectOn();
     const drawAdventureWaypoint = createAdventureWaypointPainter();
     const drawEncounter = createEncounterPainter();
     // Round 17 — resolved ONCE per mount, never in the draw loop. `isTouch`
@@ -236,7 +238,7 @@ export function LabelCanvas({ runtime }) {
     const onDown = (e) => {
       pointerPick = null;
       const store = useFlyStore.getState();
-      if (store.phase !== 'flying' || store.inspectHex || store.atlasOpen) return;
+      if (store.phase !== 'flying' || (!quick && store.inspectHex) || store.atlasOpen) return;
       // Round 17: photo mode hides this canvas (display:none) but the window
       // listener lives on — a compose drag must never open the inspect card.
       if (store.cameraMode === 'photo') return;
@@ -250,6 +252,7 @@ export function LabelCanvas({ runtime }) {
       // any zone's content, and the photo-hidden HUD wrapper whose children
       // are display:none but still legal event targets in some engines).
       if (e.target?.closest?.('[data-zone],[data-overlay],[data-photo-hidden="1"]')) return;
+      if (quick && (runtime.airportWatch?.active || store.hangarOpen || store.logbookOpen || e.target?.closest?.('button,a'))) return;
       // Touch has no persistent hover — hit-test the tap point directly against
       // this frame's projected planes (a fat-finger radius, since there's no
       // aim), and never let the steering stick eat the tap (input ignores
@@ -273,11 +276,13 @@ export function LabelCanvas({ runtime }) {
             : null;
         return;
       }
-      // Mouse/pen: the desktop hover ring already resolved the target.
-      if (e.button !== 0 || !runtime.hoverHex) return;
+      // A press may beat the next hover frame. Resolve against the actual
+      // press location, also when switching to a second contact in the sky.
+      const hex = quick ? pickAt(e.clientX, e.clientY, WARP.hoverRadiusPx) : runtime.hoverHex;
+      if (e.button !== 0 || !hex) return;
       // Select on release so a trackpad drag can orbit, even when it starts
       // over an aircraft label. Touch keeps its existing tap path above.
-      pointerPick = { id: e.pointerId, x: e.clientX, y: e.clientY, hex: runtime.hoverHex };
+      pointerPick = { id: e.pointerId, x: e.clientX, y: e.clientY, hex };
     };
     const onUp = e => {
       if (e.pointerId !== pointerPick?.id) return;
@@ -286,7 +291,7 @@ export function LabelCanvas({ runtime }) {
       if (e.button !== 0) return;
       if (Math.hypot(e.clientX-pick.x, e.clientY-pick.y) > 6) return;
       const s = useFlyStore.getState();
-      if (s.phase === 'flying' && !s.inspectHex && !s.atlasOpen && !s.hangarOpen &&
+      if (s.phase === 'flying' && (quick || !s.inspectHex) && !s.atlasOpen && !s.hangarOpen &&
           !s.logbookOpen && s.cameraMode !== 'photo' &&
           !e.target?.closest?.('[data-zone],[data-overlay]')) s.setInspectHex(pick.hex);
     };
@@ -297,10 +302,15 @@ export function LabelCanvas({ runtime }) {
     window.addEventListener('pointercancel', cancelPick);
     window.addEventListener('blur', cancelPick);
 
+    const group = canvas.closest('[data-photo-hidden]');
     const draw = () => {
-      if(runtime.airportWatch?.active)return;
       // Only the self-driven path re-arms; under HUD_SYNC the GL frame calls us.
       if (!syncToGl) raf = requestAnimationFrame(draw);
+      if (group?.dataset.photoHidden === '1' || runtime.airportWatch?.active) {
+        hits.length = poiHits.length = 0;
+        pointerPick = poiTap = runtime.hoverHex = reticlePrev = null;
+        return;
+      }
       // Round 17 — phone cadence. The overlay redraws at 30 Hz on a phone
       // (MOBILE_UI.label.phoneHz): labels still track smoothly at that rate,
       // and the GL frame gets back half of the 2D compositing cost on the one
@@ -323,13 +333,19 @@ export function LabelCanvas({ runtime }) {
 
       const ops=flight.operations;
       const runway=ops?.runway && ops.profile && (ops.grounded || ops.phase==='approach' || ops.phase==='completed' || (ops.lowSpeed && flight.agl<110));
-      if (!runway) reticlePrev = drawReticle(ctx, w, h, runtime, reticlePrev, isTouch);
+      const inspecting = quick && useFlyStore.getState().inspectHex;
+      if (!runway && !inspecting) reticlePrev = drawReticle(ctx, w, h, runtime, reticlePrev, isTouch);
+      if (inspecting) reticlePrev = null;
 
       // Wider pool than the labels: every on-screen plane in it is hoverable
       // and clickable even when it doesn't earn one of the 15 labels —
       // "sometimes I can't inspect" was a plane outside the label set.
       const items = traffic.getNearest(TRAFFIC.pickPoolSize, flight.pos);
-      if (items.length === 0) return;
+      if (items.length === 0) {
+        hits.length = poiHits.length = 0;
+        runtime.hoverHex = null;
+        return;
+      }
       camera.getWorldDirection(_camFwd);
 
       // Round-robin terrain occlusion refresh: one track per frame.
@@ -389,6 +405,42 @@ export function LabelCanvas({ runtime }) {
         // Pickable regardless of label declutter — the plane is still there
         const hit = { hex: it.hex, sx, sy, name: it.meta?.flight || it.meta?.r || it.hex.toUpperCase(), rect: null };
         hits.push(hit);
+
+        // The gold marker follows the selection, not the automatic soft
+        // lock. Keep the latter intact for the return to manual flight.
+        if (inspecting && !runway) {
+          if (inspecting === it.hex) {
+            ctx.save();
+            const side = sx > w * .4 ? -1 : 1;
+            ctx.beginPath();
+            ctx.strokeStyle = '#ffce62';
+            ctx.lineWidth = 2;
+            ctx.arc(sx, sy, 15, 0, Math.PI * 2);
+            ctx.moveTo(sx+side*15,sy);
+            ctx.lineTo(sx+side*29,sy-14);
+            ctx.stroke();
+            ctx.font = 'italic 800 13px system-ui,sans-serif';
+            const tw = ctx.measureText(hit.name).width + 18;
+            const left = sx + (side > 0 ? 28 : -28-tw);
+            ctx.fillStyle = '#ffce62';
+            ctx.fillRect(left,sy-25,tw,22);
+            ctx.fillStyle = '#0d1b2a';
+            ctx.fillText(hit.name,left+tw/2,sy-10);
+            // The selected tag is informational. Giving it the usual
+            // padded hit box steals taps from contacts beside the label.
+            ctx.restore();
+          } else if (hits.length <= 12) {
+            ctx.beginPath();
+            ctx.arc(sx, sy, 5, 0, Math.PI * 2);
+            ctx.strokeStyle = '#102336b0';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            ctx.strokeStyle = '#f4fbff';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+          continue;
+        }
 
         const important = quiet && (it.hex === labelState.lockedHex || it.hex === runtime.targeting?.lockedHex || it.hex === labelState.inspectHex || it.hex === runtime.hoverHex);
         // Keep the hero readable; all aircraft remain clickable and selected

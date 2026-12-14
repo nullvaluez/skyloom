@@ -1,0 +1,464 @@
+/* Shared with the aircraft inspection strip. Keep map, warning and runway
+   colours semantic. The page flag also restores the original menu skins. */
+[data-fly-root][data-flight-ui] {
+  --flight-ink: #0d1b2a;
+  --flight-white: #f5faff;
+  --flight-mist: #afc3d4;
+  --flight-ice: #8addfe;
+  --flight-line: #cbeaff33;
+  --flight-gold: #ffce62;
+  --flight-panel: linear-gradient(152deg, #192e43fa, #0a1521fb 84%);
+  --flight-raised: #284259;
+  --flight-shadow: 0 14px 60px #010b1763;
+  --flight-font: var(--font-geist-sans), system-ui, sans-serif;
+  --flight-cut: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Surface families keep their own layout, breakpoints and colour semantics.
+   A dark backing replaces the full-screen blur over the running world. */
+[data-flight-ui] .lg {
+  --lg-ice: var(--flight-white);
+  --lg-haze: var(--flight-mist);
+  --lg-faint: #9fb5cc;
+  --lg-edge: var(--flight-line);
+  --lg-edge-hi: #b4d6ed55;
+  --lg-glass: var(--flight-panel);
+  --lg-glass-solid: var(--flight-ink);
+  --lg-well: #20374c;
+  --lg-well-hi: var(--flight-raised);
+  --lg-sunk: #091725;
+  --lg-sel: var(--flight-ice);
+  --lg-sel-glow: transparent;
+  --lg-lit: var(--flight-gold);
+  --lg-lit-ink: var(--flight-ink);
+  --lg-display: var(--flight-font);
+  --lg-r-panel: 15px;
+  --lg-r-ctl: 7px;
+}
+[data-flight-ui] :is(.tgt, .lounge) {
+  --t-ink: var(--flight-ink);
+  --t-ice: var(--flight-white);
+  --t-dim: var(--flight-mist);
+  --t-faint: #9db5ca;
+  --t-edge: var(--flight-line);
+  --t-panel: #0d1b2af7;
+  --t-panel-hi: #182e43;
+  --t-cyan: var(--flight-ice);
+  --t-amber: var(--flight-gold);
+  --t-display: var(--flight-font);
+  --t-sans: var(--flight-font);
+}
+[data-flight-ui] :is(.tcn, .tcn-sheet, .tcn-pause) {
+  --tcn-ice: var(--flight-white);
+  --tcn-sel: var(--flight-ice);
+  --tcn-line: var(--flight-line);
+  --tcn-faint: var(--flight-mist);
+  --tcn-haze: #c6d8e8;
+}
+[data-flight-ui] :is(.ops-hangar, .ops-hud) {
+  --ops-ice: var(--flight-white);
+  --ops-muted: var(--flight-mist);
+  --ops-edge: var(--flight-line);
+  --ops-ink: var(--flight-ink);
+  --ops-accent: var(--flight-ice);
+}
+[data-flight-ui] :is(.lg-panel, .lg-drawer, .lg-credits, .ops-dispatch, .aircraft-customization,
+    .ops-confirm, .ops-recovery, .journey-brief-body, .journey-summary-body, .journey-leave-confirm,
+    .airport-browser, .lounge-panel, .lounge-card, .tgt-panel, .tgt-lock, .tgt-ec, .tgt-moment,
+    .tgt-escort, .tgt-invite, .tgt-mission, .explorer-guide, .copy-link-card, .rwy-debrief) {
+  background: var(--flight-panel);
+  color: var(--flight-white);
+  border-color: var(--flight-line);
+  box-shadow: var(--flight-shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+[data-flight-ui] :is(.lg-panel, .ops-dispatch, .ops-fleet, .aircraft-customization, .tgt-panel, .tgt-ec,
+    .tgt-lock, .journey-brief-body, .airport-browser, .lounge-card) { border-radius: 15px; }
+
+/* Callsign type for the subject, upright type for the information below. */
+[data-flight-ui] :is(.tcn-name, .journey-index > h1, .journey-landscape span,
+    .ops-aircraft-title h2, .lg-title, .ab-head h2, .lc-ident h2, .lh-code,
+    .tgt-panel-head h2, .tgt-lock-name, .tgt-ec-name, .tgt-moment-name, .tgt-escort-title,
+    .tgt-scope-label strong, .ops-flight-title, .journey-summary h2) {
+  font-family: var(--flight-font);
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: -.045em;
+  color: var(--flight-white);
+  padding-inline-end: .09em;
+}
+[data-flight-ui] :is(.journey-brief h2, .ops-dispatch-heading h3, .aircraft-customization h3,
+    .tgt-contact-text strong, .lg-nav-label, .journey-route strong, .tcn-row-text strong,
+    .ops-fleet button span, .ops-aircraft-title dd, .ab-section h3, .lc-tiles dd, .lb-id) {
+  font-family: var(--flight-font);
+  font-weight: 775;
+  letter-spacing: -.028em;
+}
+[data-flight-ui] :is(.lg-label, .ab-kicker, .lc-kicker, .tgt-section, .ops-aircraft-class,
+    .journey-meta, .tcn-kicker, .tgt-ec-kicker, .tgt-lock-kicker) {
+  font-weight: 700;
+  color: var(--flight-ice);
+  letter-spacing: .095em;
+  text-transform: uppercase;
+}
+
+/* Use one primary action per group. Preserve disabled, release, caution and
+   destructive states. The diagonal follows the cut between Escort and Warp. */
+[data-flight-ui] :is(.lg-btn-lit, .ops-primary, .skin-done, .journey-primary,
+    .rwy-primary, .lounge-btn-primary, .tgt-btn-primary, .lc-follow, .mfd-primary,
+    .tgt-go:not([data-kind="discovery"]), .tgt-lock-actions button:first-child:not([aria-pressed="true"])) {
+  background: var(--flight-gold);
+  color: var(--flight-ink);
+  border-color: transparent;
+  border-radius: 7px;
+  font-family: var(--flight-font);
+  font-weight: 800;
+  letter-spacing: -.02em;
+  box-shadow: none;
+  text-shadow: none;
+  transition: background-color .12s, transform .12s;
+}
+[data-flight-ui] :is(.lg-btn-lit, .ops-primary, .journey-primary, .lounge-btn-primary, .tgt-btn-primary) {
+  clip-path: var(--flight-cut);
+}
+[data-flight-ui] :is(.lg-btn-lit, .ops-primary, .journey-primary, .tgt-btn-primary) svg { color: inherit; }
+[data-flight-ui] :is(.lg-btn-lit, .ops-primary, .skin-done, .journey-primary,
+    .lounge-btn-primary, .tgt-btn-primary, .tgt-go):hover:not(:disabled) {
+  background: #ffdf91;
+  color: var(--flight-ink);
+  box-shadow: none;
+}
+[data-flight-ui] :is(.lg-btn-lit, .ops-primary, .journey-primary, .lounge-btn-primary, .tgt-btn-primary):focus-visible {
+  box-shadow: inset 0 0 0 2px var(--flight-ink), inset 0 0 0 4px var(--flight-white);
+}
+[data-flight-ui] :is(.lg-icon-btn, .tgt-iconbtn, .copy-link, .ab-search, .ops-free-search, .lg-seg,
+    .lg-nav-item, .tcn-tour-btn, .lounge-btn, .lg-btn, .tgt-ghost, .lc-chip, .skin-choices > button) {
+  border-radius: 7px;
+}
+[data-flight-ui] :is(.lg-seg > button[data-on], .ops-views button[aria-pressed=true],
+    .ops-views button[aria-expanded=true], .lb-tabs button[aria-selected=true],
+    .ab-regions button[aria-pressed=true], .lounge-bar button[aria-pressed=true]) {
+  border-radius: 5px;
+  color: var(--flight-white);
+  background: var(--flight-raised);
+  box-shadow: inset 0 -2px var(--flight-ice);
+  font-weight: 700;
+}
+[data-flight-ui] .lg-seg > button[data-on]::after { display: none; }
+[data-flight-ui] :is(.lg-settings, .lg-pane, .journey-brief-body, .ops-dispatch-scroll, .lb-list, .tgt-panel-list) {
+  scrollbar-color: #53728c transparent;
+}
+[data-flight-ui] .lg-nav-item:hover { background-color: #264058; }
+[data-flight-ui] .tcn-pause .lg-pause-head .lg-title { font-weight: 900; font-style: italic; }
+[data-flight-ui] .tcn-pause .lg-nav-label { font-weight: 700; }
+[data-flight-ui] .lg-pause-head { border-bottom-color: var(--flight-line); }
+[data-flight-ui] .lg-title { line-height: 1.06; }
+[data-flight-ui] .lg-settings input { accent-color: var(--flight-ice); }
+
+/* Departure board. Keep the live orbit, pass perforations and aircraft art. */
+[data-flight-ui] .tcn .tcn-spot,
+[data-flight-ui] .tcn .tcn-tour-btn {
+  background: #0d1b2ade;
+  border-color: var(--flight-line);
+  border-radius: 7px;
+  backdrop-filter: none;
+}
+[data-flight-ui] .tcn-brand .fly-title-wordmark { font-style: italic; letter-spacing: -.06em; }
+[data-flight-ui] .tcn-name { line-height: .98; }
+[data-flight-ui] .tcn .tcn-pass::before { background: linear-gradient(108deg,#ffe19b,#ffce62 68%,#ffbf46); }
+[data-flight-ui] .tcn-pass :is(.tcn-pass-top, .tcn-pass-sub, small) { color: #344053; }
+[data-flight-ui] .tcn-pass .tcn-pass-label { font-style: italic; font-weight: 900; }
+[data-flight-ui] .tcn-pass .tcn-pass-lamp { background: var(--flight-ink); color: var(--flight-gold); box-shadow: none; }
+[data-flight-ui] .tcn-pass .tcn-pass-lamp svg { filter: none; }
+[data-flight-ui] .tcn-pass[data-active] { filter: drop-shadow(0 8px 22px #08152385); }
+[data-flight-ui] .tcn-menu {
+  background: linear-gradient(120deg,#192e43f0,#0a1521ed);
+  box-shadow: inset 0 0 0 1px var(--flight-line);
+  border-radius: 13px;
+}
+[data-flight-ui] .tcn .tcn-row { transition: background-color .12s; }
+[data-flight-ui] .tcn .tcn-row:first-child { border-radius: 13px 13px 0 0; border-top-color: transparent; }
+[data-flight-ui] .tcn .tcn-row:last-child { border-radius: 0 0 13px 13px; border-bottom-color: transparent; }
+[data-flight-ui] .tcn .tcn-row::before { top: 22%; bottom: 22%; width: 3px; background: var(--flight-gold); box-shadow: none; transition-duration: .14s; }
+[data-flight-ui] .tcn .tcn-row-no { color: var(--flight-ice); }
+[data-flight-ui] .tcn .tcn-row-text strong { color: var(--flight-white); text-shadow: none; transition-duration: .12s; }
+[data-flight-ui] .tcn .tcn-row-text span { color: var(--flight-mist); text-shadow: none; }
+[data-flight-ui] .tcn .tcn-row-go { opacity: .68; transform: none; grid-column: 4; transition-duration: .12s; }
+[data-flight-ui] .tcn .tcn-row[data-active] { background: var(--flight-raised); }
+[data-flight-ui] .tcn-row[data-active] :is(.tcn-row-no, .tcn-row-go) { color: var(--flight-gold); opacity: 1; }
+[data-flight-ui] .tcn .tcn-row[data-active] strong { transform: none; }
+[data-flight-ui] .tcn .tcn-secondary button { font-weight: 650; border-radius: 7px; }
+[data-flight-ui] .tcn :is(.tcn-secondary svg, .tcn-no, .tcn-data dt) { color: var(--flight-ice); }
+[data-flight-ui] .tcn .tcn-data dd { font-weight: 750; }
+
+/* Hangar and journey selection. Keep the stage itself clear. */
+[data-flight-ui] .ops-hangar .ops-aircraft-title h2 { font-weight: 900; letter-spacing: -.06em; }
+[data-flight-ui] .ops-aircraft-title :is(dt, p, dd span) { color: #c5d9ea; }
+[data-flight-ui] .ops-aircraft-title dd { font-weight: 800; }
+[data-flight-ui] :is(.ops-wordmark, .ops-flight-title, .ops-dispatch-heading h3) { font-weight: 850; }
+[data-flight-ui] .ops-hangar :is(.ops-views, .ops-fleet, .ops-hangar-back, .ops-mode-chip) {
+  background: #0d1b2aea;
+  border-color: var(--flight-line);
+  backdrop-filter: none;
+}
+[data-flight-ui] .ops-hangar :is(.ops-views, .ops-hangar-back, .ops-mode-chip, .ops-views button,
+    .ops-fleet button, .ops-free-grid button, .ops-start-options label) { border-radius: 7px; }
+[data-flight-ui] .ops-hangar .ops-fleet button { transition: background-color .12s, border-color .12s; }
+[data-flight-ui] .ops-hangar .ops-fleet button:hover { background-color: #1b354b; }
+[data-flight-ui] .ops-hangar :is(.ops-fleet button[aria-pressed=true], .ops-free-grid button[aria-pressed=true],
+    .ops-start-options label.selected, .skin-choices > button[aria-checked=true]) {
+  background: linear-gradient(145deg,#2d5066,#192d41);
+  color: var(--flight-white);
+  border-color: #8addfe99;
+  box-shadow: inset 0 -3px var(--flight-ice);
+}
+[data-flight-ui] .ops-hangar .ops-fleet button[aria-pressed=true] svg { color: var(--flight-white); }
+[data-flight-ui] .ops-hangar .ops-fleet small { color: var(--flight-mist); }
+[data-flight-ui] .ops-hangar :is(.ops-primary, .skin-done) { background: var(--flight-gold); color: var(--flight-ink); }
+[data-flight-ui] .ops-hangar .ops-primary:hover { background: #ffdf91; }
+[data-flight-ui] .ops-dispatch :is(input[type=text],input[type=search],select),
+[data-flight-ui] .skin-search input { background-color: #091725; border-radius: 7px; }
+[data-flight-ui] .ops-dispatch input::placeholder { color: #93adc4; }
+[data-flight-ui] .tcn-sheet .journey-brief-body { background: var(--flight-panel); backdrop-filter: none; }
+[data-flight-ui] .tcn-sheet :is(.journey-landscape span, .journey-index > h1) { line-height: 1; font-weight: 900; }
+[data-flight-ui] .tcn-sheet .journey-route[aria-pressed=true] { background: #1b3449e6; }
+[data-flight-ui] .tcn-sheet .journey-route[aria-pressed=true]::before { background: var(--flight-gold); box-shadow: none; }
+[data-flight-ui] .tcn-sheet .journey-brief h2 { font-weight: 800; }
+[data-flight-ui] :is(.journey-flight-header, .journey-flight-footer, .journey-discovery,
+    .journey-flight-detail-content, .ops-touchdown, .ops-next-action, .ops-notice) {
+  color: var(--flight-white);
+  border-color: var(--flight-line);
+  background-color: #0d1b2aeb;
+}
+[data-flight-ui] :is(.tcn-sheet button.journey-primary, .journey-dialog .journey-primary) {
+  background: var(--flight-gold); color: var(--flight-ink); border-color: transparent; box-shadow: none;
+}
+
+/* Flight strip. Keep the HUD out of the central sight line and avoid extra
+   layout height when changing modes or opening an inspection. */
+[data-flight-ui] .calm-root {
+  --calm-sel: var(--flight-ice);
+  --calm-ice: var(--flight-white);
+  --calm-amber: var(--flight-gold);
+  --calm-line: var(--flight-line);
+  --calm-faint: var(--flight-mist);
+  --calm-sans: var(--flight-font);
+}
+[data-flight-ui] .calm-cluster::before {
+  inset: -10px -2px;
+  border-radius: 10px;
+  background: linear-gradient(140deg,#172d42ed,#091725ed);
+  border: 1px solid var(--flight-line);
+  box-shadow: 0 5px 20px #010e203b;
+}
+[data-flight-ui] .calm-value b { font-weight: 825; letter-spacing: -.035em; }
+[data-flight-ui] .calm-label { font: 650 11px/1 var(--flight-font); text-transform: none; letter-spacing: 0; }
+[data-flight-ui] .calm-value small { font: 650 11px/1 var(--flight-font); text-transform: lowercase; letter-spacing: 0; }
+[data-flight-ui] .calm-cell[data-k=hdg] small { text-transform: uppercase; }
+[data-flight-ui] .calm-spotting {
+  font-weight: 700;
+  background: #102339eb;
+  color: var(--flight-white);
+  border-radius: 7px;
+  border-color: var(--flight-line);
+}
+[data-flight-ui] .calm-spotting[aria-pressed=true] { color: var(--flight-ice); background: #172f43; border-color: #8addfe88; }
+[data-flight-ui] .calm-key kbd { background: #0d1b2ae0; color: var(--flight-white); border-color: var(--flight-line); }
+[data-fly-root][data-flight-ui]:not([data-touch]) [data-testid="hud-poi"][data-calm] .calm-place-name {
+  color: var(--flight-white);
+  font-family: var(--flight-font);
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: -.022em;
+  padding-left: 0;
+  padding-inline-end: .1em;
+  text-shadow: 0 1px 4px #051528b0, 0 3px 15px #05152880;
+}
+[data-fly-root][data-flight-ui] [data-testid="hud-poi"][data-calm] .calm-place-dist { color: #ddf3ff; font-weight: 650; letter-spacing: .08em; }
+[data-flight-ui][data-touch] .calm-place-name { font: italic 850 13px/1.15 var(--flight-font); letter-spacing: -.02em; }
+[data-flight-ui] [data-zone="exit"] button { background: #0d1b2add; color: var(--flight-white); border: 1px solid var(--flight-line); }
+[data-flight-ui] [data-zone="minimap"] canvas { box-shadow: 0 0 0 1px #8addfe75; }
+[data-flight-ui] .fi {
+  --fi-cyan: var(--flight-ice);
+  --fi-amber: var(--flight-gold);
+  --fi-sans: var(--flight-font);
+}
+[data-flight-ui] .fi-readout { font-weight: 800; }
+[data-flight-ui] .tgt .tgt-scope-btn {
+  background: #102338f2;
+  border-radius: 10px;
+  border-color: var(--flight-line);
+  backdrop-filter: none;
+}
+[data-flight-ui] .tgt-scope-label strong { font-size: 14px; }
+[data-flight-ui] .tgt-scope-label small { color: var(--flight-mist); }
+[data-flight-ui] .tgt-panel .tgt-panel-head h2 { font-size: 20px; font-weight: 900; letter-spacing: -.04em; }
+[data-flight-ui] .tgt-panel-head { background: #192f46; }
+[data-flight-ui] .tgt-panel .tgt-contact:is(:hover,[data-hot="1"]) { background: var(--flight-raised); }
+[data-flight-ui] .tgt .tgt-contact-text strong { font-weight: 800; font-style: italic; letter-spacing: -.025em; }
+[data-flight-ui] .tgt .tgt-ghost { background: var(--flight-raised); color: var(--flight-white); }
+[data-flight-ui] :is(.tgt-escort, .tgt-ec) { --t-rose: var(--flight-gold); }
+[data-flight-ui] :is(.tgt-ec-actions, .tgt-escort-actions) button {
+  font: 700 12px/1 var(--flight-font);
+  text-transform: none;
+  letter-spacing: -.01em;
+  border-radius: 7px;
+}
+[data-flight-ui] :is(.tgt-ec-actions, .tgt-escort-actions) button[aria-pressed=true] {
+  color: var(--flight-ink);
+  background: var(--flight-gold);
+}
+[data-flight-ui] :is(.tgt-escort, .tgt-lock-chip, .tgt-ec, .tgt-lock) { border-radius: 10px; backdrop-filter: none; }
+[data-flight-ui] .tgt-lock-name { font-size: 18px; }
+[data-flight-ui] :is(.lb-row[data-selected="1"], .lsm-row[aria-current=true]) { background: #284259; box-shadow: inset 3px 0 var(--flight-gold); }
+[data-flight-ui] :is(.lounge-header, .lounge-bar, .lounge-board, .lounge-status, .bino-readout, .bino-status, .airport-return) {
+  background: #0d1b2aef;
+  border-color: var(--flight-line);
+  backdrop-filter: none;
+}
+[data-flight-ui] .airport-browser .ab-head h2 { font-size: 25px; }
+[data-flight-ui] :is(.lc-ident, .lb-id) strong { font-weight: 850; font-style: italic; letter-spacing: -.025em; }
+
+/* Atlas, journal, capture controls and notifications still have legacy
+   inline swatches. Restrict their overrides to the painted containers. */
+[data-flight-ui] :is([data-testid="atlas"], [data-testid="logbook"], [data-testid="photo-bar"]) > .pointer-events-auto,
+[data-flight-ui] [data-zone="toasts"] .hud-flat-phone,
+[data-flight-ui] [data-testid="photo-composition"] {
+  background: var(--flight-panel) !important;
+  border-color: var(--flight-line) !important;
+  color: var(--flight-white);
+  box-shadow: var(--flight-shadow);
+  backdrop-filter: none;
+}
+[data-flight-ui] :is([data-testid="atlas"],[data-testid="logbook"]) > div > div:first-child h2 {
+  font: italic 900 clamp(19px, 1.7vw, 30px)/1.15 var(--flight-font) !important;
+  letter-spacing: -.045em;
+  padding-right: .08em;
+}
+[data-flight-ui] [data-testid="logbook"] button[aria-pressed] {
+  font-family: var(--flight-font) !important;
+  font-weight: 750;
+  text-transform: none;
+  letter-spacing: -.01em;
+  font-size: 13px;
+}
+[data-flight-ui] [data-testid="logbook"] button[aria-pressed=true] {
+  background: var(--flight-raised) !important;
+  color: var(--flight-white) !important;
+  box-shadow: inset 0 -2px var(--flight-ice);
+}
+[data-flight-ui] [data-testid="atlas-search"] {
+  font: 550 14px/1.2 var(--flight-font);
+  background-color: #091725 !important;
+  color: var(--flight-white) !important;
+}
+[data-flight-ui] [data-testid="photo-shutter"] {
+  background: var(--flight-gold) !important;
+  color: var(--flight-ink) !important;
+  font: 800 15px/1 var(--flight-font);
+  clip-path: var(--flight-cut);
+  text-transform: none;
+  letter-spacing: -.025em;
+}
+[data-flight-ui] [data-testid="boot-screen"] .fly-display-xl {
+  font-family: var(--flight-font) !important;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -.055em !important;
+  text-shadow: none !important;
+  text-transform: none;
+}
+[data-flight-ui] [data-testid="boot-screen"] .fly-display-xl span,
+[data-flight-ui] [data-testid="boot-caption"] { color: var(--flight-ice); }
+[data-flight-ui] [data-testid="boot-screen"] .overflow-hidden > .h-full,
+[data-flight-ui] [data-testid="boot-strip"] .overflow-hidden > .h-full { background: var(--flight-gold) !important; }
+
+/* Touch surfaces retain the existing safe areas and input geometry. */
+[data-flight-ui][data-touch="1"] .touch-actions-panel {
+  border-color: var(--flight-line);
+  background: var(--flight-panel);
+  box-shadow: var(--flight-shadow);
+  border-radius: 15px;
+  backdrop-filter: none;
+}
+[data-flight-ui] .touch-actions-heading h2 {
+  font: italic 900 20px/1.1 var(--flight-font);
+  letter-spacing: -.04em;
+}
+[data-flight-ui] :is(.touch-actions-fab, .touch-action, .mfd-strip, .mfd-power, .mfd-guidance, .mfd-settings, .mfd-result) {
+  background: #112437f5;
+  color: var(--flight-white);
+  border-color: var(--flight-line);
+  border-radius: 9px;
+  backdrop-filter: none;
+}
+[data-flight-ui] .touch-action { background: #20394e; font-weight: 650; }
+[data-flight-ui] .touch-actions-fab[aria-expanded=true],
+[data-flight-ui] .touch-action:is(:active, [aria-pressed=true]) {
+  color: var(--flight-ink);
+  border-color: transparent;
+  background: var(--flight-gold);
+}
+[data-flight-ui] .mobile-flight-deck {
+  --mfd-ink: var(--flight-ink);
+  --mfd-edge: var(--flight-line);
+  --mfd-muted: var(--flight-mist);
+}
+[data-flight-ui] .mfd-strip strong { font-weight: 850; }
+[data-flight-ui] .flight-thumbstick { background: #0d1b2ab3; }
+[data-flight-ui] .flight-thumbstick[data-look] { border-color: var(--flight-gold) !important; }
+[data-flight-ui] .flight-thumbstick[data-look] > div:last-child {
+  background: radial-gradient(circle at 35% 30%, #ffedc5, #ffce62bd) !important;
+  box-shadow: 0 0 16px #ffce6255 !important;
+}
+[data-flight-ui] [data-testid="flight-stats-strip"] {
+  border-radius: 9px;
+  background: #0d1b2af0;
+  box-shadow: inset 0 0 0 1px var(--flight-line);
+  backdrop-filter: none;
+}
+[data-flight-ui] [data-testid="flight-stats-strip"] .font-mono { font-family: var(--flight-font); font-weight: 800; }
+[data-flight-ui] [data-testid="flight-stats-strip"] .uppercase { color: var(--flight-mist); letter-spacing: .06em; }
+[data-flight-ui] [data-zone="attribution"] > div { background-color: #06111dd1; color: #ccdbea; }
+[data-flight-ui] :is(.tcn-shade-name, .tcn-hero-heavy) { font-weight: 900; font-style: italic; letter-spacing: -.05em; }
+@media (max-width: 700px), (max-height: 540px) {
+  [data-flight-ui] .tcn .tcn-row { column-gap: 6px; grid-template-columns: 32px minmax(0,1fr) auto auto; padding-inline-end: 10px; }
+  [data-flight-ui] .tcn .tcn-row-no { padding-left: 10px; }
+  [data-flight-ui] .tcn .tcn-row-no svg { width: 17px; height: 17px; }
+  [data-flight-ui] .tcn .tcn-row-tag { letter-spacing: .04em; }
+  [data-flight-ui] .tcn .tcn-row-go { width: 16px; }
+  [data-flight-ui] .tcn-sheet .journey-landscape span { font-size: clamp(34px, 9vw, 56px); }
+  [data-flight-ui] .tcn-sheet .journey-index > h1 { font-size: 35px; }
+  [data-flight-ui] .tgt-scope-label strong { font-size: 12px; }
+  [data-flight-ui] .tgt-lock-name { font-size: 15px; }
+  [data-flight-ui] .ops-hangar .ops-fleet button span { letter-spacing: -.015em; }
+  [data-flight-ui] [data-testid="logbook"] button[aria-pressed] { padding-inline: 7px; flex-shrink: 0; }
+}
+@media (max-width: 640px) {
+  [data-flight-ui] [data-testid="logbook"] > div > div:first-child { position: relative; padding-top: 8px; row-gap: 12px; }
+  [data-flight-ui] [data-testid="logbook"] > div > div:first-child > div {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0,1fr));
+    width: 100%;
+    gap: 3px;
+  }
+  [data-flight-ui] [data-testid="logbook-close"] { position: absolute; top: -6px; right: 0; }
+  [data-flight-ui] [data-testid="logbook"] button[aria-pressed] { min-width: 0 !important; min-height: 44px !important; }
+  [data-flight-ui][data-device=phone] .tcn-data > div { padding-left: 7px; margin-left: 7px; }
+  [data-flight-ui][data-device=phone] .tcn-data dd { font-size: 12px; }
+  [data-flight-ui][data-device=phone] .tcn-pass-top { padding-right: 52px; letter-spacing: .1em; }
+  [data-flight-ui][data-device=phone] .tcn-name { line-height: .92; }
+  [data-flight-ui][data-device=phone] .tcn { row-gap: 7px; }
+  [data-flight-ui][data-device=phone] .tcn .tcn-row-text { gap: 3px; }
+}
+@media (max-width: 375px), (max-width: 640px) and (max-height: 820px) {
+  [data-flight-ui][data-device=phone] .tcn-data { display: none; }
+  [data-flight-ui][data-device=phone] .tcn .tcn-row-text span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-flight-ui] :is(.tcn-row, .tcn-row-go, .tcn-row-text strong, .ops-fleet button,
+      .ops-primary, .lg-btn-lit, .journey-primary, .tgt-btn-primary, .lounge-btn-primary) { transition: none; }
+}

@@ -55,6 +55,7 @@ function Thumbstick({ runtime, lookMode, rollMode, reducedMotion }) {
   return (
     <div ref={base} data-testid="touch-joystick" aria-label={lookMode ? 'Camera look joystick' : rollMode ? 'Roll and pitch joystick' : 'Flight joystick'}
       className="flight-thumbstick hud-glass pointer-events-auto relative grid h-32 w-32 place-items-center rounded-full"
+      data-look={lookMode ? '' : undefined}
       style={{ touchAction: 'none', border: `1px solid ${lookMode ? 'rgba(249,168,212,0.5)' : 'rgba(125,211,252,0.35)'}`, boxShadow: '0 8px 30px rgba(2,4,10,0.5)' }}
       onPointerDown={(event) => {
         event.preventDefault(); event.stopPropagation();

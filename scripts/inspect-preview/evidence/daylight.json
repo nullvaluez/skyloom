@@ -1,0 +1,26 @@
+{
+  "before": {
+    "tier": "medium",
+    "key": [
+      1,
+      0.8399450562712826,
+      0.6383095284584385
+    ],
+    "flightUI": true,
+    "samples": 82712,
+    "redMinusBlue": 24.81,
+    "errors": []
+  },
+  "default": {
+    "tier": "medium",
+    "key": [
+      0.8790966008919315,
+      0.8566889087699112,
+      0.8284599348761129
+    ],
+    "flightUI": true,
+    "samples": 87431,
+    "redMinusBlue": 8.21,
+    "errors": []
+  }
+}

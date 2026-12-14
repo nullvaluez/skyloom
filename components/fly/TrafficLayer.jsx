@@ -24,6 +24,7 @@ import { applyBendAirAnchor, applyOverlayCloudGate, horizonFade, setNavTime } fr
 import { createTrafficNavMaterial } from '@/lib/fly/world-material-factories';
 import { useFlyStore } from '@/stores/fly-store';
 import { DetailedTraffic } from '@/lib/fly/detailed-traffic';
+import { createInspectModel, quickInspectOn } from '@/lib/fly/inspect-model';
 import { projectModelMatrix } from '@/lib/fly/render-scale';
 import { faceCameraInto, getTrueScaleK } from '@/lib/fly/true-scale';
 import { registerSkyOverlay } from '@/lib/fly/sky-overlay-pass';
@@ -175,6 +176,16 @@ export function TrafficLayer({ runtime, flight, origin }) {
     };
   }, [meshes]);
 
+  useEffect(() => {
+    if (!quickInspectOn()) return;
+    const model = createInspectModel(renderer, scene, detailedRef.current, meshes);
+    runtime.inspectModel = model;
+    return () => {
+      if (runtime.inspectModel === model) delete runtime.inspectModel;
+      model.dispose();
+    };
+  }, [runtime, renderer, scene, meshes]);
+
   const billboards = useMemo(() => {
     const material = new MeshBasicMaterial({
       color: 0xffffff,
@@ -293,6 +304,7 @@ export function TrafficLayer({ runtime, flight, origin }) {
     // common heroes, then any hero a contact asks for).
     if (mapStyleNow === 'satellite' && detailed.prepare() && !detailed.stats.ready && !detailed.compiling) {
       detailed.compiling=true;
+      runtime.inspectModel?.warm();
       renderer.compileAsync(detailed.group,camera,scene).then(()=>{if(!detailed.disposed){detailed.stats.ready=true;runtime.liveFleetReady=true;}}).catch(()=>{detailed.stats.compileFailed=true;});
     }
     const ax = origin.anchor.x;

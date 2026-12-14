@@ -27,12 +27,14 @@ export function Minimap({ runtime }) {
 
   useEffect(() => {
     const canvas = canvasRef.current;
+    const group = canvas.closest('[data-photo-hidden]');
+    const root = canvas.closest('[data-fly-root]');
     let ctx = null;
     const size = MINIMAP.sizePx;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
 
     const draw = () => {
-      if(runtime.airportWatch?.active)return;
+      if (runtime.airportWatch?.active || group?.dataset.photoHidden === '1' || root?.hasAttribute('data-inspecting')) return;
       const { traffic, flight } = runtime;
       if (!flight) return;
       if (!ctx) {

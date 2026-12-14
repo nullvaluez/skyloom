@@ -1,0 +1,182 @@
+{
+  "arm": "after",
+  "view": "desktop",
+  "width": 1440,
+  "height": 900,
+  "errors": [],
+  "rows": [
+    {
+      "kind": "open",
+      "hex": "a01c01",
+      "t": 42057.699999999255,
+      "dom": 64.19999999925494,
+      "ready": 64.19999999925494,
+      "speed": 64.19999999925494,
+      "model": 931.5,
+      "gap": 491.70000000298023,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c02",
+      "t": 44442.199999999255,
+      "dom": 14.5,
+      "ready": 14.5,
+      "speed": 14.5,
+      "model": 102.10000000149012,
+      "gap": 41.69999999925494,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c03",
+      "t": 46617.39999999851,
+      "dom": 7.200000002980232,
+      "ready": 7.200000002980232,
+      "speed": 7.200000002980232,
+      "model": 7.200000002980232,
+      "gap": 66.80000000074506,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c02",
+      "t": 48016.10000000149,
+      "dom": 10.599999997764826,
+      "ready": 10.599999997764826,
+      "speed": 10.599999997764826,
+      "model": 10.599999997764826,
+      "gap": 37.19999999925494,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c01",
+      "t": 49384.39999999851,
+      "dom": 5.700000002980232,
+      "ready": 5.700000002980232,
+      "speed": 5.700000002980232,
+      "model": 5.700000002980232,
+      "gap": 49.19999999925494,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c02",
+      "t": 50731.699999999255,
+      "dom": 4.800000000745058,
+      "ready": 4.800000000745058,
+      "speed": 4.800000000745058,
+      "model": 4.800000000745058,
+      "gap": 28.300000000745058,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c03",
+      "t": 52099.800000000745,
+      "dom": 5.300000000745058,
+      "ready": 5.300000000745058,
+      "speed": 5.300000000745058,
+      "model": 5.300000000745058,
+      "gap": 36,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c02",
+      "t": 53476.39999999851,
+      "dom": 5.600000001490116,
+      "ready": 5.600000001490116,
+      "speed": 5.600000001490116,
+      "model": 5.600000001490116,
+      "gap": 48.19999999925494,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "switch",
+      "hex": "a01c01",
+      "t": 54849.10000000149,
+      "dom": 4.899999998509884,
+      "ready": 4.899999998509884,
+      "speed": 4.899999998509884,
+      "model": 4.899999998509884,
+      "gap": 30.5,
+      "contexts": 0,
+      "contextMs": 0
+    },
+    {
+      "kind": "close",
+      "hex": null,
+      "t": 56211.60000000149,
+      "returned": 2.7999999970197678,
+      "gap": 228.89999999850988,
+      "contexts": 0,
+      "contextMs": 0
+    }
+  ],
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 (0x00002C02) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "tier": "high",
+  "contexts": [],
+  "sceneRemounts": 0,
+  "escort": {
+    "hex": "a01c01",
+    "lock": "intercepting",
+    "camera": "cinema",
+    "inspect": null,
+    "order": "a01c01"
+  },
+  "warp": {
+    "epoch": 2,
+    "inspect": null
+  },
+  "photoKeepsCanvas": true,
+  "layout": {
+    "rect": {
+      "x": 950.890625,
+      "y": 71,
+      "width": 456,
+      "height": 740,
+      "top": 71,
+      "right": 1406.890625,
+      "bottom": 811,
+      "left": 950.890625
+    },
+    "overflow": 0,
+    "scroll": 0,
+    "controls": 7,
+    "smallest": 44,
+    "credit": {
+      "x": 8,
+      "y": 852,
+      "width": 1432,
+      "height": 40,
+      "top": 852,
+      "right": 1440,
+      "bottom": 892,
+      "left": 8
+    },
+    "action": {
+      "x": 1204.5,
+      "y": 733,
+      "width": 177.390625,
+      "height": 55,
+      "top": 733,
+      "right": 1381.890625,
+      "bottom": 788,
+      "left": 1204.5
+    }
+  },
+  "rotated": true,
+  "rapid": "a01c03",
+  "frozen": true,
+  "autoClosed": true
+}

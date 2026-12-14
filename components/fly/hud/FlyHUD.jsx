@@ -27,6 +27,12 @@ const INSTRUMENTS = livingWorldOn('FLIGHT_INSTRUMENTS');
 // modes (CalmHud.jsx). Off, every branch below is the line it always was.
 const CLEAN_PLACE_MS = (CALM_CFG.cleanPlaceSec ?? 6) * 1000;
 
+// Keep the accessible strip live without replacing unchanged text nodes.
+function updateText(ref, value) {
+  const text = String(value);
+  if (ref.current && ref.current.textContent !== text) ref.current.textContent = text;
+}
+
 /**
  * Flight readouts. DOM text updated at 10Hz from the shared runtime via
  * refs — no React state per tick, no work inside the frame loop.
@@ -68,33 +74,29 @@ export function FlyHUD({ runtime }) {
     // CALM: the place line's name and distance live in their own spans (the
     // element's text stays "NAME · 1.6nm W"); a new name eases in.
     const place = { name: null, dist: null, at: -Infinity };
+    const group = poiRef.current?.closest('[data-photo-hidden]');
     const id = setInterval(() => {
       const f = runtime.flight;
-      if (!f) return;
+      if (!f || group?.dataset.photoHidden === '1') return;
       // Live geographic position ("where are we"). runtime.geo is a
       // Vector3(lon, lat, altM) written every 3rd frame by FlyScene; hemisphere
       // letters avoid a stray minus sign reading as "no fix".
       const g = runtime.geo;
       if (g && latRef.current && lonRef.current) {
-        latRef.current.textContent = `${Math.abs(g.y).toFixed(4)}°${g.y >= 0 ? 'N' : 'S'}`;
-        lonRef.current.textContent = `${Math.abs(g.x).toFixed(4)}°${g.x >= 0 ? 'E' : 'W'}`;
+        updateText(latRef, `${Math.abs(g.y).toFixed(4)}°${g.y >= 0 ? 'N' : 'S'}`);
+        updateText(lonRef, `${Math.abs(g.x).toFixed(4)}°${g.x >= 0 ? 'E' : 'W'}`);
       }
-      if (spdRef.current)
-        spdRef.current.textContent = Math.round(f.speed * MPS_TO_KT);
-      if (altRef.current)
-        altRef.current.textContent = Math.round(f.pos.y * M_TO_FT).toLocaleString();
-      if (aglRef.current)
-        aglRef.current.textContent = Number.isFinite(f.agl)
-          ? Math.round(f.agl * M_TO_FT).toLocaleString()
-          : '—';
+      updateText(spdRef, Math.round(f.speed * MPS_TO_KT));
+      updateText(altRef, Math.round(f.pos.y * M_TO_FT).toLocaleString());
+      updateText(aglRef, Number.isFinite(f.agl) ? Math.round(f.agl * M_TO_FT).toLocaleString() : '—');
       if (hdgRef.current) {
         let deg = Math.round(f.heading * RAD2DEG);
         if (deg < 0) deg += 360;
-        hdgRef.current.textContent = String(deg % 360).padStart(3, '0');
+        updateText(hdgRef, String(deg % 360).padStart(3, '0'));
       }
       if (presetRef.current) {
         const cmd = runtime.input?.read();
-        presetRef.current.textContent = InputController.powerLabel(f, runtime.operations, cmd);
+        updateText(presetRef, InputController.powerLabel(f, runtime.operations, cmd));
       }
       if (CALM && poiRef.current && placeNameRef.current && placeDistRef.current) {
         const poi = runtime.nearestPoi; // written by PoiLetters at 0.5Hz
@@ -117,12 +119,12 @@ export function FlyHUD({ runtime }) {
         poiRef.current.style.opacity = show ? '1' : '0';
       } else if (poiRef.current) {
         const poi = runtime.nearestPoi; // written by PoiLetters at 0.5Hz
-        poiRef.current.textContent = poi ? `${newEarth?'':'◆ '}${poi}` : '';
+        updateText(poiRef, poi ? `${newEarth?'':'◆ '}${poi}` : '');
         poiRef.current.style.opacity = poi ? '1' : '0';
       }
       if (spotsRef.current) {
         // persisted Spotter's Passport — read per tick, never reactive
-        spotsRef.current.textContent = usePassportStore.getState().stats.totalSpotted;
+        updateText(spotsRef, usePassportStore.getState().stats.totalSpotted);
       }
     }, 100);
     return () => clearInterval(id);
