@@ -11,7 +11,12 @@ const server = http.createServer((request, response) => {
   if (request.method !== 'GET' || !request.url.startsWith('/')) return response.writeHead(405).end();
   const url = new URL('http://' + local + request.url);
   const path = url.pathname;
-  if (path === '/' || path === '/before' || path === '/west' || path === '/south' || path === '/hills') {
+  const weather = path === '/manhattan' ? 'corrected' : url.searchParams.get('weatherReview');
+  if ((path === '/' || path === '/manhattan') && ['corrected','previous','fog','clear'].includes(weather)) {
+    const flag = weather === 'previous' ? '-WEATHER_VISIBILITY' : 'WEATHER_VISIBILITY';
+    const query = '?graphicsReview=1&weatherReview=' + weather + '&flags=' + flag;
+    if (path !== '/' || url.search !== query) return response.writeHead(302,{location:'/'+query}).end();
+  } else if (path === '/' || path === '/before' || path === '/west' || path === '/south' || path === '/hills') {
     const before = path === '/before' || url.searchParams.get('flags') === '-QUICK_INSPECT';
     const city = path === '/' ? url.searchParams.get('cityReview') : path.slice(1);
     const query = city === 'west' || city === 'south' || city === 'hills'

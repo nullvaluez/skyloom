@@ -135,3 +135,16 @@ node scripts/verify-escort.mjs
 ```
 
 The gesture check uses the proxy on 3255. Measurement results and raw screen captures are written under `.graphics-review/inspect/<arm>/<view>/`. Set `RUN_LABEL` to keep a separate series and `SETTLE` in milliseconds to change the wait. Only the automated test substitutes a local test image for the second contact to exercise the delayed photo toggle.
+
+## Manhattan visibility
+
+Reported visibility controls haze by default. Cloud cover still controls the deck and lighting. The previous behavior fades back in if readings stop. Use `?flags=-WEATHER_VISIBILITY` to compare with the previous view. The photographic lighting experiment keeps its own visibility model.
+
+With the comparison server running, open `/manhattan` on its local port for a playable, fixed-weather flight. Use `/?weatherReview=previous` for the same flight without the change. The replay starts near Midtown at 2,390 ft on heading 055°, with the December 14, 2026 15:15 UTC report of 100% cloud cover and 23.9 km visibility. The launch position is approximate.
+
+```sh
+node scripts/verify-weather-visibility.mjs
+node scripts/inspect-preview/weather.cjs http://127.0.0.1:3256
+```
+
+The second command takes the production server URL. It holds the aircraft in place and writes the previous, corrected, clear, fog and touch-layout captures to `.graphics-review/weather/`. The desktop comparison measures local contrast in a fixed 480 × 100 pixel patch of distant buildings. The touch run uses Chrome emulation.

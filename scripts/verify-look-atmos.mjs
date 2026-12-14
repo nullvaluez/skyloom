@@ -56,9 +56,10 @@ if (LA.LOOK_ATMOS_ON) {
 }
 
 const ap = fs.readFileSync(new URL('../components/fly/AerialPerspective.jsx', import.meta.url), 'utf8');
-check('(4a) wiring: the layer text only in the Enhanced branch, the clarity text its fallback',
-  ap.includes('look ? enhancedFragmentShaderLook : r25 ? enhancedFragmentShaderClarity : fragmentShader')
-  && ap.includes('const look = r25 && LOOK_TEXT_ON && !isMobileGraphicsClass();')
+check('(4a) wiring: Enhanced desktop uses the layer, photo keeps its own air, clarity remains the fallback',
+  ap.includes('photo ? enhancedFragmentShaderLiving : look ? enhancedFragmentShaderLook : r25 ? enhancedFragmentShaderClarity : fragmentShader')
+  && ap.includes('const photo = r25 && PHYS_SKY_TEXT_ACTIVE && PHOTO_LIGHT_ON && cinemaOn();')
+  && ap.includes('const look = r25 && !photo && LOOK_TEXT_ON && !isMobileGraphicsClass();')
   && ap.includes('const enhancedFragmentShaderLook = lookAtmosAerialShader(enhancedFragmentShaderClarity);'));
 check('(4b) wiring: the layer uniforms bind only with the layer text', ap.includes('if(look&&LOOK_ATMOS_ON)for(const[name,holder]of Object.entries(LOOK_ATMOS_UNIFORMS))'));
 

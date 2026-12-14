@@ -4,7 +4,8 @@
 (() => {
   const params = new URLSearchParams(location.search);
   const automatic = !params.has('measure');
-  const city = params.has('cityReview');
+  const weather = params.get('weatherReview');
+  const city = params.has('cityReview') || !!weather;
   const west = params.get('cityReview')?.startsWith('west');
   const hillside = params.get('cityReview')?.startsWith('hills');
   window.__flySunOverride = Date.UTC(2026, 8, 17, 16, 20);
@@ -12,7 +13,7 @@
   localStorage.setItem('fly-controls-seen', '1');
   localStorage.setItem('fly-sound-on', '0');
   localStorage.setItem('fly-f35-view', 'outside');
-  localStorage.setItem('fly-quality-tier', (city && !params.get('cityReview').endsWith('-high')) || matchMedia('(pointer: coarse)').matches ? 'medium' : 'high');
+  localStorage.setItem('fly-quality-tier', (city && !weather && !params.get('cityReview').endsWith('-high')) || matchMedia('(pointer: coarse)').matches ? 'medium' : 'high');
   localStorage.setItem('fly-explorer-preferences-v1', JSON.stringify({ version: 1, settings: { tutorial: 'done' } }));
   const site = { id: 'poi:inspect-review', kind: 'city', region: 'California', name: 'San Francisco Bay',
     lat: 37.771, lon: -122.362, altM: 1280, headingDeg: 305 };
@@ -20,6 +21,16 @@
     ? {lat:37.7930,lon:-122.3927,altM:1179.576,headingDeg:273}
     : {lat:37.7956,lon:-122.4039,altM:746.76,headingDeg:179});
   if (hillside) Object.assign(site,{lat:37.7315,lon:-122.4194,altM:438.912,headingDeg:185});
+  if (weather) {
+    // Same heading, altitude and speed as the Midtown report. Lock the sky
+    // clock and replay the 15:15 UTC weather response in both builds.
+    Object.assign(site, {id:'poi:manhattan-weather',name:'Manhattan',region:'New York',
+      lat:40.743,lon:-74.002,altM:728.472,headingDeg:55});
+    window.__flySunOverride = Date.UTC(2026,11,14,15,15);
+    window.__flyWeatherOverride = {cloudCoverPct:weather==='clear'?0:100,visM:weather==='fog'?1200:23900,
+      windMps:7.68,windDirDeg:156,precip:'none',precipMm:0,tempC:17.9};
+    if (!automatic) window.__flyGovPin = 'hold';
+  }
   // hex, call, type, tail, ahead, right, above, speed, route, category
   const flights = [
     ['a01c01', 'UAL438', 'B789', 'N38955', 1750, -260, 165, 326, 'KLAX', 'KSEA', 'A5'],
@@ -73,7 +84,7 @@
     if (performance.now() - start > 180000) clearInterval(tick);
     if (!sim?.launchSetup || !store) return;
     if (!launched) {
-      launched = !!sim.launchSetup({ flightMode: 'free', aircraftId: 'f35', dest: site });
+      launched = !!sim.launchSetup({ flightMode: 'free', aircraftId: weather ? 'flying-wing' : 'f35', dest: site });
       return;
     }
     if (city) {
@@ -86,7 +97,7 @@
           site.lat+Math.cos(bearing)*distance/111320,site.altM));
         sim.flight.heading = site.headingDeg * Math.PI / 180;
         sim.flight.pitch = sim.flight.bank = 0;
-        sim.flight.speed = (west ? 405 : hillside ? 400 : 537) / 1.943844;
+        sim.flight.speed = (weather ? 421 : west ? 405 : hillside ? 400 : 537) / 1.943844;
         if (!automatic) requestAnimationFrame(hold);
       };
       hold();
