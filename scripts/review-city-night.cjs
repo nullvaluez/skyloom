@@ -138,7 +138,12 @@ async function run(browser, spec) {
     const flag = arm==='default' ? '' : '&flags='+(arm==='on'?'':'-')+'CITY_NIGHT';
     await page.goto(origin+'/?graphicsReview=1'+flag,{waitUntil:'domcontentloaded',timeout:120000});
     await page.waitForFunction(()=>window.reviewReady,null,{timeout:140000});
-    await page.waitForFunction(()=>window.__fly?.immersiveClouds?.presented && window.__flyComposer?.renderer,null,{timeout:80000});
+    // The production cloud pass publishes r25 once the sky can render.
+    // Some development builds also report pending frames explicitly.
+    await page.waitForFunction(()=>{
+      const sky = window.__fly?.immersiveClouds;
+      return sky?.r25 && sky.presented!==false && !!window.__flyComposer?.renderer;
+    },null,{timeout:80000});
     await page.waitForTimeout(Number(process.env.SETTLE_MS || 16000));
     const info = await page.evaluate(()=>{
       const rt = window.__fly, e = rt.cinemaEnvironment, s = window.__flyStore.getState();
