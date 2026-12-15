@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skyloom · Architecture flight review</title>
+<style>
+:root{color-scheme:dark;--fg:#eef3f7;--muted:#a3b7c8;--line:#2c3b49;--accent:#ffd498;--sea:#b3defb;background:#0b1219;color:var(--fg);font:15px/1.5 "Segoe UI",sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0 auto;padding:0 clamp(16px,3.4vw,64px) 28px;max-width:1980px}
+header,footer,.strip,.tools,.links,.sub{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{min-height:68px;border-bottom:1px solid var(--line)}strong{font:600 19px Bahnschrift,sans-serif;letter-spacing:.14em;display:flex;align-items:center;gap:10px}svg{width:37px;color:var(--sea)}header span{margin-right:auto;color:var(--muted)}
+a{color:var(--sea);text-underline-offset:4px}a:hover{color:white}header a{text-decoration:none;color:var(--accent);font-weight:600}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,22vw,390px);gap:clamp(22px,2.5vw,52px);align-items:start}
+h1,h2,p{margin:0}h1{font:500 clamp(30px,2.6vw,52px)/1.22 Bahnschrift,"Segoe UI",sans-serif;letter-spacing:-.035em}h2{font:500 23px Bahnschrift,"Segoe UI",sans-serif}
+.sub{padding:24px 0 19px;align-items:end}.meta,p,footer,.links,.strip{color:var(--muted);font-size:14px}.meta{font-variant-numeric:tabular-nums;margin-top:3px}
+nav{display:flex;gap:clamp(16px,2.1vw,36px);overflow:auto;white-space:nowrap}button{color:var(--muted);background:none;cursor:pointer;border:0;padding:0;font:inherit}
+nav button{padding:16px 0 13px;border-bottom:2px solid transparent;font-size:15px;font-weight:500}
+button:hover{color:white}button[aria-pressed=true]{color:var(--accent);border-color:currentColor}.strip{border-bottom:1px solid var(--line)}
+.tools{gap:0;border:1px solid var(--line);border-radius:5px;overflow:hidden;font-size:14px}.tools button{padding:7px 14px}.tools button[aria-pressed=true]{background:#233442;color:white}
+.stage{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:1.6;background:#122230;--split:50%}
+.stage img,.stage input{width:100%;height:100%;position:absolute;inset:0;margin:0;display:block}.stage img{user-select:none;pointer-events:none}
+#on{clip-path:inset(0 0 0 var(--split))}.stage input{z-index:4;cursor:ew-resize;opacity:0;touch-action:pan-y}
+.stage:focus-within{outline:2px solid var(--accent);outline-offset:4px}
+.line{position:absolute;left:var(--split);height:100%;border-left:2px solid white;box-shadow:1px 0 5px #09172299;pointer-events:none}
+.line:after{content:"‹  ›";white-space:pre;position:absolute;top:50%;width:36px;height:36px;border-radius:50%;background:#0b1927e6;color:#fff;font:600 20px/32px "Segoe UI";border:2px solid;text-align:center;transform:translate(-52%,-50%)}
+.label{position:absolute;top:13px;left:14px;background:#08131edb;color:white;padding:5px 10px;border-radius:3px;font:600 12px "Segoe UI";letter-spacing:.055em;text-transform:uppercase}.label.after{left:auto;right:14px;color:var(--accent)}
+.links{margin:11px 0 18px}.links a+a{margin-left:15px}
+aside{padding-top:27px}aside p{margin:5px 0 14px}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}thead{color:#9eb4c7;font-size:13px}th,td{text-align:right;border-bottom:1px solid var(--line);padding:7px 0;font-weight:400}th:first-child{text-align:left}tbody th{color:#c2d0dd}td:last-child, thead th:last-child{color:var(--accent)}tbody tr:first-child td{font-size:22px;font-weight:500}
+#note{color:#dae6ef;font-size:15px;max-width:88ch}#match{margin-top:14px}footer{border-top:1px solid var(--line);margin-top:24px;padding-top:15px;align-items:start}footer p{max-width:95ch}
+@media(max-width:1050px){main{display:block}.strip>span{display:none}aside{padding-top:22px}th,td{padding:6px}body{max-width:950px}}
+@media(max-width:640px){header{min-height:56px}header span{display:none}.sub{padding:16px 0 12px;gap:8px}nav button{padding:12px 0 9px;font-size:14px}.tools button{padding:5px 10px}.label{font-size:10px;top:6px;left:6px;padding:4px 6px}.label.after{right:6px}.links{gap:6px;margin-bottom:12px}.meta,.links{font-size:13px}}
+</style>
+<header><strong><svg viewBox="0 0 42 28" aria-hidden="true"><path d="M2 6 20 13 40 2 20 18zM9 16 20 21 32 14 20 26z" fill="currentColor"/></svg>SKYLOOM</strong><span>Building study &nbsp; / &nbsp; Phase 1</span><a id="fly" target="_blank" rel="noopener">Open flight preview ↗</a></header>
+<div class="strip"><nav aria-label="Select a flight"></nav><span>Enhanced Satellite &nbsp; · &nbsp; High &nbsp; · &nbsp; 1440 × 900</span></div>
+<main>
+<section>
+<div class="sub"><div><h1></h1><div class="meta" id="meta"></div></div><div class="tools"><button id="start" aria-pressed="true">Start</button><button id="finish" aria-pressed="false">1,049 m later</button></div></div>
+<div class="stage">
+<img id="off" alt="Stock game"><img id="on" alt="Urban Detail enabled">
+<span class="label">Before</span><span class="label after">After</span><div class="line"></div>
+<input type="range" min="0" max="100" value="50" aria-label="Percentage of the before image shown">
+</div>
+<div class="links"><span>Drag the divider or use the arrow keys.</span><div><a id="a" target="_blank">Before PNG</a><a id="b" target="_blank">After PNG</a></div></div>
+<p id="note"></p>
+</section>
+<aside>
+<h2>Flight measurements</h2>
+<p>8.5 seconds per pass at 240 kt</p>
+<div class="tools" id="passes" style="margin-bottom:10px;justify-content:space-around" role="group" aria-label="Measured pass"><button aria-pressed="true">Summary</button><button aria-pressed="false">First</button><button aria-pressed="false">Repeat 1</button><button aria-pressed="false">Repeat 2</button></div>
+<table><thead><tr><th>Metric</th><th>Before</th><th>After</th></tr></thead><tbody></tbody></table>
+<p id="match"></p><div class="links"><a id="adata" target="_blank">Before data</a><a id="bdata" target="_blank">After data</a></div>
+</aside>
+</main>
+<footer><p>Chrome · WebGL2 · Fixed time, weather and flight path. FPS measures rendered frames. Draws, triangles and sampled GPU times cover the whole scene. Buffer sizes cover the starting building meshes. Background streaming and cold starts vary. These short runs cannot establish a stable 60 FPS.</p><a href="../../../docs/reviews/urban-detail/README.md">Read the review ↗</a></footer>
+<script src="data.js"></script>
+<script>
+const $=s=>document.querySelector(s), labels={
+  manhattan:['Manhattan','Manhattan skyline','Compare the stepped crowns, spacing of window bays and separation between the sunlit and shaded sides of the towers.'],
+  lower:['Midtown','Midtown approach','Look at the cream towers near the centre and right of centre. The window grids remain visible against the bright sky.'],
+  night:['Night','Midtown at night','The city keeps its existing occupancy rules. Look for changes to brightness, colour temperature and partially shaded rooms in the near towers.'],
+  gahanna:['Gahanna','Gahanna, Ohio','Compare the roofs between the trees and the larger commercial buildings. Much of the housing is below the canopy from this angle.'],
+  paris:['Paris','Paris rooftops','Look for the darker roof edges on the foreground blocks. Individual dormers are hard to distinguish at this scale.'],
+  street:['Close-up','Midtown facades','Look at the lowered blinds and shading behind the centre windows. The blue cast on the near glass remains strong. This camera is below the public flight launch minimum.']
+};
+const slider=$('input'), stage=$('.stage');
+function slide(){
+  stage.style.setProperty('--split',slider.value+'%');
+  $('.label').hidden=slider.value<22;$('.after').hidden=slider.value>78;
+  $('.line').hidden=+slider.value===0||+slider.value===100;
+}
+slider.oninput=slide;
+let scene, end=false, pass=0;
+for(const [i,el] of [...document.querySelectorAll('#passes button')].entries())el.onclick=()=>{
+  pass=i;switchScene(scene);
+};
+function frames(){
+  const src=(results[scene].still?window.captureTiers:'')+scene+'-', suffix=(end?'-end':'')+'.png';
+  $('#off').src=$('#a').href=src+'default'+suffix;$('#on').src=$('#b').href=src+'on'+suffix;
+  $('#adata').href=src+'default.json';$('#bdata').href=src+'on.json';
+  $('#start').setAttribute('aria-pressed',!end);$('#finish').setAttribute('aria-pressed',end);
+}
+$('#start').onclick=()=>{end=false;frames()};$('#finish').onclick=()=>{end=true;frames()};
+function switchScene(name){
+  scene=name;const r=results[name],p=r.pose,l=labels[name];
+  if(r.still){end=false;pass=0}
+  $('.sub .tools').hidden=!!r.still;$('#passes').hidden=!!r.still;$('#fly').hidden=!!r.still;
+  $('aside h2').textContent=r.still?'Building geometry':'Flight measurements';
+  $('aside p').textContent=r.still?'Static view at roughly 60 ft above ground':'8.5 seconds per pass at 240 kt';
+  $('h1').textContent=l[1];$('#note').textContent=l[2];
+  $('nav').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.key===name));
+  const hour=String(p.hour).padStart(2,'0');
+  $('#meta').textContent=Math.round(p.altM)+' m MSL  ·  Heading '+String(p.headingDeg).padStart(3,'0')+'°  ·  '+hour+':30 UTC  ·  14% cloud cover';
+  $('#fly').href=window.previewOrigin+'/?flags=URBAN_DETAIL&at='+[p.lat,p.lon,Math.max(500,Math.round(p.altM/.3048))].join(',')+'&aircraft=f35&sunUtc=2026-12-14T'+hour+'%3A30%3A00Z&weather=baseline';
+  $('tbody').replaceChildren();
+  for(const [i,el] of [...document.querySelectorAll('#passes button')].entries())el.setAttribute('aria-pressed',pass===i);
+  const metrics=[r.a,r.b].map(m=>{
+    if(r.still)return m;
+    if(pass)return pass===1?m:{...m,...m.replays[pass-2]};
+    const out={...m};
+    for(const key of ['fps','medianMs','p95Ms','p99Ms','worstMs','medianGpuMs','medianDraws','medianTriangles']){
+      const a=[m,...m.replays].map(f=>f[key]).sort((x,y)=>x-y);
+      out[key]=a[key==='worstMs'?2:1];
+    }
+    return out;
+  });
+  const rows=[['Rendered FPS','fps',1],['Median · ms','medianMs',1],['P95 · ms','p95Ms',1],['P99 · ms','p99Ms',1],['Worst · ms','worstMs',1],['GPU median · ms','medianGpuMs',2],['Draw calls','medianDraws',0],['Triangles · M','medianTriangles',2,1e6],['Building buffers · MB','geometry',1],['Flight ready · s','load',1],['Ready tiles','tiles',0]];
+  const stillRows=[['Building buffers · MB','geometry',1],['All triangles · M','indices',2],['Body triangles · M','body',2],['Classified buildings','count',0],['Ready tiles','tiles',0]];
+  for(const [name,key,n,scale=1] of (r.still?stillRows:rows)){
+    const tr=$('tbody').insertRow(),th=document.createElement('th');th.scope='row';th.textContent=name;tr.append(th);
+    for(const m of metrics) tr.insertCell().textContent=m[key]==null?'—':(m[key]/scale).toFixed(n);
+  }
+  $('#match').textContent=(!pass?'Medians of three passes with the longest stall shown. Buffers and load refer to the first pass.':pass>1?'Revisits use the warm cache. Images, buffers, load and tile counts refer to the initial capture.':r.tiles&&r.families?'Same starting building tiles and family counts.':'Starting tile coverage differed. Treat scene totals with caution.')+' '+(metrics[1].p95Ms>16.67?'The preview exceeded 16.7 ms at P95.':'');
+  if(r.still)$('#match').textContent='Same starting building tiles and family counts. Triangle totals include loaded buildings beyond this camera view.';
+  frames();
+}
+for(const [key,l] of Object.entries(labels)){
+  if(!results[key])continue;const el=document.createElement('button');el.textContent=l[0];el.dataset.key=key;el.onclick=()=>{location.hash=key};$('nav').append(el);
+}
+function openScene(){switchScene(Object.hasOwn(results,location.hash.slice(1))?location.hash.slice(1):Object.keys(results)[0])}
+window.onhashchange=openScene;openScene();
+</script>
+</html>
