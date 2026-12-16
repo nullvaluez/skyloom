@@ -5,6 +5,8 @@ import { applyNightGroundReceiver } from '@/lib/fly/night-ground';
 import { applyDaylightSurface } from '@/lib/fly/daylight-depth';
 
 import { useEffect, useMemo, useRef } from 'react';
+import { streetGeometry } from '@/lib/fly/scenery-geometry';
+import { sceneryFormsOn } from '@/lib/fly/premium-earth';
 import { useFrame } from '@react-three/fiber';
 import { wrap } from 'comlink';
 import {
@@ -250,9 +252,9 @@ export function SatClutterLayer({ runtime, flight }) {
   const dev = useMemo(() => ({}), []);
 
   // --- geometry + the ONE shared material ------------------------------------
-  const parkedGeo = useMemo(() => buildCarGeometry(false), []);
-  const moverGeo = useMemo(() => buildCarGeometry(true), []);
-  const poleGeo = useMemo(() => buildPoleGeometry(), []);
+  const parkedGeo = useMemo(() => sceneryFormsOn() ? streetGeometry('sedan') : buildCarGeometry(false), []);
+  const moverGeo = useMemo(() => sceneryFormsOn() ? streetGeometry('sedan',true) : buildCarGeometry(true), []);
+  const poleGeo = useMemo(() => sceneryFormsOn() ? streetGeometry('streetlight') : buildPoleGeometry(), []);
   const material = useMemo(() => {
     const m = new MeshLambertMaterial({
       vertexColors: true,

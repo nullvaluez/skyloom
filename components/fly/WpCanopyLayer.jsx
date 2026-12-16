@@ -62,6 +62,8 @@ import { ForestSurface } from '@/lib/fly/forest-surface';
 import { FOREST_ROOTS } from '@/lib/fly/terrain-forest';
 import { ForestContacts } from '@/lib/fly/forest-contacts';
 import { rootedTreeGeometry, rootedTreeMaterials } from '@/lib/fly/rooted-canopy-mesh';
+import { nearTreeGeometry } from '@/lib/fly/scenery-geometry';
+import { sceneryFormsOn } from '@/lib/fly/premium-earth';
 import { attachForestAtlas, updateForestAtlas } from '@/lib/fly/forest-atlas';
 import { canopyViewChanged, captureCanopyView } from '@/lib/fly/canopy-view';
 import { createCanopyMaterials } from '@/lib/fly/ground-canopy-material';
@@ -210,7 +212,7 @@ export function WpCanopyLayer({ engine, runtime, flight, tier }) {
       : createCanopyMaterials(applyBendAnchor, volume);
     let nearGeo, farGeo, stand = null;
     if (TERRAIN_FOREST_ON) {
-      nearGeo = rootedTreeGeometry(tc.nearCap, false);
+      nearGeo = sceneryFormsOn() ? nearTreeGeometry(tc.nearCap) : rootedTreeGeometry(tc.nearCap, false);
       farGeo = rootedTreeGeometry(farCap, true);
     } else {
       nearGeo = volume && seasonTexture ? crownVolume(tc.nearCap) : buildCinematicTreeGeometry(tc.nearCap, CANOPY_VIEW_LOD_ON);
