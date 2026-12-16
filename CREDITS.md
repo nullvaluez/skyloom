@@ -4,6 +4,7 @@
 
 ## Fly Mode assets
 
+- **Urban architecture and rooftop equipment** (geometry) — Skyloom, Original Skyloom meshes authored in Blender 5.0.1 · [MIT](https://github.com/nullvaluez/skyloom) · modifications: Nine low-poly shells baked into the satellite building worker. Inferred appearance fitted to mapped footprints.
 - **Player aircraft exteriors, revision 5** (geometry) — Skyloom, Original Skyloom geometry · [MIT](https://github.com/nullvaluez/skyloom) · modifications: Revised lofts, skin details, engine finishes and moving surfaces for thirteen player aircraft at two resolutions. No third-party models.
 - **Vector flight recording** (audio) — Staff Sgt. Joseph Park, 8th Fighter Wing, DVIDS, F-15 taxi and takeoff · [Public domain (US government work)](https://www.dvidshub.net/video/460230/f-15-taxi-and-takeoff-b-roll) · modifications: Filtered, level matched and looped as three adaptive layers. Selected passes use granular and spectral processing.
 - **Talon flight recording** (audio) — Senior Airman Robert Dantzler, 455th Air Expeditionary Wing, DVIDS, F-16 taxi and takeoff · [Public domain (US government work)](https://www.dvidshub.net/video/484383/f-16-taxi-and-take-off) · modifications: Filtered, level matched and looped as three adaptive layers. Selected passes use granular and spectral processing.

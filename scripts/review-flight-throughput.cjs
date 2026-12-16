@@ -42,16 +42,25 @@ const routes = {
 };
 const routeName = process.env.FLY_REVIEW_ROUTE || 'paris', route = routes[routeName];
 assert.ok(route, 'Unknown FLY_REVIEW_ROUTE');
+const reviewUrban = process.env.FLY_REVIEW_URBAN === '1' && kind === 'timing';
 
 // Called only outside the measured window. End the moving window and read its
 // actual endpoint in one browser task, before the next simulation tick can park.
-function timingScene(end) {
+function timingScene({end,reviewUrban}) {
   if(end)window.__throughput.phase='done';
   const r=window.__fly,gl=window.__flyComposer?.renderer,tiles=[];
   r?.engine?.map?.rootTile?.traverse(o=>{
     if(o.isTile&&o.model?.geometry&&o.visible&&o.model.visible)tiles.push(o.z+'/'+o.x+'/'+o.y);
   });
-  return {worldDetail:r?.earthSurface?.detail,worldShadows:r?.cinemaShadows?.worldCache,
+  const kit={}, chunks={};
+  if(reviewUrban) for(const [name,c] of r.satBuildings.chunks){
+    if(!c.mesh) continue;
+    const g=c.mesh.geometry;
+    const bytes=Object.values(g.attributes).reduce((n,a)=>n+a.array.byteLength,g.index.array.byteLength);
+    chunks[name]=[g.index.count/3,bytes,c.meta?.kept];
+    for(const [key,n] of Object.entries(c.meta?.urbanKit??{})) kit[key]=(kit[key]||0)+n;
+  }
+  return {...(reviewUrban?{kit,chunks}:{}),worldDetail:r?.earthSurface?.detail,worldShadows:r?.cinemaShadows?.worldCache,
     reflections:r?.coastalReflection && {captures:r.coastalReflection.captures,reused:r.coastalReflection.reused},
     geo:r?.engine?.worldToGeo(r.flight.pos).toArray(),terrainSharp:r?.terraStats?.sharp,
     visibleTileModels:tiles.sort(),surfaceReady:r?.earthSurface?.ready,surfaceFailed:r?.earthSurface?.failed,
@@ -350,7 +359,11 @@ function setup({preset,kind,playerProfile,playerHold,route}){
         ['ready','unsupported'].includes(r?.cloudWarm?.status);},null,{timeout:160000});
     }
     await page.waitForTimeout(3500);
-    const timingStart=kind==='timing'?await page.evaluate(timingScene,false):null;
+    if(reviewUrban){
+      await page.screenshot({path:path.join(out,'start.png')});
+      await page.waitForTimeout(1000);
+    }
+    const timingStart=kind==='timing'?await page.evaluate(timingScene,{end:false,reviewUrban}):null;
     let cdp;
     if(kind==='profile'){
       cdp=await page.context().newCDPSession(page);
@@ -411,8 +424,9 @@ function setup({preset,kind,playerProfile,playerHold,route}){
       }
     }
     let timingEnd=null;
-    if(kind==='timing')timingEnd=await page.evaluate(timingScene,true);
+    if(kind==='timing')timingEnd=await page.evaluate(timingScene,{end:true,reviewUrban});
     else await page.evaluate(()=>window.__throughput.phase='done');
+    if(reviewUrban) await page.screenshot({path:path.join(out,'end.png')});
     if(cdp){const data=await cdp.send('Profiler.stop');fs.writeFileSync(path.join(out,'cpu.json'),JSON.stringify(data.profile));}
     if (kind==='pixels' && process.env.FLY_REVIEW_QUALITY_STEPS==='1') {
       // All four selections look through the same stationary pilot eye. The
