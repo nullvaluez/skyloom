@@ -21,8 +21,8 @@
  *      effect levels, final rung), reordered: no cascade drop while any
  *      render-scale reduction remains, and cascades never come back up;
  *  (3) flag on, Ultra: the 3 -> 2 cascade rung is deferred the same way;
- *  (4) flag on, phone: identical rungs (every phone effect rung already keeps
- *      its cascade), and render scale no longer drops it either;
+ *  (4) flag on, phone: one cheaper sky, then scale before further sky
+ *      reductions, with the same coverage and one stable cascade;
  *  (5) start tier: discrete -> high, integrated/unknown -> medium, software ->
  *      low, phone -> existing policy; flag off -> existing policy;
  *  (6) start preset (ultraStart): a High GPU start on a desktop resolves
@@ -152,8 +152,9 @@ check(
 );
 check('(3) flag on, Ultra: the 3 -> 2 cascade rung waits for render scale too', sameRungs(on.ultra1, off.ultra1) && cascadeSafe(on.ultra1), fmt(on.ultra1));
 check(
-  '(4) flag on, phone: identical rungs, and render scale no longer drops the cascade',
-  JSON.stringify(sig(on.phone15)) === JSON.stringify(sig(off.phone15)) && cascadeSafe(on.phone15),
+  '(4) phone High tries scale after one cloud step, with full fallback coverage and a stable cascade',
+  sameRungs(on.phone15,off.phone15) && cascadeSafe(on.phone15) &&
+    on.phone15[1].effects===1 && on.phone15[2].dpr<on.phone15[1].dpr && on.phone15[2].effects===1,
   `off: ${fmt(off.phone15)} | on: ${fmt(on.phone15)}`,
 );
 check(

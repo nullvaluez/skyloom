@@ -193,23 +193,23 @@ export function FlyHUD({ runtime }) {
           a backdrop-filter over the live GL canvas makes the compositor
           re-read the framebuffer every frame. Desktop keeps blur-sm and
           bg-zinc-950/60 exactly. */}
-      {newEarth&&(!CALM||isTouch)&&<button type="button" className="cinema-spotting" aria-pressed={spotting} onClick={()=>useFlyStore.getState().setSpotting(!spotting)}>{spotting?'Spotting · On':'Spotting · Off'}</button>}
+      {newEarth&&!CALM&&!isTouch&&<button type="button" className="cinema-spotting" aria-pressed={spotting} onClick={()=>useFlyStore.getState().setSpotting(!spotting)}>{spotting?'Spotting · On':'Spotting · Off'}</button>}
       <div data-testid="flight-stats-strip" style={pilotSelected ? {display:'none'} : undefined} data-earth={newEarth?'cinematic':undefined} data-spotting={spotting?'1':'0'} data-cinematic={cinema ? '1' : '0'} data-instruments={instrumentsUp ? '1' : undefined} data-calm={CALM ? mode : undefined} className="hud-flat-phone pointer-events-none absolute left-1/2 top-4 z-10 flex -translate-x-1/2 divide-x divide-zinc-700 rounded-lg bg-zinc-950/60 py-1.5 backdrop-blur-sm max-sm:top-[calc(env(safe-area-inset-top)+0.375rem)] phone:top-[calc(env(safe-area-inset-top)+0.375rem)] phone-land:top-[calc(env(safe-area-inset-top)+0.25rem)] phone:bg-zinc-950/85 phone:py-1">
         <div className={cell}>
-          <span className={label}>SPD KT</span>
+          <span className={label}>{isTouch ? 'Speed · kt' : 'SPD KT'}</span>
           <span className={value} ref={spdRef}>—</span>
         </div>
         <div className={cell}>
-          <span className={label}>ALT FT</span>
+          <span className={label}>{isTouch ? 'Alt · ft' : 'ALT FT'}</span>
           <span className={value} ref={altRef}>—</span>
         </div>
         {/* AGL folds away on phones — the compact strip keeps SPD/ALT/HDG/THR */}
         <div className={`${cell} max-sm:hidden phone:hidden`}>
-          <span className={label}>AGL FT</span>
+          <span className={label}>{isTouch ? 'AGL · ft' : 'AGL FT'}</span>
           <span className={value} ref={aglRef}>—</span>
         </div>
         <div className={cell}>
-          <span className={label}>HDG</span>
+          <span className={label}>{isTouch ? 'Hdg °' : 'HDG'}</span>
           <span className={value} ref={hdgRef}>—</span>
         </div>
         <div className={cell}>
@@ -251,7 +251,7 @@ export function FlyHUD({ runtime }) {
           self-explanatory, so drop the mouse/keyboard sentence and keep only
           the tiny live quality-tier chip (out of the way, above attribution). */}
       {CALM && !isTouch ? null : isTouch ? (
-        <div className="pointer-events-none absolute bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] left-1/2 z-10 -translate-x-1/2">
+        <div className="sr-only">
           <span
             data-testid="hud-quality-tier"
             className="font-mono text-[10px] uppercase tracking-widest text-zinc-500/80"

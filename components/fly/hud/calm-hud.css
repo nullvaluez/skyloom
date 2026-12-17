@@ -498,14 +498,9 @@
   visibility: hidden;
 }
 
-/* The first-flight tips sit above the dock; on an upright phone, in the open
-   sky between the toasts and the lock chip (not over the dial and the toasts). */
+/* The first-flight tips sit above the dock. Touch owns its own safe area. */
 [data-fly-root]:not([data-touch='1']) .explorer-guide[data-calm] {
   bottom: 168px;
-}
-[data-fly-root][data-device='phone'][data-orient='portrait'] .explorer-guide[data-calm] {
-  top: 40%;
-  bottom: auto;
 }
 
 /* --- the notice lane (ExplorerGuide) -------------------------------------- */
@@ -584,7 +579,7 @@
   line-height: 1.3;
 }
 [data-fly-root][data-device='phone'][data-orient='landscape'] .calm-notice {
-  top: calc(env(safe-area-inset-top) + 2.95rem);
+  top: calc(env(safe-area-inset-top) + 62px);
   max-width: min(560px, calc(100vw - 300px));
 }
 [data-fly-root][data-device='phone']:has(.calm-notice) [data-testid='hud-poi'] {

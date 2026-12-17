@@ -106,7 +106,12 @@ await check('the production world warm dispatches only the effective profile at 
   const batches = [], state = { worldProfiles: {} };
   const warm = Function('_state', 'warmMeasuredWorldProfiles', 'cinemaProfile',
     source.slice(begin, end) + ';return warmMeasuredWorld;')(state, async args => { batches.push(args.cascadeCounts); }, cinemaProfile);
-  for (const [tier, preset, expected] of [['low', 'high', 0], ['medium', 'high', 1], ['high', 'high', 2], ['high', 'ultra', 3]]) {
+  // A saved Low or Medium starts on its own rig. An automatic reduction
+  // from High keeps the two compiled lights for shader stability.
+  for (const [tier, preset, expected] of [
+    ['low', 'low', 0], ['medium', 'medium', 1], ['high', 'high', 2],
+    ['low', 'high', 2], ['medium', 'high', 2], ['high', 'ultra', 3],
+  ]) {
     useFlyStore.setState({ mapStyle: 'satellite', visuals: 'enhanced', qualityTier: tier, qualityPreset: preset });
     await warm({}, {}, {}); assert.deepEqual(batches.at(-1), [expected]);
   }

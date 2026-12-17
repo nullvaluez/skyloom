@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpen, Camera, Crosshair, Eye, EyeOff, Info, ListChecks, Map, Pause, Plane, Radar, RotateCw, Video, Zap } from 'lucide-react';
 import { getBoostMirror } from '@/lib/fly/juice';
+import { useFlyStore } from '@/stores/fly-store';
+import { cinemaOn } from '@/lib/fly/cinema-policy';
 import { useNearbyEntry } from './EncounterExperience';
 
 const SPEEDS = [['slow', 'Slow'], ['cruise', 'Cruise'], ['boost', 'Fast']];
@@ -34,10 +36,12 @@ function TouchBoost({ runtime }) {
     }, 100);
     const hidden = () => { if (document.hidden) release(); };
     window.addEventListener('blur', release);
+    window.addEventListener('orientationchange', release);
     document.addEventListener('visibilitychange', hidden);
     return () => {
       clearInterval(interval); clearTimeout(pulse.current);
       window.removeEventListener('blur', release);
+      window.removeEventListener('orientationchange', release);
       document.removeEventListener('visibilitychange', hidden);
       runtime.input?.setBoost(false);
     };
@@ -84,6 +88,23 @@ function TouchBoost({ runtime }) {
   );
 }
 
+export function TouchPower({ runtime, speedPreset }) {
+  const taxi = runtime.operations?.lowSpeed;
+  return <>
+    <fieldset className="touch-speed" data-testid="touch-throttle">
+      <legend>{taxi ? 'Power' : 'Speed'}</legend>
+      <div>
+        {SPEEDS.map(([key, label]) => (
+          <button key={key} type="button" data-testid={`touch-throttle-${key}`} className="touch-action"
+            aria-pressed={speedPreset === key}
+            onClick={() => runtime.input?.setSpeedPreset(key)}>{taxi ? ({slow:'Idle',cruise:'Taxi',boost:'Takeoff'})[key] : label}</button>
+        ))}
+      </div>
+    </fieldset>
+    {!taxi && <TouchBoost runtime={runtime} />}
+  </>;
+}
+
 function Action({ id, label, Icon, active, disabled, onClick }) {
   return (
     <button type="button" data-testid={`touch-${id}`} className="touch-action" aria-pressed={active} disabled={disabled}
@@ -96,8 +117,9 @@ function Action({ id, label, Icon, active, disabled, onClick }) {
 
 export function TouchActionPanel({ runtime, speedPreset, actions, lookMode, canRoll, rollMode, locked, chasing, cinema, hangar, canHideInfo, reducedMotion, seatAvailable, pilotSelected }) {
   const panel = useRef(null);
-  // Nearby lives here on touch: a closed touch HUD keeps one gameplay button.
   const nearby = useNearbyEntry();
+  const showSpotting = useFlyStore(cinemaOn);
+  const spotting = useFlyStore(s => s.spotting);
   useEffect(() => {
     // A disclosure, not a modal: no focus trap and no aria-modal. The joystick
     // and world remain usable; Escape/Back are handled by TouchControls.
@@ -112,20 +134,12 @@ export function TouchActionPanel({ runtime, speedPreset, actions, lookMode, canR
         <h2 id="touch-actions-title">Flight actions</h2><span>Flight stays live</span>
       </header>
       <div className="touch-actions-scroll">
-        <fieldset className="touch-speed" data-testid="touch-throttle">
-          <legend>Speed</legend>
-          <div>
-            {SPEEDS.map(([key, label]) => (
-              <button key={key} type="button" data-testid={`touch-throttle-${key}`} className="touch-action"
-                aria-pressed={speedPreset === key}
-                onClick={() => runtime.input?.setSpeedPreset(key)}>{runtime.operations?.lowSpeed ? ({slow:'Idle',cruise:'Taxi',boost:'Takeoff'})[key] : label}</button>
-            ))}
-          </div>
-        </fieldset>
-        {!runtime.operations?.lowSpeed && <TouchBoost runtime={runtime} />}
+        <TouchPower runtime={runtime} speedPreset={speedPreset} />
         <div className="touch-actions-grid">
           {canRoll && !runtime.operations?.lowSpeed && <Action id="roll" label="Roll stick" Icon={RotateCw} active={rollMode} onClick={actions.roll} />}
           {seatAvailable && <Action id="seat" label={pilotSelected ? 'Outside view' : 'Cockpit view'} Icon={Plane} onClick={actions.seat} />}
+          {showSpotting && <Action id="spotting" label="Spotting" Icon={Crosshair} active={spotting}
+            onClick={() => useFlyStore.getState().setSpotting(!spotting)} />}
           {ACTIONS.filter(([id]) => (id !== 'hangar' || hangar) && (id !== 'nearby' || nearby.available)).map(([id, label, Icon]) => (
             <Action key={id} id={id} label={id === 'nearby' && nearby.count ? `${label} · ${nearby.count}` : label}
               Icon={Icon} onClick={actions[id]} active={id === 'look' ? lookMode : undefined} />

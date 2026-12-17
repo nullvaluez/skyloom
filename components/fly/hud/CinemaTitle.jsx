@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   Binoculars,
@@ -19,6 +19,8 @@ import {
   Sun,
   Sunrise,
 } from 'lucide-react';
+import { LoadingPhoto } from '@/components/LaunchScreen';
+import { BootReady, TitleLoadingStatus } from './LoadingStatus';
 import { useFlyStore } from '@/stores/fly-store';
 import { useAdventureStore } from '@/stores/adventure-store';
 import { FRONT_DOOR } from '@/lib/fly/fly-constants';
@@ -95,7 +97,6 @@ const IDLE_MS = num(TOUR_CFG.idleSec, 5) * 1000;
 const DOWN_MS = num(SHADE_CFG.downMs, 650);
 const MIN_DOWN_MS = num(SHADE_CFG.minDownMs, 1100);
 const CAP_MS = num(SHADE_CFG.capSec, 30) * 1000;
-const LIFT_DELAY_MS = num(SHADE_CFG.liftDelayMs, 350);
 const SOUND = CFG.sound !== false;
 
 const DEG = Math.PI / 180;
@@ -104,7 +105,6 @@ const pad2 = (n) => String(n).padStart(2, '0');
 // Page-lifetime memory: the entrance plays once per page load (exit to title
 // returns to a settled title), and the tour keeps its auto setting.
 let entrancePlayed = false;
-let titleShown = false; // the page's first title showing carries the boot hero
 
 /**
  * Automation (navigator.webdriver: the harness fleet) keeps the tour manual,
@@ -222,18 +222,6 @@ function useLiveView(runtime) {
 }
 
 /** Title world revealed (`__flyBoot.pct === 100`), polled at 4 Hz until true. */
-function useWorldReady() {
-  const [ready, setReady] = useState(() => typeof window !== 'undefined' && window.__flyBoot?.pct === 100);
-  useEffect(() => {
-    if (ready) return undefined;
-    const id = setInterval(() => {
-      if (window.__flyBoot?.pct === 100) setReady(true);
-    }, 250);
-    return () => clearInterval(id);
-  }, [ready]);
-  return ready;
-}
-
 const FLAP = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 /** Split-flap text: a change scrambles left to right before it settles (still under reduced motion). */
 function FlapText({ text }) {
@@ -448,42 +436,13 @@ function aircraftArt(id) {
   return FLEET_PRESENTATION[id]?.thumbnail || (id === 'fighter' ? '/models/player-vector-v4.svg' : null);
 }
 
-/** The window shade: frosted, with the place it is opening onto. Pointer-transparent. */
-function Shade({ state, subject, kicker, pct, showProgress, hero }) {
-  const poster = subject?.destId ? TOUR_POSTERS[subject.destId] : null;
+/** A still covers the world while its camera and scenery are changing. */
+function Shade({ state, subject }) {
+  const poster = TOUR_POSTERS[subject?.destId];
   return (
-    <div className="tcn-shade" data-state={state} aria-hidden={state === 'up' ? 'true' : undefined}>
+    <div className="tcn-shade" data-state={state} aria-hidden="true">
       <div className="tcn-shade-panel">
-        {poster && <div key={poster} className="tcn-shade-poster" style={{ backgroundImage: `url(${poster})` }} />}
-        <div className="tcn-shade-tint" />
-        {hero ? (
-          // The boot: the line the game stands on, before the window opens.
-          <div className="tcn-shade-lockup tcn-shade-hero" role={state === 'up' ? undefined : 'status'}>
-            <p className="tcn-hero">
-              <span className="tcn-hero-thin">Fly the</span>
-              <span className="tcn-hero-heavy">Living Earth.</span>
-            </p>
-            <p className="tcn-shade-kicker">
-              {kicker}
-              {subject?.name ? ` · ${subject.name}` : ''}
-            </p>
-          </div>
-        ) : (
-          <div className="tcn-shade-lockup" role={state === 'up' ? undefined : 'status'}>
-            <p className="tcn-shade-kicker">{kicker}</p>
-            <p className="tcn-shade-name">{subject?.name ?? 'Skyloom'}</p>
-            {subject?.region && <p className="tcn-shade-region">{subject.region}</p>}
-          </div>
-        )}
-        {showProgress && (
-          <div className="tcn-shade-progress" aria-hidden="true">
-            <span style={{ width: `${Math.max(4, Math.min(100, pct))}%` }} />
-            <small>Streaming the world · {Math.round(pct)}%</small>
-          </div>
-        )}
-        <span className="tcn-shade-lip" aria-hidden="true">
-          <i />
-        </span>
+        <LoadingPhoto src={poster} />
       </div>
     </div>
   );
@@ -599,8 +558,8 @@ function CinemaBody({ runtime }) {
   const browserOpen = useFlyStore((s) => s.airportBrowserOpen);
   const mapStyle = useFlyStore((s) => s.mapStyle);
   const trafficSource = useFlyStore((s) => s.trafficSource);
-  const { isPhone, orientation } = useDeviceLayout();
-  const bootReady = useWorldReady();
+  const { isPhone, isTouch, orientation } = useDeviceLayout();
+  const bootReady = use(BootReady);
   const view = useLiveView(runtime);
   const [last] = useState(() => readLastSetup()); // read on mount = every showing
   const free = freeFlightAvailable();
@@ -610,11 +569,6 @@ function CinemaBody({ runtime }) {
   const rootRef = useRef(null);
   const attrRef = useRef(null);
   const passRef = useRef(null);
-  const [firstShowing] = useState(() => {
-    const first = !titleShown;
-    titleShown = true;
-    return first;
-  });
   const [motion] = useState(() => {
     if (stillMotion()) return 'still';
     if (entrancePlayed) return 'done';
@@ -673,17 +627,15 @@ function CinemaBody({ runtime }) {
     { key: 'ops', testid: 'title-takeoff-landing', label: 'Takeoff & Landing', desc: 'Real runways, worldwide.', Icon: PlaneTakeoff, run: () => enterHangarFromTitle('ops', runtime) },
   ].filter(Boolean);
   const [active, setActive] = useState('pass');
-  const activeRef = useRef('pass');
   const activate = (key) => {
-    if (activeRef.current === key) return;
-    activeRef.current = key;
+    if (active === key) return;
     setActive(key);
     tick();
   };
 
   useEffect(() => {
-    passRef.current?.focus({ preventScroll: true });
-  }, []);
+    if (!isTouch) passRef.current?.focus({ preventScroll: true });
+  }, [isTouch]);
 
   // --- the tour + the shade ---------------------------------------------------
   const reduced = motion === 'still';
@@ -710,7 +662,6 @@ function CinemaBody({ runtime }) {
   const shadeRef = useRef(shade);
   const shownMs = useRef(0); // time at this stop with the shade up and nothing over the title
   const lastInput = useRef(0);
-  const bootAt = useRef(bootReady ? -Infinity : null);
   const markInput = (e) => {
     lastInput.current = e.timeStamp;
   };
@@ -750,7 +701,6 @@ function CinemaBody({ runtime }) {
       const dt = Math.min(1000, now - lastPoll);
       lastPoll = now;
       const L = live.current;
-      if (L.bootReady && bootAt.current == null) bootAt.current = now;
       const h = hopRef.current;
       if (h) {
         if (!h.staged && now - h.closedAt >= DOWN_MS) {
@@ -771,8 +721,7 @@ function CinemaBody({ runtime }) {
           }
         }
       }
-      const bootHold = !L.bootReady || now - bootAt.current < LIFT_DELAY_MS;
-      const want = !!hopRef.current || bootHold || shadeWanted({ bootReady: true, staging: runtime?.staging, now, capMs: CAP_MS });
+      const want = !!hopRef.current || shadeWanted({ bootReady: L.bootReady, staging: runtime?.staging, now, capMs: CAP_MS });
       const next = want ? 'down' : 'up';
       if (next !== shadeRef.current) {
         shadeRef.current = next;
@@ -849,7 +798,7 @@ function CinemaBody({ runtime }) {
       const lit = items.findIndex((el) => el.hasAttribute('data-active'));
       const at = lit >= 0 ? lit : items.indexOf(document.activeElement);
       const next = items[(at < 0 ? 0 : at + (k === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
-      next.focus({ preventScroll: true });
+      next.focus({ preventScroll: !isTouch });
       e.preventDefault();
       e.stopPropagation();
     } else if (k === 'ArrowLeft' || k === 'ArrowRight') {
@@ -865,7 +814,8 @@ function CinemaBody({ runtime }) {
 
   const place = view?.place;
   const shadeSubject = hop ? { name: hop.name, region: hop.region, destId: hop.id } : place;
-  const kicker = hop ? 'Next stop' : !bootReady ? 'Preparing your window' : 'Arriving';
+  const loading = !bootReady || !!hop;
+  const status = loading && <TitleLoadingStatus destination={hop?.name} progress={stagePct} />;
   const index = hop ? stops.indexOf(hop) : here;
   const leftOff = !!contPass && !!place && !hop && contPass.seed === `free:${place.destId}`;
   const placeKicker = index >= 0 ? (leftOff ? 'Where you left off' : 'Now showing') : 'Live view';
@@ -907,8 +857,52 @@ function CinemaBody({ runtime }) {
       onPointerMove={markInput}
       onKeyDown={onKeyDown}
     >
-      <Shade state={shade} subject={shadeSubject} kicker={kicker} pct={stagePct} showProgress={!!hop && bootReady} hero={!hop && firstShowing && shownKey === 0} />
+      <Shade state={shade} subject={shadeSubject} />
       <div className="tcn-scrim" aria-hidden="true" />
+      {isTouch ? (
+        <div className="launch-view tcn-ui" inert={uiHidden}>
+          <header>
+            <div className="tcn-brand lwt"><Wordmark /></div>
+            <nav aria-label="More">
+              <button type="button" data-testid="title-logbook" aria-label="Travel journal" onClick={() => useFlyStore.getState().setLogbookOpen(true)}><BookOpen /></button>
+              <button type="button" data-testid="title-credits" aria-label="Credits" onClick={() => useFlyStore.getState().openCredits()}><Info /></button>
+              <button type="button" data-testid="title-hide-ui" aria-label="Hide the interface and watch" onClick={hideUi}><EyeOff /></button>
+              <button type="button" data-testid="title-settings" aria-label="Settings" onClick={() => useFlyStore.getState().setSettingsOpen(true)}><Settings /></button>
+            </nav>
+            {status}
+          </header>
+          <section className="launch-place" aria-label="World tour" data-testid="title-spot">
+            {place && <>
+              <h2 data-len={len > 14 ? 'long' : undefined}>{place.name}</h2>
+              <div className="launch-local">
+                <span>{place.region}</span>
+                <LightIcon size={16} aria-label={view.light?.label || 'Local time'} />
+                {view.time}
+              </div>
+            </>}
+            <div className="launch-tour">
+              <button type="button" data-testid="title-tour-prev" aria-label="Previous place" onClick={e => step(-1, e)}><ChevronLeft /></button>
+              <span>{index >= 0 ? `${pad2(index + 1)} / ${pad2(stops.length)}` : '—'}</span>
+              <button type="button" data-testid="title-tour-next" aria-label="Next place" onClick={e => step(1, e)}><ChevronRight /></button>
+              {contPass && <button type="button" data-testid="title-fly-here" onClick={flyHere}>Fly here</button>}
+            </div>
+          </section>
+          <nav className="launch-modes" aria-label="Ways to fly">
+            <button type="button" className="launch-primary" ref={passRef} {...navProps('pass')}
+              data-testid={contPass ? 'title-continue' : 'title-fly-here'} onClick={contPass ? onContinue : flyHere}>
+              <Play fill="currentColor" aria-hidden="true" />
+              <strong>{pass.label}</strong>
+              <span>{contPass ? pass.sub : aircraftName(hereAircraft)}</span>
+            </button>
+            {modes.map(m => (
+              <button type="button" key={m.key} {...navProps(m.key)} data-testid={m.testid}
+                onClick={() => { confirm(); m.run(); }}>
+                <m.Icon aria-hidden="true" /><strong>{m.label}</strong>
+              </button>
+            ))}
+          </nav>
+        </div>
+      ) : <>
       <div className="tcn-frame" aria-hidden="true">
         <i />
         <i />
@@ -930,7 +924,7 @@ function CinemaBody({ runtime }) {
           <Wordmark />
           <p className="tcn-tagline">Fly the living Earth</p>
         </div>
-        <HeadingTape runtime={runtime} />
+        {loading ? status : <HeadingTape runtime={runtime} />}
         <div className="tcn-status">
           {view?.traffic > 0 && (
             <span className="tcn-live" title="Real aircraft, live ADS-B">
@@ -1100,7 +1094,9 @@ function CinemaBody({ runtime }) {
         </div>
       </aside>
 
+      </>}
       <footer className="tcn-foot">
+        {!isTouch && <>
         <nav className="tcn-secondary tcn-ui" aria-label="More">
           <button type="button" data-testid="title-logbook" onClick={() => useFlyStore.getState().setLogbookOpen(true)}>
             <BookOpen size={15} aria-hidden="true" />
@@ -1139,6 +1135,7 @@ function CinemaBody({ runtime }) {
             Watch
           </span>
         </p>
+        </>}
         {/* Esri's terms: the imagery credit stays visible in every state —
             the hidden interface included — and the sheets stop above it. */}
         <div ref={attrRef} className="fly-title-attribution tcn-attr" data-testid="title-attribution">
@@ -1152,7 +1149,7 @@ function CinemaBody({ runtime }) {
 
       {uiHidden && (
         <p className="tcn-watch-hint" role="status">
-          {isPhone ? 'Tap anywhere to return' : 'Press any key to return'}
+          {isTouch ? 'Tap anywhere to return' : 'Press any key to return'}
         </p>
       )}
 

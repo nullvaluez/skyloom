@@ -1,32 +1,35 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import './launch-screen.css';
 
-// The URL pin is installed by page.js before the dynamic import. Match the
-// default on the server without bringing the flight bundle into this shell.
-const subscribe = () => () => {};
-const previous = () => globalThis.window?.__flyQuickInspectOverride?.enabled === false;
-const server = () => false;
+// Existing in-game capture. Keep the route fallback independent of Three.js.
+const PHOTO = '/adventures/yosemite-valley.webp';
 
-/** Keep the first response useful while the much larger flight bundle loads.
- * No flight/Three imports: this must be available before that bundle is. */
-export function LaunchScreen() {
-  const legacy = useSyncExternalStore(subscribe, previous, server);
-  if (!legacy) return (
-    <div className="fixed inset-0 flex flex-col items-center justify-center gap-4 bg-[#0d1b2a] text-[#f5faff]"
-      role="status" aria-live="polite" data-testid="launch-screen">
-      <div className="text-4xl font-black italic tracking-[-.055em]">Sky<span className="text-[#8addfe]">loom</span></div>
-      <div aria-hidden="true" className="h-1 w-32 -skew-x-12 bg-[#284259]">
-        <div className="h-full w-1/3 animate-pulse bg-[#ffce62] motion-reduce:animate-none" />
-      </div>
-      <p className="text-sm text-[#afc3d4]">Preparing your flight…</p>
+export function LoadingPhoto({ src = PHOTO }) {
+  return <div className="loading-photo" aria-hidden="true" style={{ backgroundImage: `url("${src}")` }} />;
+}
+
+export function LoadingScene({ children }) {
+  return (
+    <div className="loading-scene">
+      <LoadingPhoto />
+      <div className="loading-copy">{children}</div>
+      <p className="loading-credit">
+        Yosemite Valley in Skyloom · © Esri, Maxar, Earthstar Geographics · Terrain © Esri · Flight data © adsb.lol
+        <br />© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium
+      </p>
     </div>
   );
+}
+
+export function LaunchScreen() {
   return (
-    <div className="fixed inset-0 flex flex-col items-center justify-center gap-4 bg-[#04060f] text-[#eef5ff]" role="status" aria-live="polite" data-testid="launch-screen">
-      <div className="text-3xl font-bold uppercase tracking-[0.28em]">Skyloom</div>
-      <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#8fa0bf]/30 border-t-[#eef5ff] motion-reduce:animate-none" aria-hidden="true" />
-      <p className="text-sm text-[#8fa0bf]">Preparing your flight…</p>
+    <div className="launch-screen" data-testid="launch-screen">
+      <link rel="preload" as="image" href={PHOTO} fetchPriority="high" />
+      <LoadingScene>
+        <div className="loading-name" aria-label="Skyloom">Sky<span>loom</span></div>
+        <p className="loading-caption" role="status">Preparing your flight…</p>
+      </LoadingScene>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
   X,
@@ -22,10 +22,11 @@ export function MobileFlightDeck({
   const o = runtime.operations,
     f = runtime.flight,
     p = o.profile;
-  // One row per airport; the current destination stands for its ident.
-  const destinations = airportChoices(p.id, { include: o.destination });
   const [settings, setSettings] = useState(false),
     trigger = useRef(null);
+  const destinations = useMemo(() => settings
+    ? airportChoices(p.id, { include: o.destination }).filter(a => airportEligible(a, p.id))
+    : [], [settings, p.id, o.destination]);
   useEffect(() => {
     const release = () => runtime.input?.setBrake(false);
     window.addEventListener("blur", release);
@@ -238,7 +239,7 @@ export function MobileFlightDeck({
             value={o.destination}
             onChange={(e) => o.selectDestination(e.target.value)}
           >
-            {destinations.filter((a) => airportEligible(a, p.id)).map(
+            {destinations.map(
               (a) => (
                 <option key={a.id} value={a.id}>
                   {a.id} · {a.name}

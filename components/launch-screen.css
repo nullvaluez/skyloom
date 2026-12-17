@@ -1,0 +1,144 @@
+.launch-screen, .boot-cover, .arrival-cover {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #0d1b2a;
+  color: #f5faff;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  transition-property: opacity;
+}
+.launch-screen { position: fixed; }
+.launch-screen, .arrival-cover, .boot-cover { min-width: 0; }
+.boot-cover { z-index: 40; }
+.arrival-cover { z-index: 30; }
+.boot-cover[data-compact] { pointer-events: none; }
+.boot-cover[data-stage="reveal"],
+.arrival-cover[data-stage="reveal"],
+.arrival-cover[data-kind="airport"][data-stage="streak"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The supplied capture has a baked credit at the bottom. Keep it out
+   of the crop and typeset the same credits at a readable size below. */
+.loading-photo {
+  position: absolute;
+  inset: 0 0 -10%;
+  background-size: cover;
+  background-position: center;
+  pointer-events: none;
+}
+.loading-scene {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  gap: clamp(14px, 5svh, 62px);
+  padding: max(16px, env(safe-area-inset-top)) max(6vw, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(6vw, env(safe-area-inset-left));
+}
+.loading-scene .loading-photo { z-index: -2; }
+.loading-scene::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, #09162820 0%, #09162815 37%, #061526de 76%, #061423 100%);
+}
+.loading-copy {
+  align-self: end;
+  width: min(100%, 560px);
+  min-width: 0;
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  overflow-wrap: anywhere;
+}
+.loading-name {
+  font-size: clamp(44px, min(11vw, 13svh), 88px);
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1.08;
+  letter-spacing: -.04em;
+  padding-right: .13em;
+  text-wrap: balance;
+}
+.loading-name span { color: #bce8fc; }
+.arrival-cover .loading-name { font-size: clamp(26px, min(8vw, 10svh), 54px); }
+.loading-copy .loading-status, .loading-copy > .loading-caption {
+  width: min(100%, 340px);
+  margin-top: 12px;
+}
+.loading-credit {
+  margin: 0;
+  max-width: 82ch;
+  font-size: clamp(10px, 1vw, 12px);
+  line-height: 1.35;
+  color: #c3d2df;
+  overflow-wrap: anywhere;
+}
+.loading-status {
+  min-width: 0;
+  color: #f5faff;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.loading-caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.loading-caption span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.loading-caption span + span { color: #ffda88; }
+.loading-status progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin-top: 8px;
+  appearance: none;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #52657a;
+  color: #ffce62;
+}
+.loading-status progress::-webkit-progress-bar { background: #52657a; }
+.loading-status progress::-webkit-progress-value { background: #ffce62; }
+.loading-status progress::-moz-progress-bar { background: #ffce62; }
+.tcn .loading-status {
+  padding: 9px 13px;
+  background: #091929ed;
+  border-radius: 10px;
+  pointer-events: auto;
+}
+.tcn .loading-caption { font-size: 13px; }
+.tcn .loading-status progress { height: 3px; margin-top: 6px; }
+.loading-choices { margin: 12px 0 3px; font-size: 13px; }
+.loading-choices > div { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.loading-choices button {
+  padding: 6px 10px;
+  min-height: 44px;
+  border-radius: 8px;
+  background: #25445e;
+  font-weight: 650;
+  touch-action: manipulation;
+}
+.loading-choices button:last-child { background: #ffce62; color: #0d1b2a; }
+.loading-choices button:hover { filter: brightness(1.12); }
+.loading-choices button:focus-visible { outline: 2px solid #8addfe; outline-offset: -3px; }
+@media (max-height: 430px) {
+  .arrival-cover .loading-scene::before { background: linear-gradient(180deg, #09162820, #061526be 45%, #061423); }
+  .loading-scene { gap: 12px; }
+  .loading-copy .loading-status, .loading-copy > .loading-caption { margin-top: 6px; }
+  .loading-name { font-size: 38px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boot-cover, .arrival-cover { transition-property: none; }
+}

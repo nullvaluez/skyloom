@@ -1,5 +1,6 @@
 'use client';
 
+import { useLayoutEffect, useRef } from 'react';
 import { attributionsFor } from '@/lib/fly/tile-sources';
 import { useFlyStore } from '@/stores/fly-store';
 import { Zone } from '../LayoutRoot';
@@ -24,12 +25,29 @@ import { Zone } from '../LayoutRoot';
  * the existing phone rendering are both unchanged.
  */
 export function AttributionBar() {
+  const bar = useRef(null);
   const mapStyle = useFlyStore((s) => s.mapStyle);
   const trafficSource = useFlyStore((s) => s.trafficSource);
   const attributions = attributionsFor(mapStyle, trafficSource);
+  // The provider list wraps differently with orientation, feed and text
+  // size. Reserve the actual lines instead of guessing a fixed bottom inset.
+  useLayoutEffect(() => {
+    const el = bar.current;
+    const root = el?.closest('[data-fly-root]');
+    if (!root || typeof ResizeObserver === 'undefined') return;
+    const measure = () => root.style.setProperty('--credit-height', `${el.offsetHeight}px`);
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    measure();
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--credit-height');
+    };
+  }, []);
   return (
     <Zone name="attribution">
       <div
+        ref={bar}
         className="pointer-events-auto absolute bottom-2 left-2 z-10 flex flex-wrap gap-x-3 rounded bg-zinc-950/60 px-2 py-1 text-[10px] leading-4 text-zinc-300"
         style={{
           marginBottom: 'env(safe-area-inset-bottom)',

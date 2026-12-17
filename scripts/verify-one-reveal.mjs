@@ -47,7 +47,7 @@ const GT = await import('../lib/fly/one-reveal-gate.js');
 const BN = await import('../lib/fly/one-reveal-born.js');
 const { FillCoverage } = await import('../lib/fly/horizon-fill/coverage.js');
 const { createCriticalTerrainGate } = await import('../lib/fly/critical-terrain-prewarm.mjs');
-const { ONE_REVEAL } = await import('../lib/fly/fly-constants.js');
+const { BOOT, ONE_REVEAL } = await import('../lib/fly/fly-constants.js');
 
 check('pins: ?flags=ONE_REVEAL turns the reader and its three switches on', OR.ONE_REVEAL_ON && OR.oneRevealOn('gate') && OR.oneRevealOn('bornFinal') && OR.oneRevealOn('carpetHold'));
 check('shipped: the block ships enabled:true (the default since 2026-11-23, at the owner\'s request)', ONE_REVEAL.enabled === true);
@@ -511,7 +511,8 @@ const visible = (mask) => {
 // browser), fed to both arms' decisions: when each reveals, and how many of the
 // in-area events land after its reveal. Not a measurement of the app.
 {
-  const BOOT_HOLD = 1000; // BOOT.worldHoldMs
+  check('I boot confirms the full picture for at least two polls and less than the legacy hold',
+    BOOT.readyHoldMs >= BOOT.pollMs * 2 && BOOT.readyHoldMs < BOOT.worldHoldMs);
   const photoTimes = Array.from({ length: 24 }, (_, i) => 24400 + Math.round((i * (32700 - 24400)) / 23));
   const ev = { link: 24000, roofs: [14000, 17500, 21000], colorRef: 18000, photos: photoTimes.slice(0, 6) }; // 6 of the 24 groups in the area
   const runArm = (gateOn) => {
@@ -524,7 +525,8 @@ const visible = (mask) => {
       const step = GT.stepHold(clock, { nowMs: t, capMs: 20000, baseReady, termsReady, sig: doneRoofs + doneP + (t >= ev.colorRef) + (t >= 12000) + baseReady, advancing: t >= 12000 && t < ev.link, missing: [] });
       const ready = gateOn ? step.finalReady : baseReady;
       if (ready) hold ??= t; else hold = null;
-      const d = GT.bootDecision(gateOn, { living: true, elapsedMs: t, capMs: 20000, spawn: true, frames: 10, minFrames: 2, contentReady: ready, worldDone: hold != null && t - hold >= BOOT_HOLD, reduced: false, step });
+      const holdMs = gateOn ? BOOT.readyHoldMs : BOOT.worldHoldMs;
+      const d = GT.bootDecision(gateOn, { living: true, elapsedMs: t, capMs: 20000, spawn: true, frames: 10, minFrames: 2, contentReady: ready, worldDone: hold != null && t - hold >= holdMs, reduced: false, step });
       if (d.allDone) {
         const after = [ev.link, ...ev.roofs, ev.colorRef, ...ev.photos].filter((x) => x > t).length;
         return { revealMs: t, timedOut: d.timedOut, after };

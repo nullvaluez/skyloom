@@ -16,14 +16,16 @@ const scenes = {
   adaptive:{ ...creek, tier:'high', step:'low' },
   moon:{ ...creek, date:24 }, towers:{ ...coast, headingDeg:213 },
   storm:{ ...creek, cloud:100, vis:1200 }, day:{ ...creek, hour:8 },
-  phone:{ ...creek, phone:true }, overcast:{ ...coast, cloud:100 },
+  phone:{ ...creek, phone:true }, mobileHigh:{ ...coast, tier:'high', phone:true },
+  mobileAuto:{ ...coast, tier:'high', phone:true, auto:true },
+  overcast:{ ...coast, cloud:100 },
   desert:{ ...coast, lat:24.53, lon:54.96, headingDeg:145, cloud:0 },
 };
 function install(pose) {
   window.__flySunOverride = Date.UTC(2026,11,pose.date ?? 14,pose.hour ?? 18,30);
   window.__flyWeatherOverride = {cloudCoverPct:pose.cloud ?? 38, visM:pose.vis ?? 24000,
     windMps:4,windDirDeg:156,precip:'none',precipMm:0,tempC:23};
-  window.__flyGovPin = 'hold';
+  if (!pose.auto) window.__flyGovPin = 'hold';
   localStorage.setItem('fly-controls-seen', '1');
   localStorage.setItem('fly-sound-on', '0');
   localStorage.setItem('fly-f35-view', 'outside');
@@ -74,7 +76,7 @@ async function measure({duration,speed}) {
     if (prev!=null) frameTimes.push(t-prev);
     prev=t;
     const tier=window.__flyStore.getState().qualityTier;
-    tiers.add([tier,renderer.getPixelRatio()].join('/'));
+    tiers.add([tier,renderer.getPixelRatio(),window.__fly.cinemaProfile?.name].join('/'));
     let query;
     if (ext && ++i%8===0) {
       if (gl.getParameter(ext.GPU_DISJOINT_EXT)) {
@@ -118,7 +120,9 @@ async function measure({duration,speed}) {
   return {duration,metres:Math.round(window.reviewDistance),tiers:[...tiers],frames:frameTimes.length,
     fps:+(1000*frameTimes.length/frameTimes.reduce((a,b)=>a+b,0)).toFixed(1),
     medianMs:q(frameTimes,.5),p95Ms:q(frameTimes,.95),gpuSamples:gpu.length,medianGpuMs:q(gpu,.5),p95GpuMs:q(gpu,.95),
-    medianDraws:q(draws,.5),medianTriangles:q(tris,.5),programs:renderer.info.programs.length};
+    p99Ms:q(frameTimes,.99),worstMs:q(frameTimes,1),missed:frameTimes.filter(t=>t>25).length,
+    medianDraws:q(draws,.5),peakDraws:q(draws,1),medianTriangles:q(tris,.5),peakTriangles:q(tris,1),
+    textures:renderer.info.memory.textures,programs:renderer.info.programs.length};
 }
 async function run(browser, spec) {
   const [name,arm] = spec.split(':');
@@ -149,7 +153,11 @@ async function run(browser, spec) {
       const rt = window.__fly, e = rt.cinemaEnvironment, s = window.__flyStore.getState();
       const gl = document.querySelector('canvas[data-engine]')?.getContext('webgl2');
       const debug = gl?.getExtension('WEBGL_debug_renderer_info');
+      const bloom=window.__flyComposer.passes.flatMap(p=>p.effects||[]).find(e=>e.name==='BloomEffect');
+      const targets=bloom?[bloom.luminancePass.renderTarget,...bloom.mipmapBlurPass.downsamplingMipmaps,...bloom.mipmapBlurPass.upsamplingMipmaps]:[];
       return {tier:s.qualityTier,preset:s.qualityPreset,flags:window.__flyUrlFlags,
+        bloomPixels:[...new Set(targets)].reduce((n,t)=>n+t.width*t.height,0),
+        profile:rt.cinemaProfile?.name,cloudSteps:rt.immersiveClouds?.steps,worldDegraded:rt.worldDegraded,
         renderer:debug && gl.getParameter(debug.UNMASKED_RENDERER_WEBGL),width:gl?.drawingBufferWidth,
         night:e.night, day:e.day, cover:e.overcast, fog:e.fog, key:e.sun, fill:e.fill, moon:e.moonW,
         exposure:e.exposure,horizon:e.horizon,zenith:e.zenith,cloud:e.cloudLower,city:e.cityBounce,
@@ -171,10 +179,10 @@ async function run(browser, spec) {
     assert.equal(info.flags?.CITY_NIGHT,arm==='default' ? undefined : arm==='on');
     assert.equal(Number.isFinite(info.city),arm!=='off','Check the active lighting in the rendered scene');
     assert.equal(info.preset,pose.tier);
-    assert.equal(info.tier,pose.step || (pose.tier==='ultra'?'high':pose.tier));
+    if(!pose.auto)assert.equal(info.tier,pose.step || (pose.tier==='ultra'?'high':pose.tier));
     assert.ok(Math.abs(info.altM-pose.altM)<4 && Math.abs(info.heading-pose.headingDeg)<1);
     assert.equal(info.night, name==='day'?0:1);
-    if (duration>0) assert.ok(info.flight.frames>1 && info.flight.tiers.length===1);
+    if (duration>0) assert.ok(info.flight.frames>1 && (pose.auto || info.flight.tiers.length===1));
   } catch(e) {
     console.error(await page.evaluate(()=>({url:location.search,ready:window.reviewReady,
       warm:window.__fly?.cloudWarm?.status,sky:window.__fly?.immersiveClouds?.presented,

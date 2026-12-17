@@ -34,7 +34,8 @@ export function Minimap({ runtime }) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
 
     const draw = () => {
-      if (runtime.airportWatch?.active || group?.dataset.photoHidden === '1' || root?.hasAttribute('data-inspecting')) return;
+      if (runtime.airportWatch?.active || group?.dataset.photoHidden === '1' || root?.hasAttribute('data-inspecting')
+        || root?.hasAttribute('data-touch-panel') || (isTouch && runtime.operations?.runway)) return;
       const { traffic, flight } = runtime;
       if (!flight) return;
       if (!ctx) {
@@ -153,7 +154,7 @@ export function Minimap({ runtime }) {
     draw();
     const id = setInterval(draw, 1000 / MINIMAP.updateHz);
     return () => clearInterval(id);
-  }, [runtime]);
+  }, [runtime, isTouch]);
 
   // Desktop: bottom-right dial. Touch/phone (max-sm): the bottom corners
   // belong to the joystick + throttle, so the dial moves to the top-right

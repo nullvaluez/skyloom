@@ -108,7 +108,22 @@ test('unfinished scenery cannot trap loading, while missing flight surfaces stil
   assert.equal(entry.ready,true);assert.equal(entry.detailReady,false);
   assert.deepEqual(entry.deferred,['buildings','roads','forest','airports']);
   assert.equal(entry.parts.airports,false,'Do not falsely report unfinished scenery as complete');
-  for(const unset of [r=>r.terraStats.sharp=false,r=>r.earthSurface.near.ready=false,
+  const orbit=structuredClone(rt);
+  orbit.flight.pos.y=3200;
+  orbit.earthSurface.forest.nearPending=0;
+  orbit.earthSurface.airports.nearPending=0;
+  assert.equal(worldReadiness(orbit,5999,true).ready,false);
+  assert.equal(worldReadiness(orbit,6000).ready,false,'Ordinary flight keeps its full road hold');
+  const preview=worldReadiness(orbit,6000,true);
+  assert.equal(preview.ready,true);
+  assert.equal(preview.detailReady,false);
+  assert.deepEqual(preview.deferred,['roads']);
+  orbit.prewarm.done=false;
+  assert.equal(worldReadiness(orbit,6000,true).ready,false,'The title must still wait for shaders');
+  const busyHorizon=structuredClone(rt);
+  busyHorizon.terraStats.sharp=false;
+  assert.equal(worldReadiness(busyHorizon,SCENERY_HOLD_MS).ready,true,'A resolved local tile does not wait for distant downloads');
+  for(const unset of [r=>{r.terraStats.sharp=false;r.terraStats.camTileZ=0;},r=>r.earthSurface.near.ready=false,
     r=>r.earthSurface.materials.state='loading',r=>r.modelsReady=false,r=>r.prewarm.done=false]){
     const missing=structuredClone(rt);unset(missing);
     assert.equal(worldReadiness(missing,120000).ready,false,'Real flight prerequisites remain mandatory');

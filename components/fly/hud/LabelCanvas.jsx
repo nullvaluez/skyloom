@@ -96,6 +96,7 @@ function drawReticle(ctx, w, h, runtime, prev, touch) {
   if (_v.z > 1) return null;
   const sx = (_v.x * 0.5 + 0.5) * w;
   const sy = (-_v.y * 0.5 + 0.5) * h;
+  if (touch && (sy < 82 || sx < 24 || sx > w - 24 || sy > h - 24)) return null;
   const color = LOCK_COLORS[lockState] ?? LOCK_COLORS.soft;
   const r = 22;
   const c = 8; // corner arm length
@@ -141,10 +142,13 @@ function drawReticle(ctx, w, h, runtime, prev, touch) {
   ctx.font = '600 11px ui-monospace, monospace';
   ctx.textAlign = 'left';
   ctx.fillStyle = color;
-  ctx.fillText(mode, sx + r + 10, sy - 6);
+  const leftSide = touch && sx + r + 10 + ctx.measureText(mode).width > w - 6;
+  const labelX = sx + (leftSide ? -1 : 1) * (r + 10);
+  if (leftSide) ctx.textAlign = 'right';
+  ctx.fillText(mode, labelX, sy - 6);
   ctx.fillText(
     `${rangeNm < 10 ? rangeNm.toFixed(1) : Math.round(rangeNm)}nm  ${closureMps >= 0 ? '+' : ''}${Math.round(closureMps)}m/s`,
-    sx + r + 10,
+    labelX,
     sy + 8
   );
   ctx.globalAlpha = 1;
@@ -186,7 +190,7 @@ export function LabelCanvas({ runtime }) {
     // Pointer picking: this canvas is pointer-events-none (events land on
     // the GL canvas below), so track the cursor on window and hit-test it
     // against this frame's projected aircraft. Click opens the inspect modal.
-    const cursor = { x: -1, y: -1 };
+    const cursor = { x: -1, y: -1, active: false };
     const hits = []; // {hex, sx, sy} rebuilt per frame
     // Round 17: the projected POI letters of THIS frame, rebuilt alongside
     // `hits`. It is the pick source for BOTH the desktop cursor tooltip and
@@ -200,6 +204,7 @@ export function LabelCanvas({ runtime }) {
     const onMove = (e) => {
       if (pointerPick && e.pointerId === pointerPick.id &&
           Math.hypot(e.clientX-pointerPick.x, e.clientY-pointerPick.y) > 6) pointerPick = null;
+      cursor.active = e.pointerType !== 'touch' && !e.target?.closest?.('[data-zone],[data-overlay],button');
       cursor.x = e.clientX;
       cursor.y = e.clientY;
     };
@@ -258,6 +263,7 @@ export function LabelCanvas({ runtime }) {
       // aim), and never let the steering stick eat the tap (input ignores
       // touch pointers on the canvas).
       if (e.pointerType === 'touch') {
+        cursor.active = false;
         const hex = pickAt(e.clientX, e.clientY, Math.max(WARP.hoverRadiusPx, 64));
         if (hex) {
           runtime.hoverHex = hex; // brief hover ring on the next frame
@@ -447,6 +453,9 @@ export function LabelCanvas({ runtime }) {
         // traffic always earns its full label, even inside the protected area.
         if (cinema && !important && sx > w*.32 && sx < w*.68 && sy > h*.49 && sy < h*.8) continue;
         if (runway || (labeled >= labelLimit && !important)) continue; // all tracks stay pickable
+        // Leave the instrument and pause row clear. The aircraft stays
+        // pickable even when there is no room for its annotation.
+        if (isTouch && (sy < 64 || sx < 5 || sx > w - 5 || sy + LABELS.offsetY + 14 > h)) continue;
         const cell = `${Math.round(sx / LABELS.cellW)}:${Math.round(sy / LABELS.cellH)}`;
         if (grid.has(cell) && !important) continue;
         grid.add(cell);
@@ -474,18 +483,19 @@ export function LabelCanvas({ runtime }) {
 
         const tw = ctx.measureText(text).width;
         ctx.fillStyle = 'rgba(9, 9, 11, 0.55)';
-        ctx.fillRect(sx - tw / 2 - 5, sy + LABELS.offsetY - 3, tw + 10, 16);
+        const labelX = isTouch ? Math.min(w - tw / 2 - 6, Math.max(tw / 2 + 6, sx)) : sx;
+        ctx.fillRect(labelX - tw / 2 - 5, sy + LABELS.offsetY - 3, tw + 10, 16);
         ctx.fillStyle = '#e4e4e7';
-        ctx.fillText(text, sx, sy + LABELS.offsetY + 9);
+        ctx.fillText(text, labelX, sy + LABELS.offsetY + 9);
         ctx.globalAlpha = 1;
         // The visible label is a click target too, not just the plane point
-        hit.rect = [sx - tw / 2 - 5, sy + LABELS.offsetY - 3, tw + 10, 16];
+        hit.rect = [labelX - tw / 2 - 5, sy + LABELS.offsetY - 3, tw + 10, 16];
       }
 
       // --- Hover pick: nearest projected aircraft within the pick radius ---
       const store = useFlyStore.getState();
       let hover = null;
-      if (store.phase === 'flying' && !store.inspectHex && !store.atlasOpen) {
+      if (cursor.active && store.phase === 'flying' && !store.inspectHex && !store.atlasOpen) {
         let bestD = WARP.hoverRadiusPx;
         for (const hit of hits) {
           let d = Math.hypot(hit.sx - cursor.x, hit.sy - cursor.y);
@@ -564,7 +574,7 @@ export function LabelCanvas({ runtime }) {
       }
       {
         let best = null;
-        if (!hover) {
+        if (!hover && cursor.active) {
           let bestD = LABELS.poiHoverRadiusPx;
           for (const p of poiHits) {
             const d = Math.hypot(p.sx - cursor.x, p.sy - cursor.y);

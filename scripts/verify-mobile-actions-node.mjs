@@ -56,10 +56,10 @@ function fixture() {
   const history = {
     get state() { return entries[index]; },
     pushState(value) { entries.splice(index + 1); entries.push(value); index++; },
-    back() { queued.push(() => { if (index > 0) index--; for (const listener of [...listeners]) listener(); }); },
+    back() { queued.push(() => { if (index > 0) index--; const event = {}; for (const listener of [...listeners]) listener(event); }); },
   };
   const frontDoor = { enabled: FRONT_DOOR_SHIPPED, exitToTitle: true };
-  const api = vm.runInNewContext(`${source}\n({useOverlayBack, anyOverlayOpen, escapeStep})`, {
+  const api = vm.runInNewContext(`${source}\n({useOverlayBack, anyOverlayOpen, escapeStep, popPending})`, {
     window: { history, addEventListener: (_, fn) => listeners.add(fn), removeEventListener: (_, fn) => listeners.delete(fn) },
     // R25: the symbols an R25 hook may import (imports are stripped above).
     // menuOpen / inFlight are the W0 store exports verbatim.
@@ -121,8 +121,9 @@ check('Inspect closes before photo, Atlas, Logbook, and Hangar', () => {
   }
   assert.equal(f.index, 0);
 });
-check('Unmount removes only its sentinel', () => {
+check('Unmount removes only its sentinel and leaves Back available for the next controller', () => {
   const f = fixture(); f.open(); f.unmount(); f.flush(); assert.equal(f.index, 0); assert.equal(f.history.state.app, 'preserved');
+  assert.equal(f.api.popPending(), false);
 });
 check('Back cannot dismiss mandatory aircraft selection but can cancel return confirmation',()=>{
   // R25: run with the title OFF (FRONT_DOOR as flag-off) — today's rule. The

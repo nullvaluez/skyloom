@@ -201,8 +201,12 @@ export function buildPassList(style, tier, ctx = {}) {
   const sat = style === 'satellite';
   const bloomScale = BLOOM_SCALE[tier] ?? 0.5;
   const bloom = BLOOM_BY_STYLE[style] ?? BLOOM_BY_STYLE.satellite;
-  const mobileBloom = sat && mobileEnhancedOn() && resolveMobileEnhanced().bloom;
-  const mobileBloomBudget = mobileBloom ? resolveMobileEnhanced() : null;
+  // The normal mipmap path ignores resolutionScale. Size its actual buffers
+  // in both the live and warm chains. The optional lighting preview keeps
+  // its own tuning, independent of this allocation policy.
+  const preview = sat && mobileEnhancedOn() ? resolveMobileEnhanced() : null;
+  const budgetBloom = ctx.budgetBloom ?? (sat && cinemaOn() &&
+    (isMobileGraphicsClass() || useFlyStore.getState().qualityPreset === 'high'));
   const toneName = ctx.toneName ?? (cinemaOn()?'AgX':SKY.toneMapping.byStyle[style]) ?? 'ACES';
   const toneMode = TONE_MODES[toneName];
   const aerialOn = sat && AERIAL_PERSPECTIVE.enabled && (tier === 'high' || immersiveOn('lighting'));
@@ -263,8 +267,8 @@ export function buildPassList(style, tier, ctx = {}) {
     if (ctx.overlay) list.push({id:'sky-overlays',boundary:true,el:()=> <primitive key="sky-overlays" object={ctx.overlay} dispose={null} />,raw:()=>null});
   }
   if (bloomScale > 0) {
-    const scale = mobileBloom ? mobileBloomBudget.bloomScale : bloomScale;
-    const levels = mobileBloom ? mobileBloomBudget.bloomLevels : undefined;
+    const scale = preview?.bloom ? preview.bloomScale : bloomScale;
+    const levels = preview?.bloom ? preview.bloomLevels : budgetBloom ? (tier === 'high' ? 6 : 5) : undefined;
     list.push({
       id: 'bloom',
       el: () => (
@@ -568,11 +572,14 @@ export const Effects = memo(function Effects({ runtime }) {
   }, [overlay]);
   const renderDpr = useThree((s) => s.viewport.dpr);
   useSyncExternalStore(subscribeCinemaEffects,getCinemaEffectLevel,()=>0);
-  useFlyStore(s=>s.qualityPreset);
+  const qualityPreset = useFlyStore(s=>s.qualityPreset);
   const effective=cinemaOn()?cinemaProfile(sceneTier):null;
   const qualityTier = effective ? effective.effectsTier : sat && satelliteVisualsOn()
     ? satelliteEffectTier(sceneTier, renderDpr) : sceneTier;
-  useEffect(() => { clouds?.setTier(qualityTier); }, [clouds,qualityTier]);
+  // The phone's single cascade uses Medium post, even for High scenery.
+  // Resolve atmospheric work from the same scene tier as the governor.
+  const cloudTier = effective ? sceneTier : qualityTier;
+  useEffect(() => { clouds?.setTier(cloudTier); }, [clouds,cloudTier]);
 
   // Tone-map mode: constant per style, with a dev-only live override so the
   // A/B capture (scripts/r13-tonemap-capture.js) can flip AgX/ACES/None
@@ -875,9 +882,11 @@ export const Effects = memo(function Effects({ runtime }) {
   // tick, a parent re-render) reuses this exact array — and FlyEffectComposer's
   // pass-list diff then does nothing at all. `runtime` is deliberately NOT a
   // dependency: it is a stable mutable handle, never a render input.
+  const budgetBloom = !!effective && (isMobileGraphicsClass() || qualityPreset === 'high');
   const children = useMemo(
     () =>
       buildPassList(mapStyle, qualityTier, {
+        budgetBloom,
         toneName,
         r25Aerial,
         speedMount: speedMountPin,
@@ -896,6 +905,7 @@ export const Effects = memo(function Effects({ runtime }) {
     [
       mapStyle,
       qualityTier,
+      budgetBloom,
       toneName,
       r25Aerial,
       speedMountPin,

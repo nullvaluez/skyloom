@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDialogFocus } from '@/hooks/use-dialog-focus';
 import { editableTarget, reservedKeyEvent } from '@/lib/fly/keyboard-target';
 import { reviewSurfaceOn } from '@/lib/fly/player-surface';
@@ -61,12 +61,11 @@ const CONTROL_ROWS = [
 const TOUCH_CONTROL_ROWS = [
   ['Left stick', 'steer — push where you want to fly (up = climb)'],
   ['Roll stick', 'in a fighter, select Roll stick in Flight actions to roll and pitch together'],
-  ['Throttle', 'tap SLOW / CRUISE / BOOST on the right rail'],
-  ['👁 Look', 'toggle free-look, then drag the stick to orbit'],
-  ['Tap a plane', 'inspect it — then WARP to it or order a CHASE'],
-  ['🗺 Atlas', 'warp anywhere on Earth'],
-  ['📓 Logbook', 'your spots, badges and stats — open it from this menu'],
-  ['⏸ Pause', 'this menu — quality, map style, sound, exit'],
+  ['Speed', 'choose Slow, Cruise or Fast in free flight. Hold boost for a burst.'],
+  ['Free look', 'turn it on in Flight actions, then drag the stick to look around'],
+  ['Tap a plane', 'inspect it, fly to it or start an intercept'],
+  ['Atlas', 'fly anywhere on Earth'],
+  ['Logbook', 'see the aircraft and places you’ve discovered'],
 ];
 
 /**
@@ -242,6 +241,7 @@ const REVIEW_WARPS = [
  * pre-pass card is kept; only the arrangement and the finish change.
  */
 function GlassPause({ onExit, closing, still, creditsOpen, mapStyle, aircraftId, isTouch, dialogRef }) {
+  const [page, setPage] = useState('Flight');
   const store = useFlyStore.getState();
   // Read, never subscribe (as the classic card): mounted only while paused.
   const totalSpots = usePassportStore.getState().stats.totalSpotted ?? 0;
@@ -272,7 +272,12 @@ function GlassPause({ onExit, closing, still, creditsOpen, mapStyle, aircraftId,
             </button>
           </header>
 
-          <nav className="lg-pane lg-pane-nav" aria-label="Pause menu">
+          {isTouch && <div className="pause-pages" role="group" aria-label="Pause sections">
+            {['Flight', 'Settings', 'Controls'].map(name => (
+              <button key={name} type="button" aria-pressed={page === name} onClick={() => setPage(name)}>{name}</button>
+            ))}
+          </div>}
+          {(!isTouch || page === 'Flight') && <nav className="lg-pane lg-pane-nav" aria-label="Pause menu">
             <div className="lg-nav">
               <GlassNavItem icon={Compass} label="Adventures" onClick={() => useAdventureStore.getState().setLibraryOpen(true)} />
               {mapStyle === 'satellite' && immersiveOn() && reviewSurfaceOn() && (
@@ -325,20 +330,20 @@ function GlassPause({ onExit, closing, still, creditsOpen, mapStyle, aircraftId,
                 <GlassNavItem icon={LogOut} tone="caution" label="Exit Fly Mode" onClick={onExit} />
               )}
             </div>
-          </nav>
+          </nav>}
 
-          <section className="lg-pane lg-pane-settings" aria-label="Settings">
+          {(!isTouch || page === 'Settings') && <section className="lg-pane lg-pane-settings" aria-label="Settings">
             <p className="lg-label">Settings</p>
             <div className="lg-settings">
               {conditionsOn() && <ConditionsPanel />}
               <SettingsRows includeConditions={false} />
             </div>
-          </section>
+          </section>}
 
-          <section className="lg-pane lg-pane-keys" aria-label={isTouch ? 'Touch controls' : 'Controls'}>
+          {(!isTouch || page === 'Controls') && <section className="lg-pane lg-pane-keys" aria-label={isTouch ? 'Touch controls' : 'Controls'}>
             <p className="lg-label">{isTouch ? 'Touch controls' : 'Controls'}</p>
             <GlassKeys rows={isTouch ? TOUCH_CONTROL_ROWS : CONTROL_ROWS} keycaps={!isTouch} />
-          </section>
+          </section>}
         </div>
       )}
     </div>

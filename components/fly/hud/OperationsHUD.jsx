@@ -47,8 +47,12 @@ export function OperationsHUD({runtime}){
   const body=useRef(),toggle=useRef();
   const expanded=disclosure?.expanded??true;
   useEffect(()=>{if(!expanded){runtime.input?.setBrake(false);if(body.current?.contains(document.activeElement))toggle.current?.focus({preventScroll:true});}},[expanded,runtime]);
-  useEffect(()=>{const timer=setInterval(()=>{tick(t=>t+1);const o=runtime.operations;
-    if(o?.profile&&runtime.flight){const context=operationsContext(o,runtime.flight),typing=body.current?.contains(document.activeElement)&&document.activeElement?.matches('input,select,textarea');setDisclosure(s=>advanceOperationsDisclosure(s,context,performance.now(),typing));}},100);return()=>clearInterval(timer);},[runtime]);
+  useEffect(()=>{let visible=false;const timer=setInterval(()=>{const o=runtime.operations;
+    const active=!!o?.profile&&o.phase!=='hangar'&&!covered&&!open&&phase!=='paused'&&!photo;
+    if(active||visible)tick(t=>t+1);
+    visible=active;
+    if(!active||isTouch||o.runway)return;
+    if(runtime.flight){const context=operationsContext(o,runtime.flight),typing=body.current?.contains(document.activeElement)&&document.activeElement?.matches('input,select,textarea');setDisclosure(s=>advanceOperationsDisclosure(s,context,performance.now(),typing));}},100);return()=>clearInterval(timer);},[runtime,covered,open,phase,photo,isTouch]);
   const o=runtime.operations,f=runtime.flight;
   if(covered||open||phase==='paused'||photo||!o?.profile||o.phase==='hangar'||!f)return null;
   if(o.runway)return <RunwayDeck runtime={runtime} touch={isTouch}/>;

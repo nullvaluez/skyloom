@@ -4,6 +4,7 @@ import { Star, X, ArrowUpRight, PlaneTakeoff, PlaneLanding, Navigation, MapPin, 
 import { CARD_THEME } from './inspect/inspect-tokens';
 import { useGLTF } from '@react-three/drei';
 import { useFlyStore } from '@/stores/fly-store';
+import { useDeviceLayout } from '@/hooks/use-device-layout';
 import { PLAYER_AIRCRAFT,resolveAircraft,saveAircraft } from '@/lib/fly/player-aircraft';
 import { aircraftPresentation } from '@/lib/fly/cinematic-earth';
 import { isPhoneClass } from '@/lib/fly/device-class';
@@ -288,20 +289,38 @@ function ScenicPlaces({dest,query,setQuery,results,cursor,onSearchKey,choose,sta
 }
 
 export function FreeDispatch({dest,query,setQuery,results,cursor,onSearchKey,choose,stage,ready,live,failed,retryPreview,start}){
+  const { isPhone } = useDeviceLayout();
+  const [browsing, setBrowsing] = useState(false);
+  const search = useRef(null);
+  const expanded = isPhone && browsing;
+  const done = () => {
+    setBrowsing(false);
+    search.current?.blur();
+  };
+  const select = d => { choose(d); if (isPhone) done(); };
   if(SCENIC_FLIGHTS_ON)return <ScenicPlaces {...{dest,query,setQuery,results,cursor,onSearchKey,choose,stage,ready,live,failed,retryPreview,start}}/>;
   const ft=dest?Math.round(dest.altM*3.28084/100)*100:0;
-  return <div className="ops-dispatch ops-free">
+  return <div className="ops-dispatch ops-free" data-browsing={expanded ? 'true' : undefined}
+    onKeyDown={e => {
+      if (expanded && e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); done(); }
+    }}>
     <div className="ops-dispatch-scroll">
       <div className="ops-dispatch-heading"><Globe2 size={20}/><h3>Where to?</h3></div>
       <label htmlFor="free-flight-search">Search any city, airport or landmark</label>
-      <div className="ops-free-search"><Search size={15}/><input id="free-flight-search" data-testid="hangar-dest-search" name="destination" type="search" autoComplete="off" spellCheck={false} placeholder="Paris, Denver, JFK…" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={onSearchKey} aria-controls="free-flight-results"/></div>
-      {results.length>0&&<ul id="free-flight-results" className="ops-free-results" role="listbox" aria-label="Search results">{results.map((d,n)=><li key={d.id}><button type="button" role="option" aria-selected={n===cursor} data-testid={`hangar-dest-result-${n}`} onClick={()=>choose(d)}><strong>{d.name}</strong><small>{d.kind==='featured'?d.region:[KIND_LABEL[d.kind]??d.kind,d.region].filter(Boolean).join(' · ')}</small></button></li>)}</ul>}
+      <div className="ops-free-search"><Search size={15} aria-hidden="true"/><input ref={search} id="free-flight-search" data-testid="hangar-dest-search" name="destination" type="search" autoComplete="off" spellCheck={false} placeholder={isPhone ? 'Find a city or airport…' : 'Paris, Denver, JFK…'} value={query}
+        onFocus={() => { if(isPhone)setBrowsing(true); }}
+        onChange={e=>setQuery(e.target.value)}
+        onKeyDown={e => { onSearchKey(e); if(expanded && e.key==='Enter' && results.length)done(); }}
+        aria-controls="free-flight-results"/>
+        {expanded && <button type="button" onClick={done}>Done</button>}
+      </div>
+      {results.length>0&&<ul id="free-flight-results" className="ops-free-results" role="listbox" aria-label="Search results">{results.map((d,n)=><li key={d.id}><button type="button" role="option" aria-selected={n===cursor} data-testid={`hangar-dest-result-${n}`} onClick={()=>select(d)}><strong>{d.name}</strong><small>{d.kind==='featured'?d.region:[KIND_LABEL[d.kind]??d.kind,d.region].filter(Boolean).join(' · ')}</small></button></li>)}</ul>}
       {query.trim()&&results.length===0&&<p className="ops-free-empty">No places match “{query.trim()}”.</p>}
       <div className="ops-free-grid" role="group" aria-label="Featured destinations">
         {FEATURED_DESTINATIONS.map(d=>{
           const Icon=DEST_GLYPH[d.glyph]??Globe2;
           return <button type="button" key={d.id} data-testid={`hangar-dest-${d.id}`}
-            aria-pressed={dest?.id===d.id} onClick={()=>choose(d)} title={d.blurb}>
+            aria-pressed={dest?.id===d.id} onClick={()=>select(d)} title={d.blurb}>
             <Icon size={15} aria-hidden="true"/>
             <span>{d.name}</span><small>{d.region}</small>
           </button>;

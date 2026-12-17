@@ -1,7 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ARRIVAL_GATE, BOOT, FRONT_DOOR, MOBILE_UI, PREWARM } from '@/lib/fly/fly-constants';
+import { useEffect, useRef, useState } from 'react';
+import { ARRIVAL_GATE, BOOT, PREWARM } from '@/lib/fly/fly-constants';
+import { LoadingScene } from '@/components/LaunchScreen';
+import { BootReady, BootStatus, LoadingChoices } from './LoadingStatus';
 import { useDeviceLayout } from '@/hooks/use-device-layout';
 import { ultraPaths } from '@/lib/fly/ultra-cpu';
 import { preparePlaceRaster } from '@/lib/fly/ultra-place-raster';
@@ -42,24 +44,16 @@ const REVEAL_GATE = oneRevealOn('gate');
  * Satellite now waits for the local Living Earth content contract. At 45s
  * it offers retry or explicit reduced-detail entry. Neon retains its ceiling.
  *
- * R25 A (FRONT DOOR) — COMPACT MODE. While the title screen is up
- * (bootCompactFor: FRONT_DOOR.enabled && bootCompact && screen 'title') the
- * backdrop stays exactly where it was (z-40, testid boot-screen, data-stage)
- * so it still hides the unrevealed world, but the centred wordmark + bar
- * become a small loading STRIP rendered as a sibling ABOVE the title
- * (titleZ + 1) — the title owns the wordmark and is interactive at once
- * (plan ruling 1). The strip carries boot-caption and the 45 s help buttons,
- * so reduced-detail entry stays reachable. The gate logic, the __flyBoot
- * contract (pct 100 ⇔ reveal — now of the TITLE world) and the reveal fade are
- * untouched; leaving the title before the reveal restores the full screen.
+ * The menu stays interactive over a static image. It places progress inside
+ * its own layout. A flight entered before readiness keeps the full cover.
  */
 
 const CAPTIONS = {
-  spawn: 'finding your sky',
-  world: { toy: 'carving the city', satellite: 'rendering the earth' },
-  fleet: 'waking the fleet',
-  shaders: 'warming shaders',
-  ready: 'cleared for takeoff',
+  spawn: 'Preparing your flight',
+  world: { toy: 'Building the city', satellite: 'Loading terrain' },
+  fleet: 'Loading aircraft',
+  shaders: 'Preparing graphics',
+  ready: 'Ready to fly',
 };
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -67,13 +61,8 @@ const clamp01 = (v) => Math.min(1, Math.max(0, v));
 function publish(phase, pct) {
   if (typeof window !== 'undefined') window.__flyBoot = { phase, pct };
 }
-function makeStars(count){
-  let seed=0x5eed;
-  const random=()=>((seed=(seed*1664525+1013904223)>>>0)/2**32);
-  return Array.from({length:count},(_,id)=>({id,left:random()*100,top:random()*100,size:1+random()*1.6,delay:random()*4,dur:2.4+random()*3,dim:random()<.5}));
-}
 
-export function BootScreen({ runtime }) {
+export function BootScreen({ runtime, children }) {
   const [stage, setStage] = useState('loading'); // 'loading' | 'reveal' | null
   const [view, setView] = useState({ phase: 'spawn', pct: 0 });
   const [help, setHelp] = useState(null);
@@ -81,13 +70,6 @@ export function BootScreen({ runtime }) {
   const runtimeRef = useRef(runtime);
   useEffect(()=>{runtimeRef.current=runtime;},[runtime]);
 
-  // Round 17: this screen mounts BEFORE the canvas, on the exact frame a
-  // phone is also compiling shaders and streaming its first tiles — 70
-  // independently-animated star divs plus 9 streaks is a measurable
-  // compositor cost precisely when there is none to spare. Phones take
-  // MOBILE_UI.boot's smaller budget; desktop keeps 70/9 to the pixel.
-  // Read through useDeviceLayout (not a media query) so it agrees with the
-  // rest of the HUD about what a phone is, including in landscape.
   const { isPhone } = useDeviceLayout();
   const rasterHost = useRef(null);
   const prepareLabel = ultraPaths.raster && !isPhone && stage === 'loading';
@@ -95,14 +77,6 @@ export function BootScreen({ runtime }) {
     if (prepareLabel) return preparePlaceRaster(rasterHost.current);
   }, [prepareLabel]);
   const compact = useFlyStore(bootCompactFor);
-  const starCount = isPhone ? MOBILE_UI.boot.phoneStars : 70;
-  const streakCount = isPhone ? MOBILE_UI.boot.phoneStreaks : 9;
-
-  // Deterministic star field — same sky every boot, zero hydration risk.
-  // The PRNG is seeded and consumed in the same order, so the phone field is
-  // a prefix of the desktop one rather than a different sky.
-  const stars = useMemo(() => makeStars(starCount), [starCount]);
-
   useEffect(() => {
     publish('spawn', 0);
     const t0 = performance.now();
@@ -122,6 +96,7 @@ export function BootScreen({ runtime }) {
       contentTerms: null,
     };
     let revealTimer = null;
+    let lastPhase = 'spawn', lastPct = 0;
 
     const poll = setInterval(() => {
       if (gate.done) return;
@@ -130,10 +105,11 @@ export function BootScreen({ runtime }) {
       const now = performance.now();
       const frames = rt.framesRendered ?? 0;
       const living = store.mapStyle === 'satellite';
-      const content = living ? worldReadiness(rt,now-t0) : null;
+      const titlePreview = REVEAL_GATE && bootCompactFor(store) && !rt.staging && !rt.airportWatch?.active;
+      const content = living ? worldReadiness(rt, now - t0, titlePreview) : null;
       if(living){
         rt.worldLoading=true;rt.worldReadiness=content;
-        if(now-t0>=LIVING_EARTH.loadingHelpMs&&!content.ready)setHelp(content.missing);
+        if (now - t0 >= LIVING_EARTH.loadingHelpMs) setHelp(!content.ready);
       }
 
       // --- gate (a): world streamed in --------------------------------
@@ -222,7 +198,7 @@ export function BootScreen({ runtime }) {
         gate.worldHoldStart = null;
       }
       const worldDone =
-        gate.worldHoldStart != null && now - gate.worldHoldStart >= BOOT.worldHoldMs;
+        gate.worldHoldStart != null && now - gate.worldHoldStart >= (living && REVEAL_GATE ? BOOT.readyHoldMs : BOOT.worldHoldMs);
 
       // --- gates (b) + (c) --------------------------------------------
       const modelsP = rt.modelsReady ? 1 : 0;
@@ -331,8 +307,12 @@ export function BootScreen({ runtime }) {
         clearInterval(poll);
         return;
       }
-      publish(phase, gate.pct);
-      setView({ phase, pct: gate.pct });
+      if (phase !== lastPhase || gate.pct !== lastPct) {
+        lastPhase = phase;
+        lastPct = gate.pct;
+        publish(phase, gate.pct);
+        setView({ phase, pct: gate.pct });
+      }
     }, BOOT.pollMs);
 
     return () => {
@@ -341,8 +321,6 @@ export function BootScreen({ runtime }) {
       if (!gate.done) setRevealCovered(false); // ONE REVEAL: an unmounted hold covers nothing
     };
   }, []);
-
-  if (!stage) return null;
 
   const mapStyle = useFlyStore.getState().mapStyle;
   const caption =
@@ -359,178 +337,36 @@ export function BootScreen({ runtime }) {
     reducedEntry.current = true;
   };
 
+  const status = stage && (
+    <div className="loading-status" data-testid={compact ? 'boot-strip' : undefined}>
+      <div className="loading-caption">
+        <span role="status" data-testid="boot-caption">{caption}</span>
+        <span>{view.pct}%</span>
+      </div>
+      <progress aria-label="Flight loading" value={view.pct} max="100" />
+      {help && !revealing && <LoadingChoices retry={retry} reduced={reduced} />}
+    </div>
+  );
+
   return (
     <>
-    {prepareLabel && <div ref={rasterHost} className="absolute" aria-hidden="true" inert data-place-raster="" />}
-    <div
-      className={`${compact ? 'pointer-events-none' : 'pointer-events-auto'} absolute inset-0 z-40`}
-      data-testid="boot-screen"
-      data-stage={stage}
-      data-compact={compact ? '1' : undefined}
-      style={{
-        background:
-          'radial-gradient(ellipse at 50% 62%, #0a0f22 0%, #04060f 62%, #02030a 100%)',
-        opacity: revealing ? 0 : 1,
-        transition: revealing ? `opacity ${BOOT.revealMs}ms ease-in` : 'none',
-      }}
-    >
-      <style>{`
-        @keyframes fly-boot-twinkle {
-          0%, 100% { opacity: 0.15; }
-          50% { opacity: 0.85; }
-        }
-        @keyframes fly-boot-streak {
-          0% { transform: translate(-50%, -50%) scaleY(0.08); opacity: 0; }
-          35% { opacity: var(--streak-peak, 0.28); }
-          100% { transform: translate(-50%, -50%) scaleY(46); opacity: 0; }
-        }
-        @keyframes fly-boot-caption {
-          0%, 100% { opacity: 0.45; }
-          50% { opacity: 1; }
-        }
-        @keyframes fly-boot-shine {
-          0% { transform: translateX(-160%); }
-          100% { transform: translateX(420%); }
-        }
-      `}</style>
-
-      {/* star backdrop */}
-      {stars.map((st) => (
-        <div
-          key={st.id}
-          className="absolute rounded-full"
-          style={{
-            left: `${st.left}%`,
-            top: `${st.top}%`,
-            width: st.size,
-            height: st.size,
-            background: st.dim ? '#8fa0bf' : '#eef5ff',
-            animation: `fly-boot-twinkle ${st.dur}s ease-in-out ${st.delay}s infinite`,
-          }}
-        />
-      ))}
-
-      {/* streak tunnel — idle drift while loading, hyper on reveal */}
-      {[...Array(streakCount)].map((_, i) => (
-        <div
-          key={i}
-          className="absolute left-1/2 top-1/2 h-2 w-px"
-          style={{
-            background: 'rgba(207, 238, 248, 0.8)',
-            rotate: `${i * 40 + 12}deg`,
-            translate: `${Math.sin(i * 2.1) * 300}px ${Math.cos(i * 1.7) * 170}px`,
-            '--streak-peak': revealing ? 0.9 : 0.22,
-            animation: `fly-boot-streak ${revealing ? 650 : 3400}ms cubic-bezier(0.5, 0, 0.9, 0.4) ${
-              i * (revealing ? 40 : 320)
-            }ms infinite`,
-          }}
-        />
-      ))}
-
-      {/* wordmark + progress (full mode) */}
-      {!compact && (
-      <div className="absolute left-1/2 top-1/2 w-[min(340px,90vw)] -translate-x-1/2 -translate-y-1/2 text-center">
-        <div
-          className="fly-display-xl select-none uppercase text-[#eef5ff]"
-          style={{
-            fontFamily: "'Archivo Black', ui-sans-serif",
-            letterSpacing: '0.28em',
-            textShadow: '0 0 24px rgba(120, 170, 255, 0.35)',
-          }}
-        >
-          Sky
-          <span className="text-[#8fa0bf]">loom</span>
+      {prepareLabel && <div ref={rasterHost} className="absolute" aria-hidden="true" inert data-place-raster="" />}
+      {stage && (
+        <div className="boot-cover" data-testid="boot-screen" data-stage={stage}
+          data-compact={compact ? '1' : undefined} style={{ transitionDuration: BOOT.revealMs + 'ms' }}>
+          {!compact && (
+            <LoadingScene>
+              <div className="loading-name">Sky<span>loom</span></div>
+              {status}
+            </LoadingScene>
+          )}
         </div>
-        <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.5em] text-[#5a6884]">
-          fly the living earth
-        </div>
-
-        <div className="mx-auto mt-8 h-0.5 w-[min(16rem,80vw)] overflow-hidden rounded-full bg-[#3d4a75]/40">
-          <div
-            className="relative h-full rounded-full"
-            style={{
-              width: `${view.pct}%`,
-              background: '#eef5ff',
-              boxShadow: '0 0 10px rgba(238, 245, 255, 0.8)',
-              transition: `width ${BOOT.pollMs}ms linear`,
-            }}
-          >
-            <div
-              className="absolute inset-y-0 w-10"
-              style={{
-                background:
-                  'linear-gradient(90deg, transparent, rgba(207,238,248,0.9), transparent)',
-                animation: 'fly-boot-shine 1.6s ease-in-out infinite',
-              }}
-            />
-          </div>
-        </div>
-
-        <div className="mt-3 flex items-baseline justify-center gap-3 font-mono text-[11px] uppercase text-[#8fa0bf]">
-          <span
-            className="tracking-[0.4em]"
-            style={{ animation: 'fly-boot-caption 1.6s ease-in-out infinite' }}
-            data-testid="boot-caption"
-          >
-            {caption}
-          </span>
-          <span className="tracking-widest text-[#5a6884]">{view.pct}%</span>
-        </div>
-        {help && !revealing && <div className="mt-6 text-sm text-[#d1dbe9]" role="status">
-          <p>Nearby detail is still loading. You can keep waiting or enter with reduced detail.</p>
-          <div className="mt-4 flex justify-center gap-3">
-            <button type="button" className="rounded border border-[#7788a5] px-3 py-2 hover:bg-white/10" onClick={retry}>Retry loading</button>
-            <button className="rounded bg-[#dce7ef] px-3 py-2 text-[#101923]" onClick={reduced}>Continue with reduced detail</button>
-          </div>
-        </div>}
-      </div>
       )}
-    </div>
-    {/* R25 A: the compact loading strip, ABOVE the title (titleZ + 1). Only
-        its help buttons take pointer events; everything else falls through
-        to the title's controls. */}
-    {compact && (
-      <div
-        className="pointer-events-none absolute left-1/2 top-[44%] w-[min(300px,82vw)] -translate-x-1/2 -translate-y-1/2 text-center"
-        data-testid="boot-strip"
-        role="status"
-        aria-live="polite"
-        style={{
-          zIndex: FRONT_DOOR.titleZ + 1,
-          opacity: revealing ? 0 : 1,
-          transition: revealing ? `opacity ${BOOT.revealMs}ms ease-in` : 'none',
-        }}
-      >
-        <div className="mx-auto h-0.5 w-full overflow-hidden rounded-full bg-[#3d4a75]/50">
-          <div
-            className="h-full rounded-full"
-            style={{
-              width: `${view.pct}%`,
-              background: '#eef5ff',
-              boxShadow: '0 0 8px rgba(238, 245, 255, 0.7)',
-              transition: `width ${BOOT.pollMs}ms linear`,
-            }}
-          />
-        </div>
-        <div className="mt-2 flex items-baseline justify-center gap-3 font-mono text-[10px] uppercase text-[#8fa0bf]">
-          <span
-            className="tracking-[0.35em]"
-            style={{ animation: 'fly-boot-caption 1.6s ease-in-out infinite' }}
-            data-testid="boot-caption"
-          >
-            {caption}
-          </span>
-          <span className="tracking-widest text-[#5a6884]">{view.pct}%</span>
-        </div>
-        {help && !revealing && (
-          <div className="pointer-events-auto mt-3 flex flex-wrap items-center justify-center gap-2 text-xs text-[#d1dbe9]">
-            <span className="w-full">Nearby detail is still loading.</span>
-            <button type="button" className="min-h-11 rounded border border-[#7788a5] bg-[#070a14]/70 px-3 hover:bg-white/10" onClick={retry}>Retry loading</button>
-            <button type="button" className="min-h-11 rounded bg-[#dce7ef] px-3 text-[#101923]" onClick={reduced}>Reduced detail</button>
-          </div>
-        )}
-      </div>
-    )}
+      <BootReady value={revealing || !stage}>
+        <BootStatus value={compact && !revealing ? status : null}>
+          {children}
+        </BootStatus>
+      </BootReady>
     </>
   );
 }

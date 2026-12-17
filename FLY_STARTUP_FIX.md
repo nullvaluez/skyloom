@@ -1,3 +1,85 @@
+# Static loading screen and first flight — 2026-12-17
+
+The HTML fallback and full-screen holds reuse the 108,604-byte
+[Yosemite Valley capture](public/adventures/yosemite-valley.webp). It is
+an existing Skyloom render with [provider credits](public/adventures/README.md).
+The visible caption identifies the image separately from the flight destination.
+The title uses a matching tour still where available. The menu stays usable
+while the world streams. Its progress bar occupies space in the header,
+including when the phone turns sideways. There is no second loading headline.
+
+## Startup scheduling
+
+- `app/page.js` gives the fallback a bounded opportunity to paint before
+  GPU detection. The flight module may download early. Its evaluation
+  still follows URL pins, worker preparation and GPU detection.
+- `components/LaunchScreen.jsx`, `components/launch-screen.css` and
+  `components/fly/hud/LoadingStatus.jsx` share the still and status UI.
+  `FlyMode.jsx` nests the title inside the boot state provider.
+  `BootScreen.jsx`, `CinemaTitle.jsx`, `WarpFlash.jsx`, `cinema-title.css`
+  and `flight-ui.css` replace animated stars, streaks and blurred text.
+- `lib/fly/immersive-cloud-pass.js` starts Enhanced cloud preparation at
+  pass installation when parallel compilation is available. The draw
+  still checks the live programs. `prewarm.js` moves the phone profile's
+  generic material batch into the existing sliced queue after reveal.
+  Required terrain and measured world programs remain prerequisites.
+- `world-readiness.js` lets roads continue streaming after six seconds
+  on an idle title preview. They remain reported as missing until ready.
+  Staged destinations and flight arrivals keep the normal scenery policy.
+  `fly-constants.js` allows 300 ms to confirm all Enhanced reveal terms
+  and 180 ms to fade the cover. The original safety caps still apply.
+
+## Local verification
+
+Run `node scripts/verify-loading-ui.cjs` with `FLY_URL` set to the local
+production origin. The check holds game scripts for the initial image,
+then tests progress, menu hit targets, and a long airport name at
+320 × 568, 390 × 844, 568 × 320 and 844 × 390. Timing comparisons use
+separate runs without held scripts. Startup, selected prewarm, title,
+cloud and road readiness, and reveal regression checks live in
+`scripts/verify-startup.mjs`, `verify-selected-prewarm.mjs`,
+`verify-title-cinema.mjs`, `verify-cloud-road-paths.mjs` and
+`verify-one-reveal.mjs`.
+
+All 12 viewport and loading-state combinations passed, along with
+opening Settings during loading, monotonic progress through 100% and
+the transition to a long destination name. Evidence is in
+`.graphics-review/loading-pass/layout-final/`.
+
+### Matched loading times
+
+Four sequential launches in one Chrome session, each with a new
+390 × 844 touch context at DPR 2 on a desktop RTX 5080. High, Yosemite
+Valley, the same sun and weather, live providers. Seconds are measured
+from navigation except for the GPU probe and boot columns, which are
+durations. The final column measures when the static cover starts giving
+way to the world and the boot overlay has gone. The world may still be
+streaming detail.
+
+| Run order | First contentful paint | Menu mounted | GPU probe | Boot duration | World visible |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Previous | 3.08 | 4.22 | 2.85 | 23.40 | 28.44 |
+| Updated | 13.93 | 14.78 | 13.41 | 6.30 | 21.26 |
+| Updated | 0.14 | 1.27 | 0.02 | 6.46 | 7.85 |
+| Previous | 0.06 | 1.29 | 0.02 | 15.61 | 17.76 |
+
+Both updated runs reached the required graphics and terrain checks with
+road detail streaming in the background. The first previous run reached
+the existing time cap. With a warm GPU the updated world appeared about
+9.9 seconds sooner. The small sample and variable driver startup do not
+establish a consistent first-paint gain. Physical iPhone and Android
+timings remain unverified. Local timing logs are in
+`.graphics-review/loading-pass/final-paired/`.
+
+The 17 gameplay and 18 shader scripts passed, along with the focused
+startup and loading checks. Source verification still reported Ultra flag
+registration and propeller audio failures. The separate historical sky
+check reported the same two shader-text mismatches with the original cloud
+module. Next.js 16.4.3 generated runnable output and exited with a security
+warning. The dependency was left unchanged.
+
+---
+
 # Launch and world-loading fix — 2026-10-31
 
 The owner reported broken initial launch/loading and a world that takes too long

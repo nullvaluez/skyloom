@@ -6,6 +6,8 @@ registerHooks({resolve(s,c,next){if(s.startsWith('@/'))s=new URL('../'+s.slice(2
 const {createFrameCadence}=await import('../lib/fly/frame-cadence.mjs');
 const {createPendingTasks}=await import('../lib/fly/pending-tasks.mjs');
 const {resolveCinemaProfile}=await import('../lib/fly/cinema-profile.js');
+const {initialRenderDpr}=await import('../lib/fly/render-resolution.js');
+const {satelliteVisualProfile}=await import('../lib/fly/satellite-visuals.js');
 const {isPhoneClass,isMobileGraphicsClass}=await import('../lib/fly/device-class.js');
 const {useFlyStore}=await import('../stores/fly-store.js');
 const {resolveInitialSettings,autoTierCeiling}=await import('../lib/fly/fly-settings.js');
@@ -40,6 +42,31 @@ await check('fresh capable phone starts High; explicit Medium/Low and constraine
   for(const preset of ['medium','low']){stored.set('fly-quality-tier',preset);resolveInitialSettings();assert.equal(useFlyStore.getState().qualityPreset,preset);assert.equal(autoTierCeiling(),preset);}
   stored.clear();browser({memory:2});resolveInitialSettings();assert.equal(useFlyStore.getState().qualityPreset,'medium');
   browser({memory:undefined,cores:6});window.localStorage.getItem=()=>{throw Error('blocked');};resolveInitialSettings();assert.equal(useFlyStore.getState().qualityPreset,'high');
+});
+await check('mobile High budgets the canvas separately from scenery, and a desktop Ultra save survives',()=>{
+  browser();stored=new Map([['fly-quality-tier','ultra']]);resolveInitialSettings();
+  assert.equal(stored.get('fly-quality-tier'),'ultra');
+  assert.equal(useFlyStore.getState().qualityPreset,'high');
+  assert.equal(initialRenderDpr(),1.25);
+  window.screen={width:1366,height:1024};
+  assert.equal(initialRenderDpr(),1);
+  const phone=satelliteVisualProfile('high');
+  browser({phone:false});
+  const desktop=satelliteVisualProfile('high');
+  assert.equal(phone.buildingChunks,desktop.buildingChunks);
+  assert.equal(phone.skylineChunks,desktop.skylineChunks);
+  assert.ok(phone.vegetation<desktop.vegetation && phone.vegetation>satelliteVisualProfile('medium').vegetation);
+  const high=resolveCinemaProfile({phone:true}),medium=resolveCinemaProfile({phone:true,tier:'medium'});
+  assert.ok(high.cloudScale>medium.cloudScale && high.cloudSteps>medium.cloudSteps);
+  assert.equal(high.reflection,null);
+});
+await check('High responds to sustained 54 fps without dropping scenery or resetting the target',()=>{
+  browser();useFlyStore.setState({mapStyle:'satellite',visuals:'enhanced',qualityPreset:'high',qualityTier:'high'});
+  const g=createGovernor({dpr0:1.25,tier0:'high',applyDpr(){},applyTier(){},applyEffects(){}});
+  let clock=0;
+  for(const hz of [60,54])for(let i=0;i<hz*12;i++){clock+=1/hz;g.tick(1/hz,clock,{bootPct:100});}
+  assert.equal(g.targetFps,60);assert.equal(g.state().tier,'high');
+  assert.ok(g.idx>=2 && g.state().dpr<1.25);
 });
 await check('desktop: a saved pick wins, and Ultra rides the High scene tier with a High auto ceiling',()=>{
   // The fresh-desktop Ultra start is DEVICE_TIERS.ultraStart (verify-device-tiers gate 6).

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { Aperture, ChevronsUp, Menu, Pause, Plane, X } from 'lucide-react';
 import { Zone } from '@/components/fly/LayoutRoot';
 import { HANGAR } from '@/lib/fly/fly-constants';
 import { readReducedMotion } from '@/lib/fly/immersive';
@@ -11,7 +11,7 @@ import { useFlyStore } from '@/stores/fly-store';
 import { hasPilotSeat, pilotSeatSelected } from '@/lib/fly/pilot-seat';
 import { resolveAircraft } from '@/lib/fly/player-aircraft';
 import { useEncounterStore } from '@/stores/encounter-store';
-import { TouchActionPanel } from './TouchActionPanel';
+import { TouchActionPanel, TouchPower } from './TouchActionPanel';
 
 const KNOB_TRAVEL = 52;
 const hasTouchSurface = () => readTouchSurface() !== null;
@@ -27,20 +27,22 @@ function Thumbstick({ runtime, lookMode, rollMode, reducedMotion }) {
   const base = useRef(null);
   const pointer = useRef(null);
   const last = useRef({ x: 0, y: 0 });
-  const [knob, setKnob] = useState({ x: 0, y: 0 });
+  const knob = useRef(null);
+  const bounds = useRef(null);
   const apply = (event) => {
-    const rect = base.current?.getBoundingClientRect();
-    if (!rect) return;
+    const rect = bounds.current;
+    if (!rect?.width) return;
     let x = event.clientX - rect.left - rect.width / 2;
     let y = event.clientY - rect.top - rect.height / 2;
     const travel = Math.min(KNOB_TRAVEL, rect.width * 0.34);
     const distance = Math.hypot(x, y);
     if (distance > travel) { x *= travel / distance; y *= travel / distance; }
-    setKnob({ x, y });
+    knob.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
     if (lookMode) {
       runtime.input?.addLook((event.clientX - last.current.x) / window.innerWidth,
         (event.clientY - last.current.y) / window.innerHeight);
-      last.current = { x: event.clientX, y: event.clientY };
+      last.current.x = event.clientX;
+      last.current.y = event.clientY;
     } else runtime.input?.setTouchSteer(x / travel, y / travel, rollMode && !runtime.operations?.lowSpeed);
   };
   const release = (event) => {
@@ -48,19 +50,25 @@ function Thumbstick({ runtime, lookMode, rollMode, reducedMotion }) {
     if (pointer.current !== event.pointerId) return;
     pointer.current = null;
     runtime.input?.clearTouchSteer();
-    setKnob({ x: 0, y: 0 });
+    bounds.current = null;
+    knob.current.style.transition = reducedMotion ? 'none' : 'transform 160ms ease-out';
+    knob.current.style.transform = '';
     try { base.current?.releasePointerCapture(event.pointerId); } catch { /* synthetic pointer */ }
   };
   useEffect(() => () => runtime.input?.clearTouchSteer(), [runtime]);
   return (
     <div ref={base} data-testid="touch-joystick" aria-label={lookMode ? 'Camera look joystick' : rollMode ? 'Roll and pitch joystick' : 'Flight joystick'}
-      className="flight-thumbstick hud-glass pointer-events-auto relative grid h-32 w-32 place-items-center rounded-full"
+      className="flight-thumbstick pointer-events-auto relative grid place-items-center rounded-full"
       data-look={lookMode ? '' : undefined}
-      style={{ touchAction: 'none', border: `1px solid ${lookMode ? 'rgba(249,168,212,0.5)' : 'rgba(125,211,252,0.35)'}`, boxShadow: '0 8px 30px rgba(2,4,10,0.5)' }}
+      style={{ touchAction: 'none' }}
       onPointerDown={(event) => {
         event.preventDefault(); event.stopPropagation();
         if (pointer.current !== null) return;
         pointer.current = event.pointerId;
+        // Measure once per gesture. The input controller and the knob can
+        // follow high-frequency pointer events without a React commit.
+        bounds.current = base.current.getBoundingClientRect();
+        knob.current.style.transition = 'none';
         last.current = { x: event.clientX, y: event.clientY };
         try { base.current?.setPointerCapture(event.pointerId); } catch { /* synthetic pointer */ }
         apply(event);
@@ -68,23 +76,15 @@ function Thumbstick({ runtime, lookMode, rollMode, reducedMotion }) {
       onPointerMove={(event) => { event.stopPropagation(); if (pointer.current === event.pointerId) apply(event); }}
       onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
       onContextMenu={(event) => event.preventDefault()}>
-      <div className="pointer-events-none absolute inset-2 rounded-full border border-white/5" />
-      <span className="pointer-events-none absolute top-2 font-mono text-[9px] uppercase tracking-widest text-blue-100/70">{lookMode ? 'look' : rollMode ? 'roll' : '▲'}</span>
-      <div className="pointer-events-none h-14 w-14 rounded-full" style={{
-        transform: `translate(${knob.x}px, ${knob.y}px)`,
-        background: lookMode ? 'radial-gradient(circle at 35% 30%, #fce7f3, #f472b88c)' : 'radial-gradient(circle at 35% 30%, #eef5ff, #7dd3fc8c)',
-        border: '1px solid rgba(255,255,255,0.55)',
-        boxShadow: lookMode ? '0 0 16px #f472b866' : '0 0 16px #7dd3fc66',
-        transition: reducedMotion || knob.x || knob.y ? 'none' : 'transform 0.18s ease-out',
-      }} />
+      <span aria-hidden="true">{lookMode ? 'Look' : rollMode ? 'Roll' : <ChevronsUp size={17} />}</span>
+      <div ref={knob} className="flight-knob" />
     </div>
   );
 }
 
 /**
- * The only persistent touch actions are the joystick and this disclosure.
- * The panel keeps flight live. Full overlays retain their existing flight
- * guards. Every button uses the same store/input path as the keyboard.
+ * The quick controls and the expanded panel share the same input path.
+ * The runway deck owns power whenever a departure or arrival is active.
  */
 export function TouchControls({ runtime }) {
   const covered = useFlyStore(anyOverlayOpen);
@@ -95,6 +95,7 @@ export function TouchControls({ runtime }) {
   const cameraMode = useFlyStore((s) => s.cameraMode);
   const seatAvailable = useFlyStore(hasPilotSeat);
   const pilotSelected = useFlyStore(pilotSeatSelected);
+  const freeFlight = useFlyStore(s => s.flightMode === 'free');
   const surface = useTouchSurface();
   const [lookMode, setLookMode] = useState(false);
   const aircraftId = useFlyStore(s => s.aircraftId);
@@ -138,16 +139,18 @@ export function TouchControls({ runtime }) {
   useEffect(() => {
     const visibility = () => { if (document.hidden) close(); };
     window.addEventListener('blur', close);
+    window.addEventListener('orientationchange', neutralize);
     document.addEventListener('visibilitychange', visibility);
     return () => {
       window.removeEventListener('blur', close);
+      window.removeEventListener('orientationchange', neutralize);
       document.removeEventListener('visibilitychange', visibility);
       runtime.input?.setBoost(false);
       runtime.input?.clearTouchSteer();
       runtime.input?.setLookActive(false);
       setTouchSurface(null);
     };
-  }, [close, runtime]);
+  }, [close, neutralize, runtime]);
 
   useEffect(() => {
     if (!surface || covered) return undefined;
@@ -197,10 +200,21 @@ export function TouchControls({ runtime }) {
   };
   return (
     <>
-      <Zone name="controls-left" className="flight-stick-zone" style={{ left: 'max(var(--touch-safe-left), 18px)', bottom: 'calc(var(--touch-safe-bottom) + 3.25rem)' }}>
+      <Zone name="controls-left" className="flight-stick-zone" style={{ left: 'calc(var(--touch-safe-left) + 12px)', bottom: 'var(--floor)' }}>
         <Thumbstick key={inputEpoch} runtime={runtime} lookMode={lookMode} rollMode={rollMode} reducedMotion={reducedMotion} />
       </Zone>
-      <Zone name="controls-right" className="flight-menu-zone" style={{ right: 'max(var(--touch-safe-right), 16px)', bottom: 'calc(var(--touch-safe-bottom) + 3.25rem)' }}>
+      {!surface && freeFlight && <>
+        <div className="flight-shortcuts" onPointerDown={event => event.stopPropagation()}>
+          <button type="button" data-testid="quick-pause" aria-label="Pause flight" onClick={actions.pause}><Pause size={19} fill="currentColor" /></button>
+        </div>
+        <div className="flight-power" onPointerDown={event => event.stopPropagation()}>
+          {seatAvailable && <button type="button" data-testid="quick-seat" aria-label={pilotSelected ? 'Outside view' : 'Cockpit view'} onClick={actions.seat}>
+            {pilotSelected ? <Plane size={20} /> : <Aperture size={20} />}
+          </button>}
+          <TouchPower runtime={runtime} speedPreset={speedPreset} />
+        </div>
+      </>}
+      <Zone name="controls-right" className="flight-menu-zone" style={{ right: 'calc(var(--touch-safe-right) + 12px)', bottom: 'auto' }}>
         <button ref={fab} type="button" data-testid="touch-fab" className="hud-glass touch-actions-fab"
           aria-expanded={!!surface} aria-controls={surface === 'contracts' ? 'touch-contracts-panel' : 'touch-actions-panel'}
           aria-label={surface ? 'Close flight actions' : 'Open flight actions'}

@@ -87,10 +87,14 @@ export function popPending() {
 /** Unwind one entry from code, as `owner` ('flight' | 'lounge'). */
 export function backFromCode(owner) {
   unwinding.push({ owner, at: Date.now() });
+  // An unmount can remove the last overlay listener before the asynchronous
+  // traversal lands. The next touch controller must be able to push immediately.
+  window.addEventListener('popstate', heardPop, { once: true });
   try {
     window.history.back();
     return true;
   } catch {
+    window.removeEventListener('popstate', heardPop);
     unwinding.pop();
     return false;
   }

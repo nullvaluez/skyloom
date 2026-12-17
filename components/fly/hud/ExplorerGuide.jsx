@@ -7,6 +7,8 @@ import { airportById } from '@/lib/fly/operations-airports';
 import { ADVENTURES, distanceM } from '@/lib/fly/adventures.mjs';
 import { useAdventureStore } from '@/stores/adventure-store';
 import { anyOverlayOpen } from '@/hooks/use-overlay-back';
+import { useIsTouch } from '@/hooks/use-is-touch';
+import { useTouchSurface } from '@/hooks/use-touch-actions';
 import { worldReadiness, retryWorldContent } from '@/lib/fly/world-readiness';
 // PLAY PASS (CALM_HUD): one notice lane (calm-hud.js createNoticeLane) in place
 // of the three overlapping lines; flag off renders exactly the lines below.
@@ -19,7 +21,15 @@ const STEPS=[
   ['Keep a memory','Open Photo with P or the touch actions. Compose your view, then use the shutter to download it.'],
   ['Your travels live here','Open your Travel journal with L or from the pause menu. Guided journeys add discoveries and region stamps.'],
 ];
+const TOUCH_STEPS = [
+  ['Steer with your left thumb', 'Drag the stick to turn or climb. Release it to level out.'],
+  ['Set your speed', 'Tap Slow for sightseeing or Cruise to cover ground. Hold boost for a burst.'],
+  ['Explore from the air', 'Open the menu at the top right for the Atlas, photos and nearby aircraft.'],
+];
 export function ExplorerGuide({runtime}){
+  const touch = useIsTouch();
+  const surface = useTouchSurface();
+  const steps = touch ? TOUCH_STEPS : STEPS;
   const [step,setStep]=useState(0);
   const prefs=useSyncExternalStore(subscribeExplorerPreferences,explorerPreferences,()=>DEFAULT_PREFERENCES);
   const flying=useFlyStore(s=>inFlight(s)&&!anyOverlayOpen(s));
@@ -98,11 +108,14 @@ export function ExplorerGuide({runtime}){
   const laneShown=CALM&&!observing&&flying&&!photo&&readyEpoch===epoch&&prefs.tutorial!=='new'&&!guidedJourney?lane:null;
   useEffect(()=>{if(CALM)publishNotice(laneShown);},[laneShown]);
   useEffect(()=>()=>{if(CALM)publishNotice(null);},[]);
-  if(observing||!flying||photo||readyEpoch!==epoch||runtime.operations?.runway&&runtime.operations?.profile)return null;
+  if(observing||!flying||photo||surface||readyEpoch!==epoch)return null;
+  if(runtime.operations?.profile && (touch || runtime.operations.runway))return null;
+  const current = Math.min(step, steps.length - 1);
+  const last = current === steps.length - 1;
   return <>
     {prefs.tutorial==='new'&&!guidedJourney&&<aside className="explorer-guide" aria-label="First-flight tips" data-testid="explorer-guide" data-calm={CALM?'1':undefined}>
-      <p className="text-xs text-cyan-100/70">First flight · {step+1} of {STEPS.length}</p><strong>{STEPS[step][0]}</strong><p>{STEPS[step][1]}</p>
-      <div><button onClick={()=>{setStep(0);setExplorerPreferences({tutorial:'skipped'});}}>Skip tips</button><button onClick={()=>{if(step===STEPS.length-1){setStep(0);setExplorerPreferences({tutorial:'done'});}else setStep(step+1);}}>{step===STEPS.length-1?'Enjoy the flight':'Next'}</button></div>
+      <p className="text-xs text-cyan-100/70">First flight · {current+1} of {steps.length}</p><strong>{steps[current][0]}</strong><p>{steps[current][1]}</p>
+      <div><button onClick={()=>{setStep(0);setExplorerPreferences({tutorial:'skipped'});}}>Skip tips</button><button onClick={()=>{if(last){setStep(0);setExplorerPreferences({tutorial:'done'});}else setStep(current+1);}}>{last?'Enjoy the flight':'Next'}</button></div>
     </aside>}
     {prefs.tutorial!=='new'&&!guidedJourney&&!CALM&&(degraded?<p className="explorer-data-status" role="status">Some scenery is still loading. <button className="pointer-events-auto min-h-11 underline" onClick={()=>retryWorldContent(runtime)}>Retry scenery</button></p>:notice?<p className="explorer-data-status" role="status">{notice.text}</p>:status&&<p className="explorer-data-status" role="status">{status}</p>)}
   </>;

@@ -44,11 +44,19 @@ async function closed(page, label) {
   const result = await page.evaluate(() => {
     const root = document.querySelector('[data-fly-root]');
     const visible = (el) => { const r=el.getBoundingClientRect(); return r.width>0 && r.height>0 && getComputedStyle(el).visibility !== 'hidden'; };
-    return { ids: [...root.querySelectorAll('button:not(:disabled)')].filter(visible).map((el) => el.dataset.testid || el.getAttribute('aria-label')),
-      stick: !!root.querySelector('[data-testid="touch-joystick"]'),
-      hidden: !root.querySelector('[data-testid="touch-boost"], [data-testid="touch-throttle"], [data-testid="touch-actions"]') };
+    const controls = [...root.querySelectorAll('.flight-power button, .flight-shortcuts button, [data-testid="touch-fab"], [data-testid="touch-joystick"]')];
+    const credit = root.querySelector('[data-zone="attribution"] > div').getBoundingClientRect();
+    return { ids: controls.map(el => el.dataset.testid),
+      hidden: !root.querySelector('[data-testid="touch-actions"]'),
+      blocked: controls.filter(el => {
+        const r = el.getBoundingClientRect();
+        return !visible(el) || r.width<44 || r.height<44 || r.top<0 || r.bottom>credit.top+1 ||
+          r.left<0 || r.right>innerWidth+1 || !el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      }).map(el=>el.dataset.testid) };
   });
-  gate(`${label}: closed HUD has only joystick and one gameplay button`, result.stick && result.hidden && result.ids.length === 1 && result.ids[0] === 'touch-fab', result);
+  const expected = ['touch-joystick','quick-pause','quick-seat','touch-fab','touch-boost','touch-throttle-slow','touch-throttle-cruise','touch-throttle-boost'];
+  gate(`${label}: free-flight controls are hittable and clear of credits`, result.hidden && !result.blocked.length &&
+    result.ids.length === expected.length && expected.every(id=>result.ids.includes(id)), result);
 }
 async function geometry(page, label, contextualIds = []) {
   const rects = await page.evaluate(() => {
@@ -139,7 +147,9 @@ async function releaseTargetFixture(page) {
     const page=await context.newPage();
     const errors=report.errors;
     page.on('pageerror',error=>errors.push(error.message));
+    await page.addInitScript(() => localStorage.setItem('fly-explorer-preferences-v1',JSON.stringify({version:1,settings:{tutorial:'skipped'}})));
     await bootMobile(page,{style:'satellite'});
+    await page.evaluate(()=>window.__flyStore.getState().setFlightMode('free'));
     // pct=100 begins the fade; it does not mean the title has disappeared.
     await page.getByTestId('boot-screen').waitFor({state:'detached',timeout:30000});
     gate('Boot reveal is complete before presentation captures',!(await page.getByTestId('boot-screen').count()));
@@ -172,7 +182,7 @@ async function releaseTargetFixture(page) {
     // Simulated insets use the same CSS variables whose defaults read env().
     await page.evaluate(()=>{const root=document.querySelector('[data-fly-root]'); for(const [edge,value] of Object.entries({top:47,bottom:34,left:0,right:0}))root.style.setProperty(`--touch-safe-${edge}`,`${value}px`);});
     await geometry(page,'portrait with safe-area reserves');
-    await page.evaluate(()=>document.querySelector('[data-fly-root]').removeAttribute('style'));
+    await page.evaluate(()=>{for(const edge of ['top','right','bottom','left'])document.querySelector('[data-fly-root]').style.removeProperty('--touch-safe-'+edge);});
     await page.getByTestId('touch-throttle-slow').click();
     gate('Slow is a preset and keeps menu open', (await page.evaluate(()=>window.__fly.input.read().speedPreset))==='slow' && (await state(page)).open);
     await page.getByTestId('touch-throttle-boost').click();
@@ -258,6 +268,9 @@ async function releaseTargetFixture(page) {
     current=await state(page);
     gate('Simulated hidden document releases held controls and closes actions',report.visibilitySimulation.events.some(event=>event.hidden && event.visibilityState==='hidden') && !current.open && !current.boost && !current.steer && !current.look,report.visibilitySimulation);
     report.notes.push('Hidden-document cancellation uses synthetic visibility properties/event; native app backgrounding is not certified.');
+    gate('Session recovery pauses the hidden flight',current.phase==='paused',current);
+    await page.getByRole('button',{name:/^Resume/}).click();
+    await page.getByTestId('touch-joystick').waitFor();
     // This capability transition follows FlyMode's actual isTouch conditional:
     // the React component unmounts while its input/runtime objects stay alive.
     // The preceding synthetic pointers have no native captures to cancel first.

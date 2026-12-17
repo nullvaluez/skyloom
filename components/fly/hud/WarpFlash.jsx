@@ -2,8 +2,9 @@
 /* eslint-disable react-hooks/set-state-in-effect -- A warp epoch is an external simulation event; its effect starts the overlay animation and subscribes to readiness. */
 
 import { useEffect, useRef, useState } from 'react';
-import { ARRIVAL_GATE, MOBILE_UI, WARP } from '@/lib/fly/fly-constants';
-import { useDeviceLayout } from '@/hooks/use-device-layout';
+import { ARRIVAL_GATE, WARP } from '@/lib/fly/fly-constants';
+import { LoadingScene } from '@/components/LaunchScreen';
+import { LoadingChoices } from './LoadingStatus';
 import { arrivalOn, arrivalTerms, markReveal } from '@/lib/fly/settle';
 import { useFlyStore } from '@/stores/fly-store';
 import { worldReadiness, retryWorldContent } from '@/lib/fly/world-readiness';
@@ -32,13 +33,13 @@ const REVEAL_GATE = oneRevealOn('gate');
  * readiness at 4Hz (toy chunk counts via runtime.toyStats, tile downloads
  * via runtime.engine.downloading in the raster styles), bounded by
  * WARP.far.holdMinMs/holdMaxMs so a slow network can never trap the
- * player. The destination name rides the hold in Archivo Black.
+ * player. The destination name and progress share the static boot cover.
  */
 export function WarpFlash({ runtime }) {
   const warpEpoch = useFlyStore((s) => s.warpEpoch);
   const titleUp = useFlyStore((s) => s.screen === 'title');
-  // Round 17: layout/particle budget only — no stage or timing logic reads it.
-  const { isPhone: phone } = useDeviceLayout();
+  const satellite = useFlyStore(s => s.mapStyle === 'satellite');
+  const [progress, setProgress] = useState(0);
   const [stage, setStage] = useState(null); // 'flash' | 'streak' | 'hold' | 'reveal'
   const [help,setHelp]=useState(null);
   const [revealWait,setRevealWait]=useState(null); // ONE REVEAL: the gate term the hold waits on
@@ -55,7 +56,7 @@ export function WarpFlash({ runtime }) {
     const timers = [];
     const t0 = performance.now();
     if(useFlyStore.getState().mapStyle==='satellite'){
-      reducedEntry.current=false;setHelp(null);setShownKind(kind);setStage('streak');
+      reducedEntry.current=false;setHelp(null);setShownKind(kind);setStage('streak');setProgress(0);
       const rt=runtimeRef.current;rt.worldLoading=true;
       // LOAD_GUARD: a hard limit on the hold; past it the world is revealed
       // and the remaining detail keeps streaming (null = legacy, uncapped).
@@ -68,6 +69,8 @@ export function WarpFlash({ runtime }) {
         if(cancelled)return;
         const now=performance.now(),content=worldReadiness(rt,now-t0);
         rt.worldReadiness=content;
+        const pct = Math.min(99, Math.round(content.progress * 100));
+        setProgress(previous => Math.max(previous, pct));
         if(now-t0>WARP.flashMs)setStage('hold');
         // ONE REVEAL: gate off, `ready` and the release are HEAD's verbatim
         // (warpDecision; scripts/verify-one-reveal.mjs); gate on, the final
@@ -77,7 +80,7 @@ export function WarpFlash({ runtime }) {
         const ready=REVEAL_GATE?revealStep.finalReady:content.ready;
         if(REVEAL_GATE)setRevealWait(content.ready&&termsMissing.length?termsMissing[0]:null);
         if(ready){readySince??=now;}else readySince=null;
-        if(now-helpSince>=LIVING_EARTH.loadingHelpMs&&!content.ready)setHelp(content.missing);
+        if(now-helpSince>=LIVING_EARTH.loadingHelpMs&&!content.ready)setHelp(true);
         rt.arrivalStats={kind,epoch:warpEpoch,gateArmed:true,holdStartAt:t0,holdCapMs:capMs,terms:content,revealAt:null};
         const {settled,capped}=warpDecision(REVEAL_GATE,{readySinceMs:readySince,nowMs:now,elapsedMs:now-t0,flashMs:WARP.flashMs,capMs,reduced:reducedEntry.current,step:revealStep});
         if(settled||reducedEntry.current||capped){
@@ -276,38 +279,6 @@ export function WarpFlash({ runtime }) {
 
   if (!stage || titleUp) return null;
 
-  // GATE TO GATE (CAMERA_DIRECTOR): a same-airport move keeps the readiness
-  // hold above but replaces the streak and 'WARPING' with a calm airport card.
-  // Nothing shows while the world is already ready (the streak stage is
-  // transparent and the card appears only for a real hold).
-  if (shownKind === 'airport' && stage !== 'flash' && stage !== 'localhold') {
-    const airport = runtimeRef.current?.operations?.airport;
-    const code = airport?.ident || String(airport?.id ?? '').split(':')[0];
-    const revealing = stage === 'reveal';
-    return (
-      <div
-        key={warpEpoch}
-        className="pointer-events-auto absolute inset-0 z-30"
-        data-testid="warp-hold"
-        data-stage={stage}
-        data-kind="airport"
-        style={{
-          opacity: stage === 'hold' ? 0.92 : 0,
-          transition: `opacity ${revealing ? WARP.far.revealMs : 220}ms ease-${revealing ? 'in' : 'out'}`,
-          background: '#04060f',
-        }}
-      >
-        <div className="absolute left-1/2 top-1/2 w-[92vw] -translate-x-1/2 -translate-y-1/2 text-center">
-          {code && <div className="mx-auto mb-3 inline-block rounded border border-white/30 px-2 py-0.5 font-mono text-[12px] tracking-[0.2em] text-white/80">{code}</div>}
-          <div className="fly-display-xl max-w-[92vw] break-words text-white" style={{ fontFamily: "'Archivo Black', ui-sans-serif" }}>
-            {airport?.name ?? 'Airport'}
-          </div>
-          <div className="mt-3 font-mono text-[11px] uppercase tracking-[0.4em] text-white/60">Preparing the field</div>
-        </div>
-      </div>
-    );
-  }
-
   if (stage === 'flash') {
     return (
       <div key={warpEpoch} className="pointer-events-none absolute inset-0 z-30">
@@ -372,65 +343,31 @@ export function WarpFlash({ runtime }) {
     );
   }
 
-  // --- far warp: streak / hold / reveal ---------------------------------
+  const airport = shownKind === 'airport' ? runtime?.operations?.airport : null;
   const arrival = useFlyStore.getState().arrival;
+  const destination = airport?.name ?? arrival?.name;
   const revealing = stage === 'reveal';
+  const caption = revealing ? 'Arrived' : revealWait ? TERM_CAPTIONS[revealWait]
+    : airport ? 'Preparing the field' : 'Loading scenery';
+
   return (
-    <div
-      key={warpEpoch}
-      className="pointer-events-auto absolute inset-0 z-30"
-      data-testid="warp-hold"
-      data-stage={stage}
-      style={{
-        opacity: revealing ? 0 : stage === 'streak' ? 1 : 0.92,
-        transition: `opacity ${revealing ? WARP.far.revealMs : 250}ms ease-${revealing ? 'in' : 'out'}`,
-        background: '#04060f',
-      }}
-    >
-      <style>{`
-        @keyframes fly-hyper-streak {
-          0% { transform: translate(-50%, -50%) scaleY(0.1); opacity: 0; }
-          30% { opacity: 0.9; }
-          100% { transform: translate(-50%, -50%) scaleY(60); opacity: 0; }
-        }
-        @keyframes fly-hold-pulse {
-          0%, 100% { opacity: 0.5; }
-          50% { opacity: 1; }
-        }
-      `}</style>
-      {/* streak tunnel: a handful of radial lines racing outward */}
-      {[...Array(phone ? MOBILE_UI.boot.phoneStreaks : 9)].map((_, i) => (
-        <div
-          key={i}
-          className="absolute left-1/2 top-1/2 h-2 w-px bg-white/80"
-          style={{
-            rotate: `${i * 40}deg`,
-            translate: `${Math.sin(i * 2.1) * 260}px ${Math.cos(i * 1.7) * 150}px`,
-            animation: `fly-hyper-streak 1100ms cubic-bezier(0.5, 0, 0.9, 0.4) ${i * 90}ms infinite`,
-          }}
-        />
-      ))}
-      <div
-        className="absolute left-1/2 top-1/2 w-[92vw] -translate-x-1/2 -translate-y-1/2 text-center"
-        style={{ fontFamily: "'Archivo Black', ui-sans-serif" }}
-      >
-        <div className="fly-display-xl max-w-[92vw] break-words uppercase text-white" style={{ letterSpacing: phone ? '0.08em' : '0.3em' }}>
-          {arrival?.name ?? 'warping'}
-        </div>
-        <div
-          className="mt-3 font-mono text-[11px] uppercase tracking-[0.5em] text-white/60"
-          style={{ animation: 'fly-hold-pulse 1.4s ease-in-out infinite' }}
-        >
-          {stage === 'reveal' ? 'arrived' : revealWait ? TERM_CAPTIONS[revealWait] : 'streaming world'}
-        </div>
-        {help&&<div className="mx-auto mt-7 max-w-md font-sans text-sm normal-case tracking-normal text-white/80" role="status">
-          <p>Nearby detail is still loading. You can keep waiting or enter with reduced detail.</p>
-          <div className="mt-4 flex justify-center gap-3">
-            <button type="button" className="rounded border border-white/30 px-4 py-2" onClick={()=>{retryWorldContent(runtimeRef.current);setHelp(null);}}>Retry loading</button>
-            <button type="button" className="rounded bg-white px-4 py-2 text-slate-950" onClick={()=>{reducedEntry.current=true;}}>Continue with reduced detail</button>
+    <div key={warpEpoch} className="arrival-cover" data-testid="warp-hold" data-stage={stage}
+      data-kind={shownKind === 'airport' ? 'airport' : undefined}
+      style={{ transitionDuration: WARP.far.revealMs + 'ms' }}>
+      <LoadingScene>
+        <div className="loading-name">{destination ? `Flying to ${destination}` : 'Preparing your flight'}</div>
+        <div className="loading-status">
+          <div className="loading-caption">
+            <span role="status">{airport?.ident && `${airport.ident} · `}{caption}</span>
+            {satellite && <span>{revealing ? 100 : progress}%</span>}
           </div>
-        </div>}
-      </div>
+          {satellite && <progress aria-label="Scenery loading" max="100" value={revealing ? 100 : progress} />}
+          {help && !revealing && (
+            <LoadingChoices retry={() => { retryWorldContent(runtimeRef.current); setHelp(false); }}
+              reduced={() => { reducedEntry.current = true; }} />
+          )}
+        </div>
+      </LoadingScene>
     </div>
   );
 }

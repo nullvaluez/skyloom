@@ -4,6 +4,7 @@ import { OperationsHUD } from './hud/OperationsHUD';
 import { ExplorerGuide } from './hud/ExplorerGuide';
 import './hud/explorer.css';
 import './hud/flight-ui.css';
+import './hud/touch-flight.css';
 import { quickInspectOn } from '@/lib/fly/inspect-model';
 import { AirportExperience } from './hud/AirportExperience';
 
@@ -402,17 +403,11 @@ export function FlyMode({ onClose }) {
           constant false. */}
       {(!titleUp || logbookUp) && <AttributionBar />}
 
-      {/* Boot overlay (z-40) covers everything — including the first-entry
-          controls card — until the world reveals, so the fly-controls-seen
-          flow effectively starts AFTER the reveal. */}
-      <BootScreen runtime={runtime} />
-      {/* TRUE EARTH: device diagnostics, only with ?diag=1. */}
+      <BootScreen runtime={runtime}>
+        <CinemaTitle runtime={runtime} />
+      </BootScreen>
       {diagRequested() && <DiagnosticsPanel runtime={runtime} />}
 
-      {/* R25 A (FRONT DOOR): the title screen, z-45 — over the BootScreen
-          backdrop (which turns into a compact strip under it) and under the
-          hangar (z-60). Renders nothing unless screen === 'title'. */}
-      <CinemaTitle runtime={runtime} />
       <ExplorerGuide runtime={runtime} />
       <RecoveryNotice runtime={runtime}/>
       <AdventureExperience runtime={runtime} />

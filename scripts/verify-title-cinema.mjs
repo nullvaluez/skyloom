@@ -351,10 +351,10 @@ if (armArg) {
       /if \(stillMotion\(\)\) return 'still';/.test(cinemaSrc),
   );
   check(
-    '(6e) nothing animates forever, and the lifted shade leaves the compositor (both measured as frame-rate costs on the fixture)',
+    '(6e) nothing animates forever, and the static cover leaves the compositor after its short fade (both measured as frame-rate costs on the fixture)',
     // Rules only: the comments may say the word.
     ![css, menusCss].some((t) => /\binfinite\b/.test(t.replace(/\/\*[\s\S]*?\*\//g, ''))) &&
-      /\.tcn-shade\[data-state='up'\] \.tcn-shade-panel\{[^}]*visibility:hidden[^}]*visibility 0s linear 1\.4s\}/.test(css),
+      /\.tcn-shade\[data-state='up'\] \.tcn-shade-panel\{[^}]*visibility:hidden[^}]*visibility 0s linear \.18s\}/.test(css),
   );
   const posters = Object.entries(P.posters);
   const absent = posters.filter(([id, url]) => !existsSync(path.join(ROOT, 'public', url)) || !P.toy.includes(id));

@@ -363,19 +363,6 @@
   text-transform: none;
   letter-spacing: -.025em;
 }
-[data-flight-ui] [data-testid="boot-screen"] .fly-display-xl {
-  font-family: var(--flight-font) !important;
-  font-weight: 900;
-  font-style: italic;
-  letter-spacing: -.055em !important;
-  text-shadow: none !important;
-  text-transform: none;
-}
-[data-flight-ui] [data-testid="boot-screen"] .fly-display-xl span,
-[data-flight-ui] [data-testid="boot-caption"] { color: var(--flight-ice); }
-[data-flight-ui] [data-testid="boot-screen"] .overflow-hidden > .h-full,
-[data-flight-ui] [data-testid="boot-strip"] .overflow-hidden > .h-full { background: var(--flight-gold) !important; }
-
 /* Touch surfaces retain the existing safe areas and input geometry. */
 [data-flight-ui][data-touch="1"] .touch-actions-panel {
   border-color: var(--flight-line);
@@ -423,7 +410,6 @@
 [data-flight-ui] [data-testid="flight-stats-strip"] .font-mono { font-family: var(--flight-font); font-weight: 800; }
 [data-flight-ui] [data-testid="flight-stats-strip"] .uppercase { color: var(--flight-mist); letter-spacing: .06em; }
 [data-flight-ui] [data-zone="attribution"] > div { background-color: #06111dd1; color: #ccdbea; }
-[data-flight-ui] :is(.tcn-shade-name, .tcn-hero-heavy) { font-weight: 900; font-style: italic; letter-spacing: -.05em; }
 @media (max-width: 700px), (max-height: 540px) {
   [data-flight-ui] .tcn .tcn-row { column-gap: 6px; grid-template-columns: 32px minmax(0,1fr) auto auto; padding-inline-end: 10px; }
   [data-flight-ui] .tcn .tcn-row-no { padding-left: 10px; }

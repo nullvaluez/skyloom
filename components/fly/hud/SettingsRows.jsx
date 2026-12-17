@@ -35,6 +35,7 @@ const FRAME_ROWS_ON = shipPassOn('PACE_ADAPT');
 // SHIP PASS FRAME rows imports end
 
 const TIERS = ['low', 'medium', 'high', 'ultra'];
+const MOBILE_TIERS = ['low', 'medium', 'high'];
 const VISUALS_ROW = [
   ['enhanced', 'Enhanced'],
   ['classic', 'Classic'],
@@ -53,6 +54,8 @@ const VISUALS_ROW = [
  */
 export function SettingsRows({ sheet = false, includeConditions = true }) {
   const qualityPreset = useFlyStore((s) => s.qualityPreset);
+  const qualityTier = useFlyStore((s) => s.qualityTier);
+  const frameMode = useSyncExternalStore(subscribeFrameCadence, frameCadence, () => '60');
   const soundOn = useFlyStore((s) => s.soundOn);
   const mapStyle = useFlyStore((s) => s.mapStyle);
   const visuals = useFlyStore((s) => s.visuals);
@@ -186,11 +189,19 @@ export function SettingsRows({ sheet = false, includeConditions = true }) {
       ? 'World detail updates the next time you load Skyloom.'
       : 'World detail stays unchanged. This browser couldn’t save your quality choice.';
   }
-  const qualityNote = [worldDetailNote, qualityPreset === 'ultra' ? ULTRA_NOTE : null].filter(Boolean).join(' ') || null;
+  const tiers = isTouch ? MOBILE_TIERS : TIERS;
+  const mobileNote = frameMode === '30' ? 'Battery saver limits flight to 30 fps.'
+    : qualityPreset === 'high' ? 'Targets 60 fps. Detail adapts as you fly.'
+    : qualityPreset === 'medium' ? 'Lighter clouds and scenery for smoother flight.'
+    : 'Minimal scenery and effects for slower devices.';
+  const activeNote = qualityTier !== qualityPreset && qualityPreset !== 'ultra'
+    ? `Currently using ${qualityTier} detail.` : null;
+  const qualityNote = [isTouch ? mobileNote : null, activeNote, worldDetailNote,
+    qualityPreset === 'ultra' ? ULTRA_NOTE : null].filter(Boolean).join(' ') || null;
   const qualityRow = GLASS_ON ? (
     <GlassField key="quality" label="Quality" note={qualityNote}>
       <div className="lg-seg" role="group" aria-label="Quality">
-        {TIERS.map((tier) => (
+        {tiers.map((tier) => (
           <button
             key={tier}
             type="button"
@@ -209,8 +220,8 @@ export function SettingsRows({ sheet = false, includeConditions = true }) {
       <div className="mb-1.5 text-center text-[10px] uppercase tracking-widest text-zinc-500">
         Quality
       </div>
-      <div className="grid grid-cols-4 gap-1">
-        {TIERS.map((tier) => (
+      <div className={isTouch ? 'grid grid-cols-3 gap-1' : 'grid grid-cols-4 gap-1'}>
+        {tiers.map((tier) => (
           <button
             key={tier}
             data-testid={tid(`quality-${tier}`)}
@@ -405,7 +416,6 @@ export function SettingsRows({ sheet = false, includeConditions = true }) {
   // offer "Battery saver" (30 fps plus the phone-lean profile). The mode is
   // persisted by lib/fly/frame-api.js (FRAME_RATE_KEY) and applied by
   // FlyCanvas + the governor. With PACE_ADAPT off this renders nothing.
-  const frameMode = useSyncExternalStore(subscribeFrameCadence, frameCadence, () => '60');
   const pickFrame = (mode) => {
     store.setFrameRateMode?.(setFrameCadence(mode));
   };
@@ -460,6 +470,7 @@ export function SettingsRows({ sheet = false, includeConditions = true }) {
       {visualsRow}
       {mapStyleRow}
       {qualityRow}
+      {frameRows}
       {soundRow}
       <FlightComfortSettings />
       {reducedRow}
@@ -467,7 +478,6 @@ export function SettingsRows({ sheet = false, includeConditions = true }) {
       {stakesRow}
       <GuestSaveControls />
       {hudRow}
-      {frameRows}
       {flightViewRows}
     </>
   ) : (
@@ -475,6 +485,7 @@ export function SettingsRows({ sheet = false, includeConditions = true }) {
       {includeConditions && conditionsRow}
       {visualsRow}
       {qualityRow}
+      {frameRows}
       {mapStyleRow}
       {soundRow}
       <FlightComfortSettings />
@@ -483,7 +494,6 @@ export function SettingsRows({ sheet = false, includeConditions = true }) {
       {stakesRow}
       <GuestSaveControls />
       {hudRow}
-      {frameRows}
       {flightViewRows}
     </>
   );

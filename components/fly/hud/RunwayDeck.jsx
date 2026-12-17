@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowBigUp, ArrowUpRight, ChevronDown, CircleParking, Gauge, Navigation,
   PlaneLanding, PlaneTakeoff, RotateCcw, SlidersHorizontal, X,
@@ -145,7 +145,8 @@ function Settings({ runtime, close }) {
   const o = runtime.operations;
   // Browsing the list must not silently end the current approach.
   const [destination, choose] = useState(o.destination);
-  const choices = airportChoices(o.profile.id, { include: o.destination });
+  const choices = useMemo(() => airportChoices(o.profile.id, { include: o.destination })
+    .filter(a => airportEligible(a, o.profile.id)), [o.profile.id, o.destination]);
   const run = fn => () => { fn(); close(); };
   const arrive = fn => run(() => { o.selectDestination(destination); fn(); });
   return <section className="rwy-setup" id="runway-setup" data-testid="runway-setup" aria-label="Flight setup">
@@ -153,7 +154,7 @@ function Settings({ runtime, close }) {
     {!o.grounded && <>
       <label>Destination
         <select id="arrival-airport" value={destination} onChange={e => choose(e.target.value)}>
-          {choices.filter(a => airportEligible(a,o.profile.id)).map(a =>
+          {choices.map(a =>
             <option key={a.id} value={a.id}>{airportName(a)} · {a.name}</option>)}
         </select>
       </label>

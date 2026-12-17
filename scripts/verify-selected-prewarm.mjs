@@ -92,6 +92,23 @@ if (!ref) {
     assert.equal(f.batches[0].target, f.scene);
   });
 
+  await check('phone boot waits for terrain and the active world, then slices generic work after reveal', async () => {
+    const f = scheduler('high');
+    f.context.cinemaProfile = () => resolveCinemaProfile({preset:'high',tier:'high',phone:true});
+    f.context.drain = async () => { throw Error('phone drained optional work under the cover'); };
+    vm.runInContext('const WARM_MESHES_PER_SLICE = 4;\n' +
+      ['queueWarmSceneSlices','runUnit','prewarmSliceStep'].map(name=>declaration(source,name)).join('\n'), f.context);
+    await f.boot();
+    assert.equal(f.context._state.error ?? null, null);
+    assert.deepEqual(f.calls, [['critical-terrain',1],['world',1]]);
+    await f.context.prewarmSliceStep(1);
+    assert.equal(f.context._keep.scene,null);
+    f.reveal();
+    await f.context.prewarmSliceStep(1);
+    assert.ok(f.context._keep.scene);
+    await f.context.prewarmSliceStep(1);
+    assert.equal(f.batches[0].objects.length,4);
+  });
   await check('revealed generic builds and fixed compile batches progress alone on busy frames', async () => {
     const f = scheduler(); f.reveal();
     vm.runInContext('const WARM_MESHES_PER_SLICE = 4;\n' +
