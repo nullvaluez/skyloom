@@ -261,15 +261,16 @@ export function LandmarkMonuments({ flight, origin, engine, qualityTier, mapStyl
       if (!mesh) continue;
       let n = 0;
       for (const poi of sites.get(arch)) {
-        // A mapped architectural footprint is a better representation than a generic
-        // marker tower. Real model fallbacks keep their existing suppression contract.
-        if (cinematic && ['spire','crownTower','tower'].includes(poi.lm) && !MONUMENT_MANIFEST.some(m => m.poi === poi.name)) {
-          const mapped = runtime?.satBuildings?.queryColumns(poi.wx, poi.wz, 30) ?? [];
-          if (mapped.some(c => Math.hypot(c.x-poi.wx,c.z-poi.wz) < Math.min(c.r,45))) continue;
-        }
         if (n >= LANDMARKS_3D.poolPerArchetype) break;
         const d = Math.hypot(poi.wx - px, poi.wz - pz);
         if (d > LANDMARKS_3D.maxRangeM) continue;
+        // A mapped architectural footprint is a better representation than a generic
+        // marker tower. Real model fallbacks keep their existing suppression contract.
+        if (cinematic && ['spire','crownTower','tower'].includes(poi.lm) && !MONUMENT_MANIFEST.some(m => m.poi === poi.name)) {
+          if (runtime?.satSkyline?.hasMappedTower?.(poi,d)) continue;
+          const mapped = runtime?.satBuildings?.queryColumns(poi.wx, poi.wz, 30) ?? [];
+          if (mapped.some(c => Math.hypot(c.x-poi.wx,c.z-poi.wz) < Math.min(c.r,45))) continue;
+        }
         const s = engine?.getGroundAt?.(poi.lon, poi.lat);
         // Toy stands on the DRAWN ground (exaggeration + lift); satellite
         // stands on raw DEM — the same isToy split CloudField uses.

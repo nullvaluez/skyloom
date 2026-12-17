@@ -1,5 +1,14 @@
 # Horizon Fill
 
+**December 16, 2026 preview.** The original rules and player defaults below
+still apply to ordinary flights. The optional [Distant City and scenic flights](FLY_SCENIC_FLIGHTS.md)
+review changes rules 3 and 4 for a narrowly defined case. Where mapped
+buildings were filtered out entirely, the worker can represent an admitted
+roof with one low-rise block. It needs supporting neighbours in both sources
+and a clear footprint. The block uses a quantized map position, follows the
+survey height curve up to 16 m and does not stand for the entire cell volume.
+The original census remains available alongside the separate preview mask.
+
 Buildings to the horizon. Plan, contracts and record of the pass started
 2026-11-23 at the owner's request: fill the whole visible terrain with
 buildings, not only the ground near the aircraft, without paying for it in

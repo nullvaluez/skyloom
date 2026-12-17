@@ -25,7 +25,7 @@ export function ExplorerGuide({runtime}){
   const flying=useFlyStore(s=>inFlight(s)&&!anyOverlayOpen(s));
   const photo=useFlyStore(s=>s.cameraMode==='photo');
   const observing=useFlyStore(s=>!!s.airportWatch||s.airportBrowserOpen);
-  const guidedJourney=useAdventureStore(s=>s.libraryOpen||!!s.summary||s.progress.active?.status==='flying');
+  const guidedJourney=useAdventureStore(s=>s.libraryOpen||!!s.summary||!!s.scenic||s.progress.active?.status==='flying');
   const [status,setStatus]=useState(null),[degraded,setDegraded]=useState(false);
   const [readyEpoch,setReadyEpoch]=useState(-1),[notice,setNotice]=useState(null);
   const epoch=useFlyStore(s=>s.warpEpoch);

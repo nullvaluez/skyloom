@@ -50,7 +50,7 @@ const FEEL = ENCOUNTER_FEEL_ACTIVE.enabled === true;
 export function EncounterExperience({ runtime }) {
   const state = useFlyStore();
   const encounter = useEncounterStore();
-  const adventure = useAdventureStore((s) => s.progress.active?.status);
+  const adventure = useAdventureStore((s) => s.scenic && !s.scenic.result ? 'flying' : s.progress.active?.status);
   const hidden = nearbyHidden(state, adventure);
   return hidden ? null : (
     <Nearby deck={cockpitRebuild() && pilotSeatSelected(state)} runtime={runtime} encounter={encounter} lockState={state.lockState} lockedHex={state.lockedHex} />
@@ -79,7 +79,7 @@ function nearbyHidden(state, adventure) {
  * rule that mounts this UI), and how many contacts are in reach.
  */
 export function useNearbyEntry() {
-  const adventure = useAdventureStore((s) => s.progress.active?.status);
+  const adventure = useAdventureStore((s) => s.scenic && !s.scenic.result ? 'flying' : s.progress.active?.status);
   const available = useFlyStore((s) => !nearbyHidden(s, adventure));
   const count = useEncounterStore((s) => s.candidates.length);
   return { available, count };

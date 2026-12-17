@@ -7,6 +7,8 @@ import { getRuntimeAction } from '@/lib/fly/runtime-bus';
 import { useDeviceLayout } from '@/hooks/use-device-layout';
 import { useFlyStore } from '@/stores/fly-store';
 import { useFlyAtlasStore } from '@/stores/fly-atlas-store';
+import { departureCatalog } from '@/lib/fly/scenic-places';
+import { SCENIC_FLIGHTS_ON } from '@/lib/fly/scenic-flags';
 import { AtlasMap } from './atlas/AtlasMap';
 import { NearbyAirports } from './NearbyAirports';
 import { DestinationCard } from './atlas/DestinationCard';
@@ -35,7 +37,7 @@ function AtlasBody({ runtime }) {
   // Round 17. `isTouch` gates the two things that make the Atlas unusable on a
   // phone: the search AUTOFOCUS (below) and the desktop-sized tap targets.
   const { isTouch } = useDeviceLayout();
-  const entries = useMemo(() => buildAtlasList(), []);
+  const entries = useMemo(() => SCENIC_FLIGHTS_ON ? departureCatalog().entries : buildAtlasList(), []);
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
   const [selectedKey, setSelectedKey] = useState(null);
@@ -144,7 +146,7 @@ function AtlasBody({ runtime }) {
       .filter(Boolean)
       .map((e) => ({ key: e.key, name: e.name, kind: e.kind, fav: true }));
     const rest = recents
-      .filter((r) => !favorites.includes(r.key))
+      .filter((r) => !favorites.includes(r.key) && entries.some(e => e.key === r.key))
       .map((r) => ({ ...r, fav: false }));
     return [...favEntries, ...rest].slice(0, 7);
   }, [favorites, recents, entries]);

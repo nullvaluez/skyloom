@@ -1,8 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useRef } from 'react';
-import { streetGeometry } from '@/lib/fly/scenery-geometry';
-import { sceneryFormsOn } from '@/lib/fly/premium-earth';
 import { useFrame } from '@react-three/fiber';
 import {
   BufferAttribute,
@@ -210,7 +208,7 @@ export function SatParcelHomes({ engine, residentEngine, runtime, flight, tier }
   const envRef = useRef(makeEnv());
 
   const geometry = useMemo(() => {
-    const g = cinematic && sceneryFormsOn() ? streetGeometry('home') : buildHouseGeometry();
+    const g = buildHouseGeometry();
     if (cinematic) g.setAttribute('aHomeVariant', new InstancedBufferAttribute(new Float32Array(pool), 1));
     if (arrivalClock) g.setAttribute('aHomeBorn', new InstancedBufferAttribute(new Float32Array(pool), 1).setUsage(DynamicDrawUsage));
     return g;

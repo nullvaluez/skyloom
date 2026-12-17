@@ -206,7 +206,7 @@ const StableEffectComposer = /* @__PURE__ */ memo(
     useLayoutEffect(() => {
       const warm = createComposerPreflight(gl, scene, camera, composer);
       preflight.current = warm;
-      const presented = { owner: composer, frames: 0, enabled, applyDpr: null,
+      const presented = { owner: composer, frames: 0, enabled, applyDpr: null, preflight: warm.state,
         canStageTerrain: model => enabled && warm.canStageTerrain(model) };
       gl.__flyMainDraw = presented;
       if (typeof window !== 'undefined') (window.__flyStats ??= {}).composerWarm = warm.state;

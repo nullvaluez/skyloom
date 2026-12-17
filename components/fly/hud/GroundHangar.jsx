@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, PlaneTakeoff, PlaneLanding, Navigation, MapPin, Check, Rotate3D, LoaderCircle, ChevronLeft, Search, Globe2, Mountain, MountainSnow, Building2, Waves, Sun, TreePine, Plane } from 'lucide-react';
+import { Star, X, ArrowUpRight, PlaneTakeoff, PlaneLanding, Navigation, MapPin, Check, Rotate3D, LoaderCircle, ChevronLeft, Search, Globe2, Mountain, MountainSnow, Building2, Waves, Sun, TreePine, Plane } from 'lucide-react';
 import { CARD_THEME } from './inspect/inspect-tokens';
 import { useGLTF } from '@react-three/drei';
 import { useFlyStore } from '@/stores/fly-store';
@@ -10,7 +10,12 @@ import { isPhoneClass } from '@/lib/fly/device-class';
 import { FLEET_PRESENTATION } from '@/lib/fly/fleet-aircraft.mjs';
 import { adventureById, checkpointStart } from '@/lib/fly/adventures.mjs';
 import { adventureMinutes, aircraftAdvice } from '@/lib/fly/adventure-activities.mjs';
-import { RouteTrace } from './AdventureExperience';
+import { RouteTrace, DestinationImage } from './AdventureExperience';
+import { SCENIC_FLIGHTS_ON } from '@/lib/fly/scenic-flags';
+import { scenicBest, scenicPlan, scenicRoute, scenicTime } from '@/lib/fly/scenic-flights.mjs';
+import './scenic-flights.css';
+import { useFlyAtlasStore } from '@/stores/fly-atlas-store';
+import { departureCatalog } from '@/lib/fly/scenic-places';
 import { useAdventureStore } from '@/stores/adventure-store';
 import { contentAccess } from '@/lib/fly/content-access.mjs';
 import { stageHangarCockpit } from '@/lib/fly/pilot-seat';
@@ -62,7 +67,22 @@ function HangarBody({runtime}){
   // Default = where the flight already is (the title spot), so a first flight needs no staging.
   const fallbackDest=useMemo(()=>free?defaultDestination(runtime,useFlyStore.getState().spawn):null,[free,runtime]);
   const adventureDest=useMemo(()=>adventure?checkpointStart(adventure,active?.id===adventure.id&&active.aircraftId===id?active.index:0,id):null,[adventure,active,id]);
-  const [picked,setDest]=useState(null),dest=adventureDest||(free?picked??fallbackDest:null);
+  const [picked,setDest]=useState(null),place=free?picked??fallbackDest:null;
+  const [showTrips,setShowTrips]=useState(false);
+  const [choice,setChoice]=useState('free');
+  const route=SCENIC_FLIGHTS_ON&&!adventure&&showTrips?scenicRoute(place):null;
+  const trips=useMemo(()=>route?route.activities.filter(a=>a.kind!=='photo').map(a=>scenicPlan(route.id,a.id,id)):[],[route,id]);
+  const short=trips.find(p=>p.course.id===choice);
+  const full=route&&choice==='journey';
+  const continued=full&&active?.id===route.id&&active.aircraftId===id;
+  const journeyStart=useMemo(()=>full?checkpointStart(route,continued?active.index:0,id):null,[full,continued,active,route,id]);
+  const dest=adventureDest||short?.dest||journeyStart||place;
+  const browse=()=>{
+    selectTrip('free');
+    setShowTrips(false);
+    requestAnimationFrame(()=>root.current?.querySelector('.ops-free-grid button[aria-pressed="true"]')?.focus());
+  };
+  const selectTrip=value=>{setChoice(value);setRestart(false);setLaunchError('');};
   useEffect(()=>{if(adventure)runtime.adventures?.previewEnvironment(adventure.id);},[adventure,runtime]);
   const [query,setQuery]=useState(''),[cursor,setCursor]=useState(0),[stage,setStage]=useState({state:'idle',pct:0});
   const results=useMemo(()=>free?searchDestinations(query,6):[],[free,query]);
@@ -86,16 +106,21 @@ function HangarBody({runtime}){
   const compatible=airportEligible(airportById(airport),aircraft.id);
   const loaded=useCallback(selected=>{if(selected===id){setReady(true);const s=useAdventureStore.getState();if(s.assetWarning)useAdventureStore.setState({assetWarning:false,assetRevision:(s.assetRevision||0)+1});}},[id]),failure=useCallback(()=>setFailed(true),[]);
   useEffect(()=>{const t=setInterval(()=>setLive(!!runtime.beginDeparture),250);return()=>clearInterval(t);},[runtime]);
-  const chooseDest=d=>{if(!d)return;setDest(d);setQuery('');setCursor(0);setStage({state:'pending',pct:0});};
-  const searchKey=e=>{if(e.key==='ArrowDown'){e.preventDefault();setCursor(c=>Math.min(c+1,results.length-1));}else if(e.key==='ArrowUp'){e.preventDefault();setCursor(c=>Math.max(c-1,0));}else if(e.key==='Enter'&&results.length>0){e.preventDefault();chooseDest(results[Math.min(cursor,results.length-1)]);}else if(e.key==='Escape'&&query){e.preventDefault();setQuery('');}};
+  const chooseDest=d=>{if(!d)return;selectTrip('free');setShowTrips(SCENIC_FLIGHTS_ON&&!!scenicRoute(d));setDest(d);setQuery('');setCursor(0);setStage({state:'pending',pct:0});};
+  const searchKey=e=>{if(e.key==='ArrowDown'){e.preventDefault();setCursor(c=>Math.max(0,Math.min(c+1,results.length-1)));}else if(e.key==='ArrowUp'){e.preventDefault();setCursor(c=>Math.max(c-1,0));}else if(e.key==='Enter'&&results.length>0){e.preventDefault();chooseDest(results[Math.min(cursor,results.length-1)]);}else if(e.key==='Escape'&&query){e.preventDefault();setQuery('');}};
   useEffect(()=>{const previous=document.activeElement;root.current?.focus();return()=>previous?.focus?.();},[]);
   useEffect(()=>{const rail=root.current?.querySelector('.ops-fleet'),selected=rail?.querySelector('[aria-pressed="true"]');if(selected)rail.scrollTo({left:selected.offsetLeft-(rail.clientWidth-selected.offsetWidth)/2,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});},[id,confirmReturn]);
   // Every key stops here (today's hangar), and React stops the NATIVE event at
   // the root, so the window Esc chain never sees an Esc pressed inside the
   // hangar: the pre-flight Esc → title (FRONT_DOOR) is handled here, unless the
   // search box already used it to clear its query.
-  const keyboard=e=>{e.stopPropagation();if(e.key==='Escape'&&customizing){e.preventDefault();closeCustomization();return;}if(e.key==='Escape'&&!confirmReturn&&!e.isDefaultPrevented()&&toTitle())e.preventDefault();if(e.key==='Tab'){const items=[...e.currentTarget.querySelectorAll('button:not(:disabled),select:not(:disabled),input:not(:disabled),a[href],[tabindex="0"]')];const first=items[0],last=items.at(-1);if(e.shiftKey&&(document.activeElement===first||document.activeElement===root.current)){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}};
+  const keyboard=e=>{e.stopPropagation();if(e.key==='Escape'&&customizing){e.preventDefault();closeCustomization();return;}if(e.key==='Escape'&&route&&!e.isDefaultPrevented()){e.preventDefault();browse();return;}if(e.key==='Escape'&&!confirmReturn&&!e.isDefaultPrevented()&&toTitle())e.preventDefault();if(e.key==='Tab'){const items=[...e.currentTarget.querySelectorAll('button:not(:disabled),select:not(:disabled),input:not(:disabled),a[href],[tabindex="0"]')];const first=items[0],last=items.at(-1);if(e.shiftKey&&(document.activeElement===first||document.activeElement===root.current)){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}};
   const pick=next=>{if(next===id)return;setReady(false);setFailed(false);setRestart(false);setId(next);if(!airportEligible(airportById(airport),next)&&next!=='glider')setAirport(next==='prop'||next==='warbird-prop'?'KOSU':'KCMH');};
+  const remember=()=>{
+    if(!SCENIC_FLIGHTS_ON)return;
+    const entry=departureCatalog().entry(place);
+    if(entry)useFlyAtlasStore.getState().logVisit(entry.key,entry.name,entry.kind);
+  };
   const start=()=>{
     const chosen=aircraft.id;if(!ready||!live)return;
     if(adventure){
@@ -104,7 +129,16 @@ function HangarBody({runtime}){
       const ok=resuming?runtime.adventures?.resume():runtime.adventures?.start(adventure.id,{aircraftId:chosen,conditions});
       if(!ok)setLaunchError('Flight could not start. Please try again.');return;
     }
-    if(free){if(!dest||!runtime.launchSetup?.({flightMode:'free',aircraftId:chosen,dest}))return;try{localStorage.setItem('fly-departure',airport);}catch{}return;}
+    if(short||full){
+      if(full&&active&&!continued&&!restart){setRestart(true);return;}
+      runtime.audio?.resume?.();
+      const ok=short?runtime.adventures?.flyScenic(route.id,short.course.id,chosen)
+        :continued?runtime.adventures?.resume():runtime.adventures?.start(route.id,{aircraftId:chosen,conditions});
+      if(ok)remember();
+      else setLaunchError('Unable to start this flight. Try again or choose free flight.');
+      return;
+    }
+    if(free){if(!dest||!runtime.launchSetup?.({flightMode:'free',aircraftId:chosen,dest}))return;remember();try{localStorage.setItem('fly-departure',airport);}catch{}return;}
     if(chosen==='glider')runtime.launchGlider();else if(!runtime.beginDeparture(chosen,airport,startMode))return;
     saveAircraft(chosen);try{localStorage.setItem('fly-departure',airport);}catch{}
     if(plan)saveLastSetup(chosen==='glider'?{flightMode:'ops',aircraftId:chosen,start:'practice'}:{flightMode:'ops',aircraftId:chosen,airportId:airport,start:startMode});
@@ -128,7 +162,7 @@ function HangarBody({runtime}){
     <div className="ops-views" aria-label="Inspect aircraft"><Rotate3D size={16}/>{[['quarter','Overview'],['front','Front'],['side','Side'],['rear','Rear']].map(([key,label])=><button key={key} aria-pressed={view===key} onClick={()=>setView(key)}>{label}</button>)}<button ref={customizeButton} type="button" data-testid="hangar-customize" aria-expanded={customizing} onClick={()=>setCustomizing(v=>!v)}>Customize</button></div>
     {customizing&&<AircraftCustomization key={id} id={id} name={aircraft.entry.name} onClose={closeCustomization}/>}
     {!ready&&!failed&&<div className="ops-preview-loading" role="status"><LoaderCircle size={18}/>Preparing your aircraft</div>}
-    {adventure?<div className="ops-dispatch journey-dispatch"><div className="ops-dispatch-scroll"><p className="journey-meta">Adventure · {adventure.place}</p><h2>{adventure.name}</h2><RouteTrace route={adventure}/><p>{aircraftAdvice(id,adventure.aircraftId)}</p><p className="journey-duration">About {adventureMinutes(adventure,id)} minutes <span>+ optional activities</span></p><p className="journey-meta" data-testid="journey-live-conditions">Real time and live weather at your destination.</p><p className="journey-meta">Three optional activities. All aircraft are free to fly.</p></div><div className="ops-dispatch-action">{restart&&<p role="alert">Changing aircraft restarts this journey. Earned rewards stay yours.</p>}<button data-testid="hangar-fly" className="ops-primary" disabled={!ready||!live} onClick={start}>{!ready?'Loading aircraft…':!live?'Preparing flight…':restart?'Restart with '+aircraft.entry.name:active?.id===adventure.id?'Continue adventure':'Fly '+adventure.place}<ArrowUpRight size={18}/></button>{restart&&<button onClick={()=>{pick(active.aircraftId);setRestart(false);}}>Keep current setup</button>}<p className="ops-help">{stage.state==='ready'?'World ready':stage.state==='staging'?'Preparing scenery · '+stage.pct+'%':'Airborne start. Your journey awaits.'}</p>{launchError&&<p role="alert">{launchError}</p>}{failed&&<p role="alert">Aircraft preview could not load. <button onClick={()=>{useGLTF.clear(aircraft.entry.url);setFailed(false);setRetry(v=>v+1);}}>Retry</button></p>}</div></div>:free?<FreeDispatch dest={dest} query={query} setQuery={v=>{setQuery(v);setCursor(0);}} results={results} cursor={cursor} onSearchKey={searchKey} choose={chooseDest} stage={stage} ready={ready} live={live} failed={failed} retryPreview={()=>{useGLTF.clear(aircraft.entry.url);setFailed(false);setRetry(v=>v+1);}} start={start}/>:<div className={'ops-dispatch'+(runwayPreview?' runway-dispatch':'')}>
+    {adventure?<div className="ops-dispatch journey-dispatch"><div className="ops-dispatch-scroll"><p className="journey-meta">Adventure · {adventure.place}</p><h2>{adventure.name}</h2><RouteTrace route={adventure}/><p>{aircraftAdvice(id,adventure.aircraftId)}</p><p className="journey-duration">About {adventureMinutes(adventure,id)} minutes <span>+ optional activities</span></p><p className="journey-meta" data-testid="journey-live-conditions">Real time and live weather at your destination.</p><p className="journey-meta">Three optional activities. All aircraft are free to fly.</p></div><div className="ops-dispatch-action">{restart&&<p role="alert">Changing aircraft restarts this journey. Earned rewards stay yours.</p>}<button data-testid="hangar-fly" className="ops-primary" disabled={!ready||!live} onClick={start}>{!ready?'Loading aircraft…':!live?'Preparing flight…':restart?'Restart with '+aircraft.entry.name:active?.id===adventure.id?'Continue adventure':'Fly '+adventure.place}<ArrowUpRight size={18}/></button>{restart&&<button onClick={()=>{pick(active.aircraftId);setRestart(false);}}>Keep current setup</button>}<p className="ops-help">{stage.state==='ready'?'World ready':stage.state==='staging'?'Preparing scenery · '+stage.pct+'%':'Airborne start. Your journey awaits.'}</p>{launchError&&<p role="alert">{launchError}</p>}{failed&&<p role="alert">Aircraft preview could not load. <button onClick={()=>{useGLTF.clear(aircraft.entry.url);setFailed(false);setRetry(v=>v+1);}}>Retry</button></p>}</div></div>:free&&route?<TripDispatch key={route.id} {...{route,trips,choice,selectTrip,short,continued,active,restart,launchError,aircraft,dest,stage,ready,live,start,browse,failed}} retryPreview={()=>{useGLTF.clear(aircraft.entry.url);setFailed(false);setRetry(v=>v+1);}}/>:free?<FreeDispatch dest={dest} query={query} setQuery={v=>{setQuery(v);setCursor(0);}} results={results} cursor={cursor} onSearchKey={searchKey} choose={chooseDest} stage={stage} ready={ready} live={live} failed={failed} retryPreview={()=>{useGLTF.clear(aircraft.entry.url);setFailed(false);setRetry(v=>v+1);}} start={start}/>:<div className={'ops-dispatch'+(runwayPreview?' runway-dispatch':'')}>
       <div className="ops-dispatch-scroll">
         <div className="ops-dispatch-heading"><PlaneTakeoff size={20}/><h3>{runwayPreview?'Choose your runway':'Make it your flight'}</h3></div>
         <AirportPicker value={airport} aircraftId={id} runtime={runtime} onChange={value=>{setAirport(value);setStartMode(runwayPreview?startMode==='approach'?'approach':'runway':airportById(value)?.authored===false?'runway':'apron');setExteriorReady(false);}} />
@@ -174,16 +208,105 @@ function RunwayBrief({airport:a,start,profile}) {
   </div>;
 }
 
+function SavePlace({dest}){
+  const entry=departureCatalog().entry(dest);
+  const saved=useFlyAtlasStore(s=>!!entry&&s.favorites.includes(entry.key));
+  if(!entry)return null;
+  const label=(saved?'Remove from favorites':'Add to favorites')+' · '+dest.name;
+  return <button className="scenic-star" type="button" aria-label={label} title={label} aria-pressed={saved}
+    onClick={()=>useFlyAtlasStore.getState().toggleFavorite(entry.key)}>
+    <Star size={19} fill={saved?'currentColor':'none'} aria-hidden="true"/>
+  </button>;
+}
+
+function ScenicPlaces({dest,query,setQuery,results,cursor,onSearchKey,choose,stage,ready,live,failed,retryPreview,start}){
+  const [tab,setTab]=useState('Explore');
+  const places=departureCatalog();
+  const favorites=useFlyAtlasStore(s=>s.favorites);
+  const recents=useFlyAtlasStore(s=>s.recents);
+  const visible=useMemo(()=>{
+    if(tab==='Explore')return FEATURED_DESTINATIONS.toSorted((a,b)=>Number(!!scenicRoute(b))-Number(!!scenicRoute(a)));
+    const keys=tab==='Favorites'?favorites:recents.map(r=>r.key);
+    return keys.map(places.destination).filter(Boolean);
+  },[tab,places,favorites,recents]);
+  const searching=!!query.trim();
+  const search=useRef(null);
+  const scroller=useRef(null);
+  useEffect(()=>{
+    if(searching)scroller.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({block:'nearest'});
+    else if(scroller.current)scroller.current.scrollTop=0;
+  },[tab,searching,cursor]);
+  const status=stage.state==='staging'?'Loading '+stage.pct+'%':stage.state==='ready'?'Ready':STAGE_TEXT[stage.state];
+  return <div className="ops-dispatch ops-free scenic-browser" data-searching={searching}>
+    <div className="ops-free-search">
+      <Search size={16} aria-hidden="true"/>
+      <input ref={search} type="search" name="destination" role="combobox" aria-autocomplete="list"
+        aria-label="Search cities, airports and landmarks" data-testid="hangar-dest-search" autoComplete="off"
+        placeholder="Search cities, airports and landmarks" value={query} onChange={e=>setQuery(e.target.value)}
+        onKeyDown={onSearchKey} aria-expanded={searching} aria-controls={searching?'free-flight-results':undefined}
+        aria-activedescendant={searching&&results[cursor]?'flight-result-'+cursor:undefined}/>
+      {searching&&<button type="button" aria-label="Clear search" onClick={()=>{setQuery('');search.current?.focus();}}><X size={16}/></button>}
+    </div>
+    {!searching&&<div className="scenic-filters" role="group" aria-label="Places">
+      {['Explore','Favorites','Recent'].map(name=><button key={name} type="button" aria-pressed={tab===name}
+        onClick={()=>setTab(name)}>{name}</button>)}
+    </div>}
+    <div className="ops-dispatch-scroll" ref={scroller}>
+      {searching?<><ul id="free-flight-results" className="ops-free-results" role="listbox" aria-label="Search results">
+        {results.map((d,n)=><li key={d.id} role="presentation"><button id={'flight-result-'+n} type="button" role="option"
+          aria-selected={n===cursor} data-testid={'hangar-dest-result-'+n} onClick={()=>choose(d)}>
+          <strong>{d.name}</strong><span>{d.region||KIND_LABEL[d.kind]}</span>
+        </button></li>)}
+      </ul>{!results.length&&<p role="status" className="scenic-empty">No match. Try a city or airport code.</p>}</>
+      :<div className="ops-free-grid scenic-places" role="group" aria-label={tab+' destinations'}>
+        {visible.map(d=>{
+          const route=scenicRoute(d);
+          const Icon=DEST_GLYPH[d.glyph]??Globe2;
+          return <button type="button" key={d.id} data-testid={'hangar-dest-'+d.id}
+            className={route?'scenic-stop':'scenic-point'} aria-pressed={dest?.id===d.id} onClick={()=>choose(d)}>
+            {route?<DestinationImage route={route} className="scenic-thumbnail"/>:<Icon size={16} aria-hidden="true"/>}
+            <span>{d.name}</span><small>{route?'Short flights':d.region||KIND_LABEL[d.kind]}</small>
+          </button>;
+        })}
+        {!visible.length&&<p className="scenic-empty">{tab==='Recent'?'Places you fly to appear here.':'Tap the star beside a destination to save it here.'}</p>}
+      </div>}
+    </div>
+    <div className="ops-dispatch-action">
+      {dest&&<div className="scenic-selection" data-testid="hangar-dest-selected" data-dest={dest.id}>
+        <div><strong>{dest.name}</strong><span>{dest.blurb||dest.region||KIND_LABEL[dest.kind]}</span></div>
+        <SavePlace dest={dest}/>
+      </div>}
+      <div className="scenic-launch">
+        <button type="button" className="ops-primary" data-testid="hangar-fly" disabled={!ready||!live||!dest} onClick={start}>
+          <span>{!ready?'Loading aircraft…':!live?'Preparing flight…':'Fly to '+dest?.name}</span>
+          <small data-testid="hangar-stage-status" data-state={stage.state}>{status}</small>
+        </button>
+      </div>
+      {failed&&<p role="alert">Aircraft preview unavailable. <button type="button" onClick={retryPreview}>Retry</button></p>}
+    </div>
+  </div>;
+}
+
 export function FreeDispatch({dest,query,setQuery,results,cursor,onSearchKey,choose,stage,ready,live,failed,retryPreview,start}){
+  if(SCENIC_FLIGHTS_ON)return <ScenicPlaces {...{dest,query,setQuery,results,cursor,onSearchKey,choose,stage,ready,live,failed,retryPreview,start}}/>;
   const ft=dest?Math.round(dest.altM*3.28084/100)*100:0;
   return <div className="ops-dispatch ops-free">
     <div className="ops-dispatch-scroll">
       <div className="ops-dispatch-heading"><Globe2 size={20}/><h3>Where to?</h3></div>
       <label htmlFor="free-flight-search">Search any city, airport or landmark</label>
-      <div className="ops-free-search"><Search size={15}/><input id="free-flight-search" data-testid="hangar-dest-search" type="search" autoComplete="off" spellCheck={false} placeholder="Paris, Denver, JFK…" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={onSearchKey} aria-controls="free-flight-results"/></div>
+      <div className="ops-free-search"><Search size={15}/><input id="free-flight-search" data-testid="hangar-dest-search" name="destination" type="search" autoComplete="off" spellCheck={false} placeholder="Paris, Denver, JFK…" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={onSearchKey} aria-controls="free-flight-results"/></div>
       {results.length>0&&<ul id="free-flight-results" className="ops-free-results" role="listbox" aria-label="Search results">{results.map((d,n)=><li key={d.id}><button type="button" role="option" aria-selected={n===cursor} data-testid={`hangar-dest-result-${n}`} onClick={()=>choose(d)}><strong>{d.name}</strong><small>{d.kind==='featured'?d.region:[KIND_LABEL[d.kind]??d.kind,d.region].filter(Boolean).join(' · ')}</small></button></li>)}</ul>}
       {query.trim()&&results.length===0&&<p className="ops-free-empty">No places match “{query.trim()}”.</p>}
-      <div className="ops-free-grid" role="group" aria-label="Featured destinations">{FEATURED_DESTINATIONS.map(d=>{const Icon=DEST_GLYPH[d.glyph]??Globe2;return <button type="button" key={d.id} data-testid={`hangar-dest-${d.id}`} aria-pressed={dest?.id===d.id} onClick={()=>choose(d)} title={d.blurb}><Icon size={15}/><span>{d.name}</span><small>{d.region}</small></button>;})}</div>
+      <div className="ops-free-grid" role="group" aria-label="Featured destinations">
+        {FEATURED_DESTINATIONS.map(d=>{
+          const Icon=DEST_GLYPH[d.glyph]??Globe2;
+          return <button type="button" key={d.id} data-testid={`hangar-dest-${d.id}`}
+            aria-pressed={dest?.id===d.id} onClick={()=>choose(d)} title={d.blurb}>
+            <Icon size={15} aria-hidden="true"/>
+            <span>{d.name}</span><small>{d.region}</small>
+          </button>;
+        })}
+      </div>
     </div>
     <div className="ops-dispatch-action">
       {dest&&<div className="ops-free-selected" data-testid="hangar-dest-selected" data-dest={dest.id}><strong>{dest.name}</strong><span>{dest.region??KIND_LABEL[dest.kind]}</span><small>Airborne start · {ft.toLocaleString('en-US')} ft · heading {String(Math.round(dest.headingDeg)%360).padStart(3,'0')}°</small></div>}
@@ -193,6 +316,54 @@ export function FreeDispatch({dest,query,setQuery,results,cursor,onSearchKey,cho
     </div>
   </div>;
 }
+function TripDispatch({route,trips,choice,selectTrip,short,continued,active,restart,launchError,aircraft,dest,stage,ready,live,start,browse,failed,retryPreview}){
+  const back=useRef(null);
+  useEffect(()=>{back.current?.focus({preventScroll:true});},[]);
+  const allow=contentAccess(route.id).allowed;
+  const recommend=resolveAircraft(route.recommendedAircraftId).entry.name;
+  const options=[
+    {id:'free',name:'Free flight',duration:'Open sky'},
+    ...trips.map(p=>({id:p.course.id,name:p.course.name,duration:scenicTime(p.seconds)})),
+    {id:'journey',name:continued?'Continue journey':route.place+' journey',duration:adventureMinutes(route,aircraft.id)+' min'},
+  ];
+  const heading=String((Math.round(dest.headingDeg)+360)%360).padStart(3,'0');
+  const best=useMemo(()=>short?scenicBest(short):null,[short]);
+  const action=short?'Start flight':choice==='free'?'Fly to '+route.place:continued?'Continue journey':restart?'Replace saved journey':'Start journey';
+  return <div className="ops-dispatch ops-free scenic-dispatch" data-testid="scenic-picker">
+    <div className="ops-dispatch-scroll">
+      <button className="scenic-back" type="button" ref={back} onClick={browse}><ChevronLeft size={16} aria-hidden="true"/>All destinations</button>
+      <DestinationImage route={route} className="scenic-preview"/>
+      <div className="scenic-place" data-testid="hangar-dest-selected" data-dest={route.destinationId}>
+        <SavePlace dest={FEATURED_DESTINATIONS.find(d=>d.id===route.destinationId)}/>
+        <h3>{route.place}</h3><p>{route.recommendedAircraftId===aircraft.id?'Recommended · '+recommend:'Best explored in the '+recommend}</p>
+      </div>
+      <select className="scenic-compact" name="route" aria-label="Flight options" value={choice} onChange={e=>selectTrip(e.target.value)}>
+        {options.map(o=><option key={o.id} value={o.id} disabled={!allow&&o.id!=='free'}>{o.name} · {o.duration}</option>)}
+      </select>
+      <div role="group" aria-label="Flight options" className="scenic-choices">
+        {options.map(o=><button type="button" key={o.id} data-testid={'scenic-'+o.id.split(':').at(-1)} disabled={!allow&&o.id!=='free'}
+          aria-pressed={choice===o.id} onClick={()=>selectTrip(o.id)}>
+          <span>{o.name}</span><small>{o.duration}</small>
+        </button>)}
+      </div>
+      <p className="scenic-description">{short?short.course.instruction:choice==='free'?route.introduction:route.caption}
+        {best!=null&&<strong> Personal best {best}/100</strong>}</p>
+    </div>
+    <div className="ops-dispatch-action">
+      {restart&&<p role="alert">This replaces your saved {adventureById(active?.id)?.place} journey. Choose a short flight to keep it.</p>}
+      <div className="scenic-stage" data-testid="hangar-stage-status" data-state={stage.state}>
+        <span>{Math.round(dest.altM*3.28084).toLocaleString('en-US')} ft · {heading}°</span>
+        <span>{stage.state==='staging'?'Loading… '+stage.pct+'%':stage.state==='ready'?'Ready':'Airborne start'}</span>
+      </div>
+      <button data-testid="hangar-fly" className="ops-primary" disabled={!ready||!live||(!allow&&choice!=='free')} onClick={start}>
+        <span>{!ready?'Loading aircraft…':!live?'Preparing flight…':action}</span><ArrowUpRight size={18} aria-hidden="true"/>
+      </button>
+      {launchError&&<p role="alert">{launchError}</p>}
+      {failed&&<p role="alert">Aircraft preview unavailable. <button onClick={retryPreview}>Retry</button></p>}
+    </div>
+  </div>;
+}
+
 /** The fleet rail's aircraft thumbnail (also the lounge's aircraft rail). */
 export function AircraftGlyph({id}){
   const url=FLEET_PRESENTATION[id]?.thumbnail||(id==='fighter'?'/models/player-vector-v4.svg':null);

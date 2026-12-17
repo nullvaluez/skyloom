@@ -45,8 +45,6 @@ import { worldPassRequest } from '@/lib/fly/world-pass';
 import { SAT_ROADS } from '@/lib/fly/fly-constants';
 import { hexToRGB } from '@/lib/fly/toy-world/toy-palette';
 import { satelliteVisualsOn } from '@/lib/fly/satellite-visuals';
-import { pier } from '@/lib/fly/scenery-meshes.mjs';
-import { packedNormals } from '@/lib/fly/static-mesh';
 
 const R = 6378137, RAD = 180 / Math.PI;
 const toLon = (x) => (x / R) * RAD;
@@ -213,21 +211,14 @@ function* buildDecks(chunks, sample, ox, oz, kOf, px, pz, maxVerts, side) {
         let dx = xs[i] - xs[i - 1], dz = zs[i] - zs[i - 1];
         const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
         const ax = dx * 1.6 * k, az = dz * 1.6 * k, bx = -dz * half * 0.55, bz = dx * half * 0.55;
-        // The template spans the same deck bearing and embeds its narrower
-        // foot in the sampled ground. Derive normals after scaling the span.
-        const foot = pg - 2, height = py - foot;
-        for (const face of pier.faces) {
-          const [x,,z] = pier.points[face[1]], [u,,v] = pier.points[face[2]];
-          const [tx,,tz] = pier.points[face[4]];
-          const ex = ax*(u-x)+bx*(v-z), ez = az*(u-x)+bz*(v-z);
-          const nx = -ez*height, nz = ex*height;
-          const ny = ez*(ax*(tx-x)+bx*(tz-z))-ex*(az*(tx-x)+bz*(tz-z));
-          const inv = 1/(Math.hypot(nx,ny,nz)||1), start=P.length/3;
-          for(let j=1;j<=4;j++){
-            const [sx,up,sz]=pier.points[face[j]];
-            vtx(qx+sx*ax+sz*bx,up?py:foot,qz+sx*az+sz*bz,nx*inv,ny*inv,nz*inv,side,0,0,3);
-          }
-          I.push(start,start+1,start+2,start,start+2,start+3);
+        const corners = [[ax + bx, az + bz], [-ax + bx, -az + bz], [-ax - bx, -az - bz], [ax - bx, az - bz]];
+        for (let f = 0; f < 4; f++) {
+          const [x0, z0] = corners[f], [x1, z1] = corners[(f + 1) % 4];
+          let fnx = (z1 - z0), fnz = -(x1 - x0);
+          const fl = Math.hypot(fnx, fnz) || 1; fnx /= fl; fnz /= fl;
+          const a = vtx(qx + x0, pg - 2, qz + z0, fnx, 0, fnz, under, 0, 0, 3), b = vtx(qx + x1, pg - 2, qz + z1, fnx, 0, fnz, under, 0, 0, 3);
+          const c2 = vtx(qx + x1, py, qz + z1, fnx, 0, fnz, side, 0, 0, 3), d = vtx(qx + x0, py, qz + z0, fnx, 0, fnz, side, 0, 0, 3);
+          I.push(a, c2, b, a, d, c2);
         }
         piers++;
       }
@@ -238,7 +229,7 @@ function* buildDecks(chunks, sample, ox, oz, kOf, px, pz, maxVerts, side) {
   if (!I.length) return { geometry: null, glow: null, drawn, held, built, piers, heights, maxZ, minZ, glowChains };
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(P), 3));
-  geometry.setAttribute('normal', packedNormals(N));
+  geometry.setAttribute('normal', new BufferAttribute(new Float32Array(N), 3));
   geometry.setAttribute('aDeck', new BufferAttribute(new Float32Array(D), 3));
   geometry.setIndex(P.length / 3 > 65535 ? new BufferAttribute(new Uint32Array(I), 1) : new BufferAttribute(new Uint16Array(I), 1));
   geometry.computeBoundingSphere();

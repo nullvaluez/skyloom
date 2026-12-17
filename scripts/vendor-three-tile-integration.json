@@ -200,7 +200,7 @@
     },
     "workers/skirt-tail.src.js": {
       "baselineSha256": "65c8ab554b75b705e68f788ee79850cb6bb1cec82a4f45dfa915a6962feded81",
-      "integratedSha256": "eb62026352fb106040d3a26c4c2feb2bb5c1f51987dc4860b78e47dc26d702f2",
+      "integratedSha256": "f9f29c552ba4050f0fe9be1b5ff66e277c9de206ea4ed97861c19e329ee1aa69",
       "changedFunctions": [
         {
           "name": "r25CaptureMesh",
@@ -216,12 +216,17 @@
           "name": "r25ReliefMap",
           "change": "added",
           "reason": "R25 D GROUND (VENDOR.md R25-31): mapPx^2 RG8 world-frame normal map by central differences over the full grid; byte-identical to lib/fly/r25-relief.js reliefFromGrid (scripts/verify-r25-ground.mjs 2f)."
+        },
+        {
+          "name": "terrainIndex",
+          "change": "added",
+          "reason": "GP-c64ee777e, VENDOR.md 33. Prepare the same ordered XY triangle bins in the DEM worker when TERRAIN_INDEX is requested. verify-terrain-index.mjs compares both index widths, the original geometry, and invalidation."
         }
       ]
     },
     "workers/skirt-tail.built.js": {
       "baselineSha256": "b4a840c94e41e44fa2cac8a32cfaffeea543749fcfbfc651d78213c2067d00f6",
-      "integratedSha256": "c4a24eed76caa3082e3c58bae3a9eb204207b10084f7480d97a92e8a5016a9ea",
+      "integratedSha256": "75f65c3b16c8004febf69fd73dc804cf3d9ee3b6251fff8275d31120b8ebe230",
       "changedFunctions": []
     }
   },

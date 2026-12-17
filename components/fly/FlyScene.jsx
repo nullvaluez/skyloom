@@ -2183,18 +2183,12 @@ export function FlyScene({ runtime }) {
     // (rather than gating each consumer) also eats every consumePress below,
     // so photo/atlas/cinema/inspect stay unreachable until you are flying again.
     const crashing = crashRef.current.state !== 'idle';
-    if (
-      paused ||
-      photoMode ||
-      crashing ||
-      flyState.inspectHex ||
-      flyState.atlasOpen ||
-      flyState.logbookOpen ||
-      menuOpen(flyState) // round 17: the hangar is a soft pause like the atlas (R25: + title)
-    )
-      input.neutralize();
+    const controlsBlocked = paused || photoMode || crashing || flyState.inspectHex ||
+      flyState.atlasOpen || flyState.logbookOpen || menuOpen(flyState);
+    if (controlsBlocked) input.neutralize();
     const runwayControl = operations.runway && operations.profile && operations.lowSpeed;
     input.syncRunwayPhase(runwayControl ? operations.phase : null);
+    input.sampleGamepad(!controlsBlocked && !operations.profile && autopilot.mode === 'off');
     const cmd = input.read(!!flight.dynamics);
     if (!paused && pilotAvailable && input.consumePress('4')) {
       flyState.selectF35View();
@@ -2482,7 +2476,7 @@ export function FlyScene({ runtime }) {
     // GATE TO GATE: flight.presentation and the one operations event fan-out.
     runtime.presentation?.update(dt, flight, operations);
 
-    if(runtime.adventures?.controller.progress.active)runtime.adventures.tick(dt, engine.worldToGeo(flight.pos), {
+    if(runtime.scenicRun || runtime.adventures?.controller.progress.active)runtime.adventures.tick(dt, engine.worldToGeo(flight.pos), {
       epoch: flyState.warpEpoch, held: paused || photoMode || flyState.screen !== 'flight' || flyState.atlasOpen || flyState.logbookOpen || flyState.adventureOpen || flyState.inspectHex || (typeof document !== 'undefined' && document.hidden),
       bank: flight.bank, speed: flight.speed,
       crashed: crashRef.current.state !== 'idle' || operations.phase === 'crashed',

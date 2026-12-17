@@ -5,6 +5,7 @@ import { ADVENTURES, adventureById, bearingDeg, distanceM, LIVERIES } from '@/li
 import { adventureMinutes } from '@/lib/fly/adventure-activities.mjs';
 import { adventurePhotoFrame } from '@/lib/fly/adventure-photo';
 import { contentAccess } from '@/lib/fly/content-access.mjs';
+import { scenicPlan } from '@/lib/fly/scenic-flights.mjs';
 import { useAdventureStore } from '@/stores/adventure-store';
 import { useFlyStore } from '@/stores/fly-store';
 import { trackAdventure } from '@/lib/fly/adventure-analytics';
@@ -37,13 +38,14 @@ export function RouteTrace({route}){
 }
 export function DestinationImage({route,className=''}) {
   const [failedId,setFailedId]=useState(null);
-  return failedId===route.id?<div className={'journey-destination-fallback '+className}><Compass size={28}/><span>{route.place}</span></div>:<img className={'journey-destination-image '+className} src={route.artwork} alt={'In-game view of '+route.place} loading="lazy" onError={()=>setFailedId(route.id)}/>;
+  return failedId===route.id?<div className={'journey-destination-fallback '+className}><Compass size={28}/><span>{route.place}</span></div>:<img className={'journey-destination-image '+className} src={route.artwork} width={1280} height={797} alt={'In-game view of '+route.place} loading="lazy" onError={()=>setFailedId(route.id)}/>;
 }
 export function AdventureExperience({runtime}){
+  const scenic=useAdventureStore(s=>s.scenic);
   const open=useAdventureStore(s=>s.libraryOpen),summary=useAdventureStore(s=>s.summary),assetWarning=useAdventureStore(s=>s.assetWarning),screen=useFlyStore(s=>s.screen);
   useEffect(()=>{useAdventureStore.getState().hydrate();},[]);
   useEffect(()=>{useFlyStore.setState({adventureOpen:open||!!summary,closeAdventureOverlay:()=>{const s=useAdventureStore.getState();if(s.libraryOpen)s.setLibraryOpen(false);else {runtime.adventures?.leaveDebrief();s.setSummary(null);}}});return()=>useFlyStore.setState({adventureOpen:false,closeAdventureOverlay:null});},[open,summary,runtime]);
-  return <>{assetWarning&&screen==='flight'&&<div className="journey-asset-warning" role="status">Aircraft detail could not load. You can keep flying or retry from the hangar. <button onClick={()=>useAdventureStore.setState({assetWarning:false})}>Dismiss</button></div>}{open&&<AdventureLibrary runtime={runtime}/>} {!open&&summary&&screen==='flight'&&<AdventureSummary runtime={runtime} summary={summary}/>} {!open&&!summary&&<AdventureHUD runtime={runtime}/>}</>;
+  return <>{assetWarning&&screen==='flight'&&<div className="journey-asset-warning" role="status">Aircraft detail could not load. You can keep flying or retry from the hangar. <button onClick={()=>useAdventureStore.setState({assetWarning:false})}>Dismiss</button></div>}{open&&<AdventureLibrary runtime={runtime}/>} {!open&&summary&&screen==='flight'&&<AdventureSummary runtime={runtime} summary={summary}/>} {!open&&!summary&&(scenic?<ScenicHUD key={scenic.run.epoch} runtime={runtime} scenic={scenic}/>:<AdventureHUD runtime={runtime}/>)}</>;
 }
 function AdventureLibrary({runtime}){
   usePauseForMenu();
@@ -70,6 +72,50 @@ function AdventureLibrary({runtime}){
       <small>Complete this journey to earn {LIVERIES[route.reward].name}. {access.reason==='preview'?'Free during preview.':''}</small>
     </div></article>
   </div><div className="journey-mobile-launch"><button className="journey-primary" disabled={!ready||!access.allowed} onClick={launch}>{!ready?'Preparing flight…':resuming?'Prepare to continue':'Choose your aircraft'}<ArrowRight size={18}/></button></div></Dialog>;
+}
+function ScenicHUD({runtime,scenic}){
+  const visible=useFlyStore(s=>s.screen==='flight'&&s.phase==='flying'&&s.cameraMode!=='photo'&&!s.atlasOpen&&!s.logbookOpen&&!s.inspectHex&&!s.settingsOpen);
+  const {run,passed,result}=scenic;
+  const {route,course,aircraftId}=run.plan;
+  const [hint,setHint]=useState('');
+  const [error,setError]=useState(false);
+  useEffect(()=>{
+    if(!visible||result)return;
+    const read=()=>{
+      const gate=course.points[passed];
+      if(!runtime.geo||!gate)return;
+      const dy=gate.altM-runtime.geo.z;
+      const side=course.kind==='orbit'?(course.shape>0?'right':'left'):null;
+      if(Math.abs(dy)>course.altitudeToleranceM*.5){
+        setHint((dy>0?'Climb ':'Descend ')+Math.round(Math.abs(dy)*3.28084/50)*50+' ft');
+      }else if(run.reading&&!run.reading.inside)setHint('Return to the line');
+      else if(!passed&&aircraftId==='glider')setHint('Ease back to hold altitude');
+      else if(!passed&&side&&course.speed>=160)setHint('Start a wide '+side+' turn at gate 1');
+      else if(!passed)setHint(isPhoneClass()?'Steer with the stick':'Steer with mouse or arrows');
+      else setHint(side?'Bank '+side:route.id==='manhattan-skyline'?'Follow the river':'Follow the gates');
+    };
+    read();
+    const timer=setInterval(read,250);
+    return()=>clearInterval(timer);
+  },[passed,result,run,visible,runtime,course,route,aircraftId]);
+  if(!visible)return null;
+  const launch=id=>setError(!runtime.adventures?.flyScenic(route.id,id,aircraftId));
+  const complete=result?.kind==='complete';
+  const other=complete&&route.activities.find(a=>a.kind!=='photo'&&a.id!==course.id);
+  const next=other&&scenicPlan(route.id,other.id,aircraftId)?.course;
+  const line=complete?result.score+'/100 · '+(result.improved?'New personal best':'Best '+run.best)
+    :result?'Gate '+(passed+1)+' missed':hint+' · '+passed+' of '+course.points.length+' cleared';
+  return <aside className="scenic-hud" data-testid="adventure-hud" aria-label="Scenic flight" data-result={result?.kind}
+      onPointerDown={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==='Enter'||e.key===' ')e.stopPropagation();}}>
+    <div>
+      <strong>{course.name}</strong>
+      <span aria-live={result||error?'polite':'off'}>{error?'Unable to launch. Try again.':line}</span>
+      {result?.tip&&<small>{result.tip}</small>}
+    </div>
+    <button type="button" aria-label="Retry flight" title="Retry flight" onClick={()=>launch(course.id)}><RotateCcw size={17} aria-hidden="true"/>{result&&<span>Retry</span>}</button>
+    {next&&<button type="button" aria-label={'Fly '+next.name} title={next.name} onClick={()=>launch(next.id)}><ArrowRight size={17} aria-hidden="true"/><span className="scenic-next">{next.name}</span></button>}
+    <button type="button" aria-label="Continue free flight" title="Continue free flight" onClick={()=>runtime.adventures?.leaveScenic()}><X size={18} aria-hidden="true"/>{result&&<span>Free flight</span>}</button>
+  </aside>;
 }
 function AdventureHUD({runtime}){
   const active=useAdventureStore(s=>s.progress.active),notice=useAdventureStore(s=>s.notice),sessionOnly=useAdventureStore(s=>s.sessionOnly),screen=useFlyStore(s=>s.screen),phase=useFlyStore(s=>s.phase),camera=useFlyStore(s=>s.cameraMode),atlas=useFlyStore(s=>s.atlasOpen),logbook=useFlyStore(s=>s.logbookOpen);

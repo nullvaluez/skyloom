@@ -435,3 +435,13 @@ stay in their original order, and normal traversal resumes when the focus clears
 `verify-startup.mjs` exercises the real Tile traversal with one available slot;
 `verify-living-earth.mjs` retains the local-ring, zoom and longitude-seam checks.
 The integration receipt records this method and the two traversal call sites.
+
+### Ground query preparation
+
+| ID | Switch | Location | Purpose | Off |
+| --- | --- | --- | --- | --- |
+| 33 | TERRAIN_INDEX | workers/skirt-tail.src.js, terrainIndex and onmessage, lines 335–463 | GP-c64ee777e. Avoid the first synchronous XY index build when a canopy or building requests terrain height. | The request omits terrainIndex. The same skirted mesh is returned without extra arrays. |
+
+The cached LERC loader requests the two transferable arrays only when the
+worker owns the skirt. The app checks array identity, versions and bounds and
+otherwise builds the original index on demand. No edits to the upstream blob.

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { wrap } from 'comlink';
 import { horizonFillOn, horizonFillConfig, horizonFillTier } from '@/lib/fly/horizon-fill';
+import { groundChanges } from '@/lib/fly/terrain-ground-query';
 import { worldPassConfig } from '@/lib/fly/world-pass';
 import { CarpetEngine, buildCarpetPrewarm } from '@/lib/fly/horizon-fill/carpet-engine';
 import { registerPrewarm } from '@/lib/fly/prewarm-registry';
@@ -44,6 +45,7 @@ function HorizonFillCarpet({ runtime, flight }) {
     const reachCfg = worldPassConfig('reach');
     return new CarpetEngine({
       config: horizonFillConfig(),
+      groundChanges,
       tier: horizonFillTier() ?? 'high',
       groundAt: (lon, lat) => runtime.engine?.getGroundAt(lon, lat),
       coverage: () => (horizonFillOn('coverage') ? runtime.satSkyline?.fillCoverage ?? null : null),
@@ -66,7 +68,7 @@ function HorizonFillCarpet({ runtime, flight }) {
     try {
       const reachCfg = worldPassConfig('reach');
       const lighting = satelliteVisualsOn('lighting');
-      registerPrewarm({ stream: 'HORIZON', key: 'HORIZON:carpet-hole', build: () => buildCarpetPrewarm({ reachCfg, lighting }), when: { tiers: ['high', 'ultra'] } });
+      registerPrewarm({ stream: 'HORIZON', key: 'HORIZON:carpet-hole', build: () => buildCarpetPrewarm({ reachCfg, lighting, distantCity: engine.distantCity }), when: { tiers: ['high', 'ultra'] } });
     } catch {
       /* a cold first compile is the only cost */
     }
@@ -123,7 +125,7 @@ function HorizonFillCarpet({ runtime, flight }) {
   useFrame(({ clock, camera, size }) => {
     const t = clock.elapsedTime;
     nowRef.current = t;
-    if (camera?.isPerspectiveCamera) engine.setView(size.height / (2 * Math.tan((camera.fov * Math.PI) / 360)), size.height);
+    if (camera?.isPerspectiveCamera) engine.setView(size.height / (2 * Math.tan((camera.fov * Math.PI) / 360)), size.height, camera, runtime.origin?.anchor);
     engine.syncSkyline(runtime.satSkyline?.material, runtime.sun?.frac);
     engine.update(t, flight.pos.x, flight.pos.z, eyeAglVis(runtime, flight), groundElevVis(runtime, flight));
     if (t - statsAtRef.current > 0.25) {

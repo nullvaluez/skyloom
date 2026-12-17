@@ -5,7 +5,7 @@ import { contentAccess } from '@/lib/fly/content-access.mjs';
 import { validLiveryChoice } from '@/lib/fly/aircraft-liveries.mjs';
 export const ADVENTURE_KEY='fly-adventures-v1';
 export const useAdventureStore=create((set,get)=>({
-  progress:emptyProgress(),ready:false,sessionOnly:false,libraryOpen:false,summary:null,preflight:null,selectedRouteId:null,postcard:null,notice:null,
+  progress:emptyProgress(),scenic:null,ready:false,sessionOnly:false,libraryOpen:false,summary:null,preflight:null,selectedRouteId:null,postcard:null,notice:null,
   hydrate(){if(get().ready)return;let progress=emptyProgress(),sessionOnly=false;try{const saved=JSON.parse(localStorage.getItem(ADVENTURE_KEY)||'null');if([1,2].includes(saved?.version))progress=validateProgress(saved.progress);localStorage.setItem('fly-storage-probe','1');localStorage.removeItem('fly-storage-probe');}catch{sessionOnly=true;}set({progress,ready:true,sessionOnly});},
   save(progress){let sessionOnly=false;try{localStorage.setItem(ADVENTURE_KEY,JSON.stringify({version:2,progress}));}catch{sessionOnly=true;}set({progress:{...progress,active:progress.active?{...progress.active,activities:{...progress.active.activities}}:null},sessionOnly});},
   setPreflight:preflight=>set({preflight}),

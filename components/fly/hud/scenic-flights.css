@@ -1,0 +1,291 @@
+/* Keep the selected departure visible while browsing. Only the place list scrolls. */
+.ops-hangar .ops-dispatch.scenic-browser {
+  width: clamp(348px, 34vw, 446px);
+  max-height: none;
+  top: 92px;
+  bottom: 164px;
+  padding: 16px;
+  transform: none;
+  border-radius: 16px;
+  color: var(--ops-ice);
+  background: #0d1e32f7;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.scenic-browser .ops-free-search { flex: none; }
+.scenic-browser .ops-free-search input { padding-right: 40px; }
+.scenic-browser .ops-free-search input::-webkit-search-cancel-button { display: none; }
+.ops-hangar .scenic-browser .ops-free-search button { background: transparent; border: 0; position: absolute; right: 0; display: grid; place-items: center; width: 44px; height: 44px; }
+.scenic-browser .ops-free-search input::placeholder { color: #acc2d7; }
+.scenic-browser :is(input,button):focus-visible,.scenic-star:focus-visible {
+  outline: 2px solid #ffcf62;
+  outline-offset: -3px;
+}
+.scenic-browser button,.scenic-star { touch-action: manipulation; cursor: pointer; }
+.scenic-filters { display: flex; align-items: center; flex: none; gap: 4px; }
+.ops-hangar .scenic-filters button {
+  flex: 1; min-height: 44px; font-size: 13px;
+  color: #b7cadc; border: 0; border-bottom: 2px solid transparent; background: transparent;
+}
+.ops-hangar .scenic-filters button:hover { color: white; }
+.ops-hangar .scenic-filters button[aria-pressed="true"] { border-color: #85dcf8; color: #aeecff; font-weight: 650; }
+.scenic-browser .ops-dispatch-scroll { flex: 1 1 auto; overscroll-behavior: contain; min-height: 0; }
+.scenic-browser .ops-free-grid { margin: 8px 0 0; gap: 6px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.ops-hangar .scenic-browser .scenic-places button {
+  grid-template-columns: 20px minmax(0,1fr);
+  grid-template-rows: 1fr 1fr;
+  column-gap: 7px;
+  row-gap: 2px;
+  min-height: 54px;
+  padding: 6px;
+  border-radius: 8px;
+  color: #eef5ff;
+  background: #172c40;
+  border: 1px solid transparent;
+  text-align: left;
+}
+.ops-hangar .scenic-browser .scenic-places button.scenic-stop { grid-template-columns: minmax(44px,37%) minmax(0,1fr); }
+.ops-hangar .scenic-browser .scenic-places button:hover { background: #233c52; }
+.ops-hangar .scenic-browser .scenic-places button[aria-pressed=true] { background: #244258; border-color: #85dcf8; }
+.scenic-places .scenic-thumbnail {
+  grid-row: 1 / 3; align-self: center;
+  width: 100%; height: auto; border-radius: 4px;
+}
+.ops-hangar .scenic-places span {
+  align-self: end; line-height: 1.15; font-size: 12px;
+  font-weight: 630; white-space: normal; overflow-wrap: anywhere;
+}
+.ops-hangar .scenic-places small { align-self: start; color: #b9cfe0; font-size: 11px; }
+.ops-hangar .scenic-places .scenic-stop small { color: #9fe6fd; }
+.scenic-empty { grid-column: 1/-1; font-size: 14px; color: #c3d6e8; padding: 14px 4px; text-wrap: pretty; }
+.scenic-browser .ops-dispatch-action { padding-top: 9px; }
+.scenic-selection { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; }
+.scenic-selection > div { flex: 1; min-width: 0; }
+.scenic-selection strong { display: block; font-size: 18px; letter-spacing: -.03em; line-height: 1.15; }
+.scenic-selection span { display: block; font-size: 12px; line-height: 1.4; color: #c3d6e8; text-wrap: pretty; margin-top: 3px; }
+.ops-hangar .scenic-star { display: grid; place-items: center; border-radius: 50%; min-height: 44px; min-width: 44px; color: #c3d6e8; }
+.ops-hangar .scenic-star:hover { background: #cfeeff18; }
+.ops-hangar .scenic-star[aria-pressed=true] { color: #ffd675; }
+.scenic-place .scenic-star { float: right; }
+.scenic-launch .ops-primary span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scenic-launch .ops-primary small { font-size: 11px; flex-shrink: 0; font-weight: 530; }
+.scenic-browser .ops-free-results { margin: 6px 0 0; }
+
+.ops-hangar .ops-dispatch.scenic-dispatch {
+  width: min(350px, 33vw);
+  padding: 12px 18px 16px;
+  max-height: calc(100% - 272px);
+  top: calc(50% - 38px);
+  transform: translateY(-50%);
+  color: #f1f7ff;
+  background: #0d1e32;
+  border-radius: 16px;
+}
+.scenic-dispatch .ops-dispatch-scroll { overscroll-behavior: contain; }
+.ops-hangar .scenic-dispatch .scenic-back {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  background: transparent;
+  color: #c4d8e8;
+  border: 0;
+  font-size: 13px;
+  font-weight: 550;
+  min-height: 44px;
+}
+.scenic-dispatch .scenic-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(160px, 19vh);
+  object-fit: contain;
+  background: #07111d;
+  border-radius: 8px;
+}
+.scenic-place { margin: 12px 0 10px; }
+.scenic-place h3 { text-wrap: balance; margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -.03em; }
+.scenic-place p,.scenic-dispatch .scenic-description,.scenic-dispatch [role="alert"] {
+  color: #c3d6e8;
+  font-size: 12px;
+  line-height: 1.42;
+  margin: 3px 0;
+}
+.scenic-dispatch .scenic-description { margin-top: 10px; }
+.scenic-choices { display: grid; gap: 2px; }
+.ops-hangar .scenic-dispatch .scenic-compact { display: none; }
+.ops-hangar .scenic-choices button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  min-height: 44px;
+  padding: 7px 10px;
+  background: transparent;
+  color: #f2f7ff;
+  font-size: 13px;
+  font-weight: 560;
+  border: 1px solid transparent;
+  border-radius: 9px;
+}
+.scenic-choices small { font-size: 11px; white-space: nowrap; color: #c0d3e6; font-variant-numeric: tabular-nums; }
+.ops-hangar .scenic-choices button:hover,.scenic-hud button:hover { background: #cfeeff18; }
+.ops-hangar .scenic-choices button[aria-pressed=true] { border-color: #85dcf8; background: #72d8ff1c; }
+.scenic-dispatch button:focus-visible,.scenic-hud button:focus-visible { outline: 2px solid #ffd675; outline-offset: -3px; }
+.scenic-stage { display: flex; justify-content: space-between; gap: 5px; margin: 12px 0 8px; color: #cadff1; font-size: 11px; font-variant-numeric: tabular-nums; }
+.scenic-stage[data-state=ready] span+span { color: #aff3d7; }
+.scenic-hud {
+  position: absolute;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  top: max(64px,calc(env(safe-area-inset-top) + 50px));
+  left: max(16px,env(safe-area-inset-left));
+  z-index: 25;
+  background: #09182ceb;
+  color: #f2f7ff;
+  border-radius: 12px;
+  padding: 4px 5px 4px 13px;
+  max-width: calc(100% - 32px);
+  text-shadow: none;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.scenic-hud > div { min-width: 0; margin-right: 9px; }
+.scenic-hud strong,.scenic-hud span { display: block; }
+.scenic-hud span { color: #ffda91; font-size: 12px; font-variant-numeric: tabular-nums; }
+.scenic-hud button .scenic-next { max-width: 15ch; text-wrap: balance; }
+.scenic-hud[data-result=complete] > div > span { color: #aff3d7; }
+.scenic-hud button,.scenic-dispatch button { touch-action: manipulation; -webkit-tap-highlight-color: #8de2ff30; }
+.scenic-hud[data-result] button { width: auto; min-width: 44px; padding: 3px 5px; }
+.scenic-hud button span { font-size: 11px; color: inherit; }
+.scenic-hud button { display: grid; place-items: center; width: 44px; min-height: 44px; flex-shrink: 0; border-radius: 9px; cursor: pointer; }
+@media (max-width: 760px) and (orientation:portrait) {
+  .ops-hangar .ops-dispatch.scenic-dispatch {
+    width: auto;
+    top: auto;
+    transform: none;
+    max-height: min(53svh,calc(100% - 236px));
+    padding: 7px 14px 12px;
+    bottom: calc(116px + env(safe-area-inset-bottom));
+  }
+  .scenic-dispatch .scenic-preview { float: right; width: 42%; margin-top: 2px; }
+  .scenic-place { padding-right: 44%; min-height: 23vw; margin: 0; }
+  .ops-hangar:has(.scenic-dispatch) .ops-bay { top: -12svh; }
+  .ops-hangar:has(.scenic-dispatch) .ops-views { top: 15%; bottom: auto; left: 12px; }
+  .ops-hangar:has(.scenic-dispatch) .ops-views button { min-height: 44px; }
+  .ops-hangar:has(.scenic-dispatch) .ops-aircraft-title { top: 8%; }
+  .scenic-place h3 { font-size: 18px; }
+  .scenic-choices { clear: both; }
+  .scenic-hud { top: max(92px,calc(env(safe-area-inset-top) + 81px)); left: 12px; max-width: calc(100% - 126px); }
+  .scenic-hud[data-result] { flex-wrap: wrap; }
+}
+@media (max-height: 610px) and (orientation:landscape) {
+  .ops-hangar .ops-dispatch.scenic-dispatch {
+    top: calc(46px + env(safe-area-inset-top));
+    bottom: calc(92px + env(safe-area-inset-bottom));
+    width: min(310px,43vw);
+    transform: none;
+    max-height: none;
+    padding: 3px 12px 8px;
+  }
+  .scenic-dispatch .scenic-preview { display: block; width: 42%; float: right; }
+  .scenic-place { padding-right: 44%; margin-top: 0; }
+  [data-device='phone'][data-orient='landscape'] .ops-hangar .scenic-dispatch {
+    padding-block: 3px 6px;
+  }
+  .ops-hangar .scenic-dispatch { scrollbar-width: thin; }
+  .ops-hangar .scenic-dispatch .scenic-back { float: left; width: 62%; font-size: 12px; }
+  .ops-hangar .scenic-dispatch .scenic-preview { width: 32%; height: 44px; }
+  .scenic-dispatch .scenic-place { clear: both; padding-right: 0; margin: 2px 0 6px; }
+  .scenic-dispatch .scenic-place h3 { font-size: 15px; }
+  .scenic-dispatch .scenic-place p { font-size: 11px; }
+  .scenic-dispatch .scenic-choices { display: none; }
+  .ops-hangar .scenic-dispatch .scenic-compact {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 6px 8px;
+    font-size: 12px;
+    background-color: #142f48;
+    color: #edf8ff;
+    border: 1px solid #85dcf8;
+    border-radius: 9px;
+  }
+  .scenic-dispatch .scenic-compact:focus-visible { outline: 2px solid #ffd675; outline-offset: -3px; }
+  .scenic-stage { margin: 5px 0; }
+  .scenic-hud { top: max(8px,env(safe-area-inset-top)); left: max(8px,env(safe-area-inset-left)); font-size: 11px; }
+}
+.scenic-hud small { display: block; max-width: 30ch; color: #cee4f2; margin-top: 3px; font-size: 12px; }
+.scenic-hud[data-result] { gap: 5px; }
+.scenic-hud[data-result] button { color: #e8f4ff; min-width: 48px; }
+.scenic-hud[data-result] button:hover { background: #233c52; }
+@media (max-height: 790px) and (min-width: 761px) {
+  .ops-hangar .ops-dispatch.scenic-browser { padding: 12px; top: 80px; bottom: 158px; }
+  .scenic-selection span { display: none; }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .ops-hangar:has(.scenic-browser) { --places-height: clamp(254px,38svh,370px); }
+  .ops-hangar .ops-dispatch.scenic-browser {
+    bottom: calc(env(safe-area-inset-bottom) + 104px); top: auto; right: 12px; left: 12px;
+    max-height: none; height: var(--places-height); padding: 10px; width: auto;
+  }
+  .ops-hangar:has(.scenic-browser) .ops-views { bottom: calc(env(safe-area-inset-bottom) + 112px + var(--places-height)); }
+  .ops-hangar .scenic-browser .ops-free-search input { min-height: 44px; font-size: 16px; }
+  .scenic-browser .ops-free-search input::placeholder { font-size: 13px; }
+  .scenic-place .scenic-star { margin-inline-start: 2px; }
+  .scenic-hud[data-result] > div { width: 100%; }
+}
+@media (max-width: 920px) and (orientation:portrait), (max-height: 610px) and (orientation:landscape) {
+  .scenic-selection > div { display: none; }
+  .ops-hangar .scenic-places span { font-size: 12px; }
+  .ops-hangar .scenic-places small { font-size: 10px; }
+  .scenic-browser .ops-dispatch-action { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px; padding-top: 6px; }
+  .scenic-browser .ops-dispatch-action [role=alert] { grid-column: 1/-1; }
+  .scenic-browser .scenic-selection { grid-area: 1/2; margin: 0; }
+  .scenic-launch { min-width: 0; grid-area: 1/1; }
+  .ops-hangar .scenic-launch .ops-primary { padding-inline: 12px 18px; gap: 6px; }
+  .scenic-launch .ops-primary small { font-size: 10px; }
+}
+@media (max-height: 610px) and (orientation:landscape) {
+  .ops-hangar:is(:has(.scenic-browser),:has(.scenic-dispatch)) .ops-bay { left: -7vw; }
+  [data-device='phone'][data-orient='landscape'] .ops-hangar .ops-dispatch.scenic-browser,
+  [data-device='phone'][data-orient='landscape'] .ops-hangar .ops-dispatch.scenic-dispatch,
+  .ops-hangar .ops-dispatch.scenic-browser {
+    top: calc(54px + env(safe-area-inset-top)); bottom: calc(98px + env(safe-area-inset-bottom));
+    left: auto; right: calc(12px + env(safe-area-inset-right)); width: clamp(292px,39vw,360px);
+    padding: 8px; max-height: none;
+  }
+  .ops-hangar .scenic-browser .ops-free-search input { font-size: 16px; }
+  .scenic-browser .ops-free-search input::placeholder { font-size: 12px; }
+  .scenic-browser .ops-free-grid { margin-top: 4px; }
+  .ops-hangar .scenic-browser .scenic-places button { min-height: 46px; padding: 4px; column-gap: 5px; }
+  .ops-hangar .scenic-browser .scenic-places button.scenic-stop { grid-template-columns: 38px minmax(0,1fr); }
+  .ops-hangar .scenic-browser .scenic-places span { font-size: 11px; }
+  .ops-hangar .scenic-browser .scenic-launch .ops-primary { padding-inline: 10px 16px; }
+  .ops-hangar .scenic-browser .ops-free-search input { padding-right: 6px; }
+  .ops-hangar .scenic-browser[data-searching=true] .ops-free-search input { padding-right: 44px; }
+  .scenic-launch .ops-primary small { font-size: 10px; }
+  .ops-hangar .scenic-place .scenic-star { margin-top: -5px; }
+  .scenic-hud { max-width: calc(50vw - 135px - env(safe-area-inset-left)); }
+  .scenic-hud[data-result] { flex-wrap: wrap; }
+  .scenic-hud[data-result] > div { width: 100%; }
+  .scenic-hud[data-result] button { flex: 1 1 0; min-width: 44px; }
+  .scenic-hud button .scenic-next { overflow-wrap: anywhere; }
+}
+@media (orientation: landscape) and (max-width: 740px) {
+  .scenic-hud { top: max(48px,env(safe-area-inset-top)); max-width: min(232px,44vw); }
+  .scenic-hud[data-result] button span { font-size: 10px; }
+}
+@media (max-height: 365px) and (orientation:landscape) {
+  [data-device='phone'][data-orient='landscape'] .ops-hangar .ops-dispatch.scenic-browser { top: 48px; bottom: 92px; padding-block: 4px; }
+  .scenic-browser .scenic-filters { flex-wrap: nowrap; }
+  .ops-hangar .scenic-browser .scenic-launch small { display: none; }
+  .ops-hangar .scenic-browser .ops-dispatch-scroll { min-height: 49px; }
+  .ops-hangar .scenic-browser .ops-free-grid { margin-top: 0; }
+  .ops-hangar:has(.scenic-browser) .ops-wordmark { visibility: hidden; }
+  .ops-hangar .scenic-browser .scenic-filters { position:absolute; top:-44px; right:0; background:#0d1e32; width:100%; }
+  .ops-hangar .scenic-filters button { padding-inline: 7px; font-size: 12px; }
+}
