@@ -439,6 +439,12 @@ console.log('SHIP PASS RELEASE gate (verify-ship-release)\n');
   const S = A.sanitizeEvent;
   gate('N1 unknown events are dropped', [S('page_view', {}), S('__proto__', {}), S('constructor'), S(null), S('Session_Start', {}), S('$pageview', {})].every((x) => x === null));
   const rows = [
+    ['boot_timing', { stage: 'title_interactive', ms: 1181.6, url: 'https://x/' }, { stage: 'title_interactive', ms: 1182 }],
+    ['boot_timing', { stage: 'some place', ms: -1 }, {}],
+    ['warp_timing', { live_ms: 4080, clear_ms: 6000, capped: false, lat: 40, lon: -74 }, { live_ms: 4080, clear_ms: 6000, capped: false }],
+    ['warp_timing', { live_ms: Infinity, clear_ms: 120001, capped: 'yes' }, {}],
+    ['first_flight_step', { step: 'lock', ms: 12000, hex: 'a1b2c3', callsign: 'DAL123' }, { step: 'lock', ms: 12000 }],
+    ['first_flight_step', { step: 'DAL123', ms: NaN }, {}],
     ['mode_entered', { mode: 'free', extra: 1, lat: 40.7 }, { mode: 'free' }],
     ['mode_entered', { mode: 'free flight over my house' }, {}],
     ['deep_link_opened', { kind: '<script>' }, {}],
@@ -461,7 +467,8 @@ console.log('SHIP PASS RELEASE gate (verify-ship-release)\n');
   const names = Object.keys(A.SCHEMA);
   const spec = ['session_start', 'mode_entered', 'session_end', 'lounge_movement_watched', 'photo_taken', 'deep_link_opened', 'link_copied', 'challenge_toggled', 'perf_summary', 'client_error'];
   const legacy = ['adventure_started', 'adventure_checkpoint', 'adventure_completed', 'adventure_retried', 'reward_claimed', 'return_visit', 'pack_interest'];
-  gate('N3 the schema is exactly the RL-6 events plus the pre-pass adventure events', JSON.stringify([...names].sort()) === JSON.stringify([...spec, ...legacy].sort()), names.join(','));
+  const launch = ['boot_timing', 'warp_timing', 'first_flight_step'];
+  gate('N3 the schema is exactly the RL-6, adventure and Launch Pass events', JSON.stringify([...names].sort()) === JSON.stringify([...spec, ...legacy, ...launch].sort()), names.join(','));
   const w = A.sanitizeWire({ event: 'mode_entered', properties: { mode: 'watch', distinct_id: 'abc', $current_url: 'https://x/?at=1,2', $referrer: 'r', $ip: '1.2.3.4', token: 't' }, timestamp: 1, uuid: 'u' });
   gate('N4 before_send keeps only schema fields and the SDK identity keys (no URL, referrer or IP), GeoIP off',
     JSON.stringify(Object.keys(w.properties).sort()) === JSON.stringify(['$geoip_disable', 'distinct_id', 'mode', 'token']) && w.properties.$geoip_disable === true && A.sanitizeWire({ event: '$pageview', properties: {} }) === null,

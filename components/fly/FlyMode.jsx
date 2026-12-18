@@ -44,6 +44,7 @@ import { deviceAttr, useDeviceLayout } from '@/hooks/use-device-layout';
 import { editableTarget, reservedKeyEvent } from '@/lib/fly/keyboard-target';
 import { useGLTF } from '@react-three/drei';
 import { BOOT } from '@/lib/fly/fly-constants';
+import { createArrival } from '@/lib/fly/cloud-arrival';
 import { resolveInitialMapStyle } from '@/lib/fly/map-style';
 import { resolveInitialSettings } from '@/lib/fly/fly-settings';
 import { resolveAircraft, resolveInitialAircraft } from '@/lib/fly/player-aircraft';
@@ -151,7 +152,11 @@ export function FlyMode({ onClose }) {
 
   // Shared per-frame runtime: engine/flight/input handles written by the
   // scene, read by DOM overlays at low frequency. Never React state.
-  const runtime = useMemo(() => ({}), []);
+  const runtime = useMemo(() => {
+    const rt = {};
+    rt.arrival = createArrival(rt);
+    return rt;
+  }, []);
 
   // Live ADS-B traffic: poll every 2s around the player, project in the
   // worker, dead-reckon in runtime.traffic (rendered by TrafficLayer).
