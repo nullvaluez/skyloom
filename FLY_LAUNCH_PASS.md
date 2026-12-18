@@ -1,5 +1,11 @@
 # Skyloom Launch Pass
 
+## Current defaults · December 18, 2026
+
+After reviewing the preview, the owner requested that all five new switches default on. A plain visit enables `FAST_START`, `CLOUD_ARRIVAL`, `FIRST_FLIGHT`, `AVIATION_MOTION` and `LOW_SUN_BALANCE`. Device and reduced-motion rules still apply. Scenic Flights and Distant City keep their earlier defaults.
+
+For one page load, use `?flags=-FAST_START,-CLOUD_ARRIVAL,-FIRST_FLIGHT,-AVIATION_MOTION,-LOW_SUN_BALANCE` to disable the full set, or just the names needed. The opt-in descriptions and measurements below reflect the earlier preview builds. This rollout does not resolve the open timing, device, dependency or provider checks.
+
 ## Wave 0 · December 18, 2026
 
 Local branch `launch-pass/int`, starting at `292bd96c`. Commit `a1400f33` adds the [plan](FLY_LAUNCH_PASS_PLAN.md) and [kickoff](FLY_LAUNCH_PASS_KICKOFF.md). The owner selected the current workspace, lead-owned implementation and commits, and four read-only Orca reviews after the Wave 0 commit. No deployment, dependency change or merge to main.

@@ -10,7 +10,7 @@ const { pathToFileURL } = require('node:url');
 const root = process.env.FLY_URL;
 const dir = '.graphics-review/beta/launch-a';
 const build = fs.readFileSync(path.join(process.env.FLY_BUILD_DIR, 'BUILD_ID'), 'utf8').trim();
-const url = root + '/?graphicsReview=1&flags=FAST_START&sunUtc=2026-09-22T22:28:26Z&weather=baseline';
+const url = root + '/?graphicsReview=1&sunUtc=2026-09-22T22:28:26Z&weather=baseline';
 const report = { build, url };
 
 async function run(browser, phone) {

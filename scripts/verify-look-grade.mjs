@@ -3,6 +3,11 @@
 //   node scripts/verify-look-grade.mjs
 import { register } from 'node:module';
 register('./_node-resolve.mjs', import.meta.url);
+// Exercise the original golden key here. verify-low-sun-balance.mjs checks
+// the shipping correction against this control in separate processes.
+globalThis.window = { __flyLowSunBalanceOverride: { enabled: false } };
+await import('../lib/fly/launch-pass.js');
+delete globalThis.window;
 const { createCinemaEnvironment, evaluateCinemaEnvironment } = await import('../lib/fly/cinema-environment.js');
 const { applyLookGradeEnvironment, lookGradeWeight, LOOK_GRADE_CFG, LOOK_WATER_UNIFORM } = await import('../lib/fly/look-grade.js');
 const { hdrGradeGLSL } = await import('../lib/fly/hdr-grade.js');

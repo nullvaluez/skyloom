@@ -4,7 +4,10 @@ import { test } from 'node:test';
 import { Euler, Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 
 register('./_node-resolve.mjs', import.meta.url);
-globalThis.window = { __flyF35CockpitOverride: { enabled: true } };
+globalThis.window = {
+  __flyF35CockpitOverride: { enabled: true },
+  localStorage: { getItem: key => key === 'fly-first-flight-v1' ? '1' : null },
+};
 const { cameraOwner } = await import('../lib/fly/camera-mode.js');
 const { PilotCamera } = await import('../lib/fly/pilot-camera.js');
 const { CockpitPassOwner, prepareCockpitPass, publishCockpitPreparation } = await import('../lib/fly/cockpit-warm.js');
@@ -116,13 +119,16 @@ test('cockpit first use compiles for the screen and never writes a visible pixel
   }
 });
 
-test('ordinary flights expose the seat, remember explicit choices, and respect one-load overrides', () => {
+test('a new pilot starts outside, then ordinary flights remember choices and respect one-load overrides', () => {
   const original=globalThis.window;
   const saved=new Map();
   globalThis.window={localStorage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)}};
   try {
     const store=useFlyStore.getState();
     store.setAircraftId('f35');
+    assert.equal(initialPilotSeat(),false);
+    assert.equal(saved.has('fly-f35-view'),false);
+    saved.set('fly-first-flight-v1','1');
     assert.equal(initialPilotSeat(),true);
     assert.equal(hasPilotSeat(useFlyStore.getState()),true);
     store.selectF35View(true);

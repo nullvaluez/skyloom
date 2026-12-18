@@ -67,6 +67,11 @@ export async function load(url, context, nextLoad) {
 // CHILD: render the scenes for one arm (and, on, run the pure checks there:
 // they need the app's module graph) and print JSON.
 async function child(arm) {
+  if (arm === 'legacy') {
+    globalThis.window = { __flyFastStartOverride: { enabled: false } };
+    await import('../lib/fly/launch-pass.js');
+    delete globalThis.window;
+  }
   const { register } = await import('node:module');
   register('./_node-resolve.mjs', import.meta.url);
   register(`data:text/javascript,${encodeURIComponent(LOADER)}`, { data: { arm, root: ROOT } });
@@ -202,6 +207,7 @@ if (armArg) {
     return JSON.parse(r.stdout);
   };
   const on = run('on');
+  const legacy = run('legacy');
   const P = on.pure;
 
   // (1)
@@ -238,10 +244,13 @@ if (armArg) {
   const missing = want.filter((t) => !got.has(t));
   check(
     `(2) the cinema root renders every harness address (${want.length}) at the title z, and nothing off the title screen`,
-    missing.length === 0 && /class="tcn"/.test(c) && /data-overlay="title"/.test(c) && /data-ready="false"/.test(c) && /z-index:45/.test(c) &&
+    missing.length === 0 && /class="tcn"/.test(c) && /data-overlay="title"/.test(c) && /data-ready="false"/.test(c) && /data-fast-start="1"/.test(c) && /z-index:51/.test(c) &&
       on.scenes['cinema-flight'] === '',
     missing.length ? `missing ${missing.join(', ')}` : `${c.length} chars`,
   );
+  check('(2a) disabling fast start restores the in-engine title layer',
+    /z-index:45/.test(legacy.scenes.cinema) && !/data-fast-start=/.test(legacy.scenes.cinema) &&
+    want.every(id => testids(legacy.scenes.cinema).has(id)) && legacy.scenes['cinema-flight'] === '');
   const ids = [...c.matchAll(/data-testid="([^"]*)"/g)].map((m) => m[1]);
   const dupes = ids.filter((v, i) => ids.indexOf(v) !== i);
   check('(2b) no harness address appears twice (one Fly here: on the pass when there is no Continue)', dupes.length === 0, dupes.join(', '));

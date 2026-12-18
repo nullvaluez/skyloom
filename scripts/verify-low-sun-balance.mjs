@@ -28,9 +28,9 @@ if (process.argv[2] === 'sample') {
 } else {
   const sample = flags => JSON.parse(execFileSync(process.execPath, [import.meta.filename, 'sample', flags],
     { encoding: 'utf8', env: { ...process.env, NODE_NO_WARNINGS: '1' } }));
-  const base = sample('');
-  assert.deepEqual(sample('-LOW_SUN_BALANCE'), base);
-  const on = sample('LOW_SUN_BALANCE');
+  const base = sample('-LOW_SUN_BALANCE');
+  const on = sample('');
+  assert.deepEqual(sample('LOW_SUN_BALANCE'), on);
   const a = base.low, b = on.low;
   const lum = ([r, g, blue]) => .2126 * r + .7152 * g + .0722 * blue;
   assert.ok(a.key[0] > 5 * a.key[2], 'reproduce the strongly amber Manhattan key');
