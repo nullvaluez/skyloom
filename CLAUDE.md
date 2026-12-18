@@ -1,5 +1,7 @@
 # SkyTracker ADSB Application - Comprehensive Analysis & Action Plan
 
+> **December 18, 2026 · Launch Pass preview.** Read [the integration record](FLY_LAUNCH_PASS.md) and [the plan](FLY_LAUNCH_PASS_PLAN.md) before using the older rollout notes. On `launch-pass/int`, Fast Start, Cloud Arrival, First Flight and Aviation Motion are opt-in. Low Sun Balance is a separate opt-in lighting review. No push, deployment, default flip or merge to main is authorized by this record.
+
 > **November 29 fidelity rollout.** The six lounge, cockpit, cadence and world switches default on at the owner's request. The RTX 5080 missed the 1440p High release target on a physical 59.951 Hz display. The review record contains the capture protocol, per-route results, three benchmark decks and rollback switches. [Lounge, cockpits and 60 FPS](FLY_LOUNGE_COCKPITS_60FPS.md#evidence)
 
 > **⚠️ CURRENT STATE — READ FIRST (2026-10-06): the "True Earth" browser pass

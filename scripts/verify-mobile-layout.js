@@ -190,7 +190,7 @@ async function runOrientation(browser, label, ctxOpts) {
   await bootMobile(page, { style: 'toy', ...BOOT_OPTS });
   await page.waitForTimeout(2500);
 
-  const shot = (n) => page.screenshot({ path: path.join(__dirname, `mobile-layout-${label}-${n}.png`) });
+  const shot = (n) => page.screenshot({ path: path.join(process.env.FLY_MOBILE_OUT || __dirname, `mobile-layout-${label}-${n}.png`) });
 
   // The device contract itself: without data-device="phone" not one phone
   // rule in globals.css matches, and every gate below would be measuring the

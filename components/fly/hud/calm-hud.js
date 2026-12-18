@@ -141,6 +141,7 @@ export function saveLegendFlights(n, storage) {
 
 export const NOTICE_TEXT = Object.freeze({
   scenery: 'Scenery is still arriving here. It will fill in as you fly.',
+  quiet: 'No aircraft reported nearby. Open the Atlas to try another place.',
   delayed: 'Live traffic is running a little behind.',
   unavailable: 'Live traffic is offline for now. The world is still yours to explore.',
 });
@@ -164,7 +165,7 @@ export function sceneryTrouble(rt) {
  * traffic. `step(nowSec, input)` with
  *   input.trouble   sceneryTrouble() this tick; it has to hold, unbroken,
  *                   for `sceneryAfterSec` before the lane says anything,
- *   input.traffic   null | 'delayed' | 'unavailable',
+ *   input.traffic   null | 'quiet' | 'delayed' | 'unavailable',
  *   input.discovery null | { text, until } (until in seconds),
  * returns { notice: null | { kind, text }, retry } where `retry` asks the
  * caller to re-arm the scenery providers (once per degradation).
@@ -206,7 +207,7 @@ export function createNoticeLane(cfg = CALM_CFG.notices ?? {}) {
       }
     }
     // Traffic
-    const t = traffic === 'delayed' || traffic === 'unavailable' ? traffic : null;
+    const t = traffic === 'quiet' || traffic === 'delayed' || traffic === 'unavailable' ? traffic : null;
     if (t !== st.traffic) {
       st.traffic = t;
       st.trafficSince = t ? now : null;

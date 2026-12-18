@@ -44,6 +44,7 @@ import { useGLTF } from '@react-three/drei';
 import { BOOT } from '@/lib/fly/fly-constants';
 import { createArrival } from '@/lib/fly/cloud-arrival';
 import { callRuntimeAction } from '@/lib/fly/runtime-bus';
+import { recordBootStage } from '@/lib/fly/analytics';
 import { graphicsReviewOn } from '@/lib/fly/satellite-visuals';
 import { missingTerms, revealTerms } from '@/lib/fly/one-reveal-gate';
 import { revealArea } from '@/lib/fly/one-reveal-state';
@@ -342,6 +343,9 @@ export function FlyMode({ onClose }) {
   const logbook = useFlyStore(s => s.logbookOpen);
   const hangar = useFlyStore(s => s.hangarOpen && !!s.spawn);
   const flightScreen = useFlyStore(s => s.screen);
+  useEffect(() => {
+    if (FAST_START_ON && flightScreen === 'flight') recordBootStage('first_flight');
+  }, [flightScreen]);
   const hudState = AVIATION_MOTION_ON && !readReducedMotion() ? flightScreen : undefined;
   const paused = useFlyStore(s => s.phase === 'paused');
   const airport = useFlyStore(s => !!(s.airportBrowserOpen || s.airportWatch || s.airportReturn));

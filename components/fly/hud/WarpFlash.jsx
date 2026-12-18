@@ -370,7 +370,7 @@ export function WarpFlash({ runtime }) {
   const geo = runtime?.geo;
   const stop = CLOUD && geo && DESTINATIONS.find(d => Math.abs(d.lat-geo.y)<.08 && Math.abs(d.lon-geo.x)<.08);
   const destination = airport?.name ?? (CLOUD && stop ? stop.name : arrival?.name);
-  const still = stop && stillFor(stop.id, Math.asin(runtime.sun?.sinEl ?? 0) * 180 / Math.PI);
+  const still = stop ? stillFor(stop.id, Math.asin(runtime.sun?.sinEl ?? 0) * 180 / Math.PI) : null;
   const backdrop = CLOUD && !still && geo ? <ArrivalMap lat={geo.y} lon={geo.x} /> : undefined;
   const revealing = stage === 'reveal';
   const caption = revealing ? 'Arrived' : revealWait ? TERM_CAPTIONS[revealWait]

@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server';
 import { providerURL, observationTime } from '@/lib/fly/provider-config.mjs';
+import { providerGuard } from '../provider-guard.mjs';
+
+const serveCell = providerGuard(24);
 
 /**
  * Round 16 "Living World" — keyless CURRENT-WEATHER proxy.
@@ -323,6 +326,10 @@ export async function GET(request) {
   const cLat = snap(lat);
   const cLon = snap(lon);
   const key = `${cLat.toFixed(2)},${cLon.toFixed(2)}`;
+  return serveCell(request, key, () => loadWeather(cLat, cLon, key));
+}
+
+async function loadWeather(cLat, cLon, key) {
   const cached = memoGet(key);
   if (cached) return respond(cached, true);
 

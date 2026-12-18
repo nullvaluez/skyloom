@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server';
 import { providerURL } from '@/lib/fly/provider-config.mjs';
+import { providerGuard } from '../provider-guard.mjs';
+
+const serveCell = providerGuard(60);
 
 // Per-attempt upstream timeout. Keep short so a hung preferred source
 // fails over inside the client's ~12s abort budget.
@@ -128,19 +131,28 @@ export async function GET(request) {
   const lon = searchParams.get('lon');
   const dist = searchParams.get('dist') || '250';
 
-  if (!lat || !lon) {
+  if (!lat?.trim() || !lon?.trim()) {
     return NextResponse.json(
       { error: 'Missing required parameters: lat and lon' },
       { status: 400 }
     );
   }
 
+  if (!Number.isFinite(+lat) || !Number.isFinite(+lon) || Math.abs(+lat) > 90 || Math.abs(+lon) > 180 ||
+      !Number.isInteger(+dist) || +dist < 1 || +dist > 250) {
+    return NextResponse.json({ error: 'Invalid coordinates or radius' }, { status: 400 });
+  }
   // Round to ~5km (0.05°) so fly-mode motion reuses Next's fetch cache and
   // our last-good map. At 100–250nm radius this offset is noise; 0.01° was
   // still minting a fresh upstream URL every couple seconds in flight.
   const qLat = (Math.round(Number(lat) * 20) / 20).toFixed(2);
   const qLon = (Math.round(Number(lon) * 20) / 20).toFixed(2);
-  const key = cacheKey(qLat, qLon, dist);
+  const radius = String(Number(dist));
+  const key = cacheKey(qLat, qLon, radius);
+  return serveCell(request, key, () => loadTraffic(qLat, qLon, radius, key));
+}
+
+async function loadTraffic(qLat, qLon, dist, key) {
 
   const now = Date.now();
   let lastStatus = 0;

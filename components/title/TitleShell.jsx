@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { deviceAttr, useDeviceLayout } from '@/hooks/use-device-layout';
 import { useTitleShellStore } from '@/stores/title-shell-store';
+import { recordBootStage } from '@/lib/fly/analytics';
 import { FAST_START_ACTIVE, launchPassOn } from '@/lib/fly/launch-pass';
 import { newPilot } from '@/lib/fly/first-flight';
 import { explorerPreferences } from '@/lib/fly/explorer-preferences.mjs';
@@ -685,6 +686,10 @@ function preview(seed, place, device) {
 export function TitleShell({ children }) {
   const device = useDeviceLayout();
   const [initial] = useState(titleSeed);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => recordBootStage('title_interactive'));
+    return () => cancelAnimationFrame(id);
+  }, []);
   const [place, setPlace] = useState(initial.place);
   const [presentation, publish] = useState();
   const commit = useTitleShellStore(s => s.commit);

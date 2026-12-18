@@ -161,3 +161,99 @@ The UI gain follows sound, visibility and master/effects preferences while the f
 On production build `G_wWlgpQ9FMGHCNZdEyxq` the warmed hangar measured 0 ms of darkness in 10 sampled frames. The full visible route with all four switches on measured 0 ms in both the fresh (8 frames) and warm (7 frames) entries, down from 2.59 s and 1.52 s. The sample is sparse and cannot exclude a single dark frame. The warm button was interactive at 0.41 s, engine release at 21.35 s on the shader cap, Manhattan live at 4.63 s and clear at 9.92 s. There were zero late roof fades, three photo fades and one carpet rebuild. The fresh run read 3.20 s to the button, 36.35 s to engine readiness, 14.35 s to live Manhattan and 19.60 s to clear. See `.graphics-review/beta/launch-1797634274887/`.
 
 The desktop and reduced-motion touch flows switched Vector to Whisper, entered flight, opened the Atlas, and paused and muted successfully. The final portrait correction widened search to 333 CSS pixels on a 390 px screen. Screenshots in `launch-c/` include the landscape and portrait hangar. Build `3ObrSjdTgYYA4eqasNL7M` on port 3209 includes that correction. The original source failures persist. Gameplay 17/17, title 22/22, release 83/83, startup 9/9, One Reveal 106/106 and first-flight checks passed. The edited files with existing lint diagnostics were compared with `69cb7c72` by rule, count and message. No new lint finding was identified.
+
+## Stream E · beta and paid-launch decision
+
+### Recommendation as of December 18, 2026
+
+Use a small, free desktop web beta on Vercel to test whether people return for another flight. Keep phone controls functional and purchases disabled. Before opening it to the public, clear public display and redistribution for every live and fallback feed and for imagery in the game and the share cards. A zero price does not establish permission. Recheck the terms before commercial launch. This review records the questions to resolve. No new public display or distribution rights have been obtained.
+
+| Option | What a player buys | What needs to be ready | Decision |
+|---|---|---|---|
+| Web plus optional pass | Extra journeys and aircraft, with the current free flight intact | Account recovery, server-verified entitlements, checkout, refund handling, support, a reason to renew and a provider budget per returning player | First paid experiment once rights and repeat play are proven. Start with one optional pack before promising a subscription. |
+| Steam premium | A game purchase with a defined set of destinations and aircraft | A packaged desktop build, controller navigation, save migration, offline behaviour, support for updates and a reserve for live data after purchase. [Steam Direct](https://partner.steamgames.com/steamdirect) lists a US$100 fee per product. | Revisit after a baked region works offline and ongoing server costs are measured. |
+| Mobile stores | Store purchases or access to an existing account, subject to each storefront's rules | Sustained thermal and memory tests, restore purchases, receipts, privacy disclosures and billing review for each region. See [Apple review guidelines](https://developer.apple.com/app-store/review/guidelines/) and [Google Play payments](https://support.google.com/googleplay/android-developer/answer/9858738?hl=en). | Last. A desktop touch emulator cannot tell us whether Safari survives a five-minute city flight. |
+
+### Provider review and quote requests
+
+For each quote, give the provider measured monthly flight minutes, cache-miss rate by region, peak concurrent players and required update interval. Ask for permitted territories, attribution placement, monthly minimum, included requests and bytes, overage, throttling and termination rights. Ask separately about free beta, paid game, screenshots, redistribution and offline storage. No quotes were requested and no accounts were created.
+
+| Dependency | Evidence and decision | Fallback to evaluate |
+|---|---|---|
+| Esri World Imagery and Terrain3D | [Static map terms](https://doc.esri.com/en/arcgis-online/latest/reference/static-maps.html) require credits and permission outside the listed uses. [Basemap service documentation](https://developers.arcgis.com/documentation/mapping-and-location-services/mapping/basemaps/introduction-static-basemap-tiles-service/) describes an account-based product. Obtain written coverage for the actual endpoints, in-game streaming, WebGL reprojection, exported stills, social previews and any roof colour stored in baked chunks. Confirm third-party imagery exclusions. | Self-host permitted [USGS Landsat public-domain data](https://www.usgs.gov/faqs/are-landsat-data-cloud-still-considered-be-within-public-domain?items_per_page=6&page=1) with public-domain elevation for a limited showcase. Expect lower imagery detail. |
+| OpenFreeMap, OpenMapTiles, OpenStreetMap | [OpenFreeMap terms](https://openfreemap.org/tos/) dated December 17 restrict automated collection. User-initiated offline downloads have a 3,000-tile, 50 MB limit and concurrency and identification conditions. Ask about interactive game streaming and any server bake. Retain [OpenStreetMap attribution and ODbL obligations](https://www.openstreetmap.org/copyright). | Generate and host tiles from an approved OSM extract. Review derived database obligations before publishing the bake. |
+| Land cover, building heights, runway data and night lights | Retain [ESA WorldCover](https://esa-worldcover.org/en/data-access) CC BY 4.0 and Copernicus notices, [GHS-BUILT-H](https://human-settlement.emergency.copernicus.eu/ghs_buH2023.php) source/version and existing NASA Black Marble credits. Confirm service limits separately for Terrascope and GIBS. [OurAirports](https://ourairports.com/data/) releases its data into the public domain without an accuracy guarantee. | Bundle only documented redistributable extracts, preserve provenance and never position this game as a navigation aid. |
+| Open-Meteo and AviationWeather | [Open-Meteo pricing](https://open-meteo.com/en/pricing) limits free API use to noncommercial applications and 10,000 calls/day. Request the customer plan and retain attribution. [AviationWeather](https://aviationweather.gov/data/api/) asks for a specific user agent and limits requests to 100/min. Confirm public game redistribution and use its bulk cache for heavy demand. | Use clearly labelled procedural weather when observations are unavailable, or host approved weather inputs. |
+| adsb.lol | [API terms](https://www.adsb.lol/docs/open-data/api) identify ODbL 1.0 and 500 unauthenticated requests/day/IP. Get a capacity quote for pooled server use, derivatives and commercial display. Check [ODbL obligations](https://opendatacommons.org/licenses/odbl/). At one upstream request every two seconds without cache hits, 500 requests last 16 min 40 s. | For a small regional test, use an independently operated receiver network with affirmative redistribution rights. Otherwise leave the sky quiet and keep the Atlas route available. |
+| adsb.fi and Airplanes.live | [adsb.fi](https://github.com/adsbfi/opendata/blob/main/README.md) limits open data to personal noncommercial use. [Airplanes.live](https://airplanes.live/terms-of-use/) restricts public and commercial use. Seek written public-game and commercial permission from both. Exclude any unapproved provider from public failover. | Retain a single cleared feed with explicit stale and empty states. Do not silently substitute generated traffic. |
+
+### Vercel checklist
+
+1. Confirm approved providers and origin, then set `NEXT_PUBLIC_SITE_URL` to the HTTPS game origin before building. Verify production canonical and preview hosts separately. Check the homepage, all 11 featured links, sitemap, robots policy and image credits with a crawler user agent.
+2. Use Node 24 and the pinned npm lock. See [provider configuration](EXPLORER_PROVIDERS.md) for `SKYLOOM_ADSB_LOL_URL`, `SKYLOOM_ADSB_FI_URL`, `SKYLOOM_AIRPLANES_URL`, `SKYLOOM_WEATHER_URL`, `SKYLOOM_WEATHER_KEY` and `SKYLOOM_METAR_URL`. Server secrets must stay out of public variables. Only configure PostHog after checking consent, storage and retention.
+3. Confirm [Vercel request headers](https://vercel.com/docs/headers/request-headers) at the actual edge. Do not trust client-supplied identity forwarded through a custom proxy. The process-local traffic and weather limits are 60 and 24 requests per minute per client respectively. Outside Vercel the local fallback is one shared bucket. Duplicate concurrent cells share a fetch. Limits reset on cold start and do not enforce aggregate provider quotas across instances. Add an edge budget and quota monitoring before sending public traffic.
+4. Check [CDN headers](https://vercel.com/docs/caching/cache-control-headers) on success, stale, empty, invalid and 429 responses. Honour no-store and Retry-After for client limits. Keep the three-second traffic and ten-minute successful weather caches separate. Check that service worker scope is `/`, `/sw.js` is never HTTP-cached and no API or third-party tile can enter the shell cache. Verify a second load, upgrade, offline fallback and worker retirement.
+5. Test workers, WASM, CORS, compressed texture downloads, photo export and attribution on the actual origin. Confirm the owner has accepted each opt-in switch before changing its default. No push or deployment is part of this pass.
+
+### Owner and playtest run list
+
+- On the RTX 5080, compare the same title stop before and after. Test a click before the progress bar reaches 100%, a turn toward and away from sunset, the hangar and a quick aircraft change. Enter Manhattan from the Grand Canyon. Watch the cloud edge and note any roof, skyline or colour change after it clears. Continue moving for five minutes.
+- Repeat on iPhone Safari, Android Chrome and an integrated-GPU laptop. Record device, OS, browser, screen, power mode, selected quality, connection, build and flags. Capture cold and repeat menu time, first flight, first live frame and veil clear. At minutes one and five note temperature, throttling, battery, tab reloads and input response. Rotate each phone during the title and flight. Try muted sound, reduced motion and loss of connectivity. Leave a result blank if it cannot be measured.
+- Recruit five to eight people with a mix of flight-game and first-time players. Ask permission before recording. Start fresh. Say “Choose a place and take a short flight.” Stay silent for the first minute unless the participant wants to stop. Then ask them to find another aircraft, travel somewhere else, change aircraft and return to the title. Repeat once with a quiet sky.
+- Record elapsed time to each action, first hesitation, mistaken presses, skips, requests for help, a successful lock or Atlas choice, and voluntary second flights. Ask “What did you expect there?”, “What would bring you back?” and “What, if anything, would you pay for?” Keep notes anonymous. No human playtest or physical phone result is recorded yet.
+
+### Integrated beta implementation
+
+The owner approved factual provider credits, a quiet-sky message and destination previews across the beta. No Launch Pass default changed. Both credit panels follow the current feed. Before a recognized response the map credits avoid naming a provider that has not supplied any traffic. A fresh empty response is still a live feed. The interface reports a quiet sky only once no tracks remain, separately from delay or outage.
+
+The traffic and weather routes use independent per-instance limits and share in-flight reads for the same normalized query. Tests sent six concurrent calls per cell and got six readable responses from one upstream call. The guard returns HTTP 429 with a retry time and no-store when an allowance is exhausted. A failed load does not poison the next request. The existing consent check gates the title, paint, engine and first-flight milestones, warp-to-live and clear times and lesson steps. Analytics credentials were not added.
+
+The page now resolves destination metadata on the server. That makes the root route request-rendered. It prebuilds 11 JPEG cards at 1280 × 720 from the credited day captures. The client launch logic lives in `components/title/LaunchHome.jsx`. Robots excludes the API and development routes. Sitemap entries use the configured public origin. Set the real production origin and rebuild before any public launch. The local test origin is intentionally not a public domain.
+
+On build `V-4shN9HxYYHjtQnvPCkI` at `http://127.0.0.1:3210`, `verify-launch-links.mjs` confirmed the title, Open Graph and Twitter image URLs, JPEG format and dimensions for each stop using a crawler user agent. The unknown-place fallback, missing image 404, robots rules and all 12 sitemap entries passed. The integrated verification suite passed 66/70 scripts. The four failing scripts had the same failing assertions as before the pass. Production webpack build passed. See `.graphics-review/beta/launch-final/` for local verification evidence.
+
+### Owner review order
+
+Use the same origin and aircraft on each comparison. For a fresh pilot use an isolated profile, keeping the existing saves intact. The first four switches may be combined in `?flags=FAST_START,CLOUD_ARRIVAL,FIRST_FLIGHT,AVIATION_MOTION`. Add `LOW_SUN_BALANCE` separately for the lighting comparison. Turn off one switch by prefixing its name with a minus sign.
+
+| Preview | Check before default approval |
+|---|---|
+| Fast Start | Test the first visit and a repeat visit. Press Free Flight before engine readiness. Check focus, saved destination, framing during the fade, early phone input, aircraft selection and reload from a busy city. The cold timing targets are open. |
+| Cloud Arrival | In the Atlas, cross from Grand Canyon to Manhattan. Steer during the cloud and turn back after it clears. Look for roof, distant colour and skyline changes. Repeat with reduced motion and slow data. |
+| First Flight | With a new profile select Fly here. Bank, climb and log a nearby aircraft. Try the empty-sky route and skip. Confirm a returning pilot keeps their seat, aircraft and Continue. |
+| Aviation Motion | Enter the hangar quickly and after a pause. Change aircraft, open and close the Atlas, view a score and check the first sighting. Check pause and mute independently, a physical pad, reduced motion, phone portrait and landscape. |
+| Low Sun Balance | Compare the same low-sun view with and without this switch. Turn toward and away from the sun. Judge cloud colour and the horizon transition separately from actual midday. |
+
+Finish with five moving minutes in Manhattan and repeat on the physical phone and integrated-GPU laptop. The review is incomplete until the owner records each result. No paid feature, baked world, checkout or hosting change was included.
+
+### Final smoke checks and release conditions
+
+The first beta run uncovered a launch regression in the disabled Cloud Arrival path. The cover passed a boolean instead of a missing still, and the loading screen tried to read a width from it. The cover now supplies null. Build `z0p-NGfuYYuP9ES1DMrvy` replaces the earlier local build at port 3210. It passed all 28 production smoke checks, including airport preparation, actual worker geometry, photo export and journal storage, offline feedback, context recovery and phone navigation. Ultra smoke passed the 3 → 2 → 1 → 0 → 3 shadow cascade sequence on the RTX 5080. All 11 crawler images and links passed again.
+
+The mobile layout harness checks eight zone names published only by the development build. In production those two registry checks failed while the geometry and interaction checks passed. In development all 18 checks passed at 390 × 844 and 844 × 390. Local logs are in `launch-fixed/`. After the cover correction the source suite reproduced only the two existing source failures. Title, startup, first flight, release, low-sun balance, the still manifest and One Reveal passed. The 66/70 integration sweep above predates that one-line fix.
+
+**Before public deployment:** Next.js 16.4.3 emitted an upgrade warning and falls in the affected range in the [Next.js self-hosted image optimization advisory](https://github.com/vercel/next.js/security/advisories/GHSA-7v27-pfr2-q832). The advisory lists 16.5.2 as patched. Review all applicable advisories and approve a patched release with its matching regression run. Dependencies were deliberately left unchanged. Also verify public data and export terms, production edge quotas, the real site origin and the device checks above.
+
+### Final matched runs · December 18
+
+[Play the integrated preview](http://127.0.0.1:3210/?flags=FAST_START,CLOUD_ARRIVAL,FIRST_FLIGHT,AVIATION_MOTION,SCENIC_FLIGHTS,DISTANT_CITY,LOW_SUN_BALANCE). [Compare the launch control](http://127.0.0.1:3210/?flags=SCENIC_FLIGHTS,DISTANT_CITY,LOW_SUN_BALANCE,-FAST_START,-CLOUD_ARRIVAL,-FIRST_FLIGHT,-AVIATION_MOTION). Both owner links include Low Sun Balance. The measurements below use the normal lighting for both arms.
+
+Build `z0p-NGfuYYuP9ES1DMrvy`, visible Chrome on RTX 5080 at 1440 × 900 CSS pixels, DPR request 1.5. Scenic Flights and Distant City were active for both arms. The first arm pinned the four launch flags off and the second turned them on. Each arm used a new browser context and a repeat page with the same saved Grand Canyon fighter setup. Source reports in `.graphics-review/beta/launch-1797636896597/` (off) and `launch-1797637037157/` (on). All four boots reached final readiness and retained the same title root. This comparison measures returning pilots. The fresh-profile flow is recorded under Stream D.
+
+| Metric | Fresh off | Fresh on | Warm off | Warm on |
+|---|---:|---:|---:|---:|
+| First contentful paint | 3.58 s | 4.05 s | 0.11 s | 0.26 s |
+| Enabled button at ≥90% opacity | 6.20 s | 3.06 s | 2.22 s | 0.38 s |
+| Completed responses by hit test | 5.19 MB | 0.90 MB | 7.17 MB | 0.79 MB |
+| Scans before release | 19.49 MB | 4.99 MB | 19.49 MB | 4.99 MB |
+| Engine ready | 33.21 s | 31.69 s | 19.49 s | 19.38 s |
+| Central hangar darkness | 2.08 s | 0 sampled | 0.81 s | 0 sampled |
+| Manhattan first live frame | 18.55 s | 14.32 s | 11.80 s | 4.87 s |
+| Manhattan clear | 18.55 s | 16.33 s | 11.80 s | 10.13 s |
+| Grand Canyon fps | 87.5 | 82.7 | 91.3 | 100.6 |
+| Manhattan fps | 44.0 | 40.7 | 46.4 | 40.5 |
+| Manhattan p95 frame | 36.6 ms | 37.2 ms | 34.7 ms | 36.4 ms |
+| Final Manhattan DPR | 0.875 | 1.5 | 1.0 | 1.0 |
+| Final Manhattan heap | 510 MB | 595 MB | 529 MB | 600 MB |
+
+The warmed run passed the arrival report test. The fresh cloud cleared without hitting the cap and recorded zero late changes. The warm arm reached the veil cap and recorded three late photo fades and one carpet rebuild, with zero late roof fades. No darkness was observed in 42 fresh and 71 repeat hangar samples. The button's first fresh hit preceded paint. The initial visible result therefore misses the 1.5 s desktop goal. The engine is still loading for most of the interval after the first click. The warm city sample was slower and used more heap at equal ending DPR. These are single runs on live sources, so they do not establish a performance cause. Investigate that difference before approving defaults. No measured arm reached the 60 fps Manhattan target.

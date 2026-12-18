@@ -1,10 +1,16 @@
 'use client';
 
 import { FLY_ASSETS } from '@/lib/fly/assets';
-import { CREDITS_ATTRIBUTIONS } from '@/lib/fly/tile-sources';
-// Living World (MENU_GLASS): the glass credits. Flag off renders the panel
-// below unchanged.
+import { CREDITS_ATTRIBUTIONS, FLIGHT_DATA_ATTRIBUTIONS } from '@/lib/fly/tile-sources';
+import { useFlyStore } from '@/stores/fly-store';
 import { GLASS_ON } from './LivingGlass';
+
+function CurrentFeed() {
+  const source = useFlyStore(s => s.trafficSource);
+  const feed = Object.hasOwn(FLIGHT_DATA_ATTRIBUTIONS, source) && FLIGHT_DATA_ATTRIBUTIONS[source];
+  if (!feed) return 'Waiting for a live traffic source.';
+  return <a href={feed.href} target="_blank" rel="noopener noreferrer" className="hover:underline">{feed.label}</a>;
+}
 
 /**
  * Credits & licenses (CC-BY requirement), rendered from the lib/fly/assets.js
@@ -60,18 +66,7 @@ export function CreditsPanel({ onClose }) {
       <h3 className="mt-4 text-xs font-semibold uppercase tracking-widest text-zinc-500">
         Live flight data
       </h3>
-      <p className="mt-1 text-xs text-zinc-300">
-        ADS-B data by{' '}
-        <a
-          href="https://adsb.lol"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hover:underline"
-        >
-          adsb.lol
-        </a>{' '}
-        — community-run, ODbL.
-      </p>
+      <p className="mt-1 text-xs text-zinc-300"><CurrentFeed /></p>
 
       <button
         onClick={onClose}
@@ -137,13 +132,7 @@ function GlassCredits({ onClose }) {
           <h3 className="lg-label" id="lg-credits-live">
             Live flight data
           </h3>
-          <p>
-            ADS-B data by{' '}
-            <a href="https://adsb.lol" target="_blank" rel="noopener noreferrer">
-              adsb.lol
-            </a>{' '}
-            — community-run, ODbL.
-          </p>
+          <p><CurrentFeed /></p>
         </section>
       </div>
       <footer className="lg-credits-foot">

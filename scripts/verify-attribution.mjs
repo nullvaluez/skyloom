@@ -62,6 +62,8 @@ const labels = (list) => list.map((a) => a.label);
   const route = readFileSync(path.join(ROOT, 'app/api/aircraft/route.js'), 'utf8');
   const feeds = [...route.matchAll(/^\s*name: '([^']+)'/gm)].map((m) => m[1]);
   const missing = feeds.filter((f) => !FLIGHT_DATA_ATTRIBUTIONS[f]);
+  check('No default flight provider before the first response', [null,'unknown','constructor'].every(key =>
+    !attributionsFor('satellite',key).some(a => a.label.startsWith('Flight data ©'))));
   let swapOk = true;
   for (const f of feeds) {
     const list = attributionsFor('satellite', f);

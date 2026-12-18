@@ -102,12 +102,16 @@ export function ExplorerGuide({runtime}){
       const data=runtime.dataStatus;
       if(runtime.worldDegraded&&worldReadiness(runtime,Infinity).detailReady)runtime.worldDegraded=false;
       setDegraded(!!runtime.worldDegraded);
-      setStatus(data?.traffic?.state==='unavailable'?'Live traffic is unavailable. You can keep exploring.':data?.traffic?.state==='delayed'?'Traffic positions are delayed.':null);
+      const quiet = data?.traffic?.quiet && !runtime.traffic?.items?.length;
+      const traffic = quiet ? 'quiet' : data?.traffic?.state;
+      setStatus(quiet ? 'No aircraft reported nearby. Open the Atlas to try another place.'
+        : traffic === 'unavailable' ? 'Live traffic is unavailable. You can keep exploring.'
+        : traffic === 'delayed' ? 'Traffic positions are delayed.' : null);
       if(notices){
         // Streaming scenery never speaks: only trouble on screen (coarse ground,
         // missing surface layers), held unbroken long enough to matter.
         if(laneEpoch!==s.warpEpoch){laneEpoch=s.warpEpoch;notices.reset();}
-        const r=notices.step(now/1000,{trouble:sceneryTrouble(runtime),traffic:data?.traffic?.state??null,discovery});
+        const r=notices.step(now/1000,{trouble:sceneryTrouble(runtime),traffic,discovery});
         if(r.retry)retryWorldContent(runtime);
         setLane(prev=>{const n=r.notice;if(prev?.kind===n?.kind&&prev?.text===n?.text)return prev;if(n)wakeHud();return n;});
       }

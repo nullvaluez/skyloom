@@ -22,7 +22,8 @@ import { REVEAL_DEPS, termsRecord } from '@/lib/fly/one-reveal-deps';
 import { geometryReady, colourFraction } from '@/lib/fly/cloud-arrival';
 import { isPhoneClass } from '@/lib/fly/device-class';
 import { PHOTO_LIGHT_ON } from '@/lib/fly/photo-flags';
-import { CLOUD_ARRIVAL_ON } from '@/lib/fly/launch-pass';
+import { CLOUD_ARRIVAL_ON, FAST_START_ON } from '@/lib/fly/launch-pass';
+import { recordBootStage } from '@/lib/fly/analytics';
 import { useTitleShellStore } from '@/stores/title-shell-store';
 const REVEAL_GATE = oneRevealOn('gate');
 const CLOUD = CLOUD_ARRIVAL_ON && REVEAL_GATE && !PHOTO_LIGHT_ON;
@@ -310,6 +311,10 @@ export function BootScreen({ runtime, children }) {
           };
         }
         publish('ready', 100);
+        if (FAST_START_ON) {
+          recordBootStage('first_paint', performance.getEntriesByName('first-paint')[0]?.startTime ?? NaN);
+          recordBootStage('engine_ready', now);
+        }
         setView({ phase: 'ready', pct: 100 });
         setStage('reveal');
         revealTimer = setTimeout(() => setStage(null), BOOT.revealMs);
