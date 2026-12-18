@@ -24,7 +24,7 @@ const viewport = { width: 1440, height: 900 };
 // Runs before any application script, including on the warm navigation.
 function instrumentTitle() {
   if (window.top !== window) return;
-  const timing = window.__launchTiming = { hidden: document.hidden };
+  const timing = window.__launchTiming = { hidden: document.hidden, timeOrigin: performance.timeOrigin };
   document.addEventListener('visibilitychange', () => { timing.hidden ||= document.hidden; });
   performance.setResourceTimingBufferSize(12000);
   localStorage.setItem('fly-quality-tier', 'ultra');
@@ -40,8 +40,14 @@ function instrumentTitle() {
       if (button && !button.disabled && button.checkVisibility({ opacityProperty: true })) {
         const r = button.getBoundingClientRect();
         if (button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) {
-          title = button.closest('[data-testid="title-screen"]');
-          timing.titleInteractiveMs = performance.now();
+          timing.titleHitMs ??= performance.now();
+          // A button can accept a hit on the first almost transparent frame.
+          let opacity = 1;
+          for (let el = button; el; el = el.parentElement) opacity *= Number(getComputedStyle(el).opacity);
+          if (opacity >= 0.9) {
+            title = button.closest('[data-testid="title-screen"]');
+            timing.titleInteractiveMs = performance.now();
+          }
         }
       }
     }
@@ -86,12 +92,12 @@ async function enterHangar(page) {
       continue;
     }
     if (frame.at < mounted) continue;
-    // Central bay only. Skip the left aircraft details and right dispatch card.
+    // Sample above the loading caption at 53% height, between the side panels.
     const image = sharp(Buffer.from(frame.data, 'base64'));
     const { width, height } = await image.metadata();
-    const pixels = await image.extract({ left: Math.floor(width * 0.4), top: Math.floor(height * 0.28),
-      width: Math.floor(width * 0.2), height: Math.floor(height * 0.36) }).greyscale().raw().toBuffer();
-    const dark = pixels.every(y => y < 26);
+    const pixels = await image.extract({ left: Math.floor(width * 0.4), top: Math.floor(height * 0.3),
+      width: Math.floor(width * 0.2), height: Math.floor(height * 0.14) }).greyscale().raw().toBuffer();
+    const dark = pixels.filter(y => y < 26).length >= pixels.length * 0.95;
     if (dark) {
       firstDark ??= frame.at;
       bright = 0;
@@ -114,14 +120,22 @@ async function sampleFlight(page) {
     const start = performance.now();
     stats.frame.reset();
     const samples = [];
+    const intervals = [];
     while (performance.now() - start < 12000) {
       await new Promise(resolve => setTimeout(resolve, 500));
       const { drawCalls, triangles, tier, dpr } = window.__graphicsReview;
       samples.push({ drawCalls, triangles, tier, dpr, heapBytes: performance.memory?.usedJSHeapSize });
+      // The 600-frame ring wraps before the end of a fast 12-second flight.
+      const added = stats.frame.count - intervals.length;
+      if (added > 0) intervals.push(...stats.frame.ring().slice(-added));
     }
     const ms = performance.now() - start;
     const frame = stats.frame.sample();
-    return { ms, fps: 1000 * frame.count / ms, frame, fx: stats.fx, samples };
+    if (!intervals.length || intervals.length !== frame.count) throw Error('Incomplete frame sample');
+    intervals.sort((a, b) => a - b);
+    const p95Ms = intervals[Math.floor(intervals.length * 0.95)];
+    // Keep the engine snapshot intact. Its rolling minute contains only this run.
+    return { ms, fps: 1000 * frame.count / ms, p95Ms, stallCount: frame.stalls, frame, fx: stats.fx, samples };
   });
 }
 
@@ -143,7 +157,8 @@ async function farWarp(page, destination) {
     if (gate?.epoch !== epoch || gate.revealAt == null || rt.worldLoading) return false;
     if (document.querySelector('[data-testid="warp-hold"]:not([data-stage="reveal"])')) return false;
     timing.firstLiveMs ??= performance.now() - timing.warpStart;
-    if (rt.arrival && rt.arrival.phase !== 'clear') return false;
+    // Use the visibility threshold from arrivalCovered, even during a long fade tail.
+    if (rt.arrival?.veil > 0.02) return false;
     timing.veilClearMs = performance.now() - timing.warpStart;
     return true;
   }, epoch);
@@ -153,9 +168,27 @@ async function farWarp(page, destination) {
   });
 }
 
+// Include worker requests and cross-origin response sizes that the page's
+// Resource Timing entries can omit. Exclude synthetic service-worker replies.
+async function titleResponses(requests, boot) {
+  const deadline = boot.timeOrigin + boot.titleInteractiveMs;
+  const sizes = await Promise.all(requests.map(async request => {
+    const { startTime, responseEnd } = request.timing();
+    if (responseEnd < 0 || startTime + responseEnd > deadline) return 0;
+    const response = await request.response();
+    if (response?.fromServiceWorker()) return 0;
+    const { responseBodySize, responseHeadersSize } = await request.sizes();
+    return responseBodySize + responseHeadersSize;
+  }));
+  return sizes.reduce((sum, bytes) => sum + bytes, 0);
+}
+
 async function measure(context, cache, destination) {
   const page = await context.newPage();
   const errors = [];
+  const requests = [];
+  const collect = request => { if (/^https?:/.test(request.url())) requests.push(request); };
+  context.on('requestfinished', collect);
   page.on('pageerror', e => errors.push(e.message));
   page.setDefaultTimeout(90000);
   try {
@@ -173,13 +206,15 @@ async function measure(context, cache, destination) {
       return {
         firstPaintMs: performance.getEntriesByName('first-paint')[0]?.startTime,
         fcpMs: performance.getEntriesByName('first-contentful-paint')[0]?.startTime,
-        ...t, titleTransferBytes: bytes(t.titleInteractiveMs, /./),
+        ...t, windowTitleTransferBytes: bytes(t.titleInteractiveMs, /./),
         materialTransferBytes: bytes(t.engineReadyMs, /earth-scans-v1\/(?:color|detail)-\d+\.ktx2/),
         renderer: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null,
         flags: window.__flyUrlFlags, spawn: window.__flyStore.getState().spawn?.destId,
         bootGate: window.__flyStats.bootGate, oneReveal: window.__flyStats.oneReveal,
       };
     });
+    context.off('requestfinished', collect);
+    boot.titleResponseBytes = await titleResponses(requests, boot);
     assert.equal(boot.spawn, 'grand-canyon');
     await page.getByTestId('boot-screen').waitFor({ state: 'hidden' });
     const hangar = await enterHangar(page);
@@ -194,7 +229,9 @@ async function measure(context, cache, destination) {
     assert.deepEqual(errors, []);
     const report = { url: url.href, buildId, cache, chrome: context.browser().version(), viewport, boot, hangar, grandCanyon, warp, manhattan };
     fs.writeFileSync(path.join(out, cache + '.json'), JSON.stringify(report, null, 2));
-    console.log(cache, { titleMs: boot.titleInteractiveMs, engineMs: boot.engineReadyMs, hangar, firstLiveMs: warp.firstLiveMs,
+    console.log(cache, { hitMs: boot.titleHitMs, titleMs: boot.titleInteractiveMs, titleResponseBytes: boot.titleResponseBytes,
+      engineMs: boot.engineReadyMs, timedOut: boot.bootGate?.timedOut, bootRelease: boot.oneReveal?.hold?.released,
+      hangar, firstLiveMs: warp.firstLiveMs,
       veilClearMs: warp.veilClearMs, canyonFps: grandCanyon.fps, manhattanFps: manhattan.fps, output: out });
   } catch (error) {
     console.error('Stage', await page.evaluate(() => ({
@@ -203,6 +240,7 @@ async function measure(context, cache, destination) {
     })).catch(() => null), errors);
     throw error;
   } finally {
+    context.off('requestfinished', collect);
     await page.close();
   }
 }

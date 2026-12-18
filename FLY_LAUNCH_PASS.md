@@ -27,22 +27,23 @@ Measured before any Wave 0 runtime change. Production build `Es9xk0PLw7xN6ZbQnm1
 
 | Measurement | Handoff reference | Fresh | Repeat |
 |---|---:|---:|---:|
-| First contentful paint | — | 4.22 s | 0.29 s |
-| Free Flight button accepts hit testing | ~11 s usable | 7.05 s | 2.08 s |
-| Engine reports 100% | — | 40.74 s | 21.16 s, shader timeout |
-| Completed transfers by menu hit test | 25 MB before title | 2.98 MB | 5.46 MB |
+| First contentful paint | — | 3.70 s | 0.23 s |
+| First Free Flight hit test | — | 6.62 s | 2.03 s |
+| Free Flight hit test at ≥90% opacity | ~11 s usable | 6.62 s | 2.23 s |
+| Engine reports 100% | — | 40.14 s | 21.17 s, shader timeout |
+| Completed HTTP response sizes by readable hit test | 25 MB before title | 2.99 MB | 6.71 MB |
 | Scanned colour and detail by engine release | 19 MB | 19.49 MB | 19.49 MB |
-| Dark hangar interval | 2–5 s | 1.90 s | 0.78 s |
-| Manhattan warp to first live frame | 17.5 s | 21.11 s | 13.31 s |
-| Terrain / buildings / roads held | 4.8 / 2.5 / 3.0 s | 10.29 / 5.35 / 3.04 s | 3.29 / 2.53 / 3.03 s |
-| Roofs / far photos held | 11.0 / 16.5 s | 7.76 / 20.01 s | 5.04 / 12.28 s |
-| Grand Canyon fps / p95 frame | 78 / — | 64.4 / 20.2 ms | 72.6 / 20.2 ms |
-| Manhattan fps / p95 frame | 45 / — | 35.0 / 41.0 ms | 36.5 / 38.4 ms |
-| Last Manhattan DPR / heap | 1 / 634 MB | 1.25 / 541 MB | 0.875 / 645 MB |
+| Dark hangar interval | 2–5 s | 2.59 s | 1.52 s |
+| Manhattan warp to first live frame | 17.5 s | 17.61 s | 13.07 s |
+| Terrain / buildings / roads held | 4.8 / 2.5 / 3.0 s | 6.02 / 3.77 / 3.06 s | 4.29 / 3.05 / 3.31 s |
+| Roofs / far photos held | 11.0 / 16.5 s | 5.57 / 16.53 s | 5.77 / 12.00 s |
+| Grand Canyon fps / p95 frame | 78 / — | 67.4 / 22.8 ms | 81.1 / 19.9 ms |
+| Manhattan fps / p95 frame | 45 / — | 41.5 / 34.8 ms | 42.5 / 36.4 ms |
+| Last Manhattan DPR / heap | 1 / 634 MB | 0.875 / 626 MB | 0.875 / 562 MB |
 
-The title already accepts hit testing while the world is loading. The script checks a visible, enabled Free Flight button at its centre and verifies that the title root survives to engine readiness. It clicks through after readiness. A hit test cannot prove early handler execution. Browser transfer sizes count completed requests only, with cache and timing disclosure limits. The reference used different screen dimensions and a different definition of usable. These differences do not measure a speedup.
+The title already accepts hit testing while the world is loading. The script checks a visible, enabled Free Flight button at its centre and verifies that the title root survives to engine readiness. It clicks through after readiness. A hit test cannot prove early handler execution. Completed response sizes include headers and encoded bodies. They exclude in-flight bytes and can differ from network transfers because of caching. The reference used different screen dimensions and a different definition of usable. These differences do not measure a speedup.
 
-The hangar interval estimates continuous darkness in the central bay from small composited frames. The sample excludes the two side panels. Both Manhattan holds released on final readiness. Far photos were the last term in both. Veil clear coincides with release on this build. One roof fade was counted during the first flight's Manhattan sample and zero on the repeat. Each flight sample ran for at least 12 seconds. The repeat startup reached the safety cap with shaders outstanding, so its engine time cannot certify a fully ready launch.
+The hangar interval estimates continuous darkness from small composited frames above the preparation caption, between the two side panels. Both Manhattan holds released on final readiness. Far photos were the last term in both. Veil clear coincides with release on this build. No late roof fades were counted during either Manhattan sample. Each flight sample ran for at least 12 seconds. The repeat startup reached the safety cap with shaders outstanding, so its engine time cannot certify a fully ready launch.
 
 ### Reproduction and checks
 
@@ -53,7 +54,7 @@ node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3196
 node scripts/measure-launch.cjs --port 3196 --flags SCENIC_FLIGHTS,DISTANT_CITY --warm
 ```
 
-Local evidence is ignored by Git under `.graphics-review/beta/`. The baseline reports are `launch-1797627054553/{fresh,warm}.json`. A hidden tab invalidates its run. The check logs use `launch-base-a1400f33` and `launch-wave0`.
+Local evidence is ignored by Git under `.graphics-review/beta/`. The table uses `launch-1797628684476/{fresh,warm}.json`, measured after the QA corrections below. The earlier `launch-1797627054553/` estimates of 1.90 s and 0.78 s in the hangar included the loading caption in the sample and are superseded. A hidden tab invalidates its run. Logs use `launch-base-a1400f33`, `launch-wave0` and `launch-review`.
 
 | Check | Original | Wave 0 |
 |---|---:|---:|
@@ -66,6 +67,15 @@ Local evidence is ignored by Git under `.graphics-review/beta/`. The baseline re
 The same failures reproduced in both trees. Twelve older Ultra switches are missing from the literal pin and device-report checks. The propeller audio test sees no tremolo and then reads gain on null. The true-scale check cannot find the expected setup order. Six façade cases read 0.0252 against 0.14. The flag census grew from 159 to 163 with no additional missing switch. No existing threshold changed.
 
 The title cinema check passed 22/22, startup 8/8 and One Reveal 98/98. A separate Node probe checked both flag arms, the two harness pin paths, queue consumption, cover and veil transitions, six poster paths and previews, and silent audio. The December 14 Ultra CPU summary named by the kickoff is absent from this checkout.
+
+## Wave 0 review · December 18
+
+Orca started and completed four read-only reviews in this workspace. The four launch and completion receipts confirm `claude-opus-5-5` with `xhigh` effort. The workers changed no files. The lead ran the checks, integrated the fixes and performed the session's only Blender operation, a source-free `inspect_scene` health check. Blender 5.0.1 reported Z up, zero meshes and zero triangles.
+
+- **Gameplay.** A repeat press could queue a new confirmation immediately after consumption. The store now waits for `resetPass()` on a failed launch or a return to the title. A Node probe reproduced the bug, then passed all three intent kinds in all three engine states. In Stream D, replaying the tutorial must preserve saved aircraft, Continue and seat settings. Reset climb progress on a warp or respawn, require a new acquisition during the lock step and allow for the first traffic poll before falling back to the Atlas.
+- **Graphics.** The warp effect now allocates fresh arrival state for each enabled warp. A probe reproduced the old veil and verified that delayed writes to it no longer affect the new arrival. In Stream B, keep instant colour updates tied to actual coverage and start the late-colour counters when visibility returns. Cover the entire veil with crash protection. Even 4.5 s plus the 0.8 s fade exceeds the 5 s arm delay, and a phone can wait longer. Apply the veil after colour grading, including on mobile. The Photo Light preview bypasses that effect.
+- **Art.** All six 1280 × 797 images have an embedded credit strip. The Nā Pali flight image faced 100°, while the planned title faces 50°. Its target camera angle of 230° is correct for the new orbit. Capture that orbit afresh and preserve the required credits. The cockpit comparisons cannot certify the title fade.
+- **QA.** The old bay crop included the aircraft preparation caption. The revised crop sits above it. The meter separates the first hit from 90% effective opacity, collects completed HTTP response sizes across the browser context, prints the boot release reason and cap, uses the veil's 0.02 visibility threshold, and records a full-window p95 and raw stall count. A synthetic loopback check including a worker, another origin and a caption measured 667 ms for a 650 ms dark gap. The title metric still needs an early-press functional test when the new shell is integrated.
 
 ### Manhattan colour report
 

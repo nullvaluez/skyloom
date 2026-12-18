@@ -3,6 +3,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ARRIVAL_GATE, WARP } from '@/lib/fly/fly-constants';
+import { createArrival } from '@/lib/fly/cloud-arrival';
+import { CLOUD_ARRIVAL_ON } from '@/lib/fly/launch-pass';
 import { LoadingScene } from '@/components/LaunchScreen';
 import { LoadingChoices } from './LoadingStatus';
 import { arrivalOn, arrivalTerms, markReveal } from '@/lib/fly/settle';
@@ -51,6 +53,8 @@ export function WarpFlash({ runtime }) {
 
   useEffect(() => {
     if (warpEpoch === 0) return undefined;
+    // A fade callback from the last warp must only hold the old veil.
+    if (CLOUD_ARRIVAL_ON) runtimeRef.current.arrival = createArrival(runtimeRef.current);
     const kind = useFlyStore.getState().warpKind;
     let cancelled = false;
     const timers = [];
