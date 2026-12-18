@@ -15,6 +15,7 @@ import { getBadgesByTier, getStreakDays } from '@/lib/badges';
 import { getRarityTier } from '@/lib/rarity';
 import { CARD_THEME } from './inspect/inspect-tokens';
 import { Odometer } from './inspect/card-bits';
+import { SplitFlap } from './SplitFlap';
 import {
   ActivityStrip,
   BadgeCard,
@@ -400,24 +401,24 @@ function LogbookBody() {
           >
             <div className="grid grid-cols-4 gap-2 max-sm:grid-cols-2">
               <StatTile label="total spots">
-                <Odometer value={stats.totalSpotted ?? 0} />
+                <SplitFlap value={(stats.totalSpotted ?? 0).toLocaleString()}><Odometer value={stats.totalSpotted ?? 0} /></SplitFlap>
               </StatTile>
               <StatTile
                 label="types collected"
                 sub={`${summary.seen.toLocaleString()} designators seen`}
                 testid="logbook-types"
               >
-                <Odometer value={summary.known} />
+                <SplitFlap value={(summary.known).toLocaleString()}><Odometer value={summary.known} /></SplitFlap>
                 <span style={{ color: CARD_THEME.iceDim }}>/{EXACT_TYPE_CODES.size}</span>
               </StatTile>
               <StatTile label="military">
-                <Odometer value={stats.militaryCount ?? 0} />
+                <SplitFlap value={(stats.militaryCount ?? 0).toLocaleString()}><Odometer value={stats.militaryCount ?? 0} /></SplitFlap>
               </StatTile>
               <StatTile label="helicopters">
-                <Odometer value={stats.helicopterCount ?? 0} />
+                <SplitFlap value={(stats.helicopterCount ?? 0).toLocaleString()}><Odometer value={stats.helicopterCount ?? 0} /></SplitFlap>
               </StatTile>
               <StatTile label="emergencies">
-                <Odometer value={stats.emergencyCount ?? 0} />
+                <SplitFlap value={(stats.emergencyCount ?? 0).toLocaleString()}><Odometer value={stats.emergencyCount ?? 0} /></SplitFlap>
               </StatTile>
               <StatTile
                 label="first spot"

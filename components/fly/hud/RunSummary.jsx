@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect } from 'react';
+import { SplitFlap } from './SplitFlap';
+import { AVIATION_MOTION_ON } from '@/lib/fly/launch-pass';
 import { SESSION } from '@/lib/fly/fly-constants';
 import { MOBILE_UI } from '@/lib/fly/fly-constants';
 import { useFlyStore } from '@/stores/fly-store';
@@ -38,6 +40,15 @@ export function RunSummary() {
 
   useEffect(() => {
     if (!open) return undefined;
+    if (AVIATION_MOTION_ON) {
+      const dismiss = () => useFlyStore.getState().setRunSummaryOpen(false);
+      window.addEventListener('keydown', dismiss);
+      window.addEventListener('pointerdown', dismiss);
+      return () => {
+        window.removeEventListener('keydown', dismiss);
+        window.removeEventListener('pointerdown', dismiss);
+      };
+    }
     const id = setTimeout(
       () => useFlyStore.getState().setRunSummaryOpen(false),
       SESSION.summaryAutoDismissSec * 1000
@@ -67,7 +78,7 @@ export function RunSummary() {
           background: 'linear-gradient(180deg, rgba(16, 19, 34, 0.92), rgba(7, 10, 20, 0.95))',
           borderColor: CARD_THEME.edge,
           boxShadow: '0 18px 60px rgba(2, 4, 10, 0.7)',
-          animation: 'fly-runsummary 420ms ease-out forwards',
+          animation: AVIATION_MOTION_ON ? 'none' : 'fly-runsummary 420ms ease-out forwards',
         }}
       >
         <div
@@ -81,7 +92,7 @@ export function RunSummary() {
           style={{ fontFamily: CARD_THEME.fontDisplay, color: CARD_THEME.ice }}
           data-testid="run-summary-score"
         >
-          {(stats.score ?? 0).toLocaleString()}
+          <SplitFlap value={(stats.score ?? 0).toLocaleString()} />
         </div>
 
         <div
@@ -123,7 +134,7 @@ export function RunSummary() {
               session
             </span>
             <span className="font-mono text-[12px]" style={{ color: '#fbbf24' }}>
-              {sessionScore.toLocaleString()}
+              <SplitFlap value={sessionScore.toLocaleString()} />
             </span>
           </div>
         </div>

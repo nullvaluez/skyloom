@@ -3,6 +3,8 @@
 
 import { useEffect, useRef } from 'react';
 import { FlyAudio } from '@/lib/fly/audio-engine';
+import { AVIATION_MOTION_ON } from '@/lib/fly/launch-pass';
+import { haptic } from '@/lib/fly/input-controller';
 import { ImmersiveAudio } from '@/lib/fly/immersive-audio';
 import { AirportAudio } from '@/lib/fly/airport-audio';
 import { immersiveOn } from '@/lib/fly/immersive';
@@ -16,7 +18,8 @@ import { gameplayLive, lockBlipWanted, quietBed, wakeBed } from '@/lib/fly/front
 export function connectFlyAudioMute(audio, store, visibility) {
   const sync = () => {
     const state = store.getState();
-    audio.setMuted(!state.soundOn || state.phase === 'paused' || visibility.hidden);
+    const silent = !state.soundOn || visibility.hidden;
+    audio.setMuted(silent || state.phase === 'paused', silent);
   };
   sync();
   const offSound = store.subscribe((s) => s.soundOn, sync);
@@ -73,6 +76,35 @@ export function useFlyAudio(runtime) {
     window.addEventListener('pointerdown', gesture);
     window.addEventListener('keydown', gesture);
 
+    let lastFocus = 0;
+    const menuCue = e => {
+      const button = e.target.closest?.('button, [role="tab"], input, select');
+      if (!button || button.disabled || button.contains(e.relatedTarget)) return;
+      const title = button.closest('[data-overlay="title"]');
+      const test = button.dataset.testid ?? '';
+      if (e.type !== 'click') {
+        const now = performance.now();
+        if (now - lastFocus > 65 && !title) audio.uiFocus();
+        lastFocus = now;
+      } else {
+        haptic('confirm');
+        if (title && (test === 'title-continue' || test === 'title-fly-here')) audio.passTear();
+        else if (/back|close|cancel/.test(test)) audio.uiBack();
+        else if (button.matches('[role="tab"]')) audio.uiTab();
+        else if (button.matches('input,select,[aria-pressed],[role="switch"]')) audio.uiToggle();
+        else if (!title) audio.uiConfirm();
+      }
+    };
+    let lastFlap = -Infinity;
+    const flap = () => {
+      const now = performance.now();
+      if (now - lastFlap > 110) audio.flapTick();
+      lastFlap = now;
+    };
+    if (AVIATION_MOTION_ON) window.addEventListener('skyloom:flap',flap);
+    const menuEvents = ['focusin','pointerover','click'];
+    if (AVIATION_MOTION_ON) for (const type of menuEvents) document.addEventListener(type,menuCue,true);
+    let boosting = false, eventId = 0;
     let bedQuiet = false; // R25 A: wakeBed on the quiet -> flight edge only
     const id = setInterval(() => {
       const f = runtime.flight;
@@ -83,6 +115,15 @@ export function useFlyAudio(runtime) {
       // sounds still play. gameplayLive() is constant true with the flag off,
       // so this is today's call sequence exactly.
       const live=gameplayLive(state);
+      if (AVIATION_MOTION_ON && live) {
+        if (!boosting && f.boosting) haptic('boost');
+        boosting = !!f.boosting;
+        for (const event of runtime.operations?.events ?? []) {
+          if (event.id <= eventId) continue;
+          eventId = event.id;
+          if (event.type === 'touchdown') haptic('touchdown');
+        }
+      }
       const eye = runtime.camera?.position, anchor = runtime.origin?.anchor;
       const k = mercatorScale(f.latDeg);
       const distance = eye && anchor ? Math.hypot((eye.x + anchor.x - f.pos.x) / k,
@@ -132,6 +173,8 @@ export function useFlyAudio(runtime) {
     return () => {
       clearInterval(id);
       mute.dispose();
+      window.removeEventListener('skyloom:flap',flap);
+      if (AVIATION_MOTION_ON) for (const type of menuEvents) document.removeEventListener(type,menuCue,true);
       window.removeEventListener('pointerdown', gesture);
       window.removeEventListener('keydown', gesture);
       for (const unsub of unsubs) unsub();

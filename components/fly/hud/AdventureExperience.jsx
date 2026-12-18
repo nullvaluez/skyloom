@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { SplitFlap } from './SplitFlap';
 import { ArrowRight, Camera, Check, ChevronDown, Compass, Navigation2, RotateCcw, Sparkles, X, Plane, Sun } from 'lucide-react';
 import { ADVENTURES, adventureById, bearingDeg, distanceM, LIVERIES } from '@/lib/fly/adventures.mjs';
 import { adventureMinutes } from '@/lib/fly/adventure-activities.mjs';
@@ -109,7 +110,7 @@ function ScenicHUD({runtime,scenic}){
       onPointerDown={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==='Enter'||e.key===' ')e.stopPropagation();}}>
     <div>
       <strong>{course.name}</strong>
-      <span aria-live={result||error?'polite':'off'}>{error?'Unable to launch. Try again.':line}</span>
+      <span aria-live={result||error?'polite':'off'}>{error?'Unable to launch. Try again.':complete?<SplitFlap value={line}/>:line}</span>
       {result?.tip&&<small>{result.tip}</small>}
     </div>
     <button type="button" aria-label="Retry flight" title="Retry flight" onClick={()=>launch(course.id)}><RotateCcw size={17} aria-hidden="true"/>{result&&<span>Retry</span>}</button>

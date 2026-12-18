@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { AVIATION_MOTION_ON } from '@/lib/fly/launch-pass';
+import { haptic } from '@/lib/fly/input-controller';
+import { readReducedMotion } from '@/lib/fly/immersive';
 import { usePassportStore } from '@/stores/passport-store';
 import { useFlyStore } from '@/stores/fly-store';
 import { useFlyContractsStore } from '@/stores/fly-contracts-store';
@@ -74,7 +77,10 @@ export function SpotToast({ runtime }) {
       const isNew = !state.spottedAircraft.slice(1).some((s) => s.hex === head.hex);
       const tier = getRarityTier(head.rarity);
       const tierIndex = Object.keys(RARITY_TIERS).indexOf(tier.tier);
-      runtime.audio?.spotBlip?.(Math.max(0, tierIndex));
+      if (AVIATION_MOTION_ON && isNew) {
+        runtime.audio?.stampThunk?.();
+        haptic('stamp');
+      } else runtime.audio?.spotBlip?.(Math.max(0, tierIndex));
 
       const toast = {
         id: idRef.current++,
@@ -324,6 +330,8 @@ export function SpotToast({ runtime }) {
     >
       <AnimatePresence>
         {toasts.map((t) => {
+          const stamp = AVIATION_MOTION_ON && t.isNew;
+          const still = AVIATION_MOTION_ON && readReducedMotion();
           const labelEl = (
             <span
               // `truncate` (with min-w-0, which it needs to bite) ONLY on the
@@ -404,20 +412,21 @@ export function SpotToast({ runtime }) {
           return (
             <motion.div
               key={t.id}
+              data-stamp={stamp ? 'new' : undefined}
               // Desktop keeps the exact round-16 spring and offsets. A
               // full-width phone card cannot slide in from "off the right
               // edge" — there is no right edge left — so it drops in.
-              initial={
+              initial={still ? false : stamp ? { opacity: 0, scale: 1.35, rotate: -9 } :
                 phone
                   ? { opacity: 0, y: -14, scale: 0.96 }
                   : { opacity: 0, x: 60, scale: 0.85, rotate: 3 }
               }
-              animate={
+              animate={stamp && !still ? { opacity: 1, scale: 1, rotate: -2 } :
                 phone
                   ? { opacity: 1, y: 0, scale: 1 }
                   : { opacity: 1, x: 0, scale: 1, rotate: 0 }
               }
-              exit={phone ? { opacity: 0, y: -10, scale: 0.97 } : { opacity: 0, x: 40, scale: 0.9 }}
+              exit={still ? {opacity:0} : phone ? { opacity: 0, y: -10, scale: 0.97 } : { opacity: 0, x: 40, scale: 0.9 }}
               transition={{ type: 'spring', stiffness: 380, damping: 24 }}
               className="hud-flat-phone overflow-hidden rounded-xl border backdrop-blur-md"
               style={{

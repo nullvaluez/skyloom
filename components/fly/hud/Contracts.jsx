@@ -31,6 +31,7 @@ import { buildAtlasList } from '@/lib/fly/poi';
 import { gameplayLive } from '@/lib/fly/front-door';
 import { getStreakDays } from '@/lib/badges';
 import { CARD_THEME } from './inspect/inspect-tokens';
+import { SplitFlap } from './SplitFlap';
 
 const ACTIVE_COUNT = 3;
 const OVERFLY_RANGE_M = 2500;
@@ -514,7 +515,7 @@ export function Contracts({ runtime }) {
           <span className="text-[9px] uppercase tracking-[0.3em]" style={{ color: CARD_THEME.iceDim }}>
             ◈ {active.length + daily.length}
           </span>
-          <span>{totalScore.toLocaleString()} pts</span>
+          <span><SplitFlap value={totalScore.toLocaleString()} /> pts</span>
         </Chip>
       ) : (
         <div
@@ -570,7 +571,7 @@ export function Contracts({ runtime }) {
             style={{ color: CARD_THEME.ice }}
             data-testid="contracts-score"
           >
-            {totalScore.toLocaleString()} pts
+            <SplitFlap value={totalScore.toLocaleString()} /> pts
           </span>
         </div>
         <div

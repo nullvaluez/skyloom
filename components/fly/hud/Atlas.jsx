@@ -6,6 +6,9 @@ import { AirportEntry } from './AirportExperience';
 import { getRuntimeAction } from '@/lib/fly/runtime-bus';
 import { useDeviceLayout } from '@/hooks/use-device-layout';
 import { useFlyStore } from '@/stores/fly-store';
+import { AVIATION_MOTION_ON } from '@/lib/fly/launch-pass';
+import { GLASS_EXIT_MS, closingProps, glassRootProps, stillMotion, usePresence } from './LivingGlass';
+import { DESTINATIONS } from '@/lib/fly/destinations';
 import { useFlyAtlasStore } from '@/stores/fly-atlas-store';
 import { departureCatalog } from '@/lib/fly/scenic-places';
 import { SCENIC_FLIGHTS_ON } from '@/lib/fly/scenic-flags';
@@ -30,14 +33,26 @@ const MAX_RESULTS = 9;
  */
 export function Atlas({ runtime }) {
   const atlasOpen = useFlyStore((s) => s.atlasOpen);
-  return atlasOpen ? <AtlasBody runtime={runtime} /> : null;
+  const still = !AVIATION_MOTION_ON || stillMotion();
+  const presence = usePresence(atlasOpen, still ? 0 : GLASS_EXIT_MS);
+  const mounted = AVIATION_MOTION_ON && !still ? presence.mounted : atlasOpen;
+  return mounted ? <AtlasBody runtime={runtime} closing={presence.closing} still={still} /> : null;
 }
 
-function AtlasBody({ runtime }) {
+function AtlasBody({ runtime, closing, still }) {
   // Round 17. `isTouch` gates the two things that make the Atlas unusable on a
   // phone: the search AUTOFOCUS (below) and the desktop-sized tap targets.
   const { isTouch } = useDeviceLayout();
   const entries = useMemo(() => SCENIC_FLIGHTS_ON ? departureCatalog().entries : buildAtlasList(), []);
+  const featured = useMemo(() => {
+    if (!AVIATION_MOTION_ON) return [];
+    const { x: lon, y: lat } = runtime.geo ?? { x: 0, y: 0 };
+    const distance = d => Math.acos(Math.max(-1, Math.min(1,
+      Math.sin(lat*Math.PI/180)*Math.sin(d.lat*Math.PI/180) +
+      Math.cos(lat*Math.PI/180)*Math.cos(d.lat*Math.PI/180)*Math.cos((lon-d.lon)*Math.PI/180))));
+    return DESTINATIONS.map(d => ({...d, key:'featured:' + d.id, kind:'city', distance:distance(d)}))
+      .filter(d => d.distance > .004).sort((a,b) => a.distance - b.distance).slice(0,3);
+  }, [runtime]);
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
   const [selectedKey, setSelectedKey] = useState(null);
@@ -153,8 +168,10 @@ function AtlasBody({ runtime }) {
 
   return (
     <div
-      className="absolute inset-x-0 top-0 bottom-8 z-20 flex items-center justify-center"
-      style={{ background: CARD_THEME.scrim }}
+      {...(AVIATION_MOTION_ON ? closingProps(closing) : {})}
+      className={`absolute inset-x-0 top-0 bottom-8 z-20 flex items-center justify-center${AVIATION_MOTION_ON ? ' lg flight-atlas' : ''}`}
+      style={{ ...(AVIATION_MOTION_ON ? glassRootProps(still).style : {}), background: CARD_THEME.scrim }}
+      data-still={still && AVIATION_MOTION_ON ? '' : undefined}
       data-testid="atlas"
     >
       <div
@@ -165,7 +182,7 @@ function AtlasBody({ runtime }) {
         }}
       >
         {/* header: title · search · close */}
-        <div className="flex items-center gap-4 max-sm:flex-wrap max-sm:gap-x-2 max-sm:gap-y-2">
+        <div className="atlas-heading flex items-center gap-4 max-sm:flex-wrap max-sm:gap-x-2 max-sm:gap-y-2">
           <h2
             className="text-lg uppercase tracking-[0.3em]"
             style={{ fontFamily: CARD_THEME.fontDisplay, color: CARD_THEME.ice }}
@@ -173,9 +190,10 @@ function AtlasBody({ runtime }) {
             Atlas
           </h2>
           <AirportEntry/>
-          <div className="relative flex-1">
+          <div className="atlas-search-field relative flex-1">
             <input
               ref={inputRef}
+              aria-label="Search cities, airports and landmarks"
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -279,8 +297,19 @@ function AtlasBody({ runtime }) {
               focus={focus}
             />
           </div>
-          <div className="w-72 shrink-0 max-sm:w-full max-sm:shrink">
-            <DestinationCard entry={selected} runtime={runtime} onWarp={warp} />
+          <div className="atlas-side w-72 shrink-0 max-sm:w-full max-sm:shrink">
+            {AVIATION_MOTION_ON && !selected ? (
+              <section className="atlas-featured" aria-label="Featured places">
+                <h3>Featured places</h3>
+                {featured.map(d => (
+                  <button type="button" key={d.key} onClick={() => warp(d)}>
+                    <strong>{d.name}</strong><span>{d.region}</span>
+                  </button>
+                ))}
+              </section>
+            ) : (
+              <DestinationCard entry={selected} runtime={runtime} onWarp={warp} />
+            )}
             <NearbyAirports runtime={runtime}/>
           </div>
         </div>
@@ -333,7 +362,7 @@ function AtlasBody({ runtime }) {
               );
             })}
           </div>
-          <div className={`flex items-center ${isTouch ? 'gap-2' : 'gap-1'}`}>
+          <div className={`atlas-filters flex items-center ${isTouch ? 'gap-2' : 'gap-1'}`}>
             {FILTER_KINDS.map((k) => {
               const kind = ATLAS_KIND[k];
               const on = filters[k];

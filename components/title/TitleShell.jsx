@@ -336,6 +336,7 @@ export function TitleView({ device, view, pass, contPass, aircraft, select, mode
       data-overlay="title"
       data-fast-start={fast ? '1' : undefined}
       data-pass-state={fast ? passState : undefined}
+      data-aviation={launchPassOn('AVIATION_MOTION') && motion !== 'still' ? '1' : undefined}
       data-ready={bootReady ? 'true' : 'false'}
       data-phone={isPhone ? '1' : undefined}
       data-orient={orientation}

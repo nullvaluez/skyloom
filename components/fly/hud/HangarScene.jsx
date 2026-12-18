@@ -8,6 +8,7 @@ import { CameraGlide, advanceHaze, createMoteMaterial, createShaftMaterial, hang
 import { lightBlock, shipPassOn } from '@/lib/fly/ship-light';
 import { livingWorldBlock, livingWorldOn } from '@/lib/fly/living-world';
 import { readReducedMotion } from '@/lib/fly/immersive';
+import { AVIATION_MOTION_ON } from '@/lib/fly/launch-pass';
 import { isPhoneClass } from '@/lib/fly/device-class';
 import { useFlyStore } from '@/stores/fly-store';
 import { computeModelCorrection } from '@/lib/fly/model-loader';
@@ -34,6 +35,14 @@ function Aircraft({aircraft,onReady,earnedPreview=false,onLuma}){
   // LIVING WORLD AIRFRAME_DETAIL: the flight model's panel lines, glass and pilot on the display model.
   // After the paint, so a livery change re-applies it; materials here are per-mount copies. Null on Neon, Classic, Low and phone.
   useEffect(()=>{const finish=applyAirframeDetail(clone,aircraft.id,{mode:'hangar',canopyMaterial:aircraft.entry.canopyMaterial});warm?.invalidate();return()=>finish?.dispose();},[clone,aircraft.id,aircraft.entry.canopyMaterial,livery,earnedPreview,warm]);
+  const stand = useRef(null), sweep = useRef(0);
+  useFrame((_, dt) => {
+    if (!AVIATION_MOTION_ON || earnedPreview || !stand.current || sweep.current >= 1) return;
+    const t = sweep.current = readReducedMotion() ? 1 : Math.min(1, sweep.current + Math.min(dt, .05) / .78);
+    const offset = (1-t) ** 3;
+    stand.current.rotation.y = -.22 * offset;
+    stand.current.position.x = aircraft.entry.targetLenM * .16 * offset;
+  });
   const animate=useMemo(()=>fleetAnimator(clone,aircraft.entry.parts),[clone,aircraft.entry.parts]);
   useFrame((_,dt)=>animate(null,dt,true));
   useEffect(()=>()=>disposeFleetGeometry(clone),[clone]);
@@ -41,7 +50,7 @@ function Aircraft({aircraft,onReady,earnedPreview=false,onLuma}){
   const correction=useMemo(()=>computeModelCorrection(clone,aircraft.entry.targetLenM,aircraft.entry.yawFixRad),[clone,aircraft]);
   const p=operationsProfile(aircraft.id);
   useEffect(()=>{onReady(aircraft.id);},[onReady,aircraft.id,clone]);
-  return <group position={[0,p?.clearance??.35,0]}>
+  return <group ref={stand} position={[0,p?.clearance??.35,0]}>
     <group position-y={p?.modelOffsetY??0}><group rotation-y={correction.rotY} scale={correction.scale}><primitive object={clone} dispose={null}/></group></group>
     <LandingGear flight={{speed:0}} aircraftId={aircraft.id} preview/>
   </group>;
@@ -285,7 +294,17 @@ function StageBay({aircraft,airport,onReady,onError,onExteriorReady,view,prepari
       onStart={()=>{motion.current.dragging=true;motion.current.idle=0;}} onEnd={()=>{motion.current.dragging=false;motion.current.idle=0;}}/>
   </>;
 }
-export function HangarScene({aircraft,airport,onReady,onError,onExteriorReady,view}){
+function FirstBayFrame({ ready, id, onDrawn }) {
+  const frame = useRef(0);
+  useFrame(() => {
+    if (!ready || frame.current) return;
+    frame.current = requestAnimationFrame(() => onDrawn(id));
+  });
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  return null;
+}
+
+export function HangarScene({idle,onDrawn,aircraft,airport,onReady,onError,onExteriorReady,view}){
   const [prepared,setPrepared]=useState(false),[loadedId,setLoadedId]=useState(null);
   const tier=useFlyStore(s=>s.qualityTier);
   const signal=useMemo(()=>createHangarWarmSignal(),[]),readyCallback=useRef(onReady);
@@ -295,12 +314,13 @@ export function HangarScene({aircraft,airport,onReady,onError,onExteriorReady,vi
   return <ModelBoundary onError={onError}>
     {/* r185 renders deprecated PCFSoft as PCF. Select that effective type before
         compile, so the first shadow draw cannot rekey every lit material. */}
-    <Canvas shadows="percentage" frameloop={prepared?'always':'never'} dpr={[1,1.5]} camera={{fov:42,near:.1,far:6000}} onCreated={({gl})=>applyShaderErrorPolicy(gl)} aria-label={`${aircraft.entry.name} in the open hangar at ${airport.id}; drag to inspect`}>
+    <Canvas shadows="percentage" frameloop={prepared?(idle?'demand':'always'):'never'} dpr={[1,1.5]} camera={{fov:42,near:.1,far:6000}} onCreated={({gl})=>applyShaderErrorPolicy(gl)} aria-label={`${aircraft.entry.name} in the open hangar at ${airport.id}; drag to inspect`}>
       <HangarWarmContext.Provider value={signal}>
       {STAGE
         ?<StageBay aircraft={aircraft} airport={airport} onReady={modelReady} onError={onError} onExteriorReady={onExteriorReady} view={view} preparing={!prepared}/>
         :<Bay aircraft={aircraft} airport={airport} onReady={modelReady} onError={onError} onExteriorReady={onExteriorReady} view={view} preparing={!prepared}/>}
-      <HangarPrewarm signal={signal} preparing={!prepared} modelReady={loadedId===aircraft.id} changeKey={changeKey} onPrepared={setPrepared}/>
+      <HangarPrewarm idle={idle} signal={signal} preparing={!prepared} modelReady={loadedId===aircraft.id} changeKey={changeKey} onPrepared={setPrepared}/>
+      {AVIATION_MOTION_ON && onDrawn && !idle && <FirstBayFrame key={aircraft.id} ready={prepared && loadedId===aircraft.id} id={aircraft.id} onDrawn={onDrawn}/>}
       </HangarWarmContext.Provider>
     </Canvas>
   </ModelBoundary>;

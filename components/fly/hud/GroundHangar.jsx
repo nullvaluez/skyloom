@@ -26,6 +26,10 @@ import { airportEligible,airportById,airportFrame } from '@/lib/fly/operations-a
 import { airportChoices } from '@/lib/fly/ops-labels.mjs';
 import { operationsProfile } from '@/lib/fly/operations-profiles';
 import { HangarScene } from './HangarScene';
+import { AVIATION_MOTION_ON } from '@/lib/fly/launch-pass';
+import { readReducedMotion } from '@/lib/fly/immersive';
+import { isMobileGraphicsClass } from '@/lib/fly/device-class';
+import { stillFor } from '@/lib/fly/stills-manifest.mjs';
 import { AircraftCustomization } from './AircraftCustomization';
 import { FLIGHT_PLAN, FRONT_DOOR } from '@/lib/fly/fly-constants';
 import { FEATURED_DESTINATIONS, defaultDestination, flightPlanOn, saveLastSetup, searchDestinations } from '@/lib/fly/flight-plan';
@@ -38,16 +42,31 @@ export function GroundHangar({runtime}){
   // Wait for that pre-mount decision before creating a separate preview canvas.
   const open=useFlyStore(s=>s.hangarOpen&&!!s.spawn);
   const draft=useAdventureStore(s=>s.preflight);
-  return open?<HangarBody key={draft?.id||'standard'} runtime={runtime}/>:null;
+  const title = useFlyStore(s => s.screen === 'title' && !!s.spawn);
+  const [warm, setWarm] = useState(false);
+  useEffect(() => {
+    if (!AVIATION_MOTION_ON || !title || isMobileGraphicsClass()) return;
+    const timer = setInterval(() => {
+      if (!document.hidden && window.__flyBoot?.pct === 100) {
+        clearInterval(timer);
+        setWarm(true);
+      }
+    }, 800);
+    return () => clearInterval(timer);
+  }, [title]);
+  const idle = !open && title && warm && !draft;
+  return open || idle ? <HangarBody key={draft?.id||'standard'} runtime={runtime} idle={idle}/> : null;
 }
-function HangarBody({runtime}){
+function HangarBody({runtime,idle}){
+  const [drawn, setDrawn] = useState(null);
+  const still = AVIATION_MOTION_ON && readReducedMotion();
   const root=useRef(),customizeButton=useRef();
   const [customizing,setCustomizing]=useState(false);
   const closeCustomization=()=>{setCustomizing(false);requestAnimationFrame(()=>customizeButton.current?.focus());};
   const draft=useAdventureStore(s=>s.preflight),adventure=adventureById(draft?.id),active=useAdventureStore(s=>s.progress.active);
   const conditions='live';
   const [restart,setRestart]=useState(false),[launchError,setLaunchError]=useState('');
-  const [id,setId]=useState(()=>{if(draft)return draft.aircraftId;const fallback=flightPlanOn()&&useFlyStore.getState().flightMode==='free'?'fighter':'prop';try{const saved=localStorage.getItem('fly-aircraft');return PLAYER_AIRCRAFT.some(a=>a.id===saved)?saved:fallback;}catch{return fallback;}});
+  const [id,setId]=useState(()=>{if(draft)return draft.aircraftId;const fallback=idle||(flightPlanOn()&&useFlyStore.getState().flightMode==='free')?'fighter':'prop';try{const saved=localStorage.getItem('fly-aircraft');return PLAYER_AIRCRAFT.some(a=>a.id===saved)?saved:fallback;}catch{return fallback;}});
   const [airport,setAirport]=useState(()=>{try{const saved=localStorage.getItem('fly-departure'),aircraft=localStorage.getItem('fly-aircraft')||'prop';return airportEligible(airportById(saved),aircraft)?saved:aircraft==='prop'||aircraft==='warbird-prop'?'KOSU':'KCMH';}catch{return 'KOSU';}});
   const [ready,setReady]=useState(false),[failed,setFailed]=useState(false),[live,setLive]=useState(false),[retry,setRetry]=useState(0);
   const [exteriorReady,setExteriorReady]=useState(false);
@@ -57,16 +76,16 @@ function HangarBody({runtime}){
   const startMode=airportById(airport)?.authored===false&&requestedMode==='apron'?'runway':requestedMode;
   const [confirmReturn,setConfirmReturn]=useState(()=>!draft&&!!runtime.operations && !['hangar','completed'].includes(runtime.operations.phase));
   useEffect(() => {
-    if (!confirmReturn) return stageHangarCockpit(useFlyStore,id);
-  },[id,confirmReturn]);
-  useEffect(()=>{useFlyStore.getState().setHangarDismissible(confirmReturn);},[confirmReturn]);
+    if (!idle && !confirmReturn) return stageHangarCockpit(useFlyStore,id);
+  },[id,confirmReturn,idle]);
+  useEffect(()=>{if(!idle)useFlyStore.getState().setHangarDismissible(confirmReturn);},[confirmReturn,idle]);
   // R25 B FLIGHT PLAN: the panel adapts to the title's choice. Flag-off (and
   // ops mode) renders today's dispatch panel; free mode is the destination
   // picker. `plan` false ⇒ nothing below changes a byte of today's hangar.
   const flightMode=useFlyStore(s=>s.flightMode);
   const plan=flightPlanOn(),free=plan&&flightMode==='free';
   // Default = where the flight already is (the title spot), so a first flight needs no staging.
-  const fallbackDest=useMemo(()=>free?defaultDestination(runtime,useFlyStore.getState().spawn):null,[free,runtime]);
+  const fallbackDest=useMemo(()=>free&&!idle?defaultDestination(runtime,useFlyStore.getState().spawn):null,[free,runtime,idle]);
   const adventureDest=useMemo(()=>adventure?checkpointStart(adventure,active?.id===adventure.id&&active.aircraftId===id?active.index:0,id):null,[adventure,active,id]);
   const [picked,setDest]=useState(null),place=free?picked??fallbackDest:null;
   const [showTrips,setShowTrips]=useState(false);
@@ -91,8 +110,8 @@ function HangarBody({runtime}){
   // The hangar can open before FlyScene installs the runtime services (the
   // title is interactive at once; a phone mounts the world seconds later), so
   // staging waits for stageDestination instead of calling it once and giving up.
-  useEffect(()=>{if(!free||!dest||confirmReturn)return undefined;let t;const go=()=>{if(typeof runtime.stageDestination!=='function'){t=setTimeout(go,SERVICE_RETRY_MS);return;}if(runtime.stageDestination(dest)===false)setStage({state:'unstaged',pct:0});};t=setTimeout(go,FLIGHT_PLAN.stage.debounceMs);return()=>clearTimeout(t);},[free,dest,runtime,confirmReturn]);
-  useEffect(()=>{if(!free||!dest)return undefined;const put=next=>setStage(p=>p.state===next.state&&p.pct===next.pct?p:next);const read=()=>{const s=runtime.staging;if(!s||s.key!==dest.id)return setStage(p=>p.state==='unstaged'||p.state==='pending'?p:{state:'pending',pct:0});put(s.ready?{state:'ready',pct:100}:{state:'staging',pct:Math.round((s.progress||0)*100)});};read();const t=setInterval(read,250);return()=>clearInterval(t);},[free,dest,runtime]);
+  useEffect(()=>{if(idle||!free||!dest||confirmReturn)return undefined;let t;const go=()=>{if(typeof runtime.stageDestination!=='function'){t=setTimeout(go,SERVICE_RETRY_MS);return;}if(runtime.stageDestination(dest)===false)setStage({state:'unstaged',pct:0});};t=setTimeout(go,FLIGHT_PLAN.stage.debounceMs);return()=>clearTimeout(t);},[idle,free,dest,runtime,confirmReturn]);
+  useEffect(()=>{if(idle||!free||!dest)return undefined;const put=next=>setStage(p=>p.state===next.state&&p.pct===next.pct?p:next);const read=()=>{const s=runtime.staging;if(!s||s.key!==dest.id)return setStage(p=>p.state==='unstaged'||p.state==='pending'?p:{state:'pending',pct:0});put(s.ready?{state:'ready',pct:100}:{state:'staging',pct:Math.round((s.progress||0)*100)});};read();const t=setInterval(read,250);return()=>clearInterval(t);},[idle,free,dest,runtime]);
   const visuals=useFlyStore(s=>s.visuals),mapStyle=useFlyStore(s=>s.mapStyle);
   const aircraft=useMemo(()=>{
     const resolved=resolveAircraft(id);
@@ -103,14 +122,14 @@ function HangarBody({runtime}){
   // genuinely far from it (a title spot on another continent; see
   // OPS_STAGE_MIN_KM), so the Columbus-cluster flows never stage-warp.
   const opsStageId=aircraft.id==='glider'?'KOSU':airport;
-  useEffect(()=>{if(!plan||free||confirmReturn)return undefined;let t;const go=()=>{if(typeof runtime.stageDestination!=='function'){t=setTimeout(go,SERVICE_RETRY_MS);return;}runtime.stageDestination(opsStageId);};t=setTimeout(go,FLIGHT_PLAN.stage.debounceMs);return()=>clearTimeout(t);},[plan,free,opsStageId,runtime,confirmReturn]);
+  useEffect(()=>{if(idle||!plan||free||confirmReturn)return undefined;let t;const go=()=>{if(typeof runtime.stageDestination!=='function'){t=setTimeout(go,SERVICE_RETRY_MS);return;}runtime.stageDestination(opsStageId);};t=setTimeout(go,FLIGHT_PLAN.stage.debounceMs);return()=>clearTimeout(t);},[idle,plan,free,opsStageId,runtime,confirmReturn]);
   const compatible=airportEligible(airportById(airport),aircraft.id);
   const loaded=useCallback(selected=>{if(selected===id){setReady(true);const s=useAdventureStore.getState();if(s.assetWarning)useAdventureStore.setState({assetWarning:false,assetRevision:(s.assetRevision||0)+1});}},[id]),failure=useCallback(()=>setFailed(true),[]);
   useEffect(()=>{const t=setInterval(()=>setLive(!!runtime.beginDeparture),250);return()=>clearInterval(t);},[runtime]);
   const chooseDest=d=>{if(!d)return;selectTrip('free');setShowTrips(SCENIC_FLIGHTS_ON&&!!scenicRoute(d));setDest(d);setQuery('');setCursor(0);setStage({state:'pending',pct:0});};
   const searchKey=e=>{if(e.key==='ArrowDown'){e.preventDefault();setCursor(c=>Math.max(0,Math.min(c+1,results.length-1)));}else if(e.key==='ArrowUp'){e.preventDefault();setCursor(c=>Math.max(c-1,0));}else if(e.key==='Enter'&&results.length>0){e.preventDefault();chooseDest(results[Math.min(cursor,results.length-1)]);}else if(e.key==='Escape'&&query){e.preventDefault();setQuery('');}};
-  useEffect(()=>{const previous=document.activeElement;root.current?.focus();return()=>previous?.focus?.();},[]);
-  useEffect(()=>{const rail=root.current?.querySelector('.ops-fleet'),selected=rail?.querySelector('[aria-pressed="true"]');if(selected)rail.scrollTo({left:selected.offsetLeft-(rail.clientWidth-selected.offsetWidth)/2,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});},[id,confirmReturn]);
+  useEffect(()=>{if(idle)return;const previous=document.activeElement;root.current?.focus();return()=>previous?.focus?.();},[idle]);
+  useEffect(()=>{const rail=root.current?.querySelector('.ops-fleet'),selected=rail?.querySelector('[aria-pressed="true"]');if(selected)rail.scrollTo({left:selected.offsetLeft-(rail.clientWidth-selected.offsetWidth)/2,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});},[id,confirmReturn,idle]);
   // Every key stops here (today's hangar), and React stops the NATIVE event at
   // the root, so the window Esc chain never sees an Esc pressed inside the
   // hangar: the pre-flight Esc → title (FRONT_DOOR) is handled here, unless the
@@ -155,8 +174,14 @@ function HangarBody({runtime}){
   const modes=[['apron','Apron',Navigation],['runway','Runway',PlaneTakeoff],['approach','Approach',PlaneLanding]].filter(([mode])=>mode!=='apron'||airportById(airport)?.authored!==false);
   const modeHelp={apron:'The full flight. Taxi out from your parking stand.',runway:'Lined up and ready. You handle the takeoff.',approach:'Find your landing. Begin on a stable final approach.'};
   const theme={'--ops-ice':CARD_THEME.ice,'--ops-muted':CARD_THEME.iceDim,'--ops-edge':CARD_THEME.edgeSoft};
-  return <section ref={root} tabIndex={-1} onKeyDown={keyboard} onPointerDown={e=>e.stopPropagation()} data-overlay="hangar" className={'ops-hangar'+(adventure?' journey-hangar':'')} style={theme} role="dialog" aria-modal="true" aria-labelledby="hangar-title" data-testid="hangar" data-exterior-ready={exteriorReady} data-customizing={customizing}>
-    <div className="ops-bay" key={retry}><HangarScene aircraft={aircraft} airport={airportById(airport)||airportById('KOSU')} view={view} onReady={loaded} onError={failure} onExteriorReady={exteriorLoaded}/></div>
+  if (AVIATION_MOTION_ON) {
+    const place = runtime.staging?.dest?.id ?? useFlyStore.getState().spawn?.destId;
+    const cover = stillFor(place, Math.asin(runtime.sun?.sinEl ?? 0) * 180 / Math.PI);
+    if (cover) theme['--bay-photo'] = 'url(' + cover.src[1280] + ')';
+  }
+  return <section ref={root} tabIndex={-1} onKeyDown={keyboard} onPointerDown={e=>e.stopPropagation()} aria-hidden={idle || undefined} inert={idle} data-overlay={idle ? undefined : 'hangar'} className={'ops-hangar'+(adventure?' journey-hangar':'')} style={theme} role="dialog" aria-modal="true" aria-labelledby="hangar-title" data-testid={idle ? undefined : 'hangar'} data-bay={AVIATION_MOTION_ON ? idle ? 'idle' : drawn === id ? 'presented' : 'preparing' : undefined} data-still={still || undefined} data-exterior-ready={exteriorReady} data-customizing={customizing}>
+    <div className="ops-bay" key={retry}><HangarScene idle={idle} onDrawn={setDrawn} aircraft={aircraft} airport={airportById(airport)||airportById('KOSU')} view={view} onReady={loaded} onError={failure} onExteriorReady={exteriorLoaded}/></div>
+    {!idle && <>
     <div className="ops-hangar-shade"/>
     <header className="ops-heading">{plan&&FRONT_DOOR.enabled&&<button type="button" className="ops-hangar-back" data-testid="hangar-back" onClick={toTitle}><ChevronLeft size={16}/>{adventure?'Adventures':'Title'}</button>}<div className="ops-wordmark"><Navigation size={22}/><span>Skyloom</span><span className="ops-location-divider"/><h1 id="hangar-title">Hangar</h1>{plan&&<span className="ops-mode-chip" data-testid="hangar-mode" data-mode={free?'free':'ops'}>{adventure?'Adventure':free?'Free Flight':'Takeoff & Landing'}</span>}</div>{free&&dest?<div className="ops-location"><MapPin size={14}/><span>{dest.name} <span className="ops-location-name">/ {dest.region}</span></span></div>:<div className="ops-location"><MapPin size={14}/><span>{airport} <span className="ops-location-name">/ {airportById(airport)?.name}</span></span></div>}</header>
     <div className="ops-aircraft-title"><span className="ops-aircraft-class">{categories[id]}</span><h2>{aircraft.entry.name}</h2><p>{aircraft.entry.blurb}</p>{profile&&<dl><div><dt>Rotation</dt><dd>{Math.round(profile.rotate*1.94384)}<span>kt</span></dd></div><div><dt>Approach</dt><dd>{Math.round(profile.approach*1.94384)}<span>kt</span></dd></div><div><dt>Airframe</dt><dd>{aircraft.entry.targetLenM}<span>m</span></dd></div></dl>}</div>
@@ -184,6 +209,7 @@ function HangarBody({runtime}){
     <nav className="ops-fleet" aria-label="Choose aircraft">{PLAYER_AIRCRAFT.map(a=><button key={a.id} disabled={!contentAccess(`aircraft:${a.id}`).allowed} onClick={()=>pick(a.id)} aria-pressed={id===a.id} data-testid={`hangar-pick-${a.id}`}><AircraftGlyph id={a.id}/><span>{a.name}</span><small>{categories[a.id]}</small></button>)}</nav>
     <p className="ops-orbit-hint">Drag to orbit <span/> Scroll or pinch to zoom</p>
     <a className="ops-hangar-credit" href="https://www.esri.com/" target="_blank" rel="noreferrer">Airport imagery © Esri, Maxar, Earthstar Geographics</a>
+    </>}
   </section>;
 }
 const DEST_GLYPH={canyon:Mountain,peak:MountainSnow,valley:TreePine,fjord:Waves,coast:Waves,city:Building2,desert:Sun,field:Plane};

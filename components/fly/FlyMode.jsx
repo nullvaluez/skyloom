@@ -7,7 +7,9 @@ import './hud/flight-ui.css';
 import './hud/touch-flight.css';
 import { quickInspectOn } from '@/lib/fly/inspect-model';
 import dynamic from 'next/dynamic';
-import { FAST_START_ON } from '@/lib/fly/launch-pass';
+import { FAST_START_ON, AVIATION_MOTION_ON, AVIATION_MOTION_ACTIVE } from '@/lib/fly/launch-pass';
+import { readReducedMotion } from '@/lib/fly/immersive';
+import './hud/aviation-motion.css';
 import { useAdventureStore } from '@/stores/adventure-store';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -339,6 +341,8 @@ export function FlyMode({ onClose }) {
   const atlas = useFlyStore(s => s.atlasOpen);
   const logbook = useFlyStore(s => s.logbookOpen);
   const hangar = useFlyStore(s => s.hangarOpen && !!s.spawn);
+  const flightScreen = useFlyStore(s => s.screen);
+  const hudState = AVIATION_MOTION_ON && !readReducedMotion() ? flightScreen : undefined;
   const paused = useFlyStore(s => s.phase === 'paused');
   const airport = useFlyStore(s => !!(s.airportBrowserOpen || s.airportWatch || s.airportReturn));
   const journey = useAdventureStore(s => !!(s.libraryOpen || s.summary || s.scenic || s.progress.active || s.assetWarning));
@@ -370,11 +374,16 @@ export function FlyMode({ onClose }) {
       // so every desktop pixel is unchanged.
       data-fly-root=""
       data-flight-ui={quickInspectOn() ? '' : undefined}
+      data-hud-state={hudState}
+      style={hudState ? { '--power-up': AVIATION_MOTION_ACTIVE.powerUpMs + 'ms' } : undefined}
       data-device={deviceAttr(device)}
       data-orient={device.orientation}
       data-touch={isTouch ? '1' : undefined}
       data-touch-panel={isTouch ? touchSurface : undefined}
     >
+      {hudState && hudState !== 'title' && !photoActive && <div key={hudState} aria-hidden="true" className="pass-stub-status">
+        <span>1A</span>{hudState === 'hangar' ? 'Boarding' : 'In flight'}
+      </div>}
       <FlyErrorBoundary onExit={onClose}>
         {spawn && memoryProbeReady && <FlyCanvas runtime={runtime} />}
       </FlyErrorBoundary>
@@ -419,7 +428,7 @@ export function FlyMode({ onClose }) {
       </HudGroup>
       <OnDemand when={atlas}><Atlas runtime={runtime} /></OnDemand>
       <OnDemand when={logbook}><Logbook /></OnDemand>
-      <OnDemand when={hangar}><HangarPanel runtime={runtime} /></OnDemand>
+      <OnDemand when={hangar || (AVIATION_MOTION_ON && titleUp)}><HangarPanel runtime={runtime} /></OnDemand>
       <HudGroup hidden={watchingAirport}><OperationsHUD runtime={runtime} /></HudGroup>
       <HudGroup hidden={photoActive || titleUp || watchingAirport}>
         <ArrivalBanner />

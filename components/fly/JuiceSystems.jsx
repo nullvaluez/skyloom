@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { haptic } from '@/lib/fly/input-controller';
 import { useFrame } from '@react-three/fiber';
 import { COMBO, MUSIC, NEARMISS, SESSION, SHAKE } from '@/lib/fly/fly-constants';
 import {
@@ -261,6 +262,7 @@ export function JuiceSystems({ runtime }) {
         for (const hit of hits) {
           const res = fireRef.current('nearMiss', NEARMISS.basePts, SHAKE.sources.nearMiss);
           runtime.audio?.whooshSting?.();
+          haptic('near');
           // The toast rides SpotToast's DEFERRED queue (never evicts a live
           // spot/spicy card) — publishing it as a store-free custom event
           // keeps this frame loop out of React entirely.

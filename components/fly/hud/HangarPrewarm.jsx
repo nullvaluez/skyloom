@@ -4,6 +4,7 @@ import { Environment, useEnvironment } from '@react-three/drei';
 import { useStore, useThree } from '@react-three/fiber';
 import { createHangarPrewarm } from '@/lib/fly/hangar-prewarm';
 import { createHangarFrameGate } from '@/lib/fly/hangar-frame-gate';
+import { AVIATION_MOTION_ON } from '@/lib/fly/launch-pass';
 
 export const HangarWarmContext = createContext(null);
 export function createHangarWarmSignal() {
@@ -30,7 +31,7 @@ export function HangarEnvironment({ files, ...props }) {
   return <Environment map={texture} {...props} />;
 }
 
-export function HangarPrewarm({ signal, preparing, modelReady, changeKey, onPrepared }) {
+export function HangarPrewarm({ idle, signal, preparing, modelReady, changeKey, onPrepared }) {
   const gl = useThree(s => s.gl), scene = useThree(s => s.scene), camera = useThree(s => s.camera);
   const store = useStore(), advance = useThree(s => s.advance), clock = useThree(s => s.clock);
   const controller = useRef(null), active = useRef(preparing), notify = useRef(onPrepared);
@@ -44,7 +45,7 @@ export function HangarPrewarm({ signal, preparing, modelReady, changeKey, onPrep
     warm.state.frameGate = gate.state;
     const watched = new Set();
     let frame = 0, disposed = false, readyGeneration = -1;
-    const owner = { resume() { return gate.release(readyGeneration); } };
+    const owner = { resume(mode) { return gate.release(readyGeneration, mode); } };
     controller.current = owner;
     const tick = () => {
       frame = 0;
@@ -64,6 +65,7 @@ export function HangarPrewarm({ signal, preparing, modelReady, changeKey, onPrep
       if (!frame) frame = requestAnimationFrame(tick);
     };
     const add = object => {
+      if (AVIATION_MOTION_ON && object.name === 'hangar-airport-exterior') return;
       if (watched.has(object)) return;
       watched.add(object); object.addEventListener('childadded', added); object.addEventListener('childremoved', removed);
       for (const child of object.children) add(child);
@@ -97,8 +99,8 @@ export function HangarPrewarm({ signal, preparing, modelReady, changeKey, onPrep
     // after it commits may the normal root loop execute that one real capture.
     // A child asset/layout commit may have invalidated the batch earlier in
     // this same commit. Only the still-current ready generation can resume.
-    if (!preparing) controller.current?.resume();
+    if (!preparing) controller.current?.resume(idle ? 'demand' : 'always');
     else signal.invalidate();
-  }, [preparing, modelReady, signal]);
+  }, [idle, preparing, modelReady, signal]);
   return null;
 }

@@ -5,13 +5,14 @@ import { BufferGeometry, Float32BufferAttribute, SRGBColorSpace, TextureLoader }
 import { airportFrame, airportLocal, airportPoint } from '@/lib/fly/operations-airports';
 import { createImagerySource } from '@/lib/fly/tile-sources';
 import { useHangarShaderChange } from './HangarPrewarm';
+import { AVIATION_MOTION_ON } from '@/lib/fly/launch-pass';
 
 // A bounded, geographic apron view, using the game's existing imagery provider.
 // The preview owns a coarse horizon and a small sharp apron patch; no live-world
 // objects are reparented, and every texture is disposed when leaving the hangar.
 function ImageryTile({tile,onLoaded}){
   const [texture,setTexture]=useState(null);
-  useHangarShaderChange(texture);
+  useHangarShaderChange(AVIATION_MOTION_ON ? null : texture);
   useEffect(()=>{
     let active=true,loaded;
     new TextureLoader().load(tile.url,t=>{

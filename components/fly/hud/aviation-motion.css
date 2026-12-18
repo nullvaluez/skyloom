@@ -1,0 +1,80 @@
+/* The same easing clocks the paper, destination, bay and instruments. */
+[data-hud-state], [data-aviation], .flight-flap {
+  --av-answer: 240ms;
+  --av-scene: 780ms;
+  --av-ease: cubic-bezier(.16,1,.3,1);
+  --av-land: cubic-bezier(.35,0,.15,1);
+}
+.ops-hangar[data-bay="idle"] { visibility:hidden;pointer-events:none }
+.ops-hangar[data-bay] { background:#091725 var(--bay-photo,none) center/cover }
+.ops-hangar[data-bay] .ops-bay { opacity:0 }
+.ops-hangar[data-bay="presented"] .ops-bay { opacity:1 }
+.ops-hangar[data-bay="preparing"] .ops-hangar-shade {
+  background:linear-gradient(90deg,#021322bb,#02132255 60%,#02132299);
+  backdrop-filter:blur(12px);
+}
+.ops-hangar[data-bay]:not([data-still]) .ops-bay { transition:opacity var(--av-scene) var(--av-land) }
+.ops-hangar[data-bay="presented"]:not([data-still]) .ops-bay::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(110deg,transparent 31%,#fff2cf23 47%,#effaff32 50%,transparent 68%);
+  animation:bay-light var(--av-scene) var(--av-land) both;
+}
+@keyframes bay-light { from {transform:translateX(-90%)} to {transform:translateX(95%)} }
+[data-aviation][data-pass-state="boarding"] .tcn-pass-stub {
+  transform-origin:left center; animation:pass-tear var(--av-answer) var(--av-land) forwards;
+}
+@keyframes pass-tear { 60% {transform:rotate(7deg)} to {opacity:0;transform:translateX(44px) rotate(12deg)} }
+.pass-stub-status {
+  position:absolute; z-index:62; top:calc(env(safe-area-inset-top) + 16px); left:50%;
+  display:flex; align-items:center; gap:12px; border-radius:6px;
+  font:600 12px var(--font-geist-mono),monospace; color:#071422; background:#ffce75;
+  padding:8px 16px; white-space:nowrap; pointer-events:none;
+  animation:pass-land 2.2s var(--av-ease) both;
+}
+.pass-stub-status span { padding-right:12px; border-right:1px dashed #07142270 }
+@keyframes pass-land {
+  from { transform:translate(-75%,-8px) rotate(-7deg); opacity:0 }
+  18%,77% { transform:translate(-50%,0); opacity:1 }
+  to { transform:translate(-50%,0); opacity:0;visibility:hidden }
+}
+[data-hud-state="flight"] .calm-value, [data-hud-state="flight"] [data-testid="flight-stats-strip"] {
+  animation:avionics-sweep var(--power-up) var(--av-ease) both;
+}
+@keyframes avionics-sweep { from { opacity:0;transform:translateY(55%) } 60% {opacity:1;transform:translateY(-4%)} to {transform:none} }
+[data-hud-state="flight"] .calm-cluster > :nth-child(3) .calm-value { animation-name:heading-slew }
+@keyframes heading-slew { from {opacity:0;transform:translateX(-16px)} to {opacity:1;transform:none} }
+[data-hud-state="flight"] [data-zone="minimap"]::after {
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:50%;opacity:0;
+  background:conic-gradient(transparent 72%,#97edff66);animation:av-radar var(--power-up) linear;
+}
+@keyframes av-radar { from {transform:rotate(-360deg);opacity:0} 12%,80% {opacity:1} to {transform:none;opacity:0} }
+.flight-flap { white-space:pre-wrap; font-variant-numeric:tabular-nums }
+.flight-flap [aria-hidden] > span { display:inline-block;transform-origin:50% 50%;animation:av-flap var(--av-answer) var(--av-ease) both }
+@keyframes av-flap { from {transform:perspective(120px) rotateX(-89deg);opacity:.4} to {transform:none;opacity:1} }
+.flight-flap[data-still] [aria-hidden] > span { animation:none }
+[data-stamp="new"] { box-shadow:inset 0 0 0 2px #ffce7580 }
+.flight-atlas:not([data-still]) { animation:av-atlas-in var(--av-answer) var(--av-ease) both }
+.flight-atlas[data-state="closing"] { animation:av-atlas-out 150ms ease-in both;pointer-events:none }
+@keyframes av-atlas-in { from {opacity:0;transform:scale(.97)} to {opacity:1;transform:none} }
+@keyframes av-atlas-out { to {opacity:0;transform:scale(.985)} }
+.flight-atlas .atlas-side { overflow-y:auto;overscroll-behavior:contain }
+.atlas-featured { color:#eef5ff;padding:6px 12px 14px }
+.atlas-featured h3 { font:600 12px var(--font-geist-mono),monospace;color:#ffce75;margin-bottom:12px }
+.atlas-featured button { display:grid;gap:2px;min-height:48px;width:100%;text-align:left;padding:10px 0;border-top:1px solid #bdd5ec2b }
+.atlas-featured button:is(:hover,:focus-visible) strong { color:#ffce75 }
+.atlas-featured button span { font-size:12px;color:#b6c4d6 }
+.flight-atlas .atlas-filters { min-width:0;overflow-x:auto;overscroll-behavior-x:contain }
+@media (max-width:639px) {
+  .flight-atlas { bottom:calc(env(safe-area-inset-bottom) + 72px) }
+  .flight-atlas .atlas-heading { justify-content:space-between }
+  .flight-atlas .atlas-search-field { order:3;flex:1 0 100%;min-width:0 }
+  .flight-atlas .atlas-search-field input { font-size:16px }
+  .flight-atlas .atlas-filters { width:100%;justify-content:space-between;gap:3px }
+  .flight-atlas .atlas-filters button { font-size:10px;letter-spacing:.03em;padding-inline:5px }
+  .flight-atlas .atlas-side { overflow:visible }
+}
+@media (prefers-reduced-motion:reduce) {
+  [data-hud-state] .calm-value, .flight-atlas, .pass-stub-status, .flight-flap [aria-hidden] > span,
+  [data-aviation] .tcn-pass-stub, .ops-hangar[data-bay] .ops-bay::after { animation:none!important }
+  .pass-stub-status, .ops-hangar[data-bay] .ops-bay::after { display:none }
+}

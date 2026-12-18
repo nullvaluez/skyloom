@@ -1,4 +1,5 @@
 import { CARD_THEME } from '../inspect/inspect-tokens';
+import { AVIATION_MOTION_ON } from '@/lib/fly/launch-pass';
 
 /**
  * Atlas UI palette. The atlas is a UI surface (INK CODEX family), so
@@ -15,11 +16,11 @@ export const ATLAS_KIND = {
 };
 
 export const ATLAS_MAP = {
-  ocean: '#060912', // a hair darker than the card glass — the map reads as depth
+  ocean: AVIATION_MOTION_ON ? '#0b1e31' : '#060912', // a hair darker than the card glass — the map reads as depth
   graticule: 'rgba(61, 74, 117, 0.25)', // PALETTE.voidGrid family
-  coast: 'rgba(207, 238, 248, 0.34)', // ice @ ~35% (spec)
+  coast: AVIATION_MOTION_ON ? '#a2dced99' : 'rgba(207, 238, 248, 0.34)', // ice @ ~35% (spec)
   coastWidth: 1,
-  player: '#f43f5e', // the red jet
+  player: AVIATION_MOTION_ON ? '#ffce75' : '#f43f5e', // the red jet
   zoomMin: 1,
   zoomMax: 26,
   latClamp: 84,
