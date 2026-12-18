@@ -1,6 +1,7 @@
 'use client';
 /* eslint-disable react-hooks/immutability -- R3F frame callbacks update owned Three objects, shared uniforms and runtime telemetry, not React state. */
 import { useEffect, useRef } from 'react';
+import { arrivalCovered } from '@/lib/fly/cloud-arrival.js';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Vector3 } from 'three';
 import { useFlyStore } from '@/stores/fly-store';
@@ -75,7 +76,7 @@ export function TerrainShadowRig({ runtime, engine }) {
       const k = runtime.cinemaGeography?.worldUnitsPerMetre ?? 1;
       const rangeM = mode === 'map' ? policy.budget.rangeM ?? 40000 : block.horizonRangeM ?? 8000;
       const hz = policy.budget.hz ?? (mode === 'map' ? 2 : 1);
-      if (up && runtime.worldLoading !== true) {
+      if (up && !arrivalCovered(runtime)) {
         try {
           s.map.update({
             renderer: gl,

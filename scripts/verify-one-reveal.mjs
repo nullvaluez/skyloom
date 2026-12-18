@@ -267,7 +267,7 @@ const headWarp = (i) => {
   const bs = readFileSync(path.join(ROOT, 'components/fly/hud/BootScreen.jsx'), 'utf8');
   const wf = readFileSync(path.join(ROOT, 'components/fly/hud/WarpFlash.jsx'), 'utf8');
   check('D source: BootScreen decides through bootDecision(REVEAL_GATE, ...) and feeds the world hold from the final picture only with the gate', /bootDecision\(REVEAL_GATE,/.test(bs) && /worldSteady=REVEAL_GATE\?finalReady:content\.ready/.test(bs) && !/const bootCapped/.test(bs));
-  check('D source: WarpFlash decides through warpDecision(REVEAL_GATE, ...) and its ready is content.ready with the gate off', /warpDecision\(REVEAL_GATE,/.test(wf) && /const ready=REVEAL_GATE\?revealStep\.finalReady:content\.ready/.test(wf));
+  check('D source: WarpFlash decides through warpDecision(REVEAL_GATE, ...) and its ready is content.ready with the gate off', /warpDecision\(REVEAL_GATE,/.test(wf) && /const ready=cloud \? geometryReady\(content, terms\) : REVEAL_GATE \? revealStep\.finalReady : content\.ready/.test(wf));
 }
 
 // --- E: born final --------------------------------------------------------------------
@@ -539,6 +539,50 @@ const visible = (mask) => {
   check('I model: gate off reveals at the 20 s cap with the terrain swap and the late colour still to come', off.revealMs >= 20000 && off.revealMs < 20200 && off.timedOut && off.after === 8, JSON.stringify(off));
   check('I model: gate on holds while the link and the photos advance, reveals on the final picture, nothing in the area after it', on && !on.timedOut && on.after === 0 && on.revealMs <= CFG.revealHold.ceilingMs.boot, JSON.stringify(on));
 }
+
+// J. Use a separate module graph so the grid above still tests the shipped defaults.
+const cloud = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', `
+  globalThis.window = { location: { search: '?flags=CLOUD_ARRIVAL' } };
+  const { createArrival, geometryReady, beginCloudBreak, arrivalCovered, arrivalDisplay } =
+    await import('./lib/fly/cloud-arrival.js');
+  const empty = { done: 0, total: 0, ready: true };
+  const terms = { terrain: empty, births: empty, colorRef: empty, roofs: empty, farPhotos: { done: 0, total: 10, ready: false } };
+  const rt = { worldLoading: true };
+  rt.arrival = createArrival(rt);
+  const check = {
+    cover: rt.arrival.phase === 'cover' && arrivalCovered(rt),
+    early: geometryReady({ ready:true }, terms),
+    hold: !geometryReady({ready:false},terms) && !geometryReady({ready:true},{...terms, births:{ready:false}}) &&
+      !geometryReady({ready:true},{...terms, terrain:{ready:false}}),
+  };
+  rt.worldLoading = false;
+  function start(phone) {
+    const a = rt.arrival = createArrival(rt);
+    let cleared=0;
+    beginCloudBreak(rt,{now:100,phone,terms,readTerms:()=>terms,onClear:()=>cleared++});
+    return { a, cleared:()=>cleared };
+  }
+  const first=start(false);
+  first.a.advance(4600);
+  first.a.advance(5000);
+  check.desktop=first.a.capped && first.a.veil===0.5 && arrivalCovered(rt);
+  const next=start(true);
+  first.a.advance(5400);
+  check.epoch=arrivalDisplay.veil===1 && first.cleared()===0;
+  next.a.advance(4600);
+  check.minimum=next.a.fadeAt===null;
+  terms.farPhotos.done=6;
+  next.a.advance(4800);
+  next.a.advance(5600);
+  check.phone=next.a.capped && next.a.phase==='clear' && next.cleared()===1 && !arrivalCovered(rt);
+  const complete=start(false);
+  terms.farPhotos.done=10;
+  complete.a.advance(600);
+  complete.a.advance(1400);
+  check.full=!complete.a.capped && complete.cleared()===1 && complete.a.veil===0;
+  console.log(JSON.stringify(check));
+`], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, NODE_NO_WARNINGS:'1' } }));
+for (const [name, ok] of Object.entries(cloud)) check('J cloud arrival ' + name, ok);
 
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

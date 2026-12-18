@@ -12,6 +12,7 @@ import { createSimHold } from '@/lib/fly/sim-hold';
 import { installReviewPoses } from '@/lib/fly/airport-service/review-poses';
 import { connectGateToGate } from '@/lib/fly/gate-to-gate-runtime';
 import { cameraOwner, transitionMode } from '@/lib/fly/camera-mode';
+import { CLOUD_ARRIVAL_ON } from '@/lib/fly/launch-pass';
 import { hasPilotSeat } from '@/lib/fly/pilot-seat';
 import { PilotCamera } from '@/lib/fly/pilot-camera';
 import { cameraDirector, opsFeel } from '@/lib/fly/ops-flags';
@@ -2172,6 +2173,7 @@ export function FlyScene({ runtime }) {
     // shipped look) only: k0 = 1 everywhere else is three's own camera.
     setTrueScaleK(cinemaOn(flyState) ? mercatorScale(flight.latDeg) : 1);
     const worldHeld = flyState.mapStyle === 'satellite' && (runtime.worldLoading === true || (typeof window !== 'undefined' && window.__flyBoot && window.__flyBoot.pct < 100));
+    if (CLOUD_ARRIVAL_ON) runtime.arrival?.advance?.(performance.now());
     const paused = flyState.phase === 'paused' || flyState.cameraMode === 'photo' || !!flyState.airportWatch || flyState.airportBrowserOpen || worldHeld || menuOpen(flyState) || !!flyState.inspectHex || flyState.atlasOpen || flyState.logbookOpen || document.hidden || simHold.any();
     // Inspect modal / Atlas count as a soft pause for the stick: the world
     // (and your plane) keep flying, but the cursor belongs to the overlay.
@@ -2430,6 +2432,8 @@ export function FlyScene({ runtime }) {
     // fields for render consumers to opt into. No consumer opts in yet — see
     // scripts/r24-a-pace.md §8c for why that half is not this round's.
     const contactsOn = CRASH.enabled && crashStakesOn();
+    const veiled = CLOUD_ARRIVAL_ON && runtime.arrival?.veil > 0;
+    if (veiled) crashSys.disarm();
     const playerFlying = !paused && !crashing && autopilot.mode === 'off';
     const checkContact = contactsOn && playerFlying && !operations.grounded &&
       (operations.phase === 'airborne' || operations.phase === 'approach');
@@ -2492,7 +2496,7 @@ export function FlyScene({ runtime }) {
       let hit;
       beginGroundBatch();
       try {
-        hit = crashSys.update(paused ? 0 : dt, {
+        hit = crashSys.update(paused || veiled ? 0 : dt, {
           enabled: checkContact && !operations.grounded && operations.phase !== 'crashed',
           terrain: !opsOwnMotion || (checkContact && !operations.grounded &&
             surfaceAt(operations, flight.pos.x, flight.pos.z)?.kind !== 'runway'),

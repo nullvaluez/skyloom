@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { lastWorkMs } from '@/lib/fly/pace-adapt';
+import { arrivalCovered } from '@/lib/fly/cloud-arrival';
 import { cadenceState } from '@/lib/fly/frame-api';
 import { resetStreamPace, stepStreamPace, streamPaceStats } from '@/lib/fly/stream-pace';
 import { useFlyStore, menuOpen } from '@/stores/fly-store';
@@ -57,7 +58,7 @@ export function StreamPaceRig({ runtime, presentFps = null }) {
     inp.workMs = lastWorkMs();
     inp.targetMs = fps > 0 ? Math.max(1000 / fps, presentFps > 0 ? 1000 / presentFps : 0) : null;
     inp.sample = !(menuOpen(store) || (typeof document !== 'undefined' && document.hidden));
-    inp.curtain = runtime?.worldLoading === true;
+    inp.curtain = arrivalCovered(runtime);
     inp.epoch = store.warpEpoch ?? 0;
     inp.bootDone = typeof window !== 'undefined' && (window.__flyBoot?.pct ?? 0) >= 100;
     stepStreamPace(inp);

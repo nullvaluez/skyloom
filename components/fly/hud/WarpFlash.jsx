@@ -14,11 +14,18 @@ import { holdCapMs } from '@/lib/fly/load-guard';
 import { LIVING_EARTH } from '@/lib/fly/living-earth';
 // ONE REVEAL (FLY_HORIZON_FILL.md second round, stream L): the final-picture gate.
 import { oneRevealOn, ONE_REVEAL_ACTIVE } from '@/lib/fly/one-reveal';
-import { makeHoldClock, missingTerms, progressSig, revealTerms, stepHold, warpDecision, TERM_CAPTIONS } from '@/lib/fly/one-reveal-gate';
-import { noteHold, noteReveal, publishOneReveal, revealArea, setRevealCovered } from '@/lib/fly/one-reveal-state';
+import { releaseArrival, makeHoldClock, missingTerms, progressSig, revealTerms, stepHold, warpDecision, TERM_CAPTIONS } from '@/lib/fly/one-reveal-gate';
+import { noteHold, publishOneReveal, revealArea, setRevealCovered } from '@/lib/fly/one-reveal-state';
 import { REVEAL_DEPS, termsRecord } from '@/lib/fly/one-reveal-deps';
 
+import { geometryReady, colourFraction } from '@/lib/fly/cloud-arrival';
+import { isPhoneClass } from '@/lib/fly/device-class';
+import { PHOTO_LIGHT_ON } from '@/lib/fly/photo-flags';
+import { ArrivalMap } from './atlas/ArrivalMap';
+import { DESTINATIONS } from '@/lib/fly/destinations';
+import { stillFor } from '@/lib/fly/stills-manifest.mjs';
 const REVEAL_GATE = oneRevealOn('gate');
+const CLOUD = CLOUD_ARRIVAL_ON && REVEAL_GATE && !PHOTO_LIGHT_ON;
 
 // On the title the window shade owns every stage warp's transition (the tour,
 // a hangar pick), so the overlay keeps its readiness hold and bookkeeping but
@@ -62,6 +69,12 @@ export function WarpFlash({ runtime }) {
     if(useFlyStore.getState().mapStyle==='satellite'){
       reducedEntry.current=false;setHelp(null);setShownKind(kind);setStage('streak');setProgress(0);
       const rt=runtimeRef.current;rt.worldLoading=true;
+      const state = useFlyStore.getState();
+      const cloud = CLOUD && state.screen === 'flight' && kind === 'far' && state.visuals === 'enhanced' && !rt.airportWatch?.active;
+      if (CLOUD) {
+        rt.arrival.veil = 0;
+        rt.director?.cancelBeats();
+      }
       // LOAD_GUARD: a hard limit on the hold; past it the world is revealed
       // and the remaining detail keeps streaming (null = legacy, uncapped).
       const capMs=holdCapMs('warp');
@@ -73,15 +86,16 @@ export function WarpFlash({ runtime }) {
         if(cancelled)return;
         const now=performance.now(),content=worldReadiness(rt,now-t0);
         rt.worldReadiness=content;
-        const pct = Math.min(99, Math.round(content.progress * 100));
-        setProgress(previous => Math.max(previous, pct));
         if(now-t0>WARP.flashMs)setStage('hold');
         // ONE REVEAL: gate off, `ready` and the release are HEAD's verbatim
         // (warpDecision; scripts/verify-one-reveal.mjs); gate on, the final
         // picture is the ready test and the cap extends only while something advances.
         const terms=revealTerms(rt,revealArea(rt.flight),REVEAL_DEPS,{nowMs:now}),termsMissing=missingTerms(terms);
         const revealStep=stepHold(revealClock,{nowMs:now,capMs,baseReady:content.ready,termsReady:!termsMissing.length,sig:progressSig(content,terms),advancing:terms.advancing,missing:REVEAL_GATE?[...content.blocking,...termsMissing]:content.blocking});
-        const ready=REVEAL_GATE?revealStep.finalReady:content.ready;
+        const ready=cloud ? geometryReady(content, terms) : REVEAL_GATE ? revealStep.finalReady : content.ready;
+        const fraction = cloud ? .8 * content.progress + .2 * colourFraction(terms) : content.progress;
+        const pct = Math.min(99, Math.round(fraction * 100));
+        setProgress(previous => Math.max(previous, pct));
         if(REVEAL_GATE)setRevealWait(content.ready&&termsMissing.length?termsMissing[0]:null);
         if(ready){readySince??=now;}else readySince=null;
         if(now-helpSince>=LIVING_EARTH.loadingHelpMs&&!content.ready)setHelp(true);
@@ -89,10 +103,11 @@ export function WarpFlash({ runtime }) {
         const {settled,capped}=warpDecision(REVEAL_GATE,{readySinceMs:readySince,nowMs:now,elapsedMs:now-t0,flashMs:WARP.flashMs,capMs,reduced:reducedEntry.current,step:revealStep});
         if(settled||reducedEntry.current||capped){
           noteHold({kind:'warp',warpKind:kind,gate:REVEAL_GATE,holdMs:Math.round(now-t0),capMs,ceilingMs:ONE_REVEAL_ACTIVE.revealHold?.ceilingMs?.warp??null,
-            released:reducedEntry.current?'explicit-reduced':capped?(REVEAL_GATE?revealStep.reason:'time-cap'):REVEAL_GATE?'final':'content',
+            released:reducedEntry.current?'explicit-reduced':capped?(REVEAL_GATE?revealStep.reason:'time-cap'):cloud&&termsMissing.length?'geometry':REVEAL_GATE?'final':'content',
             extendedMs:Math.round(revealClock.extendedMs),heldMs:Object.fromEntries(Object.entries(revealClock.held).map(([k,v])=>[k,Math.round(v)])),
             finalAtMs:revealClock.finalAtMs==null?null:Math.round(revealClock.finalAtMs-t0),missingAtReveal:[...content.missing,...termsMissing],terms:termsRecord(terms)});
-          noteReveal('warp',rt.flight,rt.criticalTerrain);publishOneReveal();setRevealWait(null);
+          releaseArrival(rt, 'warp', terms, REVEAL_DEPS, now, cloud && settled && !reducedEntry.current, isPhoneClass());
+          publishOneReveal();setRevealWait(null);
           // ONE REVEAL: a hold run out only by a late final-picture term, with the
           // base world ready, is not a degraded arrival (gate off: always false).
           const lateTermOnly=REVEAL_GATE&&capped&&!reducedEntry.current&&content.ready===true;
@@ -108,7 +123,10 @@ export function WarpFlash({ runtime }) {
           revealTimer=setTimeout(()=>!cancelled&&setStage(null),WARP.far.revealMs);
         }
       },250);
-      return()=>{cancelled=true;clearInterval(poll);clearTimeout(revealTimer);rt.worldLoading=false;setRevealCovered(false);};
+      return () => {
+        cancelled=true;clearInterval(poll);clearTimeout(revealTimer);rt.worldLoading=false;setRevealCovered(false);
+        if (CLOUD) { rt.arrival.veil=0; rt.arrival.advance=null; }
+      };
     }
     const gate = arrivalOn();
     // R22 (B ↔ E CONTRACT): `runtime.arrivalStats` tells a gate WHICH cap is in
@@ -349,7 +367,11 @@ export function WarpFlash({ runtime }) {
 
   const airport = shownKind === 'airport' ? runtime?.operations?.airport : null;
   const arrival = useFlyStore.getState().arrival;
-  const destination = airport?.name ?? arrival?.name;
+  const geo = runtime?.geo;
+  const stop = CLOUD && geo && DESTINATIONS.find(d => Math.abs(d.lat-geo.y)<.08 && Math.abs(d.lon-geo.x)<.08);
+  const destination = airport?.name ?? (CLOUD && stop ? stop.name : arrival?.name);
+  const still = stop && stillFor(stop.id, Math.asin(runtime.sun?.sinEl ?? 0) * 180 / Math.PI);
+  const backdrop = CLOUD && !still && geo ? <ArrivalMap lat={geo.y} lon={geo.x} /> : undefined;
   const revealing = stage === 'reveal';
   const caption = revealing ? 'Arrived' : revealWait ? TERM_CAPTIONS[revealWait]
     : airport ? 'Preparing the field' : 'Loading scenery';
@@ -358,12 +380,12 @@ export function WarpFlash({ runtime }) {
     <div key={warpEpoch} className="arrival-cover" data-testid="warp-hold" data-stage={stage}
       data-kind={shownKind === 'airport' ? 'airport' : undefined}
       style={{ transitionDuration: WARP.far.revealMs + 'ms' }}>
-      <LoadingScene>
+      <LoadingScene name={destination ?? 'Flight path'} still={still} backdrop={backdrop}>
         <div className="loading-name">{destination ? `Flying to ${destination}` : 'Preparing your flight'}</div>
         <div className="loading-status">
           <div className="loading-caption">
             <span role="status">{airport?.ident && `${airport.ident} · `}{caption}</span>
-            {satellite && <span>{revealing ? 100 : progress}%</span>}
+            {satellite && !CLOUD && <span>{revealing ? 100 : progress}%</span>}
           </div>
           {satellite && <progress aria-label="Scenery loading" max="100" value={revealing ? 100 : progress} />}
           {help && !revealing && (

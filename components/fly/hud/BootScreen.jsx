@@ -15,11 +15,17 @@ import { LIVING_EARTH } from '@/lib/fly/living-earth';
 import { bootCompactFor } from '@/lib/fly/front-door';
 // ONE REVEAL (FLY_HORIZON_FILL.md second round, stream L): the final-picture gate.
 import { oneRevealOn, ONE_REVEAL_ACTIVE } from '@/lib/fly/one-reveal';
-import { bootDecision, makeHoldClock, missingTerms, progressSig, revealTerms, stepHold, TERM_CAPTIONS } from '@/lib/fly/one-reveal-gate';
-import { noteHold, noteReveal, publishOneReveal, revealArea, setRevealCovered } from '@/lib/fly/one-reveal-state';
+import { releaseArrival, bootDecision, makeHoldClock, missingTerms, progressSig, revealTerms, stepHold, TERM_CAPTIONS } from '@/lib/fly/one-reveal-gate';
+import { noteHold, publishOneReveal, revealArea, setRevealCovered } from '@/lib/fly/one-reveal-state';
 import { REVEAL_DEPS, termsRecord } from '@/lib/fly/one-reveal-deps';
 
+import { geometryReady, colourFraction } from '@/lib/fly/cloud-arrival';
+import { isPhoneClass } from '@/lib/fly/device-class';
+import { PHOTO_LIGHT_ON } from '@/lib/fly/photo-flags';
+import { CLOUD_ARRIVAL_ON } from '@/lib/fly/launch-pass';
+import { useTitleShellStore } from '@/stores/title-shell-store';
 const REVEAL_GATE = oneRevealOn('gate');
+const CLOUD = CLOUD_ARRIVAL_ON && REVEAL_GATE && !PHOTO_LIGHT_ON;
 
 /**
  * R9-1 boot loading screen — the full-screen INK+ICE overlay that covers the
@@ -185,13 +191,16 @@ export function BootScreen({ runtime, children }) {
       // only with the gate on do they hold the curtain.
       const terms = living ? revealTerms(rt, revealArea(rt.flight), REVEAL_DEPS, { nowMs: now }) : null;
       const termsMissing = terms ? missingTerms(terms) : [];
-      const finalReady = !!content?.ready && termsMissing.length === 0;
+      const entering = store.screen === 'flight' || useTitleShellStore.getState().intent?.kind === 'continue';
+      const cloud = CLOUD && living && entering && store.visuals === 'enhanced' && !rt.airportWatch?.active;
+      const finalReady = cloud ? geometryReady(content, terms) : !!content?.ready && termsMissing.length === 0;
       const revealStep = living ? stepHold(revealClock, {
         nowMs: now, capMs: holdCapMs('boot'), baseReady: content.ready, termsReady: termsMissing.length === 0,
         sig: progressSig(content, terms), advancing: terms.advancing,
         missing: REVEAL_GATE ? [...content.blocking, ...termsMissing] : content.blocking,
       }) : null;
       if(living){worldSteady=REVEAL_GATE?finalReady:content.ready;worldP=REVEAL_GATE&&content.ready&&!finalReady?Math.min(.99,content.progress):content.progress;}
+      if (cloud) worldP = .8 * content.progress + .2 * colourFraction(terms);
       if (worldSteady) {
         if (gate.worldHoldStart == null) gate.worldHoldStart = now;
       } else {
@@ -260,7 +269,7 @@ export function BootScreen({ runtime, children }) {
           noteHold({
             kind: 'boot', gate: REVEAL_GATE, holdMs: Math.round(now - t0), capMs: bootCapMs,
             ceilingMs: ONE_REVEAL_ACTIVE.revealHold?.ceilingMs?.boot ?? null,
-            released: reducedEntry.current ? 'explicit-reduced' : timedOut ? (REVEAL_GATE ? revealStep.reason : 'time-cap') : REVEAL_GATE ? 'final' : 'content',
+            released: reducedEntry.current ? 'explicit-reduced' : timedOut ? (REVEAL_GATE ? revealStep.reason : 'time-cap') : cloud && termsMissing.length ? 'geometry' : REVEAL_GATE ? 'final' : 'content',
             extendedMs: Math.round(revealClock.extendedMs),
             heldMs: Object.fromEntries(Object.entries(revealClock.held).map(([k, v]) => [k, Math.round(v)])),
             finalAtMs: revealClock.finalAtMs == null ? null : Math.round(revealClock.finalAtMs - t0),
@@ -268,7 +277,7 @@ export function BootScreen({ runtime, children }) {
             terms: termsRecord(terms),
           });
         }
-        noteReveal('boot', rt.flight, rt.criticalTerrain);
+        releaseArrival(rt, 'boot', terms, REVEAL_DEPS, now, cloud && !timedOut, isPhoneClass());
         publishOneReveal();
         if(typeof window!=='undefined')window.__flyWorldStatus={ready:content?.ready??true,degraded:rt.worldDegraded,missing:content?.missing??[]};
         gate.done = true;
@@ -341,7 +350,7 @@ export function BootScreen({ runtime, children }) {
     <div className="loading-status" data-testid={compact ? 'boot-strip' : undefined}>
       <div className="loading-caption">
         <span role="status" data-testid="boot-caption">{caption}</span>
-        <span>{view.pct}%</span>
+        {!CLOUD && <span>{view.pct}%</span>}
       </div>
       <progress aria-label="Flight loading" value={view.pct} max="100" />
       {help && !revealing && <LoadingChoices retry={retry} reduced={reduced} />}

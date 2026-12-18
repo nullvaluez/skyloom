@@ -120,3 +120,26 @@ Measured on `HEaLjfbsayWla_4QKpnn8`, port 3206, with Scenic Flights and Distant 
 The fresh hit test preceded the first contentful paint. It does not prove visible interaction at 3.11 s. The fresh and repeat Manhattan runs ended at DPR 1.5 and 1.0 versus 0.875 in both controls. No frame-rate improvement is established. The fresh title missed 1.5 s. Mobile emulation at 390 × 844 with 4× CPU and a 10 Mbps link reached the button at 2.53 s and decoded the still by 2.73 s, missing 2.5 s. Phone tap before boot, landscape tour, saved place, hangar entry and return passed. A reload from flight reproduced a browser-side delay. The HTTP response finished in 11 ms, unload ended at 17 ms, the DOM became interactive at 8.84 s and the button was present at 8.94 s. The delay occurs before interactivity. The exact browser or driver cause remains unverified.
 
 The production build, title 22/22, startup 9/9, release 83/83, gameplay 17/17, One Reveal 98/98, fast-start desktop and phone flow and all 12 legacy loading layouts passed. Source and world reproduced the four Wave 0 failures. The older flight-plan gate scored 55/58 on both current and pre-stream library code. Its failures compare the operations service and hangar markup to R25. The offline startup browser timed out on terrain with and without these changes. Do not enable by default until the owner checks motion, phone hardware and outstanding timing targets.
+
+## Stream B · cloud arrival preview
+
+`CLOUD_ARRIVAL` releases an Enhanced far warp or a flight entry once normal content, terrain and births are ready. The veil holds the faster streaming path for late colour, then clears over 800 ms. Desktop begins clearing at 4.5 seconds if colour is still outstanding. Phones wait for at least 60% of the colour samples and keep the existing 30 second absolute ceiling for lost providers. The arrival shot leaves input live. Reduced motion skips that camera move. The cloud tint uses one uniform in the existing display shader, with the same constructor during prewarm. Photo Light bypasses the display grade and therefore keeps the old reveal. Crash arming is reset throughout the veil. The arrival swell hook is silent pending Stream C.
+
+### Ownership of worldLoading
+
+- BootScreen and WarpFlash write the hold bit. FlyScene's simulation, Contrail, ExplorerGuide, InspectModal, the encounter and airport-watch runtimes, the resident-launch decision in operations-runtime and DiagnosticsPanel read the hold. They can resume when the cover lifts.
+- The critical terrain helper and its FlyScene and SatSkylineLayer callers, StreamPaceRig, terrain-engine, TerrainShadowRig, ground-arrival, cinema-frame and earth-surface-engine use `arrivalCovered`. AirportAreas retains the simulation hold for its ground safety check. The one-reveal state keeps `landInstantly` covered until the veil is nearly transparent. A new warp discards the old veil. Late counters begin at the 0.02 threshold and use the original release area.
+- The hold uses a matching still for a tour destination, otherwise a zoom on the Atlas coastline. Stage labels replace the percentage under the flag.
+
+### Evidence
+
+Build `Js4xsUk29BjyInr_zKgf8`, loopback 3207. Reports in `.graphics-review/beta/launch-1797632586836/` on the same visible RTX 5080 Chrome route. These runs enabled Fast Start and Cloud Arrival alongside Scenic Flights and Distant City. Both reached the veil cap.
+
+| Grand Canyon to Manhattan | Original | Cloud arrival | Cloud clear | Roof / photo fades after clear |
+|---|---:|---:|---:|---:|
+| Fresh | 17.61 s | 12.40 s | 17.80 s | 0 / 2 |
+| Warm | 13.07 s | 4.86 s | 10.19 s | 0 / 3 |
+
+The warm warp met 7 s live and 12 s clear. The warm startup itself hit the independent shader cap at 21.41 s. Two carpet rebuilds followed the warm reveal. Manhattan averaged 39.0 fps fresh and 26.7 fps warm. This does not establish a frame-rate gain or a clean motion transition. The owner still needs to review the cloud break, late colour and cockpit handoff.
+
+The new `verify-warp-arrival.js --cloud-report <warm.json>` check passed the recorded Enhanced run. The separate legacy Classic browser path was not measured here. One Reveal passed 106/106 including the original grid and eight cloud cases. Critical terrain prewarm passed 25/25, gameplay 17/17, shaders 18/18 and release 83/83. Source and world retained the same failing scripts as Wave 0.

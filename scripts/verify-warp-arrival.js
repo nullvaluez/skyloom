@@ -13,6 +13,28 @@ const { chromium } = require('playwright');
 const path = require('path');
 const { bootFly, unpinPins } = require('./_boot');
 
+// The legacy flight pins Classic. Grade the Enhanced session collected in
+// visible Chrome by measure-launch.cjs --warm separately from that fixture.
+if (process.argv[2] === '--cloud-report') {
+  const assert = require('node:assert/strict');
+  const report = JSON.parse(require('node:fs').readFileSync(process.argv[3], 'utf8'));
+  assert.equal(report.cache, 'warm');
+  assert.equal(report.boot.hidden, false);
+  assert.equal(report.boot.flags.CLOUD_ARRIVAL, true);
+  assert.match(report.boot.renderer, /RTX 5080/);
+  const { firstLiveMs, veilClearMs, warpGate, oneReveal, after } = report.warp;
+  const { hold } = oneReveal;
+  assert.equal(warpGate.kind, 'far');
+  assert.equal(warpGate.terms.ready, true);
+  assert.equal(hold.terms.terrain.done, hold.terms.terrain.total);
+  assert.equal(hold.terms.births.done, hold.terms.births.total);
+  assert(firstLiveMs > 0 && firstLiveMs <= 7000);
+  assert(veilClearMs >= firstLiveMs && veilClearMs <= 12000);
+  if (!hold.veilCapped) assert.equal(after.roofFades, 0);
+  console.log('PASS warm far warp', { firstLiveMs, veilClearMs, capped: hold.veilCapped, after });
+  process.exit(0);
+}
+
 /* ===========================================================================
  * R22 SANCTIONED - PENDING FABLE SIGN-OFF  (plan §5.1)
  * ===========================================================================
