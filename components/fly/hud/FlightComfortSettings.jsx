@@ -25,6 +25,9 @@ export function FlightComfortSettings() {
     </label>
     <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={prefs.invertPitch} onChange={e=>setExplorerPreferences({invertPitch:e.target.checked})}/>Invert pitch</label>
     {[['master','Master volume'],['effects','Engine and effects'],['music','Music']].map(([key,label])=><label key={key} className="flex min-h-11 items-center justify-between gap-3 text-sm">{label}<input aria-label={label} type="range" min="0" max="1" step="0.05" value={prefs[key]} onChange={e=>setExplorerPreferences({[key]:Number(e.target.value)})}/><output>{Math.round(prefs[key]*100)}%</output></label>)}
-    <button type="button" className="min-h-11 text-sm underline underline-offset-4" onClick={()=>setExplorerPreferences({tutorial:'new'})}>Show first-flight tips again</button>
+    <button type="button" className="min-h-11 text-sm underline underline-offset-4" onClick={()=>{
+      setExplorerPreferences({tutorial:'new'});
+      window.dispatchEvent(new Event('skyloom:show-tips'));
+    }}>Show first-flight tips again</button>
   </section>;
 }

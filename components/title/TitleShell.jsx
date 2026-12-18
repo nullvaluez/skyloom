@@ -21,7 +21,9 @@ import {
 } from 'lucide-react';
 import { deviceAttr, useDeviceLayout } from '@/hooks/use-device-layout';
 import { useTitleShellStore } from '@/stores/title-shell-store';
-import { FAST_START_ACTIVE } from '@/lib/fly/launch-pass';
+import { FAST_START_ACTIVE, launchPassOn } from '@/lib/fly/launch-pass';
+import { newPilot } from '@/lib/fly/first-flight';
+import { explorerPreferences } from '@/lib/fly/explorer-preferences.mjs';
 import { titleSeed, sunElevationDeg } from '@/lib/fly/title-start';
 import { formatLatLon, lightPhrase, passBarcode, passFlightNo, tourStops, tourStep } from '@/lib/fly/title-tour';
 import { stillFor } from '@/lib/fly/stills-manifest.mjs';
@@ -230,6 +232,8 @@ export function TitleView({ device, view, pass, contPass, aircraft, select, mode
   const passState = useTitleShellStore(s => s.passState);
   const liveVisible = useTitleShellStore(s => s.liveVisible);
   const [uiHidden, setUiHidden] = useState(false);
+  const [offerHangar] = useState(() => launchPassOn('FIRST_FLIGHT', 'skipHangar') && newPilot(explorerPreferences()));
+  const changeAircraft = offerHangar && !contPass;
   const rootRef = useRef(null);
   const attrRef = useRef(null);
   const passRef = useRef(null);
@@ -382,6 +386,7 @@ export function TitleView({ device, view, pass, contPass, aircraft, select, mode
               <span>{index >= 0 ? `${pad2(index + 1)} / ${pad2(stops.length)}` : '—'}</span>
               <button type="button" data-testid="title-tour-next" aria-label="Next place" onClick={e => step(1, e)}><ChevronRight /></button>
               {contPass && <button type="button" data-testid="title-fly-here" onClick={() => select('fly')}>Fly here</button>}
+              {changeAircraft && <button type="button" data-testid="title-change-aircraft" onClick={() => select('mode', 'free')}>Change aircraft</button>}
             </div>
           </section>
           <nav className="launch-modes" aria-label="Ways to fly">
@@ -572,6 +577,11 @@ export function TitleView({ device, view, pass, contPass, aircraft, select, mode
           <button type="button" className="tcn-tour-btn" data-testid="title-tour-next" aria-label="Next place" onClick={(e) => step(1, e)}>
             <ChevronRight size={18} aria-hidden="true" />
           </button>
+          {changeAircraft && (
+            <button type="button" className="tcn-tour-fly" data-testid="title-change-aircraft" onClick={() => select('mode', 'free')}>
+              Change aircraft
+            </button>
+          )}
           {contPass && (
             <button type="button" className="tcn-tour-fly" data-testid="title-fly-here" onClick={() => select('fly')}>
               Fly here

@@ -143,3 +143,11 @@ Build `Js4xsUk29BjyInr_zKgf8`, loopback 3207. Reports in `.graphics-review/beta/
 The warm warp met 7 s live and 12 s clear. The warm startup itself hit the independent shader cap at 21.41 s. Two carpet rebuilds followed the warm reveal. Manhattan averaged 39.0 fps fresh and 26.7 fps warm. This does not establish a frame-rate gain or a clean motion transition. The owner still needs to review the cloud break, late colour and cockpit handoff.
 
 The new `verify-warp-arrival.js --cloud-report <warm.json>` check passed the recorded Enhanced run. The separate legacy Classic browser path was not measured here. One Reveal passed 106/106 including the original grid and eight cloud cases. Critical terrain prewarm passed 25/25, gameplay 17/17, shaders 18/18 and release 83/83. Source and world retained the same failing scripts as Wave 0.
+
+## Stream D · first flight
+
+`FIRST_FLIGHT` gives a fresh pilot an outside view and a direct Free Flight from the title. Change aircraft keeps the hangar accessible. The first prompt asks for a bank beyond 20°, the second for a 150 m climb, the third for a new lock on the closest live aircraft within targeting range. Four seconds without a reachable live track changes the last step to choosing a place in the Atlas. The guide can be skipped or replayed. Returning profiles keep the existing aircraft and saved seat. Continue carries a daily goal. Step events are bounded by the existing consent and property checks.
+
+The owner checkpoint is build `3v4cuQmwKVU2NHw1dhHHc` on port 3208. In a fresh Chrome context with an empty traffic fixture one press launched the fighter outside from Sydney. The hangar stayed closed and the seat key remained absent. Actual keyboard controls advanced the bank and climb prompts, then the Atlas search completed the quiet-sky branch. A saved glider profile with cockpit selected and tutorial set to new retained both preferences with no prompt. No page errors. A new real lock is verified with synthetic state only. The 60-second human goal and physical touch controls remain unverified.
+
+`verify-first-flight.mjs` covers repeated locks, altitude discontinuities, preference precedence, skip and both completion paths. Gameplay passed 17/17, title 22/22, startup 9/9, release 83/83 and daily passed. Source retains the two baseline failures. Local evidence is under `launch-d/`.

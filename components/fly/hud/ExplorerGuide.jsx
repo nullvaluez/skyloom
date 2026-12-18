@@ -8,6 +8,10 @@ import { ADVENTURES, distanceM } from '@/lib/fly/adventures.mjs';
 import { useAdventureStore } from '@/stores/adventure-store';
 import { anyOverlayOpen } from '@/hooks/use-overlay-back';
 import { useIsTouch } from '@/hooks/use-is-touch';
+import { FIRST_FLIGHT_ON } from '@/lib/fly/launch-pass';
+import { TARGETING } from '@/lib/fly/fly-constants';
+import { createFirstFlight, newPilot } from '@/lib/fly/first-flight';
+import { track } from '@/lib/fly/analytics';
 import { useTouchSurface } from '@/hooks/use-touch-actions';
 import { worldReadiness, retryWorldContent } from '@/lib/fly/world-readiness';
 // PLAY PASS (CALM_HUD): one notice lane (calm-hud.js createNoticeLane) in place
@@ -31,6 +35,13 @@ export function ExplorerGuide({runtime}){
   const surface = useTouchSurface();
   const steps = touch ? TOUCH_STEPS : STEPS;
   const [step,setStep]=useState(0);
+  const [firstRun, setFirstRun] = useState(() => FIRST_FLIGHT_ON && newPilot(explorerPreferences()));
+  useEffect(() => {
+    if (!FIRST_FLIGHT_ON) return;
+    const replay = () => setFirstRun(true);
+    window.addEventListener('skyloom:show-tips', replay);
+    return () => window.removeEventListener('skyloom:show-tips', replay);
+  }, []);
   const prefs=useSyncExternalStore(subscribeExplorerPreferences,explorerPreferences,()=>DEFAULT_PREFERENCES);
   const flying=useFlyStore(s=>inFlight(s)&&!anyOverlayOpen(s));
   const photo=useFlyStore(s=>s.cameraMode==='photo');
@@ -105,18 +116,80 @@ export function ExplorerGuide({runtime}){
   },[runtime]);
   // CALM: the lane's notice is drawn by the HUD dock (CalmHud), under exactly
   // the conditions this guide would have drawn it.
-  const laneShown=CALM&&!observing&&flying&&!photo&&readyEpoch===epoch&&prefs.tutorial!=='new'&&!guidedJourney?lane:null;
+  const showTips = prefs.tutorial === 'new' && (!FIRST_FLIGHT_ON || firstRun) && !guidedJourney;
+  const laneShown=CALM&&!observing&&flying&&!photo&&readyEpoch===epoch&&!showTips&&!guidedJourney?lane:null;
   useEffect(()=>{if(CALM)publishNotice(laneShown);},[laneShown]);
   useEffect(()=>()=>{if(CALM)publishNotice(null);},[]);
-  if(observing||!flying||photo||surface||readyEpoch!==epoch)return null;
+  const visible = !observing && flying && !photo && !surface && readyEpoch === epoch;
+  if (FIRST_FLIGHT_ON && showTips) {
+    return <FlightLesson runtime={runtime} touch={touch} visible={visible && !runtime.operations?.profile} />;
+  }
+  if(!visible)return null;
   if(runtime.operations?.profile && (touch || runtime.operations.runway))return null;
   const current = Math.min(step, steps.length - 1);
   const last = current === steps.length - 1;
   return <>
-    {prefs.tutorial==='new'&&!guidedJourney&&<aside className="explorer-guide" aria-label="First-flight tips" data-testid="explorer-guide" data-calm={CALM?'1':undefined}>
+    {showTips&&<aside className="explorer-guide" aria-label="First-flight tips" data-testid="explorer-guide" data-calm={CALM?'1':undefined}>
       <p className="text-xs text-cyan-100/70">First flight · {current+1} of {steps.length}</p><strong>{steps[current][0]}</strong><p>{steps[current][1]}</p>
       <div><button onClick={()=>{setStep(0);setExplorerPreferences({tutorial:'skipped'});}}>Skip tips</button><button onClick={()=>{if(last){setStep(0);setExplorerPreferences({tutorial:'done'});}else setStep(current+1);}}>{last?'Enjoy the flight':'Next'}</button></div>
     </aside>}
-    {prefs.tutorial!=='new'&&!guidedJourney&&!CALM&&(degraded?<p className="explorer-data-status" role="status">Some scenery is still loading. <button className="pointer-events-auto min-h-11 underline" onClick={()=>retryWorldContent(runtime)}>Retry scenery</button></p>:notice?<p className="explorer-data-status" role="status">{notice.text}</p>:status&&<p className="explorer-data-status" role="status">{status}</p>)}
+    {!showTips&&!guidedJourney&&!CALM&&(degraded?<p className="explorer-data-status" role="status">Some scenery is still loading. <button className="pointer-events-auto min-h-11 underline" onClick={()=>retryWorldContent(runtime)}>Retry scenery</button></p>:notice?<p className="explorer-data-status" role="status">{notice.text}</p>:status&&<p className="explorer-data-status" role="status">{status}</p>)}
   </>;
+}
+
+const prompts = {
+  bank: ['Bank past 20°', 'Hold ← or → to tilt the wings.', 'Move the stick left or right.'],
+  climb: ['Climb 150 m', 'Hold ↓ to raise the nose.', 'Move the stick up to raise the nose.'],
+  lock: ['Find a nearby aircraft', 'Point the nose at the nearest aircraft to log a sighting.', 'Steer towards the nearest aircraft to log a sighting.'],
+  atlas: ['Explore another place', 'Press M, pick a place and fly there.', 'Open the Atlas, pick a place and fly there.'],
+};
+
+function FlightLesson({ runtime, touch, visible }) {
+  const [lesson] = useState(createFirstFlight);
+  const [started] = useState(() => performance.now());
+  const [step, setStep] = useState(lesson.step);
+  const [target, setTarget] = useState('');
+  useEffect(() => {
+    const id = setInterval(() => {
+      const s = useFlyStore.getState(), f = runtime.flight;
+      if (!f) return;
+      const active = visible && !document.hidden && !runtime.worldLoading && !runtime.arrival.veil &&
+        !s.atlasOpen && !f.operations?.grounded && f.operations?.phase !== 'crashed';
+      let nearest = null;
+      if (lesson.step === 'lock' && active && runtime.trafficStatus?.state === 'live') {
+        for (const t of runtime.traffic?.items ?? []) {
+          if (t.stale || !t.meta || !(t.distM <= TARGETING.acquireRangeM)) continue;
+          if (!nearest || t.distM < nearest.distM) nearest = t;
+        }
+        setTarget(nearest?.meta?.flight?.trim() || nearest?.hex?.toUpperCase() || '');
+      }
+      const now = performance.now();
+      const done = lesson.sample({
+        active, now, bank: f.bank, altitude: f.pos.y, epoch: s.warpEpoch, crash: s.crashEpoch,
+        nearest: nearest?.hex, lock: runtime.targeting?.lockedHex, atlasOpen: s.atlasOpen,
+      });
+      if (done) track('first_flight_step', { step: done, ms: now - started });
+      if (lesson.step === 'done') setExplorerPreferences({tutorial:'done'});
+      else setStep(lesson.step);
+    }, 120);
+    return () => clearInterval(id);
+  }, [lesson, runtime, started, visible]);
+
+  if (!visible) return null;
+  const prompt = prompts[step];
+  const inverted = step === 'climb' && explorerPreferences().invertPitch;
+  const instruction = inverted ? (touch ? 'Move the stick down to raise the nose.' : 'Hold ↑ to raise the nose.') : prompt[touch ? 2 : 1];
+  return (
+    <aside className="explorer-guide" aria-label="First-flight tips" data-testid="explorer-guide"
+      data-step={step} data-calm={CALM ? '1' : undefined}>
+      <section aria-live="polite">
+        <strong>{step === 'lock' && target ? 'Line up with ' + target : prompt[0]}</strong>
+        <p>{instruction}</p>
+      </section>
+      <div><button onClick={() => {
+        if (lesson.skip()) track('first_flight_step', {step: 'skip'});
+        setExplorerPreferences({ tutorial: 'skipped' });
+      }}>Skip tips</button></div>
+    </aside>
+  );
 }

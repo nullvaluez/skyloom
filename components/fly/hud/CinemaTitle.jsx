@@ -3,7 +3,11 @@
 import { use, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { TitlePresenter, TitleView, TITLE_MODES } from '@/components/title/TitleShell';
 import { useTitleShellStore } from '@/stores/title-shell-store';
-import { FAST_START_ACTIVE, FAST_START_ON } from '@/lib/fly/launch-pass';
+import { FAST_START_ACTIVE, FAST_START_ON, FIRST_FLIGHT_ON, launchPassOn } from '@/lib/fly/launch-pass';
+import { newPilot } from '@/lib/fly/first-flight';
+import { explorerPreferences } from '@/lib/fly/explorer-preferences.mjs';
+import { CONTRACT_TEMPLATES, DAILY_TEMPLATE_IDS } from '@/lib/fly/contracts';
+import { pickDaily, utcDayNumber, dailyNowMs } from '@/lib/fly/daily';
 import { LoadingPhoto } from '@/components/LaunchScreen';
 import { BootReady, BootStatus, TitleLoadingStatus } from './LoadingStatus';
 import { useFlyStore } from '@/stores/fly-store';
@@ -15,7 +19,7 @@ import { CITIES } from '@/lib/fly/poi';
 import { OPERATIONS_AIRPORTS, airportById } from '@/lib/fly/operations-airports';
 import { airportLabel } from '@/lib/fly/ops-labels.mjs';
 import { gateToGate } from '@/lib/fly/ops-flags';
-import { nearestFeatured, readLastSetup } from '@/lib/fly/flight-plan';
+import { defaultDestination, nearestFeatured, readLastSetup } from '@/lib/fly/flight-plan';
 import { enterHangarFromTitle, freeFlightAvailable } from '@/lib/fly/front-door';
 import { aircraftName, isAircraftId } from '@/lib/fly/player-aircraft';
 import { adventureById } from '@/lib/fly/adventures.mjs';
@@ -493,9 +497,18 @@ function CinemaBody({ runtime }) {
     ],
     seed: `here:${view?.place?.key ?? 'earth'}`,
   };
-  const pass = contPass ?? herePass;
+  const [goal] = useState(() => {
+    if (!FIRST_FLIGHT_ON || !last) return null;
+    const [id] = pickDaily(utcDayNumber(dailyNowMs()), DAILY_TEMPLATE_IDS);
+    return CONTRACT_TEMPLATES.find(t => t.id === id)?.label;
+  });
+  const pass = goal && contPass && !adventure ? { ...contPass, sub: 'Today · ' + goal } : contPass ?? herePass;
   const flyHere = () => {
     confirm();
+    if (launchPassOn('FIRST_FLIGHT','skipHangar') && !contPass && newPilot(explorerPreferences())) {
+      const dest = defaultDestination(runtime, useFlyStore.getState().spawn);
+      if (runtime.launchSetup?.({ flightMode: 'free', aircraftId: hereAircraft, dest })) return;
+    }
     enterHangarFromTitle('free', runtime);
   };
   const onContinue = () => {
@@ -520,10 +533,10 @@ function CinemaBody({ runtime }) {
     if (id === 'watch' && watch) return useFlyStore.setState({ airportBrowserOpen: true });
     return enterHangarFromTitle(id === 'ops' ? 'ops' : 'free', runtime);
   };
-  const select = FAST_START_ON ? useTitleShellStore.getState().commit : run;
+  const select = FAST_START_ON || FIRST_FLIGHT_ON ? useTitleShellStore.getState().commit : run;
   const execute = useEffectEvent(run);
   useEffect(() => {
-    if (!FAST_START_ON || !bootReady) return;
+    if (!(FAST_START_ON || FIRST_FLIGHT_ON) || !bootReady) return;
     useTitleShellStore.setState({ engine: 'ready', liveVisible: !isPhone || FAST_START_ACTIVE.phoneLive });
     if (!pending) return;
     const intent = useTitleShellStore.getState().takeIntent();
@@ -532,7 +545,7 @@ function CinemaBody({ runtime }) {
     if (useFlyStore.getState().screen === 'title') useTitleShellStore.getState().resetPass();
   }, [bootReady, pending, isPhone]);
   useEffect(() => () => {
-    if (FAST_START_ON && useFlyStore.getState().screen !== 'title') useTitleShellStore.getState().resetPass();
+    if ((FAST_START_ON || FIRST_FLIGHT_ON) && useFlyStore.getState().screen !== 'title') useTitleShellStore.getState().resetPass();
   }, []);
 
   // --- the tour + the shade ---------------------------------------------------
