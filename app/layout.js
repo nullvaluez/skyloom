@@ -1,6 +1,65 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
+import { FAST_START_ACTIVE } from '@/lib/fly/launch-pass';
+import { FLIGHT_PLAN } from '@/lib/fly/fly-constants';
+import { DESTINATIONS } from '@/lib/fly/destinations';
+import { STILLS } from '@/lib/fly/stills-manifest.mjs';
+import { solarPosition } from '@/lib/fly/sun-model';
+import { selectTitleSpot } from '@/lib/fly/title-start';
+
+// The initial document is static. Preload the same stop the client will pick
+// before hydration, without embedding saves or any live data in the HTML.
+function preloadTitle(data, solar, choose) {
+  const query = new URLSearchParams(location.search);
+  let enabled = data.enabled;
+  for (const token of query.getAll('flags').join(',').toUpperCase().split(',')) {
+    if (token.trim() === 'FAST_START') enabled = true;
+    if (token.trim() === '-FAST_START') enabled = false;
+  }
+  if (!(window.__flyFastStartOverride?.enabled ?? enabled) || window.__flyTitleBypass) return;
+  if (['at','watch','fly','journey','captureTitle'].some(k => query.has(k))) return;
+  const pin = query.get('sunUtc');
+  const time = pin && (/^\d+$/.test(pin) ? Number(pin) : Date.parse(pin));
+  const now = window.__flySunOverride ?? (Number.isFinite(time) ? time : Date.now());
+  const elevation = d => Math.asin(solar(d.lon, d.lat, now).sinEl) * 180 / Math.PI;
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(data.key)); } catch { /* No saved flight. */ }
+  const id = saved?.dest?.id ?? saved?.dest;
+  const place = saved?.v === 1 ? data.stops.find(d => d.id === id) : choose(data.stops, data.cfg, 'satellite', elevation);
+  if (!place?.day) return;
+  const el = elevation(place);
+  const image = place.night && Math.abs(el - place.night.sun) < Math.abs(el - place.day.sun) ? place.night : place.day;
+  const link = document.createElement('link');
+  link.rel = 'preload';
+  link.as = 'image';
+  link.fetchPriority = 'high';
+  link.type = 'image/avif';
+  link.imageSrcset = [640,1280,1920].map(w => image.base + w + '.avif ' + w + 'w').join(', ');
+  link.imageSizes = '100vw';
+  document.head.appendChild(link);
+  const style = document.createElement('style');
+  style.textContent = '.launch-screen .loading-photo{background-image:image-set(url(' + image.base +
+    '1280.avif) type("image/avif"),url(' + image.base + '1280.webp) type("image/webp"))!important}' +
+    '.launch-screen .loading-credit{font-size:0}.launch-screen .loading-credit::after{font-size:10px;content:' +
+    JSON.stringify(place.name + ' · ' + data.credits[image.credit]) + '}';
+  document.head.appendChild(style);
+}
+
+function titleScript() {
+  const credits = [...new Set(Object.values(STILLS).flatMap(s => Object.values(s).map(x => x.credit)))];
+  const source = still => still?.avif && ({
+    sun: Math.round(still.sunElDeg * 100) / 100,
+    credit: credits.indexOf(still.credit),
+    base: still.avif[640].replace(/640\.avif$/, ''),
+  });
+  const data = {
+    enabled: FAST_START_ACTIVE.enabled, credits,
+    key: FLIGHT_PLAN.lastSetupKey, cfg: FLIGHT_PLAN.titleSpot,
+    stops: DESTINATIONS.map(({ id, name, lat, lon }) => ({ id, name, lat, lon, day: source(STILLS[id]?.day), night: source(STILLS[id]?.night) })),
+  };
+  return '(' + preloadTitle.toString() + ')(' + JSON.stringify(data).replace(/</g,'\\u003c') + ',' + solarPosition.toString() + ',' + selectTitleSpot.toString() + ')';
+}
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -79,6 +138,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en" className="dark">
       <head>
+        <script dangerouslySetInnerHTML={{ __html: titleScript() }} />
         {/* PWA meta tags */}
         <meta name="application-name" content="Skyloom" />
         <meta name="mobile-web-app-capable" content="yes" />

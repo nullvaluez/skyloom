@@ -369,57 +369,8 @@ function TitleBody({ runtime }) {
  * letters shows only through the gaps and counters; the one IN FRONT is
  * clipped to the over-crossings and wears a dark halo so it reads as on top.
  */
-const THREAD = 'M-120 63C-40 61 60 58 180 52C250 48.5 292 24 322-6';
-const HEAD = 'M8 0L5-1L1-1.2L-2-7.6L-4-7.6L-2.6-1.2L-6.4-1L-8-3.6L-9.3-3.6L-8.4 0L-9.3 3.6L-8 3.6L-6.4 1L-2.6 1.2L-4 7.6L-2 7.6L1 1.2L5 1Z';
-const THREAD_BOX = '-130 -30 470 120';
-
-export function Wordmark() {
-  return (
-    <h1 className="fly-title-wordmark lwt-wordmark">
-      <span className="lwt-wm-sky">Sky</span>
-      <span className="lwt-wm-loom">
-        l
-        <span className="lwt-wm-oo">
-          oo
-          <svg className="lwt-thread lwt-thread-under" viewBox={THREAD_BOX} aria-hidden="true" focusable="false">
-            <defs>
-              <linearGradient id="lwt-thread-g" gradientUnits="userSpaceOnUse" x1="-120" y1="0" x2="322" y2="0">
-                <stop offset="0" stopColor="#7fe7ff" stopOpacity="0" />
-                <stop offset="0.3" stopColor="#7fe7ff" stopOpacity="0.9" />
-                <stop offset="1" stopColor="#f2feff" />
-              </linearGradient>
-              <linearGradient id="lwt-thread-h" gradientUnits="userSpaceOnUse" x1="-120" y1="0" x2="322" y2="0">
-                <stop offset="0" stopColor="#050a16" stopOpacity="0" />
-                <stop offset="0.3" stopColor="#050a16" stopOpacity="0.62" />
-                <stop offset="1" stopColor="#050a16" stopOpacity="0.62" />
-              </linearGradient>
-              <radialGradient id="lwt-thread-glow">
-                <stop offset="0" stopColor="#7fe7ff" stopOpacity="0.55" />
-                <stop offset="1" stopColor="#7fe7ff" stopOpacity="0" />
-              </radialGradient>
-              <clipPath id="lwt-thread-over">
-                <rect x="-6" y="-30" width="72" height="120" />
-                <rect x="131.5" y="-30" width="210" height="120" />
-              </clipPath>
-            </defs>
-            <path className="lwt-t" d={THREAD} pathLength="100" stroke="url(#lwt-thread-g)" strokeWidth="4.4" fill="none" strokeLinecap="round" />
-          </svg>
-          <svg className="lwt-thread lwt-thread-over" viewBox={THREAD_BOX} aria-hidden="true" focusable="false">
-            <g clipPath="url(#lwt-thread-over)">
-              <path className="lwt-t" d={THREAD} pathLength="100" stroke="url(#lwt-thread-h)" strokeWidth="8.5" fill="none" strokeLinecap="round" />
-              <path className="lwt-t" d={THREAD} pathLength="100" stroke="url(#lwt-thread-g)" strokeWidth="4.4" fill="none" strokeLinecap="round" />
-            </g>
-            <g className="lwt-head" transform="translate(322 -6) rotate(-45) scale(1.25)">
-              <circle r="14" fill="url(#lwt-thread-glow)" />
-              <path d={HEAD} fill="#f2feff" />
-            </g>
-          </svg>
-        </span>
-        m
-      </span>
-    </h1>
-  );
-}
+import { Wordmark } from '@/components/title/TitleShell';
+export { Wordmark };
 
 /**
  * Living World (MENU_GLASS): Settings as a glass drawer from the right edge

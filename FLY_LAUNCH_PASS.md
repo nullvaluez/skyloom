@@ -90,3 +90,33 @@ Compare the [original](http://127.0.0.1:3198/?fly=manhattan&aircraft=fighter&fla
 Production build `2THDhlfJ340mCKXx6F91g` on port 3198, headless Chrome on the RTX 5080, High, 1348 × 764. With the same camera, the 5.23° light changed to (0.72, 0.55, 0.42). Average 8-bit RGB in a 145 × 43 river sample at (350, 292) changed from (131, 124, 120) to (119, 121, 128). At midday that sample was (107, 136, 157) in both. The original midday key was identical with the switch on. A corrected run released on content and the repeat hit the safety cap. Live traffic and captions varied between captures. These are colour observations only. The Direct3D gradient and precision warnings also occurred on the control. No shader link errors or lost contexts occurred.
 
 `node scripts/verify-low-sun-balance.mjs` failed on the original amber key and passed after the correction. It checks light and cloud luminance, water, exposure, the horizon, the display uniform and unchanged control conditions. All four default HDR shader combinations matched Wave 0 byte for byte. The look grade passed 35/35, architectural daylight 8/8, One Reveal 98/98, gameplay 17/17 and shaders 18/18. Source and world retained only the four baseline failures. Evidence sits under `launch-low-sun/` and `launch-wave0/light/{control,opt-in}*`.
+
+## Stream A · fast title preview
+
+The owner approved the shared destination, sun, camera, airport-layer and startup-test changes and a title-only terrain fix. The four original reviewers continue to inform the work. No new team or dependencies.
+
+With `FAST_START`, the title shares its layout between a small menu and the live controller. The route preloads the saved or daylight stop. The first selection is held until the engine is ready. Touch phones can tour the stills without creating a WebGL canvas. The desktop world fades in after boot. The same DOM title and Free Flight button survived the engine handoff. Direct flight links bypass the idle wait. The renderer still waits for GPU classification. The first Ultra pair uses 512 px textures, and replacement of both textures happens together after release. The automatic nearby runway scan now waits until the title closes. Eight panels load dynamically, with their subscriptions retained once mounted. The service worker caches the default Grand Canyon still.
+
+The fixed camera exposed a mismatch at Manhattan. The terrain queue favoured a 1 km disc around the aircraft. Readiness required zoom 15 beneath an eye 2.6 km behind it, where it repeatedly stalled at 14. The opt-in title now extends priority just far enough to contain both the original ground ring and the camera. The in-flight rule and the required zoom are unchanged.
+
+### Capture and verification
+
+All 16 captures came from the in-game shutter on Ultra, RTX 5080, production build `iXPYDgggIjPfJG01VNs47`. The shutter waits for the target pose, live readiness terms and 1024 px materials. The 11 destinations have day images and five cities have night variants. Each has 640, 1280 and 1920 px AVIF and WebP, for 96 files plus the manifest. The original credit strip stays in the assets. The interface crops its lower edge and shows credit separately. `node scripts/capture-title-stills.cjs --check` passed the pose and 120 KB checks. See `public/stills/manifest.json` for build, sun and credit per capture.
+
+Measured on `HEaLjfbsayWla_4QKpnn8`, port 3206, with Scenic Flights and Distant City on in both arms. The lighting preview is independent and was off for timing. Visible Chrome and the same saved flight as the baseline. Reports under `.graphics-review/beta/launch-1797631893554/`. These are individual runs with live providers.
+
+| Measure | Original fresh | Fast fresh | Original warm | Fast warm |
+|---|---:|---:|---:|---:|
+| Readable hit test | 6.62 s | 3.11 s | 2.23 s | 0.46 s |
+| First contentful paint | 3.70 s | 4.18 s | 0.23 s | 0.22 s |
+| Completed response sizes | 2.99 MB | 0.89 MB | 6.71 MB | 0.80 MB |
+| Scans before release | 19.49 MB | 4.99 MB | 19.49 MB | 4.99 MB |
+| Engine 100% | 40.14 s | 35.30 s | 21.17 s capped | 10.64 s ready |
+| Hangar dark interval | 2.59 s | 2.27 s | 1.52 s | 1.26 s |
+| Manhattan live | 17.61 s | 22.13 s | 13.07 s | 11.80 s |
+| Grand Canyon fps | 67.4 | 63.3 | 81.1 | 81.0 |
+| Manhattan fps | 41.5 | 18.4 | 42.5 | 34.7 |
+
+The fresh hit test preceded the first contentful paint. It does not prove visible interaction at 3.11 s. The fresh and repeat Manhattan runs ended at DPR 1.5 and 1.0 versus 0.875 in both controls. No frame-rate improvement is established. The fresh title missed 1.5 s. Mobile emulation at 390 × 844 with 4× CPU and a 10 Mbps link reached the button at 2.53 s and decoded the still by 2.73 s, missing 2.5 s. Phone tap before boot, landscape tour, saved place, hangar entry and return passed. A reload from flight reproduced a browser-side delay. The HTTP response finished in 11 ms, unload ended at 17 ms, the DOM became interactive at 8.84 s and the button was present at 8.94 s. The delay occurs before interactivity. The exact browser or driver cause remains unverified.
+
+The production build, title 22/22, startup 9/9, release 83/83, gameplay 17/17, One Reveal 98/98, fast-start desktop and phone flow and all 12 legacy loading layouts passed. Source and world reproduced the four Wave 0 failures. The older flight-plan gate scored 55/58 on both current and pre-stream library code. Its failures compare the operations service and hangar markup to R25. The offline startup browser timed out on terrain with and without these changes. Do not enable by default until the owner checks motion, phone hardware and outstanding timing targets.

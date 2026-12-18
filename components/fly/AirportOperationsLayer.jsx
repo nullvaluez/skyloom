@@ -11,6 +11,7 @@ import { OperationsGuidance } from './OperationsGuidance';
 import { BufferGeometry, Float32BufferAttribute, MeshStandardMaterial, MeshBasicMaterial, DoubleSide } from 'three';
 import { OPERATIONS_AIRPORTS, airportFrame, airportPoint, airportTaxiExits, airportPavements, nearbyOperationsAirports, subscribeAirports } from '@/lib/fly/operations-airports';
 import { loadNearbyRunways } from '@/lib/fly/runway-catalog';
+import { FAST_START_ON } from '@/lib/fly/launch-pass';
 import { OPERATIONS_HANGAR, airportHangarOrigin } from '@/lib/fly/operations-hangar';
 
 const RUNWAY_GLYPHS={
@@ -119,6 +120,7 @@ export function AirportOperationsLayer({runtime}) {
       const selected=runtime.operations?.airport?.id;
       const rows=nearbyOperationsAirports(f.pos.x,f.pos.z,16000).sort((a,b)=>Number(b.id===selected)-Number(a.id===selected)||Math.hypot(a.a.lat-g.y,a.a.lon-g.x)-Math.hypot(b.a.lat-g.y,b.a.lon-g.x)).slice(0,4);
       setAirports(prev=>prev.map(a=>a.id).join()===rows.map(a=>a.id).join()?prev:rows);
+      if (FAST_START_ON && useFlyStore.getState().screen === 'title') return;
       const cell=`${Math.round(g.y*5)},${Math.round(g.x*5)}`;
       if(!pending&&Date.now()>retryAfter&&cell!==lastCell){pending=true;loadNearbyRunways(g.y,g.x).then(()=>{if(active)lastCell=cell;}).catch(()=>{retryAfter=Date.now()+15000;}).finally(()=>{pending=false;});}
     };

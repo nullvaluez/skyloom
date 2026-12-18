@@ -9,15 +9,17 @@ export function LoadingPhoto({ src = PHOTO }) {
   return <div className="loading-photo" aria-hidden="true" style={{ backgroundImage: `url("${src}")` }} />;
 }
 
-export function LoadingScene({ children }) {
+export function LoadingScene({ children, still, name, backdrop }) {
   return (
     <div className="loading-scene">
-      <LoadingPhoto />
+      {backdrop ?? <LoadingPhoto src={still?.src[1280]} />}
       <div className="loading-copy">{children}</div>
-      <p className="loading-credit">
+      {still || backdrop ? (
+        <p className="loading-credit">{name} · {still?.credit ?? 'Natural Earth'}</p>
+      ) : <p className="loading-credit">
         Yosemite Valley in Skyloom · © Esri, Maxar, Earthstar Geographics · Terrain © Esri · Flight data © adsb.lol
         <br />© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium
-      </p>
+      </p>}
     </div>
   );
 }

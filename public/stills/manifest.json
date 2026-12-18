@@ -1,0 +1,424 @@
+{
+  "grand-canyon": {
+    "day": {
+      "src": {
+        "640": "/stills/grand-canyon-day-640.webp",
+        "1280": "/stills/grand-canyon-day-1280.webp",
+        "1920": "/stills/grand-canyon-day-1920.webp"
+      },
+      "avif": {
+        "640": "/stills/grand-canyon-day-640.avif",
+        "1280": "/stills/grand-canyon-day-1280.avif",
+        "1920": "/stills/grand-canyon-day-1920.avif"
+      },
+      "blur": "data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAADQAQCdASoMAAcAAsBMJZQCdAELYIRGEAD7pJ4rf0eF5FsRkM8QIIzEOG/AAA==",
+      "credit": "© Esri, Maxar, Earthstar Geographics · © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium · © OpenStreetMap contributors · © OpenMapTiles · Tiles © OpenFreeMap · Urban relief adapted from GHS-BUILT-H 2018, Pesaresi & Politis, European Commission JRC (CC BY 4.0) · Night lights: NASA Black Marble (VIIRS) via GIBS · Terrain © Esri · Flight data © adsb.lol",
+      "pose": {
+        "lat": 36.085,
+        "lon": -112.11,
+        "radiusM": 4000,
+        "aglM": 900,
+        "angleDeg": 200,
+        "fovDeg": 52,
+        "pitchDeg": 16
+      },
+      "sunElDeg": 33.56435240845021,
+      "buildId": "iXPYDgggIjPfJG01VNs47"
+    }
+  },
+  "rio": {
+    "day": {
+      "src": {
+        "640": "/stills/rio-day-640.webp",
+        "1280": "/stills/rio-day-1280.webp",
+        "1920": "/stills/rio-day-1920.webp"
+      },
+      "avif": {
+        "640": "/stills/rio-day-640.avif",
+        "1280": "/stills/rio-day-1280.avif",
+        "1920": "/stills/rio-day-1920.avif"
+      },
+      "blur": "data:image/webp;base64,UklGRkIAAABXRUJQVlA4IDYAAADQAQCdASoMAAcAAsBMJQBOgCFpcm/HAADN8RrBqhSTkUHhgrViDWRqReBwdp0UVvo2NO4AAAA=",
+      "credit": "© Esri, Maxar, Earthstar Geographics · © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium · © OpenStreetMap contributors · © OpenMapTiles · Tiles © OpenFreeMap · Urban relief adapted from GHS-BUILT-H 2018, Pesaresi & Politis, European Commission JRC (CC BY 4.0) · Night lights: NASA Black Marble (VIIRS) via GIBS · Terrain © Esri · Flight data © adsb.fi",
+      "pose": {
+        "lat": -22.94,
+        "lon": -43.14,
+        "radiusM": 3000,
+        "aglM": 800,
+        "angleDeg": 80,
+        "fovDeg": 52,
+        "pitchDeg": 16
+      },
+      "sunElDeg": 38.98887368234167,
+      "buildId": "iXPYDgggIjPfJG01VNs47"
+    },
+    "night": {
+      "src": {
+        "640": "/stills/rio-night-640.webp",
+        "1280": "/stills/rio-night-1280.webp",
+        "1920": "/stills/rio-night-1920.webp"
+      },
+      "avif": {
+        "640": "/stills/rio-night-640.avif",
+        "1280": "/stills/rio-night-1280.avif",
+        "1920": "/stills/rio-night-1920.avif"
+      },
+      "blur": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAQCdASoMAAcAAsBMJZQCdADdLBpSAAAA/vlR79xoyVLqicpNLq8LkemUXcIYAAA=",
+      "credit": "© Esri, Maxar, Earthstar Geographics · © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium · © OpenStreetMap contributors · © OpenMapTiles · Tiles © OpenFreeMap · Urban relief adapted from GHS-BUILT-H 2018, Pesaresi & Politis, European Commission JRC (CC BY 4.0) · Night lights: NASA Black Marble (VIIRS) via GIBS · Terrain © Esri · Flight data © adsb.fi",
+      "pose": {
+        "lat": -22.94,
+        "lon": -43.14,
+        "radiusM": 3000,
+        "aglM": 800,
+        "angleDeg": 80,
+        "fovDeg": 52,
+        "pitchDeg": 16
+      },
+      "sunElDeg": -67.33999177571556,
+      "buildId": "iXPYDgggIjPfJG01VNs47"
+    }
+  },
+  "tokyo": {
+    "day": {
+      "src": {
+        "640": "/stills/tokyo-day-640.webp",
+        "1280": "/stills/tokyo-day-1280.webp",
+        "1920": "/stills/tokyo-day-1920.webp"
+      },
+      "avif": {
+        "640": "/stills/tokyo-day-640.avif",
+        "1280": "/stills/tokyo-day-1280.avif",
+        "1920": "/stills/tokyo-day-1920.avif"
+      },
+      "blur": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADQAQCdASoMAAcAAsBMJYgCdAEOvEzgAADLQkTxQaHVvPSiLWc/Qa+TPwrXvS1wNAA=",
+      "credit": "© Esri, Maxar, Earthstar Geographics · © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium · © OpenStreetMap contributors · © OpenMapTiles · Tiles © OpenFreeMap · Urban relief adapted from GHS-BUILT-H 2018, Pesaresi & Politis, European Commission JRC (CC BY 4.0) · Night lights: NASA Black Marble (VIIRS) via GIBS · Terrain © Esri · Flight data © adsb.fi",
+      "pose": {
+        "lat": 35.625,
+        "lon": 139.785,
+        "radiusM": 3000,
+        "aglM": 700,
+        "angleDeg": 135,
+        "fovDeg": 52,
+        "pitchDeg": 16
+      },
+      "sunElDeg": 34.0200515897165,
+      "buildId": "iXPYDgggIjPfJG01VNs47"
+    },
+    "night": {
+      "src": {
+        "640": "/stills/tokyo-night-640.webp",
+        "1280": "/stills/tokyo-night-1280.webp",
+        "1920": "/stills/tokyo-night-1920.webp"
+      },
+      "avif": {
+        "640": "/stills/tokyo-night-640.avif",
+        "1280": "/stills/tokyo-night-1280.avif",
+        "1920": "/stills/tokyo-night-1920.avif"
+      },
+      "blur": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAABwAQCdASoMAAcAAsBMJZQCdAF1AAD+9xa/DZ9nfc28XEfaAmY0hwkEAAA=",
+      "credit": "© Esri, Maxar, Earthstar Geographics · © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium · © OpenStreetMap contributors · © OpenMapTiles · Tiles © OpenFreeMap · Urban relief adapted from GHS-BUILT-H 2018, Pesaresi & Politis, European Commission JRC (CC BY 4.0) · Night lights: NASA Black Marble (VIIRS) via GIBS · Terrain © Esri · Flight data © adsb.fi",
+      "pose": {
+        "lat": 35.625,
+        "lon": 139.785,
+        "radiusM": 3000,
+        "aglM": 700,
+        "angleDeg": 135,
+        "fovDeg": 52,
+        "pitchDeg": 16
+      },
+      "sunElDeg": -53.79390346424751,
+      "buildId": "iXPYDgggIjPfJG01VNs47"
+    }
+  },
+  "yosemite": {
+    "day": {
+      "src": {
+        "640": "/stills/yosemite-day-640.webp",
+        "1280": "/stills/yosemite-day-1280.webp",
+        "1920": "/stills/yosemite-day-1920.webp"
+      },
+      "avif": {
+        "640": "/stills/yosemite-day-640.avif",
+        "1280": "/stills/yosemite-day-1280.avif",
+        "1920": "/stills/yosemite-day-1920.avif"
+      },
+      "blur": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAADwAQCdASoMAAcAAsBMJZQCdAEPAxciBgAA/qoboVHcz481T0wZRuYZIfFf4AAA",
+      "credit": "© Esri, Maxar, Earthstar Geographics · © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium · © OpenStreetMap contributors · © OpenMapTiles · Tiles © OpenFreeMap · Urban relief adapted from GHS-BUILT-H 2018, Pesaresi & Politis, European Commission JRC (CC BY 4.0) · Night lights: NASA Black Marble (VIIRS) via GIBS · Terrain © Esri · Flight data © adsb.fi",
+      "pose": {
+        "lat": 37.72,
+        "lon": -119.66,
+        "radiusM": 3200,
+        "aglM": 1000,
+        "angleDeg": 256,
+        "fovDeg": 52,
+        "pitchDeg": 16
+      },
+      "sunElDeg": 32.756077659765225,
+      "buildId": "iXPYDgggIjPfJG01VNs47"
+    }
+  },
+  "napali": {
+    "day": {
+      "src": {
+        "640": "/stills/napali-day-640.webp",
+        "1280": "/stills/napali-day-1280.webp",
+        "1920": "/stills/napali-day-1920.webp"
+      },
+      "avif": {
+        "640": "/stills/napali-day-640.avif",
+        "1280": "/stills/napali-day-1280.avif",
+        "1920": "/stills/napali-day-1920.avif"
+      },
+      "blur": "data:image/webp;base64,UklGRj4AAABXRUJQVlA4IDIAAADQAQCdASoMAAcAAsBMJZACdAEOeXwzcADyob846B9qA5zw8uC8Mic67NMdb+Fi27wAAA==",
+      "credit": "© Esri, Maxar, Earthstar Geographics · © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium · © OpenStreetMap contributors · © OpenMapTiles · Tiles © OpenFreeMap · Urban relief adapted from GHS-BUILT-H 2018, Pesaresi & Politis, European Commission JRC (CC BY 4.0) · Night lights: NASA Black Marble (VIIRS) via GIBS · Terrain © Esri · Flight data © adsb.fi",
+      "pose": {
+        "lat": 22.185,
+        "lon": -159.665,
+        "radiusM": 3000,
+        "aglM": 900,
+        "angleDeg": 230,
+        "fovDeg": 52,
+        "pitchDeg": 16
+      },
+      "sunElDeg": 39.26093802287117,
+      "buildId": "iXPYDgggIjPfJG01VNs47"
+    }
+  },
+  "columbus-practice": {
+    "day": {
+      "src": {
+        "640": "/stills/columbus-practice-day-640.webp",
+        "1280": "/stills/columbus-practice-day-1280.webp",
+        "1920": "/stills/columbus-practice-day-1920.webp"
+      },
+      "avif": {
+        "640": "/stills/columbus-practice-day-640.avif",
+        "1280": "/stills/columbus-practice-day-1280.avif",
+        "1920": "/stills/columbus-practice-day-1920.avif"
+      },
+      "blur": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAADQAQCdASoMAAcAAsBMJZQCdAD0SRktAAD2KKTr9O/6Pr6vFKjwe9DpauCxAAAA",
+      "credit": "© Esri, Maxar, Earthstar Geographics · © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium · © OpenStreetMap contributors · © OpenMapTiles · Tiles © OpenFreeMap · Urban relief adapted from GHS-BUILT-H 2018, Pesaresi & Politis, European Commission JRC (CC BY 4.0) · Night lights: NASA Black Marble (VIIRS) via GIBS · Terrain © Esri · Flight data © adsb.fi",
+      "pose": {
+        "lat": 40.0771,
+        "lon": -83.0816,
+        "radiusM": 2600,
+        "aglM": 600,
+        "angleDeg": 180,
+        "fovDeg": 52,
+        "pitchDeg": 16
+      },
+      "sunElDeg": 31.597245789279416,
+      "buildId": "iXPYDgggIjPfJG01VNs47"
+    }
+  },
+  "manhattan": {
+    "day": {
+      "src": {
+        "640": "/stills/manhattan-day-640.webp",
+        "1280": "/stills/manhattan-day-1280.webp",
+        "1920": "/stills/manhattan-day-1920.webp"
+      },
+      "avif": {
+        "640": "/stills/manhattan-day-640.avif",
+        "1280": "/stills/manhattan-day-1280.avif",
+        "1920": "/stills/manhattan-day-1920.avif"
+      },
+      "blur": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADQAQCdASoMAAcAAsBMJQBOgCICKLdlAAD9UuOtfUQg0PStiNhZDKsh+7vctFAIAAA=",
+      "credit": "© Esri, Maxar, Earthstar Geographics · © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium · © OpenStreetMap contributors · © OpenMapTiles · Tiles © OpenFreeMap · Urban relief adapted from GHS-BUILT-H 2018, Pesaresi & Politis, European Commission JRC (CC BY 4.0) · Night lights: NASA Black Marble (VIIRS) via GIBS · Terrain © Esri · Flight data © adsb.fi",
+      "pose": {
+        "lat": 40.7,
+        "lon": -74.03,
+        "radiusM": 2600,
+        "aglM": 700,
+        "angleDeg": 205,
+        "fovDeg": 52,
+        "pitchDeg": 16
+      },
+      "sunElDeg": 31.283231923990765,
+      "buildId": "iXPYDgggIjPfJG01VNs47"
+    },
+    "night": {
+      "src": {
+        "640": "/stills/manhattan-night-640.webp",
+        "1280": "/stills/manhattan-night-1280.webp",
+        "1920": "/stills/manhattan-night-1920.webp"
+      },
+      "avif": {
+        "640": "/stills/manhattan-night-640.avif",
+        "1280": "/stills/manhattan-night-1280.avif",
+        "1920": "/stills/manhattan-night-1920.avif"
+      },
+      "blur": "data:image/webp;base64,UklGRjAAAABXRUJQVlA4ICQAAADQAQCdASoMAAcAAsBMJZQCdAEO/gPIAAD++RFCCuF9oC7ioAA=",
+      "credit": "© Esri, Maxar, Earthstar Geographics · © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium · © OpenStreetMap contributors · © OpenMapTiles · Tiles © OpenFreeMap · Urban relief adapted from GHS-BUILT-H 2018, Pesaresi & Politis, European Commission JRC (CC BY 4.0) · Night lights: NASA Black Marble (VIIRS) via GIBS · Terrain © Esri · Flight data © adsb.fi",
+      "pose": {
+        "lat": 40.7,
+        "lon": -74.03,
+        "radiusM": 2600,
+        "aglM": 700,
+        "angleDeg": 205,
+        "fovDeg": 52,
+        "pitchDeg": 16
+      },
+      "sunElDeg": -48.95386348957095,
+      "buildId": "iXPYDgggIjPfJG01VNs47"
+    }
+  },
+  "swiss-alps": {
+    "day": {
+      "src": {
+        "640": "/stills/swiss-alps-day-640.webp",
+        "1280": "/stills/swiss-alps-day-1280.webp",
+        "1920": "/stills/swiss-alps-day-1920.webp"
+      },
+      "avif": {
+        "640": "/stills/swiss-alps-day-640.avif",
+        "1280": "/stills/swiss-alps-day-1280.avif",
+        "1920": "/stills/swiss-alps-day-1920.avif"
+      },
+      "blur": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADQAQCdASoMAAcAAsBMJYwCdAD1dcVLWAD+3Pfm/WS7CD/uDaRkVbIgGMU48n4VAAA=",
+      "credit": "© Esri, Maxar, Earthstar Geographics · © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium · © OpenStreetMap contributors · © OpenMapTiles · Tiles © OpenFreeMap · Urban relief adapted from GHS-BUILT-H 2018, Pesaresi & Politis, European Commission JRC (CC BY 4.0) · Night lights: NASA Black Marble (VIIRS) via GIBS · Terrain © Esri · Flight data © adsb.fi",
+      "pose": {
+        "lat": 46.5935,
+        "lon": 7.9091,
+        "radiusM": 3200,
+        "aglM": 1100,
+        "angleDeg": 5,
+        "fovDeg": 52,
+        "pitchDeg": 16
+      },
+      "sunElDeg": 28.172428810348226,
+      "buildId": "iXPYDgggIjPfJG01VNs47"
+    }
+  },
+  "sydney": {
+    "day": {
+      "src": {
+        "640": "/stills/sydney-day-640.webp",
+        "1280": "/stills/sydney-day-1280.webp",
+        "1920": "/stills/sydney-day-1920.webp"
+      },
+      "avif": {
+        "640": "/stills/sydney-day-640.avif",
+        "1280": "/stills/sydney-day-1280.avif",
+        "1920": "/stills/sydney-day-1920.avif"
+      },
+      "blur": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAQCdASoMAAcAAsBMJYgCdAEPRb9zEwAA/Z0vdhd/apblrBGZNaXn2NYtSWc0AAA=",
+      "credit": "© Esri, Maxar, Earthstar Geographics · © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium · © OpenStreetMap contributors · © OpenMapTiles · Tiles © OpenFreeMap · Urban relief adapted from GHS-BUILT-H 2018, Pesaresi & Politis, European Commission JRC (CC BY 4.0) · Night lights: NASA Black Marble (VIIRS) via GIBS · Terrain © Esri · Flight data © adsb.fi",
+      "pose": {
+        "lat": -33.85,
+        "lon": 151.24,
+        "radiusM": 2400,
+        "aglM": 600,
+        "angleDeg": 85,
+        "fovDeg": 52,
+        "pitchDeg": 16
+      },
+      "sunElDeg": 34.4355772444492,
+      "buildId": "iXPYDgggIjPfJG01VNs47"
+    },
+    "night": {
+      "src": {
+        "640": "/stills/sydney-night-640.webp",
+        "1280": "/stills/sydney-night-1280.webp",
+        "1920": "/stills/sydney-night-1920.webp"
+      },
+      "avif": {
+        "640": "/stills/sydney-night-640.avif",
+        "1280": "/stills/sydney-night-1280.avif",
+        "1920": "/stills/sydney-night-1920.avif"
+      },
+      "blur": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADQAQCdASoMAAcAAsBMJZQCdADdHAY4AAD++U56neZRe1RmDvppHxf5gAA=",
+      "credit": "© Esri, Maxar, Earthstar Geographics · © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium · © OpenStreetMap contributors · © OpenMapTiles · Tiles © OpenFreeMap · Urban relief adapted from GHS-BUILT-H 2018, Pesaresi & Politis, European Commission JRC (CC BY 4.0) · Night lights: NASA Black Marble (VIIRS) via GIBS · Terrain © Esri · Flight data © adsb.fi",
+      "pose": {
+        "lat": -33.85,
+        "lon": 151.24,
+        "radiusM": 2400,
+        "aglM": 600,
+        "angleDeg": 85,
+        "fovDeg": 52,
+        "pitchDeg": 16
+      },
+      "sunElDeg": -56.66681156196455,
+      "buildId": "iXPYDgggIjPfJG01VNs47"
+    }
+  },
+  "dubai": {
+    "day": {
+      "src": {
+        "640": "/stills/dubai-day-640.webp",
+        "1280": "/stills/dubai-day-1280.webp",
+        "1920": "/stills/dubai-day-1920.webp"
+      },
+      "avif": {
+        "640": "/stills/dubai-day-640.avif",
+        "1280": "/stills/dubai-day-1280.avif",
+        "1920": "/stills/dubai-day-1920.avif"
+      },
+      "blur": "data:image/webp;base64,UklGRj4AAABXRUJQVlA4IDIAAADQAQCdASoMAAcAAsBMJYgCdADc9r3AAADN7Lks3UwgFd/Z1c35paHse4PkeHd5t8gAAA==",
+      "credit": "© Esri, Maxar, Earthstar Geographics · © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium · © OpenStreetMap contributors · © OpenMapTiles · Tiles © OpenFreeMap · Urban relief adapted from GHS-BUILT-H 2018, Pesaresi & Politis, European Commission JRC (CC BY 4.0) · Night lights: NASA Black Marble (VIIRS) via GIBS · Terrain © Esri · Flight data © adsb.fi",
+      "pose": {
+        "lat": 25.215,
+        "lon": 55.235,
+        "radiusM": 2800,
+        "aglM": 800,
+        "angleDeg": 297,
+        "fovDeg": 52,
+        "pitchDeg": 16
+      },
+      "sunElDeg": 38.36239931874841,
+      "buildId": "iXPYDgggIjPfJG01VNs47"
+    },
+    "night": {
+      "src": {
+        "640": "/stills/dubai-night-640.webp",
+        "1280": "/stills/dubai-night-1280.webp",
+        "1920": "/stills/dubai-night-1920.webp"
+      },
+      "avif": {
+        "640": "/stills/dubai-night-640.avif",
+        "1280": "/stills/dubai-night-1280.avif",
+        "1920": "/stills/dubai-night-1920.avif"
+      },
+      "blur": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAADwAQCdASoMAAcAAsBMJZQCdAEf3UKvwAAA/vhbO35iuKSMk/W4AA==",
+      "credit": "© Esri, Maxar, Earthstar Geographics · © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium · © OpenStreetMap contributors · © OpenMapTiles · Tiles © OpenFreeMap · Urban relief adapted from GHS-BUILT-H 2018, Pesaresi & Politis, European Commission JRC (CC BY 4.0) · Night lights: NASA Black Marble (VIIRS) via GIBS · Terrain © Esri · Flight data © adsb.fi",
+      "pose": {
+        "lat": 25.215,
+        "lon": 55.235,
+        "radiusM": 2800,
+        "aglM": 800,
+        "angleDeg": 297,
+        "fovDeg": 52,
+        "pitchDeg": 16
+      },
+      "sunElDeg": -64.27501649003055,
+      "buildId": "iXPYDgggIjPfJG01VNs47"
+    }
+  },
+  "geirangerfjord": {
+    "day": {
+      "src": {
+        "640": "/stills/geirangerfjord-day-640.webp",
+        "1280": "/stills/geirangerfjord-day-1280.webp",
+        "1920": "/stills/geirangerfjord-day-1920.webp"
+      },
+      "avif": {
+        "640": "/stills/geirangerfjord-day-640.avif",
+        "1280": "/stills/geirangerfjord-day-1280.avif",
+        "1920": "/stills/geirangerfjord-day-1920.avif"
+      },
+      "blur": "data:image/webp;base64,UklGRj4AAABXRUJQVlA4IDIAAACwAQCdASoMAAcAAsBMJYwCdADzeSlAAM3sIwsNSBZZfIIpfZlXmx8WzUbraytc/4gIAA==",
+      "credit": "© Esri, Maxar, Earthstar Geographics · © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium · © OpenStreetMap contributors · © OpenMapTiles · Tiles © OpenFreeMap · Urban relief adapted from GHS-BUILT-H 2018, Pesaresi & Politis, European Commission JRC (CC BY 4.0) · Night lights: NASA Black Marble (VIIRS) via GIBS · Terrain © Esri · Flight data © adsb.fi",
+      "pose": {
+        "lat": 62.11,
+        "lon": 7.13,
+        "radiusM": 3000,
+        "aglM": 1000,
+        "angleDeg": 280,
+        "fovDeg": 52,
+        "pitchDeg": 16
+      },
+      "sunElDeg": 18.811504348478177,
+      "buildId": "iXPYDgggIjPfJG01VNs47"
+    }
+  }
+}

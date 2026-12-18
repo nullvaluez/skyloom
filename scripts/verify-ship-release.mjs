@@ -297,7 +297,7 @@ console.log('SHIP PASS RELEASE gate (verify-ship-release)\n');
 // === T  RL-11 title copy ======================================================
 {
   console.log('\n[T] Title copy');
-  const t = read('components/fly/hud/CinemaTitle.jsx');
+  const t = read('components/fly/hud/CinemaTitle.jsx') + read('components/title/TitleShell.jsx');
   gate('T1 the Takeoff & Landing row reads "Real runways, worldwide."', t.includes("desc: 'Real runways, worldwide.'") && !/gate to gate/i.test(t));
   gate("T2 'From the gate' shows only while GATE_TO_GATE is on", /gate: gateToGate\(\)\.enabled === true \? 'From the gate' : null/.test(t));
   gate('T3 the mode row keeps its testid', t.includes("testid: 'title-takeoff-landing'"));

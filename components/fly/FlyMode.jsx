@@ -6,7 +6,9 @@ import './hud/explorer.css';
 import './hud/flight-ui.css';
 import './hud/touch-flight.css';
 import { quickInspectOn } from '@/lib/fly/inspect-model';
-import { AirportExperience } from './hud/AirportExperience';
+import dynamic from 'next/dynamic';
+import { FAST_START_ON } from '@/lib/fly/launch-pass';
+import { useAdventureStore } from '@/stores/adventure-store';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CloudSun, X } from 'lucide-react';
@@ -20,20 +22,14 @@ import { FlyHUD } from './hud/FlyHUD';
 import { LabelCanvas } from './hud/LabelCanvas';
 import { Minimap } from './hud/Minimap';
 import { InfoCard } from './hud/InfoCard';
-import { InspectModal } from './hud/InspectModal';
 import { SpotToast } from './hud/SpotToast';
 import { Contracts } from './hud/Contracts';
 import { WarpFlash } from './hud/WarpFlash';
-import { Atlas } from './hud/Atlas';
-import { Logbook } from './hud/Logbook';
-import { HangarPanel } from './hud/HangarPanel';
 import { ArrivalBanner } from './hud/ArrivalBanner';
 import { TouchControls } from './hud/TouchControls';
 import { useTouchSurface } from '@/hooks/use-touch-actions';
-import { PhotoModeBar } from './hud/PhotoModeBar';
 import { CrashFlash } from './CrashFlash';
 import { JuiceHud } from './hud/JuiceHud';
-import { PauseMenu } from './PauseMenu';
 import { BootScreen } from './hud/BootScreen';
 import { DiagnosticsPanel } from './hud/DiagnosticsPanel';
 import { diagRequested } from '@/lib/fly/diag';
@@ -45,6 +41,12 @@ import { editableTarget, reservedKeyEvent } from '@/lib/fly/keyboard-target';
 import { useGLTF } from '@react-three/drei';
 import { BOOT } from '@/lib/fly/fly-constants';
 import { createArrival } from '@/lib/fly/cloud-arrival';
+import { callRuntimeAction } from '@/lib/fly/runtime-bus';
+import { graphicsReviewOn } from '@/lib/fly/satellite-visuals';
+import { missingTerms, revealTerms } from '@/lib/fly/one-reveal-gate';
+import { revealArea } from '@/lib/fly/one-reveal-state';
+import { REVEAL_DEPS } from '@/lib/fly/one-reveal-deps';
+import { cinemaAssetStats } from '@/lib/fly/cinema-material-assets';
 import { resolveInitialMapStyle } from '@/lib/fly/map-style';
 import { resolveInitialSettings } from '@/lib/fly/fly-settings';
 import { resolveAircraft, resolveInitialAircraft } from '@/lib/fly/player-aircraft';
@@ -65,7 +67,6 @@ import { resolveInitialSpawn } from '@/lib/fly/flight-plan';
 import { pendingDeepLink } from '@/lib/fly/deep-link.mjs';
 import { contentAccess } from '@/lib/fly/content-access.mjs';
 import { CinemaTitle } from './hud/CinemaTitle';
-import { AdventureExperience } from './hud/AdventureExperience';
 import { EncounterExperience } from './hud/EncounterExperience';
 import { recordVisit } from '@/lib/fly/adventure-analytics';
 // PLAY PASS imports: one block per workstream (FLY_PLAY_PASS.md).
@@ -104,6 +105,22 @@ const BATTERY_HINT = shipPassOn('PACE_ADAPT') && CALM_FRAME;
 // the R9 geolocation → last-position → NYC resolver was dead code since the
 // hangar landed and is gone), but the WRITER stays: verify-boot.js reads it.
 const LAST_POS_KEY = 'fly-last-pos';
+
+const AirportExperience = dynamic(() => import('./hud/AirportExperience').then(m => m.AirportExperience), { ssr: false });
+const InspectModal = dynamic(() => import('./hud/InspectModal').then(m => m.InspectModal), { ssr: false });
+const Atlas = dynamic(() => import('./hud/Atlas').then(m => m.Atlas), { ssr: false });
+const Logbook = dynamic(() => import('./hud/Logbook').then(m => m.Logbook), { ssr: false });
+const HangarPanel = dynamic(() => import('./hud/HangarPanel').then(m => m.HangarPanel), { ssr: false });
+const PhotoModeBar = dynamic(() => import('./hud/PhotoModeBar').then(m => m.PhotoModeBar), { ssr: false });
+const PauseMenu = dynamic(() => import('./PauseMenu').then(m => m.PauseMenu), { ssr: false });
+const AdventureExperience = dynamic(() => import('./hud/AdventureExperience').then(m => m.AdventureExperience), { ssr: false });
+
+// Once a panel is needed keep its subscriptions and exit animation alive.
+function OnDemand({ when, children }) {
+  const [loaded, setLoaded] = useState(!FAST_START_ON);
+  if (when && !loaded) setLoaded(true);
+  return loaded || when ? children : null;
+}
 
 /**
  * Round 17: a layout- and stacking-transparent wrapper (display:contents)
@@ -155,6 +172,11 @@ export function FlyMode({ onClose }) {
   const runtime = useMemo(() => {
     const rt = {};
     rt.arrival = createArrival(rt);
+    if (graphicsReviewOn() && new URLSearchParams(location.search).has('captureTitle')) {
+      rt.captureTitleStill = () => callRuntimeAction('capturePhoto', { scale: 'auto' });
+      rt.titleCaptureReady = nowMs => cinemaAssetStats.size === 1024 &&
+        !missingTerms(revealTerms(rt, revealArea(rt.flight), REVEAL_DEPS, { nowMs })).length;
+    }
     return rt;
   }, []);
 
@@ -313,6 +335,16 @@ export function FlyMode({ onClose }) {
   // R25 A (FRONT DOOR): the title / hangar / flight split for the chrome
   // below. Both are constant (false / true) with the flag off.
   const titleUp = useFlyStore(onTitle);
+  const inspecting = useFlyStore(s => !!s.inspectHex);
+  const atlas = useFlyStore(s => s.atlasOpen);
+  const logbook = useFlyStore(s => s.logbookOpen);
+  const hangar = useFlyStore(s => s.hangarOpen && !!s.spawn);
+  const paused = useFlyStore(s => s.phase === 'paused');
+  const airport = useFlyStore(s => !!(s.airportBrowserOpen || s.airportWatch || s.airportReturn));
+  const journey = useAdventureStore(s => !!(s.libraryOpen || s.summary || s.scenic || s.progress.active || s.assetWarning));
+  useEffect(() => {
+    if (FAST_START_ON) useAdventureStore.getState().hydrate();
+  }, []);
   // The Logbook opened FROM the title hides the title layer (and its credit);
   // the flight bar stands in, exactly as it does under the in-flight Logbook
   // (which stops 2rem short of the bottom for it). Constant false flag-off.
@@ -380,14 +412,14 @@ export function FlyMode({ onClose }) {
         <Minimap runtime={runtime} />
         <InfoCard runtime={runtime} />
       </HudGroup>
-      <InspectModal runtime={runtime} />
+      <OnDemand when={inspecting}><InspectModal runtime={runtime} /></OnDemand>
       <HudGroup hidden={photoActive || titleUp || watchingAirport}>
         <SpotToast runtime={runtime} />
         <Contracts runtime={runtime} />
       </HudGroup>
-      <Atlas runtime={runtime} />
-      <Logbook />
-      <HangarPanel runtime={runtime} />
+      <OnDemand when={atlas}><Atlas runtime={runtime} /></OnDemand>
+      <OnDemand when={logbook}><Logbook /></OnDemand>
+      <OnDemand when={hangar}><HangarPanel runtime={runtime} /></OnDemand>
       <HudGroup hidden={watchingAirport}><OperationsHUD runtime={runtime} /></HudGroup>
       <HudGroup hidden={photoActive || titleUp || watchingAirport}>
         <ArrivalBanner />
@@ -397,11 +429,11 @@ export function FlyMode({ onClose }) {
       <HudGroup hidden={photoActive || titleUp || watchingAirport}>
         {isTouch && <TouchControls runtime={runtime} />}
       </HudGroup>
-      <PhotoModeBar />
+      <OnDemand when={photoActive}><PhotoModeBar /></OnDemand>
       {/* Round 18 (A4): combo chip + boost meter + end-of-run summary, all in
           one component so the round costs FlyMode a single line. */}
       {!titleUp && !watchingAirport && <JuiceHud />}
-      <PauseMenu onExit={exit} />
+      <OnDemand when={paused}><PauseMenu onExit={exit} /></OnDemand>
       {/* R25 A: the title layer carries its own attribution (it sits over this
           bar) — except while the Logbook, opened from the title, hides that
           layer: then this bar is the credit. With the flag off `titleUp` is
@@ -415,8 +447,8 @@ export function FlyMode({ onClose }) {
 
       <ExplorerGuide runtime={runtime} />
       <RecoveryNotice runtime={runtime}/>
-      <AdventureExperience runtime={runtime} />
-      <AirportExperience runtime={runtime} />
+      <OnDemand when={journey}><AdventureExperience runtime={runtime} /></OnDemand>
+      <OnDemand when={airport}><AirportExperience runtime={runtime} /></OnDemand>
 
       {/* PLAY PASS (FLY_PLAY_PASS.md): one block per workstream; a stream edits
           only its own block. */}

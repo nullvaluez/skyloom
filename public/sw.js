@@ -18,7 +18,7 @@
 const VERSION = 'v3';
 const CACHE = `skyloom-shell-${VERSION}`;
 const SHELL = '/';
-const STATIC_PREFIXES = ['/models/', '/materials/', '/hdri/', '/textures/', '/fonts/', '/audio/', '/data/', '/atlas/', '/icons/', '/og/', '/adventures/', '/splash/'];
+const STATIC_PREFIXES = ['/models/', '/materials/', '/hdri/', '/textures/', '/fonts/', '/audio/', '/data/', '/atlas/', '/icons/', '/og/', '/adventures/', '/stills/'];
 const STATIC_FILES = ['/manifest.json', '/logo.webp'];
 // The kill switch (lib/fly/offline-shell.js, flag off) retires this worker
 // before unregistering it: an unregistered worker keeps serving the pages it
@@ -54,7 +54,9 @@ function shellCacheable(url, origin, mode, method) {
 }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.add(SHELL)).catch(() => {}).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then((c) => Promise.allSettled([
+    c.add(SHELL), c.add('/stills/grand-canyon-day-1280.webp'),
+  ])).catch(() => {}).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {

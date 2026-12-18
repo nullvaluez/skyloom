@@ -1,26 +1,11 @@
 'use client';
 
-import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ArrowUpRight,
-  Binoculars,
-  BookOpen,
-  ChevronLeft,
-  ChevronRight,
-  Compass,
-  EyeOff,
-  Globe2,
-  Info,
-  MapPin,
-  Moon,
-  Play,
-  PlaneTakeoff,
-  Settings,
-  Sun,
-  Sunrise,
-} from 'lucide-react';
+import { use, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { TitlePresenter, TitleView, TITLE_MODES } from '@/components/title/TitleShell';
+import { useTitleShellStore } from '@/stores/title-shell-store';
+import { FAST_START_ACTIVE, FAST_START_ON } from '@/lib/fly/launch-pass';
 import { LoadingPhoto } from '@/components/LaunchScreen';
-import { BootReady, TitleLoadingStatus } from './LoadingStatus';
+import { BootReady, BootStatus, TitleLoadingStatus } from './LoadingStatus';
 import { useFlyStore } from '@/stores/fly-store';
 import { useAdventureStore } from '@/stores/adventure-store';
 import { FRONT_DOOR } from '@/lib/fly/fly-constants';
@@ -37,7 +22,6 @@ import { adventureById } from '@/lib/fly/adventures.mjs';
 import { livingAirportsOn } from '@/lib/fly/airport-feature-policy';
 import { computeSun } from '@/lib/fly/sun-model';
 import { loadCoastlines } from '@/lib/fly/atlas/coastlines';
-import { FLEET_PRESENTATION } from '@/lib/fly/fleet-aircraft.mjs';
 import {
   ROUTE_MAP,
   TOUR_POSTERS,
@@ -48,8 +32,6 @@ import {
   formatLatLon,
   lightPhrase,
   orbitHeadingDeg,
-  passBarcode,
-  passFlightNo,
   shadeWanted,
   tourIndexAt,
   tourMayAdvance,
@@ -60,7 +42,7 @@ import {
 import { useDeviceLayout } from '@/hooks/use-device-layout';
 import { CreditsPanel } from './CreditsPanel';
 import { GLASS_ON, stillMotion } from './LivingGlass';
-import { GlassSettingsSheet, GlassTitleCredits, SettingsSheet, Wordmark } from './TitleScreen';
+import { GlassSettingsSheet, GlassTitleCredits, SettingsSheet } from './TitleScreen';
 import './title.css';
 import './cinema-title.css';
 
@@ -221,37 +203,6 @@ function useLiveView(runtime) {
   return view;
 }
 
-/** Title world revealed (`__flyBoot.pct === 100`), polled at 4 Hz until true. */
-const FLAP = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-/** Split-flap text: a change scrambles left to right before it settles (still under reduced motion). */
-function FlapText({ text }) {
-  const [scramble, setScramble] = useState(null); // the in-between glyphs, null when settled
-  const prev = useRef(text);
-  useEffect(() => {
-    if (text === prev.current) return undefined;
-    const from = prev.current;
-    prev.current = text;
-    // The first real value replaces the placeholder at once; later changes flap.
-    if (from === '—' || stillMotion()) return undefined;
-    let step = 0;
-    const steps = 11;
-    const id = setInterval(() => {
-      step++;
-      const k = Math.floor((step / steps) * text.length);
-      if (step >= steps) {
-        clearInterval(id);
-        setScramble(null);
-        return;
-      }
-      setScramble([...text].map((ch, i) => (i < k || ch === ' ' ? ch : FLAP[(Math.random() * FLAP.length) | 0])).join(''));
-    }, 36);
-    return () => {
-      clearInterval(id);
-      setScramble(null);
-    };
-  }, [text]);
-  return <span className="tcn-flap">{scramble ?? text}</span>;
-}
 
 const TAPE_PX = 4; // pixels per degree
 const TAPE_MARKS = (() => {
@@ -312,16 +263,6 @@ function HeadingTape({ runtime }) {
   );
 }
 
-function Barcode({ seed }) {
-  const bars = useMemo(() => passBarcode(seed, 64), [seed]);
-  return (
-    <svg className="tcn-barcode" viewBox="0 0 64 20" preserveAspectRatio="none" aria-hidden="true">
-      {bars.map((b) => (
-        <rect key={b.x} x={b.x} y="0" width={b.w} height="20" />
-      ))}
-    </svg>
-  );
-}
 
 /** The pass's fields for a saved setup or an active journey. */
 export function continueFields(last, adventure) {
@@ -381,60 +322,6 @@ function savedAircraft() {
   }
 }
 
-/** The boarding pass: the title's one lit action. */
-function BoardingPass({ pass, testid, onClick, onFocusIn, innerRef, active }) {
-  const art = aircraftArt(pass.aircraftId);
-  return (
-    <button
-      ref={innerRef}
-      type="button"
-      className="tcn-pass"
-      data-testid={testid}
-      data-tcn-nav=""
-      data-active={active ? '' : undefined}
-      onClick={onClick}
-      onFocus={onFocusIn}
-      onPointerEnter={onFocusIn}
-      aria-label={`${pass.label}: ${pass.sub}`}
-    >
-      <span className="tcn-pass-main">
-        <span className="tcn-pass-top">
-          <span>Boarding pass · {passFlightNo(pass.seed)}</span>
-        </span>
-        <span className="tcn-pass-head">
-          <span className="tcn-pass-lamp" aria-hidden="true">
-            <Play size={14} fill="currentColor" />
-          </span>
-          <span className="tcn-pass-label">{pass.label}</span>
-          <span className="tcn-pass-sub">{pass.sub}</span>
-        </span>
-        <span className="tcn-pass-fields">
-          {pass.fields.map(([k, v]) => (
-            <span key={k}>
-              <small>{k}</small>
-              <b>{k === 'To' || k === 'From' ? <FlapText text={String(v)} /> : v}</b>
-            </span>
-          ))}
-        </span>
-      </span>
-      <span className="tcn-pass-stub" aria-hidden="true">
-        <span className="tcn-pass-seat">
-          <small>Seat</small>
-          <b>1A</b>
-          <small>Window</small>
-        </span>
-        <Barcode seed={pass.seed} />
-      </span>
-      {art && <span className="tcn-pass-art" style={{ backgroundImage: `url(${art})` }} aria-hidden="true" />}
-      <span className="tcn-pass-sheen" aria-hidden="true" />
-    </button>
-  );
-}
-
-/** The hangar's own render of an aircraft (the fleet rail's thumbnail), or null. */
-function aircraftArt(id) {
-  return FLEET_PRESENTATION[id]?.thumbnail || (id === 'fighter' ? '/models/player-vector-v4.svg' : null);
-}
 
 /** A still covers the world while its camera and scenery are changing. */
 function Shade({ state, subject }) {
@@ -558,7 +445,10 @@ function CinemaBody({ runtime }) {
   const browserOpen = useFlyStore((s) => s.airportBrowserOpen);
   const mapStyle = useFlyStore((s) => s.mapStyle);
   const trafficSource = useFlyStore((s) => s.trafficSource);
-  const { isPhone, isTouch, orientation } = useDeviceLayout();
+  const device = useDeviceLayout();
+  const { isPhone } = device;
+  const bootStatus = use(BootStatus);
+  const pending = useTitleShellStore(s => s.intent);
   const bootReady = use(BootReady);
   const view = useLiveView(runtime);
   const [last] = useState(() => readLastSetup()); // read on mount = every showing
@@ -566,9 +456,6 @@ function CinemaBody({ runtime }) {
   const watch = livingAirportsOn();
   const attributions = attributionsFor(mapStyle, trafficSource);
 
-  const rootRef = useRef(null);
-  const attrRef = useRef(null);
-  const passRef = useRef(null);
   const [motion] = useState(() => {
     if (stillMotion()) return 'still';
     if (entrancePlayed) return 'done';
@@ -620,22 +507,33 @@ function CinemaBody({ runtime }) {
     if (typeof runtime?.launchSetup === 'function') runtime.launchSetup(last);
     else enterHangarFromTitle(last?.flightMode ?? 'ops', runtime);
   };
-  const modes = [
-    { key: 'free', testid: 'title-explore', label: 'Free Flight', desc: 'Anywhere on Earth, in any aircraft.', Icon: Globe2, run: () => enterHangarFromTitle('free', runtime) },
-    free && { key: 'journeys', testid: 'title-adventures', label: 'Guided Journeys', desc: 'Curated flights, four discoveries each.', Icon: Compass, run: () => useAdventureStore.getState().setLibraryOpen(true) },
-    watch && { key: 'watch', testid: 'watch-airport', label: 'Watch an Airport', desc: 'A window seat on real arrivals.', Icon: Binoculars, tag: 'Live', run: () => useFlyStore.setState({ airportBrowserOpen: true }) },
-    { key: 'ops', testid: 'title-takeoff-landing', label: 'Takeoff & Landing', desc: 'Real runways, worldwide.', Icon: PlaneTakeoff, run: () => enterHangarFromTitle('ops', runtime) },
-  ].filter(Boolean);
-  const [active, setActive] = useState('pass');
-  const activate = (key) => {
-    if (active === key) return;
-    setActive(key);
-    tick();
+  const modes = TITLE_MODES.filter(m => (free || m.key !== 'journeys') && (watch || m.key !== 'watch'));
+  const run = (kind, id) => {
+    if (kind === 'fly') return flyHere();
+    if (kind === 'continue') return contPass ? onContinue() : flyHere();
+    const store = useFlyStore.getState();
+    if (id === 'logbook') return store.setLogbookOpen(true);
+    if (id === 'settings') return store.setSettingsOpen(true);
+    if (id === 'credits') return store.openCredits();
+    confirm();
+    if (id === 'journeys' && free) return useAdventureStore.getState().setLibraryOpen(true);
+    if (id === 'watch' && watch) return useFlyStore.setState({ airportBrowserOpen: true });
+    return enterHangarFromTitle(id === 'ops' ? 'ops' : 'free', runtime);
   };
-
+  const select = FAST_START_ON ? useTitleShellStore.getState().commit : run;
+  const execute = useEffectEvent(run);
   useEffect(() => {
-    if (!isTouch) passRef.current?.focus({ preventScroll: true });
-  }, [isTouch]);
+    if (!FAST_START_ON || !bootReady) return;
+    useTitleShellStore.setState({ engine: 'ready', liveVisible: !isPhone || FAST_START_ACTIVE.phoneLive });
+    if (!pending) return;
+    const intent = useTitleShellStore.getState().takeIntent();
+    if (!intent) return;
+    execute(intent.kind, intent.id);
+    if (useFlyStore.getState().screen === 'title') useTitleShellStore.getState().resetPass();
+  }, [bootReady, pending, isPhone]);
+  useEffect(() => () => {
+    if (FAST_START_ON && useFlyStore.getState().screen !== 'title') useTitleShellStore.getState().resetPass();
+  }, []);
 
   // --- the tour + the shade ---------------------------------------------------
   const reduced = motion === 'still';
@@ -652,7 +550,6 @@ function CinemaBody({ runtime }) {
   const [shade, setShade] = useState(() => (bootReady && !shadeWanted({ bootReady, staging: runtime?.staging, now: -Infinity, capMs: CAP_MS }) ? 'up' : 'down'));
   const [stagePct, setStagePct] = useState(0);
   const [shownKey, setShownKey] = useState(0);
-  const [uiHidden, setUiHidden] = useState(false);
   const covered = settingsOpen || creditsOpen || logbookOpen || browserOpen || libraryOpen;
   const live = useRef({});
   useEffect(() => {
@@ -694,7 +591,7 @@ function CinemaBody({ runtime }) {
   };
 
   useEffect(() => {
-    let lastPoll = performance.now();
+    let lastPoll = window.performance.now();
     lastInput.current = lastPoll;
     const id = setInterval(() => {
       const now = performance.now();
@@ -754,413 +651,46 @@ function CinemaBody({ runtime }) {
     return () => clearInterval(id);
   }, [runtime, hopTo]);
 
-  // --- the credit strip reserve (the sheets stop above it) ------------------
-  useEffect(() => {
-    const root = rootRef.current;
-    const attr = attrRef.current;
-    if (!root || !attr) return undefined;
-    const apply = () => {
-      const rr = root.getBoundingClientRect();
-      const ar = attr.getBoundingClientRect();
-      const reserve = ar.height > 0 ? Math.max(0, Math.ceil(rr.bottom - ar.top + 4)) : 0;
-      root.style.setProperty('--fly-title-attr-reserve', `${reserve}px`);
-    };
-    apply();
-    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(apply) : null;
-    ro?.observe(root);
-    ro?.observe(attr);
-    return () => ro?.disconnect();
-  }, []);
-
-  // --- keyboard: ↑↓ menu focus, ← → places, H hides the interface ------------
-  const hideUi = () => {
-    setUiHidden(true);
-    rootRef.current?.focus({ preventScroll: true });
-  };
-  const showUi = () => {
-    setUiHidden(false);
-    requestAnimationFrame(() => passRef.current?.focus({ preventScroll: true }));
-  };
-  const onKeyDown = (e) => {
-    markInput(e);
-    if (covered || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (uiHidden) {
-      e.preventDefault();
-      e.stopPropagation();
-      showUi();
-      return;
-    }
-    const k = e.key;
-    if (k === 'ArrowDown' || k === 'ArrowUp') {
-      const items = [...(rootRef.current?.querySelectorAll('[data-tcn-nav]') ?? [])];
-      if (!items.length) return;
-      // From the highlighted row (a hover moves the highlight too), else the focus.
-      const lit = items.findIndex((el) => el.hasAttribute('data-active'));
-      const at = lit >= 0 ? lit : items.indexOf(document.activeElement);
-      const next = items[(at < 0 ? 0 : at + (k === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
-      next.focus({ preventScroll: !isTouch });
-      e.preventDefault();
-      e.stopPropagation();
-    } else if (k === 'ArrowLeft' || k === 'ArrowRight') {
-      step(k === 'ArrowLeft' ? -1 : 1, e);
-      e.preventDefault();
-      e.stopPropagation();
-    } else if ((k === 'h' || k === 'H') && !e.repeat) {
-      hideUi();
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  };
-
   const place = view?.place;
   const shadeSubject = hop ? { name: hop.name, region: hop.region, destId: hop.id } : place;
-  const loading = !bootReady || !!hop;
-  const status = loading && <TitleLoadingStatus destination={hop?.name} progress={stagePct} />;
-  const index = hop ? stops.indexOf(hop) : here;
-  const leftOff = !!contPass && !!place && !hop && contPass.seed === `free:${place.destId}`;
-  const placeKicker = index >= 0 ? (leftOff ? 'Where you left off' : 'Now showing') : 'Live view';
   const nextStop = stops[tourStep(stops.length, here, 1)];
-  const len = (place?.name ?? '').length;
-  const LightIcon = view?.light?.kind === 'night' ? Moon : view?.light?.kind === 'golden' ? Sunrise : Sun;
-  const navProps = (key) => ({
-    'data-tcn-nav': '',
-    'data-active': active === key ? '' : undefined,
-    onFocus: () => activate(key),
-    onPointerEnter: () => activate(key),
-  });
-
+  const progress = FAST_START_ON && !bootReady ? bootStatus :
+    (!bootReady || !!hop) && <TitleLoadingStatus destination={hop?.name} progress={stagePct} />;
   return (
-    <div
-      ref={rootRef}
-      className="tcn"
-      data-testid="title-screen"
-      data-overlay="title"
-      data-ready={bootReady ? 'true' : 'false'}
-      data-phone={isPhone ? '1' : undefined}
-      data-orient={orientation}
-      data-motion={motion}
-      data-shade={shade}
-      data-ui={uiHidden ? 'hidden' : 'shown'}
-      hidden={logbookOpen}
-      tabIndex={-1}
-      style={{ zIndex: FRONT_DOOR.titleZ, '--tcn-dwell': `${DWELL_MS}ms` }}
-      onPointerDownCapture={(e) => {
-        unlock();
-        markInput(e);
-      }}
-      onPointerDown={(e) => {
-        if (uiHidden) {
-          e.preventDefault();
-          showUi();
-        }
-      }}
-      onPointerMove={markInput}
-      onKeyDown={onKeyDown}
-    >
-      <Shade state={shade} subject={shadeSubject} />
-      <div className="tcn-scrim" aria-hidden="true" />
-      {isTouch ? (
-        <div className="launch-view tcn-ui" inert={uiHidden}>
-          <header>
-            <div className="tcn-brand lwt"><Wordmark /></div>
-            <nav aria-label="More">
-              <button type="button" data-testid="title-logbook" aria-label="Travel journal" onClick={() => useFlyStore.getState().setLogbookOpen(true)}><BookOpen /></button>
-              <button type="button" data-testid="title-credits" aria-label="Credits" onClick={() => useFlyStore.getState().openCredits()}><Info /></button>
-              <button type="button" data-testid="title-hide-ui" aria-label="Hide the interface and watch" onClick={hideUi}><EyeOff /></button>
-              <button type="button" data-testid="title-settings" aria-label="Settings" onClick={() => useFlyStore.getState().setSettingsOpen(true)}><Settings /></button>
-            </nav>
-            {status}
-          </header>
-          <section className="launch-place" aria-label="World tour" data-testid="title-spot">
-            {place && <>
-              <h2 data-len={len > 14 ? 'long' : undefined}>{place.name}</h2>
-              <div className="launch-local">
-                <span>{place.region}</span>
-                <LightIcon size={16} aria-label={view.light?.label || 'Local time'} />
-                {view.time}
-              </div>
-            </>}
-            <div className="launch-tour">
-              <button type="button" data-testid="title-tour-prev" aria-label="Previous place" onClick={e => step(-1, e)}><ChevronLeft /></button>
-              <span>{index >= 0 ? `${pad2(index + 1)} / ${pad2(stops.length)}` : '—'}</span>
-              <button type="button" data-testid="title-tour-next" aria-label="Next place" onClick={e => step(1, e)}><ChevronRight /></button>
-              {contPass && <button type="button" data-testid="title-fly-here" onClick={flyHere}>Fly here</button>}
-            </div>
-          </section>
-          <nav className="launch-modes" aria-label="Ways to fly">
-            <button type="button" className="launch-primary" ref={passRef} {...navProps('pass')}
-              data-testid={contPass ? 'title-continue' : 'title-fly-here'} onClick={contPass ? onContinue : flyHere}>
-              <Play fill="currentColor" aria-hidden="true" />
-              <strong>{pass.label}</strong>
-              <span>{contPass ? pass.sub : aircraftName(hereAircraft)}</span>
-            </button>
-            {modes.map(m => (
-              <button type="button" key={m.key} {...navProps(m.key)} data-testid={m.testid}
-                onClick={() => { confirm(); m.run(); }}>
-                <m.Icon aria-hidden="true" /><strong>{m.label}</strong>
-              </button>
-            ))}
-          </nav>
-        </div>
-      ) : <>
-      <div className="tcn-frame" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-        <i />
-      </div>
-      <div className="tcn-reticle" aria-hidden="true">
-        <span className="tcn-reticle-ring" />
-        {view && (
-          <span className="tcn-reticle-tag">
-            <b>{view.coords}</b>
-            {view.orbitKm && <span>Orbit {view.orbitKm} km</span>}
-          </span>
+    <TitlePresenter>
+      <TitleView
+        {...{ device, view, pass, contPass, select, modes, stops, here, step, tick, unlock, markInput,
+          progress, covered, bootReady, auto, hop, shade, shownKey, attributions }}
+        logbookOpen={logbookOpen || (FAST_START_ON && (browserOpen || libraryOpen))}
+        fast={FAST_START_ON}
+        motion={FAST_START_ON && !reduced ? 'done' : motion}
+        icons={quickInspectOn()}
+        titleZ={FRONT_DOOR.titleZ}
+        dwellMs={DWELL_MS}
+        aircraft={aircraftName(hereAircraft)}
+        headingTape={<HeadingTape runtime={runtime} />}
+        shadePanel={<Shade state={shade} subject={shadeSubject} />}
+        routeMap={(
+          <RouteMap
+            stops={stops}
+            current={hop ? stops.indexOf(hopFrom) : here}
+            from={hop ? hopFrom : here >= 0 ? stops[here] : view ? { lat: view.lat, lon: view.lon } : null}
+            to={hop ?? nextStop}
+            flying={!!hop}
+            still={reduced}
+            onPick={pickStop}
+          />
         )}
-      </div>
-
-      <header className="tcn-top tcn-ui">
-        <div className="tcn-brand lwt" data-motion={motion === 'enter' ? 'enter' : 'done'}>
-          <Wordmark />
-          <p className="tcn-tagline">Fly the living Earth</p>
-        </div>
-        {loading ? status : <HeadingTape runtime={runtime} />}
-        <div className="tcn-status">
-          {view?.traffic > 0 && (
-            <span className="tcn-live" title="Real aircraft, live ADS-B">
-              <i aria-hidden="true" />
-              Live · {view.traffic.toLocaleString('en-US')} aircraft
-            </span>
-          )}
-          {view && (
-            <div className="fly-title-spot tcn-spot" data-testid="title-spot" data-sun={view.light?.kind ?? 'unknown'}>
-              <MapPin size={13} aria-hidden="true" />
-              <span className="fly-title-spot-name">{place.name}</span>
-              <span className="fly-title-spot-sep" aria-hidden="true" />
-              <span className="fly-title-spot-time">{view.time}</span>
-              {view.light && (
-                <span className="fly-title-spot-sun" title={view.light.label} aria-label={view.light.label}>
-                  <LightIcon size={13} />
-                </span>
-              )}
-            </div>
-          )}
-        </div>
-      </header>
-
-      <p className="tcn-claims tcn-ui">
-        <span>Real places.</span>
-        <span>Real weather.</span>
-        <span>Real traffic.</span>
-      </p>
-
-      <section className="tcn-place tcn-ui" aria-label="Now showing">
-        {place && (
-          <div key={place.key} className="tcn-place-in">
-            <p className="tcn-kicker">
-              <span className="tcn-no">№ {index >= 0 ? `${pad2(index + 1)} / ${pad2(stops.length)}` : '—'}</span>
-              <i aria-hidden="true" />
-              <span>{placeKicker}</span>
-            </p>
-            <h2 className="tcn-name" data-len={len > 14 ? 'long' : len > 10 ? 'mid' : undefined}>
-              {place.name}
-            </h2>
-            <p className="tcn-region">
-              {place.region && <span>{place.region}</span>}
-              <span className="tcn-coords">{view.coords}</span>
-            </p>
-            {place.blurb && <p className="tcn-blurb">{place.blurb}</p>}
-            <dl className="tcn-data">
-              <div>
-                <dt>Local</dt>
-                <dd>{view.time}</dd>
-              </div>
-              {view.light && (
-                <div>
-                  <dt>Light</dt>
-                  <dd>
-                    {view.light.label}
-                    <small>{Math.round(view.light.el)}°</small>
-                  </dd>
-                </div>
-              )}
-              {view.altFt != null && (
-                <div>
-                  <dt>Altitude</dt>
-                  <dd>
-                    {view.altFt.toLocaleString('en-US')}
-                    <small>ft</small>
-                  </dd>
-                </div>
-              )}
-              {(view.tempC != null || view.sky) && (
-                <div>
-                  <dt>Air</dt>
-                  <dd>{[view.tempC != null ? `${view.tempC}°C` : null, view.sky].filter(Boolean).join(' · ')}</dd>
-                </div>
-              )}
-            </dl>
+      >
+        {!GLASS_ON && settingsOpen && <SettingsSheet phone={isPhone} />}
+        {!GLASS_ON && creditsOpen && !settingsOpen && (
+          <div className="fly-title-modal" onClick={(e) => e.target === e.currentTarget && useFlyStore.getState().closeCredits()}>
+            <CreditsPanel onClose={() => useFlyStore.getState().closeCredits()} />
           </div>
         )}
-      </section>
-
-      <div className="tcn-deck tcn-ui">
-        <BoardingPass
-          pass={pass}
-          testid={contPass ? 'title-continue' : 'title-fly-here'}
-          innerRef={passRef}
-          active={active === 'pass'}
-          onFocusIn={() => activate('pass')}
-          onClick={contPass ? onContinue : flyHere}
-        />
-        <nav className="tcn-menu" aria-label="Ways to fly">
-          {modes.map((m, i) => (
-            <button
-              key={m.key}
-              type="button"
-              className="tcn-row"
-              data-testid={m.testid}
-              {...navProps(m.key)}
-              onClick={() => {
-                confirm();
-                m.run();
-              }}
-            >
-              <span className="tcn-row-no" aria-hidden="true">
-                {quickInspectOn() ? <m.Icon size={20} strokeWidth={1.8} /> : pad2(i + 1)}
-              </span>
-              <span className="tcn-row-text">
-                <strong>{m.label}</strong>
-                <span>{m.desc}</span>
-              </span>
-              {m.tag && (
-                <span className="tcn-row-tag" aria-hidden="true">
-                  <i />
-                  {m.tag}
-                </span>
-              )}
-              <ArrowUpRight className="tcn-row-go" size={18} aria-hidden="true" />
-            </button>
-          ))}
-        </nav>
-      </div>
-
-      <aside className="tcn-tour tcn-ui" aria-label="World tour" data-auto={auto ? '' : undefined}>
-        <div className="tcn-tour-head">
-          <span>World tour</span>
-          <span className="tcn-tour-next">
-            {hop ? (
-              <>
-                Flying to <b>{hop.name}</b>
-              </>
-            ) : nextStop && auto ? (
-              <>
-                Next <b>{nextStop.name}</b>
-              </>
-            ) : (
-              <>← → to travel</>
-            )}
-          </span>
-        </div>
-        <RouteMap
-          stops={stops}
-          current={hop ? stops.indexOf(hopFrom) : here}
-          from={hop ? hopFrom : here >= 0 ? stops[here] : view ? { lat: view.lat, lon: view.lon } : null}
-          to={hop ?? nextStop}
-          flying={!!hop}
-          still={reduced}
-          onPick={pickStop}
-        />
-        <div className="tcn-tour-rail">
-          <button type="button" className="tcn-tour-btn" data-testid="title-tour-prev" aria-label="Previous place" onClick={(e) => step(-1, e)}>
-            <ChevronLeft size={18} aria-hidden="true" />
-          </button>
-          <span className="tcn-dots" aria-hidden="true">
-            {stops.map((d, i) => (
-              <span key={d.id} data-on={i === index ? '' : undefined}>
-                {i === index && !hop && shade === 'up' && auto && <i key={shownKey} data-run={!covered ? '' : undefined} />}
-              </span>
-            ))}
-          </span>
-          <button type="button" className="tcn-tour-btn" data-testid="title-tour-next" aria-label="Next place" onClick={(e) => step(1, e)}>
-            <ChevronRight size={18} aria-hidden="true" />
-          </button>
-          {contPass && (
-            <button type="button" className="tcn-tour-fly" data-testid="title-fly-here" onClick={flyHere}>
-              Fly here
-              <ArrowUpRight size={15} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      </aside>
-
-      </>}
-      <footer className="tcn-foot">
-        {!isTouch && <>
-        <nav className="tcn-secondary tcn-ui" aria-label="More">
-          <button type="button" data-testid="title-logbook" onClick={() => useFlyStore.getState().setLogbookOpen(true)}>
-            <BookOpen size={15} aria-hidden="true" />
-            <span>Travel journal</span>
-          </button>
-          <button type="button" data-testid="title-settings" onClick={() => useFlyStore.getState().setSettingsOpen(true)}>
-            <Settings size={15} aria-hidden="true" />
-            <span>Settings</span>
-          </button>
-          <button type="button" data-testid="title-credits" onClick={() => useFlyStore.getState().openCredits()}>
-            <Info size={15} aria-hidden="true" />
-            <span>Credits</span>
-          </button>
-          <button type="button" data-testid="title-hide-ui" onClick={hideUi} aria-label="Hide the interface and watch">
-            <EyeOff size={15} aria-hidden="true" />
-            <span>Watch</span>
-          </button>
-        </nav>
-        <p className="tcn-keys tcn-ui" aria-hidden="true">
-          <span>
-            <kbd>↑</kbd>
-            <kbd>↓</kbd>
-            Choose
-          </span>
-          <span>
-            <kbd>Enter</kbd>
-            Select
-          </span>
-          <span>
-            <kbd>←</kbd>
-            <kbd>→</kbd>
-            Places
-          </span>
-          <span>
-            <kbd>H</kbd>
-            Watch
-          </span>
-        </p>
-        </>}
-        {/* Esri's terms: the imagery credit stays visible in every state —
-            the hidden interface included — and the sheets stop above it. */}
-        <div ref={attrRef} className="fly-title-attribution tcn-attr" data-testid="title-attribution">
-          {attributions.map((a) => (
-            <a key={a.label} href={a.href} target="_blank" rel="noopener noreferrer">
-              {a.label}
-            </a>
-          ))}
-        </div>
-      </footer>
-
-      {uiHidden && (
-        <p className="tcn-watch-hint" role="status">
-          {isTouch ? 'Tap anywhere to return' : 'Press any key to return'}
-        </p>
-      )}
-
-      {!GLASS_ON && settingsOpen && <SettingsSheet phone={isPhone} />}
-      {!GLASS_ON && creditsOpen && !settingsOpen && (
-        <div className="fly-title-modal" onClick={(e) => e.target === e.currentTarget && useFlyStore.getState().closeCredits()}>
-          <CreditsPanel onClose={() => useFlyStore.getState().closeCredits()} />
-        </div>
-      )}
-      {GLASS_ON && <GlassSettingsSheet open={settingsOpen} phone={isPhone} />}
-      {GLASS_ON && <GlassTitleCredits open={creditsOpen && !settingsOpen} />}
-    </div>
+        {GLASS_ON && <GlassSettingsSheet open={settingsOpen} phone={isPhone} />}
+        {GLASS_ON && <GlassTitleCredits open={creditsOpen && !settingsOpen} />}
+      </TitleView>
+    </TitlePresenter>
   );
 }

@@ -783,7 +783,7 @@ try {
   const pause = rd('components/fly/PauseMenu.jsx');
   const canvas = rd('components/fly/FlyCanvas.jsx');
   // The cinema title is the title (2026-10-21); it reuses TitleScreen's sheets.
-  const title = rd('components/fly/hud/TitleScreen.jsx') + rd('components/fly/hud/CinemaTitle.jsx');
+  const title = rd('components/fly/hud/TitleScreen.jsx') + rd('components/fly/hud/CinemaTitle.jsx') + rd('components/title/TitleShell.jsx');
   const boot = rd('components/fly/hud/BootScreen.jsx');
   const eb = rd('components/fly/FlyErrorBoundary.jsx');
   const layout = rd('app/layout.js');
@@ -799,7 +799,7 @@ try {
   gate('(8c) exit goes to the title (pause-exit-title "Exit to title"); the error boundary keeps the reload as "Restart Skyloom"',
     /data-testid|testid="pause-exit-title"/.test(pause) && /Exit to title/.test(pause) && /exitToTitle\(runtime\)/.test(mode) && /Restart Skyloom/.test(eb) && /onExit=\{onClose\}/.test(mode));
   const ids = ['title-screen', 'title-continue', 'title-explore', 'title-takeoff-landing', 'title-logbook', 'title-settings', 'title-credits', 'title-spot', 'settings-sheet'];
-  const missing = ids.filter((id) => !title.includes(`"${id}"`));
+  const missing = ids.filter((id) => !title.includes(`"${id}"`) && !title.includes(`testid: '${id}'`));
   gate('(8d) title testids + data-overlay="title" + data-ready', missing.length === 0 && /data-overlay="title"/.test(title) && /data-ready=/.test(title), missing.join(',') || `${ids.length} ids`);
   gate('(8e) BootScreen keeps boot-screen / boot-caption / data-stage and the __flyBoot publisher',
     /data-testid="boot-screen"/.test(boot) && /data-testid="boot-caption"/.test(boot) && /data-stage=\{stage\}/.test(boot) && /window\.__flyBoot = \{ phase, pct \}/.test(boot));

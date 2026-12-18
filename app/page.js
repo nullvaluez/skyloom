@@ -1,14 +1,23 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { installUrlFlags } from '@/lib/fly/fly-pins';
+import { useEffect, useSyncExternalStore } from 'react';
+import { FAST_START_ON, FAST_START_ACTIVE } from '@/lib/fly/launch-pass';
+import { isPhoneClass } from '@/lib/fly/device-class';
+import { useTitleShellStore } from '@/stores/title-shell-store';
+import { TitleShell } from '@/components/title/TitleShell';
 import { prepareSceneryWorkers } from '@/lib/fly/worker-cache-guard';
 import { prepareGpuInfo } from '@/lib/fly/gpu-info-prewarm';
 import { LaunchScreen } from '@/components/LaunchScreen';
 
-// TRUE EARTH: `?flags=` must become pins before any Fly module reads one, and
-// this module evaluates before the lazily imported FlyMode tree.
-if (typeof window !== 'undefined') installUrlFlags(window);
+// Deep links already have a destination and must not wait at a menu.
+function showShell() {
+  if (!FAST_START_ON || window.__flyTitleBypass) return false;
+  const query = new URLSearchParams(location.search);
+  return !['fly', 'at', 'watch', 'journey', 'captureTitle'].some(key => query.has(key));
+}
+const subscribe = () => () => {};
+const server = () => null;
 
 // Let the server-rendered cover reach the compositor before a GPU context
 // can stall the driver. A hidden page may never receive an animation frame.
@@ -41,13 +50,35 @@ const FlyMode = dynamic(
   },
   {
     ssr: false,
-    loading: LaunchScreen,
+    loading: () => showShell() ? null : <LaunchScreen />,
   }
 );
 
+function Engine() {
+  const requested = useTitleShellStore(s => s.engine !== 'idle');
+  const waiting = useTitleShellStore(s => !!s.intent);
+  useEffect(() => {
+    if (requested) return;
+    const start = () => useTitleShellStore.setState({ engine: 'loading' });
+    if (waiting) return start();
+    if (isPhoneClass() && !FAST_START_ACTIVE.phoneLive) return;
+    if (!FAST_START_ACTIVE.idleImportDesktop) return start();
+    if (window.requestIdleCallback) {
+      const id = requestIdleCallback(start, { timeout: 350 });
+      return () => cancelIdleCallback(id);
+    }
+    const id = setTimeout(start, 0);
+    return () => clearTimeout(id);
+  }, [requested, waiting]);
+  return requested ? <FlyMode onClose={restart} /> : null;
+}
+
+function restart() {
+  window.location.reload();
+}
+
 export default function Home() {
-  return (
-    // "Exit" now means a fresh boot — there is no 2D tracker to fall back to.
-    <FlyMode onClose={() => window.location.reload()} />
-  );
+  const shell = useSyncExternalStore(subscribe, showShell, server);
+  if (shell === null) return <LaunchScreen />;
+  return shell ? <TitleShell><Engine /></TitleShell> : <FlyMode onClose={restart} />;
 }

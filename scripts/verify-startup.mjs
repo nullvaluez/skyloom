@@ -11,7 +11,7 @@ registerHooks({ resolve(specifier, context, next) {
   return next(specifier, context);
 } });
 const { TileMap, TileSource } = await import('../lib/fly/vendor/three-tile/index.js');
-const { worldReadiness } = await import('../lib/fly/world-readiness.js');
+const { worldReadiness, includeTitleEye } = await import('../lib/fly/world-readiness.js');
 const { cinemaProfile } = await import('../lib/fly/cinema-policy.js');
 const { useFlyStore } = await import('../stores/fly-store.js');
 const { Scene, Mesh, MeshStandardMaterial, PerspectiveCamera } = await import('three');
@@ -20,6 +20,18 @@ const { createPassPrewarm } = await import('../lib/fly/pass-prewarm.mjs');
 let count = 0;
 const check = async (name, run) => { await run(); console.log('PASS ' + name); count++; };
 const source = fs.readFileSync(new URL('../lib/fly/prewarm.js', import.meta.url), 'utf8');
+
+await check('a held title covers the camera tile without dropping the flight ring or accepting the last region', () => {
+  const anchor = { x: -8240000, z: -4968000 };
+  const focus = { ...anchor, radius: 1300, zoom: 15 };
+  includeTitleEye(focus, { x: 800000, z: 0 }, anchor);
+  assert.deepEqual(focus, { ...anchor, radius: 1300, zoom: 15 });
+  includeTitleEye(focus, { x: -1500, z: 3100 }, anchor);
+  const within = (x,z,r=0) => Math.hypot(anchor.x+x-focus.x,anchor.z+z-focus.z)+r <= focus.radius;
+  assert.ok(within(-1500,3100) && within(0,0,1300));
+  assert.equal(focus.zoom,15);
+  assert.equal(worldReadiness({terraStats:{camTileZ:14,targetZ:16}}, 60000, true).parts.terrain, false);
+});
 
 await check('cloud preparation restores renderer state and gates only the actual active shader batch', async () => {
   const originalTarget = {}, originalMaterial = {}, programs = new Map(); let target = originalTarget;

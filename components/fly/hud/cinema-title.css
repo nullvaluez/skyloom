@@ -231,6 +231,16 @@
 .tcn-top .loading-status{justify-self:center;width:clamp(240px,25vw,310px);align-self:center}
 .tcn .tcn-shade-panel::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 32%,#04132155)}
 .tcn .tcn-shade-panel .loading-photo{background-position:center}
+.tcn[data-fast-start] .tcn-shade-panel{background-size:cover;background-position:center;transition:opacity var(--live-fade) ease-out,filter var(--live-fade) ease-out}
+.tcn[data-fast-start] .tcn-shade-panel img{width:100%;height:110%;object-fit:cover;display:block}
+.tcn[data-fast-start] .tcn-shade[data-state='up'] .tcn-shade-panel{visibility:hidden;opacity:0;filter:blur(3px);transition:opacity var(--live-fade) ease-out,filter var(--live-fade) ease-out,visibility 0s linear var(--live-fade)}
+.tcn[data-fast-start][data-motion='still'] .tcn-shade-panel{filter:none!important;transition:none!important}
+.tcn[data-pass-state='boarding'] :is(.tcn-row,.launch-modes button){cursor:progress}
+.tcn[data-fast-start] .tcn-route-space{height:137px}
+.tcn[data-fast-start] .tcn-status{grid-column:-2}
+.tcn[data-fast-start] .tcn-place-in{animation:none}
+.tcn[data-fast-start] .tcn-reticle-tag{display:none}
+.tcn[data-fast-start] .tcn-attr{opacity:1;color:var(--tcn-haze);text-shadow:0 1px 3px #04070e}
 .tcn .launch-view header{flex-wrap:wrap}
 .tcn .launch-view header .loading-status{flex-basis:100%;margin-top:4px}
 .tcn .launch-view header .loading-choices button{border-radius:8px;font-size:12px}
