@@ -201,6 +201,7 @@ async function bootFly(
     window.__flyCloudArrivalOverride = { enabled: false };
     window.__flyAviationMotionOverride = { enabled: false };
     window.__flyFirstFlightOverride = { enabled: false };
+    window.__flyLowSunBalanceOverride = { enabled: false };
     try {
       localStorage.setItem('fly-controls-seen', '1');
       // Round 10: the APP default is now satellite (PauseMenu defaults an
@@ -262,6 +263,7 @@ async function bootFly(
       window.__flyCloudArrivalOverride = { enabled: false };
       window.__flyAviationMotionOverride = { enabled: false };
       window.__flyFirstFlightOverride = { enabled: false };
+      window.__flyLowSunBalanceOverride = { enabled: false };
       localStorage.setItem('fly-controls-seen', '1');
       localStorage.setItem('fly-map-style-2', s || 'toy'); // round 10: default toy for harnesses
     }, { s: style, terraPin });
