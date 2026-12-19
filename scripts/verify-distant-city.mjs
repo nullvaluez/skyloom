@@ -1,4 +1,4 @@
-// Offline camera, geometry and cache gates for the distant city preview.
+// Offline camera, geometry and cache gates for the desktop distant city default.
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 import { PerspectiveCamera, ShaderLib, UniformsUtils } from 'three';
 register('./_node-resolve.mjs',import.meta.url);
-globalThis.window={location:{search:'?flags=DISTANT_CITY'},__flyWorldPassTierOverride:true};
+globalThis.window={location:{search:''},__flyWorldPassTierOverride:true};
 const {installUrlFlags}=await import('../lib/fly/fly-pins.js');
 installUrlFlags();
 const {horizonFillRequest,horizonFillConfig,horizonFillState}=await import('../lib/fly/horizon-fill.js');
@@ -22,7 +22,7 @@ const {buildSatSkyline}=await import('../lib/fly/toy-world/worker/sat-skyline.js
 const {bundleKey,encodeBundle,decodeBundle}=await import('../lib/fly/toy-world/worker/bundle-cache.js');
 const {BUILDING_APPROACH}=await import('../lib/fly/fly-constants.js');
 const cfg=horizonFillConfig(),request=horizonFillRequest(),reach=worldPassConfig('reach');
-assert.equal(request.horizonFill.distantCity,true);
+assert.deepEqual(request.horizonFill,{v:1,cells:true,bundleCache:true,distantCity:true});
 assert.equal(horizonFillState().distantCity,true);
 
 const cells=new Uint8Array(256),anchor=new Uint8Array(256),centre=8*16+8;

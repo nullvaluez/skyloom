@@ -224,6 +224,7 @@ const flush = () => new Promise((r) => setImmediate(r));
 
 function makeEngine(over = {}) {
   const config = JSON.parse(JSON.stringify(BASE));
+  if (over.distantCity !== undefined) config.distantCity = over.distantCity;
   if (over.budget) Object.assign(config.budget, over.budget);
   if (over.ring) Object.assign(config.ring, over.ring);
   const api = over.api ?? makeApi();
@@ -262,7 +263,8 @@ const dt = 1 / 30;
 
 // --- 1. program key and uniforms ---------------------------------------------------
 {
-  const { engine } = makeEngine();
+  // Only the original carpet differs from the skyline by the near hole alone.
+  const { engine } = makeEngine({ distantCity: false });
   const sky = createStandInMaterial({ lighting: satelliteVisualsOn('lighting'), uniforms: createStandInUniforms(reachCfg), footprintK: reachCfg.worker?.footprintK ?? 0.5 });
   const key = engine.material.customProgramCacheKey();
   // The one documented variant: the skyline stand-in key plus the near hole.

@@ -340,7 +340,7 @@ function fakeCoverage(reachM = 24000) {
   cov.reachOf = () => reachM;
   return cov;
 }
-function carpetRun(EngineClass, { hold, coverage, steps, holdCfg }) {
+function carpetRun(EngineClass, { hold, coverage, config = BASE, holdCfg }) {
   const reqs = [];
   const api = {
     buildChunk(req) {
@@ -349,7 +349,7 @@ function carpetRun(EngineClass, { hold, coverage, steps, holdCfg }) {
     },
     prefetch() {},
   };
-  const opts = { api, config: BASE, tier: 'high', groundAt: () => ({ elev: 0, tileZ: 14 }), coverage: () => coverage, now: () => 0 };
+  const opts = { api, config, tier: 'high', groundAt: () => ({ elev: 0, tileZ: 14 }), coverage: () => coverage, now: () => 0 };
   if (hold !== undefined) Object.assign(opts, { hold, holdCfg });
   const engine = new EngineClass(opts);
   return { engine, reqs, step: async (t, px, pz) => { engine.update(t, px, pz, 900, 0); await Promise.resolve(); await Promise.resolve(); } };
@@ -413,7 +413,8 @@ const visible = (mask) => {
   const PARITY = path.join(ROOT, 'scripts/fixtures/horizon-fill/carpet-parity-round1.json');
   const script = async (E, hold) => {
     const c = fakeCoverage(24000);
-    const r = carpetRun(E, { hold, coverage: c });
+    // The recorded stats predate Distant City's visibility counters.
+    const r = carpetRun(E, { hold, coverage: c, config: { ...BASE, distantCity: false } });
     for (let s = 0; s < 30; s += 0.5) {
       if (s === 5) for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) c.setTile(1100 * 8 + i, 800 * 8 + j, j === 2 ? cells : new Uint8Array(256));
       await r.step(s, px + s * 200, pz);

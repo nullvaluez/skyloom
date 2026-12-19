@@ -4,9 +4,11 @@
 import assert from 'node:assert/strict';
 import {register} from 'node:module';
 register('./_node-resolve.mjs',import.meta.url);
-globalThis.window={location:{search:'?flags=SCENIC_FLIGHTS'}};
+globalThis.window={location:{search:''}};
 const {installUrlFlags}=await import('../lib/fly/fly-pins.js');
 installUrlFlags();
+const {SCENIC_FLIGHTS_ON}=await import('../lib/fly/scenic-flags.js');
+assert.equal(SCENIC_FLIGHTS_ON,true);
 const {FlightModel}=await import('../lib/fly/flight-model.js');
 const {resolveAircraft}=await import('../lib/fly/player-aircraft.js');
 const {ADVENTURES}=await import('../lib/fly/adventures.mjs');

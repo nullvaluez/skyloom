@@ -128,7 +128,8 @@ class MemCacheStorage {
 }
 
 // --- imports --------------------------------------------------------------------
-globalThis.window = { location: { search: '' }, __flyWorldPassTierOverride: true };
+// Exercise the original worker request on opt-out. verify-distant-city covers the default.
+globalThis.window = { location: { search: '?flags=-DISTANT_CITY' }, __flyWorldPassTierOverride: true };
 const { installUrlFlags } = await import('../lib/fly/fly-pins.js');
 installUrlFlags();
 const { VectorTile } = await import('@mapbox/vector-tile');

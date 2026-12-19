@@ -2,9 +2,9 @@
 
 ## Current defaults · December 18, 2026
 
-After reviewing the preview, the owner requested that all five new switches default on. A plain visit enables `FAST_START`, `CLOUD_ARRIVAL`, `FIRST_FLIGHT`, `AVIATION_MOTION` and `LOW_SUN_BALANCE`. Device and reduced-motion rules still apply. Scenic Flights and Distant City keep their earlier defaults.
+All seven features from the preview now default on at the owner's request. A plain visit enables `FAST_START`, `CLOUD_ARRIVAL`, `FIRST_FLIGHT`, `AVIATION_MOTION`, `LOW_SUN_BALANCE`, `SCENIC_FLIGHTS` and `DISTANT_CITY`. Device and reduced-motion rules still apply. Distant City requires Enhanced desktop graphics with World Pass and Horizon Fill.
 
-For one page load, use `?flags=-FAST_START,-CLOUD_ARRIVAL,-FIRST_FLIGHT,-AVIATION_MOTION,-LOW_SUN_BALANCE` to disable the full set, or just the names needed. The opt-in descriptions and measurements below reflect the earlier preview builds. This rollout does not resolve the open timing, device, dependency or provider checks.
+For one page load, use `?flags=-FAST_START,-CLOUD_ARRIVAL,-FIRST_FLIGHT,-AVIATION_MOTION,-LOW_SUN_BALANCE,-SCENIC_FLIGHTS,-DISTANT_CITY` to disable the full set, or just the names needed. The opt-in descriptions and measurements below reflect the earlier preview builds. This rollout does not resolve the open timing, device, dependency or provider checks.
 
 ## Wave 0 · December 18, 2026
 
