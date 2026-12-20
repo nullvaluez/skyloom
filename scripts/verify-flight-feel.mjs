@@ -40,7 +40,7 @@ window.__flyCockpitRebuildOverride = { enabled:false };
 assert.equal(cockpitRebuild(), false);
 assert.ok(jet().dynamics);
 delete window.__flyCockpitRebuildOverride;
-assert.equal(jet('fighter').dynamics,null);
+assert.ok(jet('fighter').dynamics);
 assert.equal(jet('prop').dynamics,null);
 
 function pass(hz,sign,pull,impact=false) {
@@ -160,8 +160,7 @@ for (const hz of rates) {
   console.log(hz+' Hz passed. Minimum swept hull sample '+Math.min(...clearance).toFixed(1)+' m');
 }
 
-// At knife edge a pull should turn, not climb. Stopping inverted should
-// restore the full sink. Neutral release always takes the short way upright.
+// At knife edge pull turns. Inverted flight requires explicit recovery.
 for (const bank of [0,90,-90,180]) {
   const aircraft=jet();
   aircraft.bank=bank*rad;
@@ -173,6 +172,7 @@ for (const bank of [0,90,-90,180]) {
     assert.ok(Math.sign(bank)*aircraft.heading>6*rad);
     assert.ok(Math.abs(aircraft.dynamics.vy)<6);
   }
+  aircraft.step(1/60,{...neutral,recover:true},false);
   for (let i=0;i<300;i++) aircraft.step(1/60,neutral,false);
   assert.ok(Math.abs(aircraft.bank)<.01 && Math.abs(aircraft.dynamics.vy)<.1);
 }

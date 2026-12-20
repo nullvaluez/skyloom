@@ -216,6 +216,8 @@ import { satelliteVisualsOn, SATELLITE_VISUALS, graphicsReviewOn, satelliteEffec
 import { setSatelliteWaterFrame } from '@/lib/fly/satellite-water';
 import { applySatelliteNightRim } from '@/lib/fly/satellite-atmosphere';
 import { MonumentModels } from './MonumentModels';
+import { FLIGHT_IMMERSION_ON } from '@/lib/fly/scenic-flags';
+import { WaterStrike } from './WaterStrike';
 import { Contrail } from './Contrail';
 import { PlayerGroundShadow } from './PlayerGroundShadow';
 import { TrafficLayer } from './TrafficLayer';
@@ -1209,8 +1211,9 @@ export function FlyScene({ runtime }) {
   // path. On first mount this re-applies the cfg the model was built with, so
   // the no-pick default stays value-identical.
   useEffect(() => {
+    input.consumePress('x');
     flight.setConfig(aircraft.cfg);
-  }, [flight, aircraft]);
+  }, [flight, aircraft, input]);
   // Stable dev-stats payload for scripts/verify-hangar.js (built per pick, not
   // per frame — the stats block below only assigns the reference).
   const aircraftStat = useMemo(
@@ -1613,11 +1616,12 @@ export function FlyScene({ runtime }) {
   // subscription is what makes the whole fleet crash-immune by construction.)
   useEffect(
     () => useFlyStore.subscribe((s) => s.warpEpoch, () => {
+      input.neutralize();
       crashSys.disarm();
       crashRef.current.state = 'idle';
       flight.resetRoll();
     }),
-    [crashSys, flight]
+    [crashSys, flight, input]
   );
 
   // Mini-planet curvature: patch every tile material (now + as tiles
@@ -1637,6 +1641,16 @@ export function FlyScene({ runtime }) {
     const daylight = () => runtime.cinemaEnvironment?.day ?? runtime.sun?.frac ?? .25;
     const offMaterials = engine.onTileMaterial((m, model) => {
         applyBendFade(m);
+        // An imagery outage leaves the real DEM under an unlit tile. Keep
+        // the horizon bend but never feed that shader to the lighting chain.
+        if (m.isMeshBasicMaterial) {
+          if (m.userData.flyError || m.name === 'error-material') {
+            m.color.setHex(0x637c82);
+            m.transparent = false;
+            m.opacity = 1;
+          }
+          return;
+        }
         // R24 D: the third argument is the per-material LOD crossfade slot —
         // null (and therefore an exact R19 program, key and text) whenever
         // LOD_CROSSFADE is off.
@@ -2192,6 +2206,8 @@ export function FlyScene({ runtime }) {
     input.syncRunwayPhase(runwayControl ? operations.phase : null);
     input.sampleGamepad(!controlsBlocked && !operations.profile && autopilot.mode === 'off');
     const cmd = input.read(!!flight.dynamics);
+    cmd.recover = input.consumePress('x') && !controlsBlocked && !runtime.arrival?.veil &&
+      flyState.screen === 'flight' && autopilot.mode === 'off' && !operations.profile && !!flight.dynamics;
     if (!paused && pilotAvailable && input.consumePress('4')) {
       flyState.selectF35View();
     }
@@ -2511,7 +2527,10 @@ export function FlyScene({ runtime }) {
       if (hit) {
         crash.state = 'tumbling';
         crash.t = 0;
-        crash.kind = hit.kind;
+        const wet = FLIGHT_IMMERSION_ON && flyState.mapStyle === 'satellite' && hit.kind === 'terrain' &&
+          Number.isFinite(hit.x) && !surfaceAt(operations, hit.x, hit.z) && runtime.waterAt?.(hit.x, hit.z) === true;
+        crash.kind = wet ? 'water' : hit.kind;
+        if (wet) runtime.waterStrike = { x:hit.x, y:hit.topY, z:hit.z, k:contactScale, epoch:flyState.warpEpoch };
         // Capture the track AT IMPACT — the tumble is about to scramble both,
         // and the respawn is measured back along the line you were flying.
         crash.track = { x: flight.pos.x, z: flight.pos.z, heading: flight.heading,
@@ -2521,7 +2540,7 @@ export function FlyScene({ runtime }) {
         // Both optional-chained twice: A4 lands juice + the thud in parallel,
         // and this file has to build and behave without either.
         runtime.juice?.onCrash?.(hit.kind);
-        runtime.audio?.crashThud?.();
+        runtime.audio?.crashThud?.(wet);
       }
     } else if (!paused && crash.state === 'tumbling') {
       crash.t += dt;
@@ -3956,6 +3975,7 @@ export function FlyScene({ runtime }) {
       )}
       {/* Round 17: props and gliders leave no contrail at all — the component
           is not mounted for them, so they cost zero ribbon draws. */}
+      {FLIGHT_IMMERSION_ON && mapStyle === 'satellite' && <WaterStrike runtime={runtime} origin={origin} />}
       {aircraft.contrail.enabled && (
         <Contrail flight={flight} origin={origin} aircraft={aircraft} runtime={runtime} />
       )}

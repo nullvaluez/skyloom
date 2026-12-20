@@ -4,8 +4,6 @@ import { use, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState 
 import { TitlePresenter, TitleView, TITLE_MODES } from '@/components/title/TitleShell';
 import { useTitleShellStore } from '@/stores/title-shell-store';
 import { FAST_START_ACTIVE, FAST_START_ON, FIRST_FLIGHT_ON, launchPassOn } from '@/lib/fly/launch-pass';
-import { newPilot } from '@/lib/fly/first-flight';
-import { explorerPreferences } from '@/lib/fly/explorer-preferences.mjs';
 import { CONTRACT_TEMPLATES, DAILY_TEMPLATE_IDS } from '@/lib/fly/contracts';
 import { pickDaily, utcDayNumber, dailyNowMs } from '@/lib/fly/daily';
 import { LoadingPhoto } from '@/components/LaunchScreen';
@@ -503,10 +501,10 @@ function CinemaBody({ runtime }) {
     return CONTRACT_TEMPLATES.find(t => t.id === id)?.label;
   });
   const pass = goal && contPass && !adventure ? { ...contPass, sub: 'Today · ' + goal } : contPass ?? herePass;
-  const flyHere = () => {
+  const flyHere = destination => {
     confirm();
-    if (launchPassOn('FIRST_FLIGHT','skipHangar') && !contPass && newPilot(explorerPreferences())) {
-      const dest = defaultDestination(runtime, useFlyStore.getState().spawn);
+    if (launchPassOn('FIRST_FLIGHT','skipHangar')) {
+      const dest = destination ?? defaultDestination(runtime, useFlyStore.getState().spawn);
       if (runtime.launchSetup?.({ flightMode: 'free', aircraftId: hereAircraft, dest })) return;
     }
     enterHangarFromTitle('free', runtime);
@@ -522,7 +520,7 @@ function CinemaBody({ runtime }) {
   };
   const modes = TITLE_MODES.filter(m => (free || m.key !== 'journeys') && (watch || m.key !== 'watch'));
   const run = (kind, id) => {
-    if (kind === 'fly') return flyHere();
+    if (kind === 'fly') return flyHere(id);
     if (kind === 'continue') return contPass ? onContinue() : flyHere();
     const store = useFlyStore.getState();
     if (id === 'logbook') return store.setLogbookOpen(true);
@@ -536,14 +534,15 @@ function CinemaBody({ runtime }) {
   const select = FAST_START_ON || FIRST_FLIGHT_ON ? useTitleShellStore.getState().commit : run;
   const execute = useEffectEvent(run);
   useEffect(() => {
-    if (!(FAST_START_ON || FIRST_FLIGHT_ON) || !bootReady) return;
-    useTitleShellStore.setState({ engine: 'ready', liveVisible: !isPhone || FAST_START_ACTIVE.phoneLive });
+    const browsing = pending?.kind === 'mode' && pending.id === 'free' && !!runtime?.stageDestination;
+    if (!(FAST_START_ON || FIRST_FLIGHT_ON) || (!bootReady && !browsing)) return;
+    useTitleShellStore.setState({ engine: 'ready', liveVisible: bootReady && (!isPhone || FAST_START_ACTIVE.phoneLive) });
     if (!pending) return;
     const intent = useTitleShellStore.getState().takeIntent();
     if (!intent) return;
     execute(intent.kind, intent.id);
     if (useFlyStore.getState().screen === 'title') useTitleShellStore.getState().resetPass();
-  }, [bootReady, pending, isPhone]);
+  }, [bootReady, pending, isPhone, runtime]);
   useEffect(() => () => {
     if ((FAST_START_ON || FIRST_FLIGHT_ON) && useFlyStore.getState().screen !== 'title') useTitleShellStore.getState().resetPass();
   }, []);
@@ -578,7 +577,8 @@ function CinemaBody({ runtime }) {
 
   const hopTo = useCallback(
     (dest) => {
-      if (!dest || hopRef.current || typeof runtime?.stageDestination !== 'function') return false;
+      if (!dest || typeof runtime?.stageDestination !== 'function') return false;
+      useTitleShellStore.getState().resetPass();
       hopRef.current = { dest, closedAt: performance.now(), staged: false };
       const L = live.current;
       setHopFrom(L.here >= 0 ? L.stops[L.here] : L.pos);
@@ -643,7 +643,7 @@ function CinemaBody({ runtime }) {
       }
       const tabHidden = typeof document !== 'undefined' && document.hidden;
       if (!want && !L.covered && !tabHidden) shownMs.current += dt;
-      if (!hopRef.current && !want) {
+      if (!hopRef.current && !want && !useTitleShellStore.getState().intent) {
         const ok = tourMayAdvance({
           auto: L.auto,
           covered: L.covered,

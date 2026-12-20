@@ -36,7 +36,7 @@ export function Contrail({ flight: model, origin, aircraft, runtime }) {
       span: engines.reduce((m, e) => Math.max(m, Math.abs(e[0])), 1.5), prev: null, vel: new Vector3(), velDt: 0 };
   }, [id]);
   const warpEpoch = useFlyStore(s => s.warpEpoch);
-  useEffect(() => { for (const h of [...state.histories, ...state.tips]) h.clear(); state.sky?.clear(); state.prev = null; }, [state, warpEpoch]);
+  useEffect(() => { for (const h of [...state.histories, ...state.tips]) h.clear(); state.sky?.clear(); state.prev = null; state.velDt = 0; state.vel.set(0,0,0); }, [state, warpEpoch]);
   // Depth-less vapor against the sky: drawn after the cloud composite.
   useEffect(() => registerSkyOverlay(state.batch.mesh), [state]);
   useEffect(() => (state.sky ? registerSkyOverlay(state.sky.mesh) : undefined), [state]);
@@ -53,21 +53,22 @@ export function Contrail({ flight: model, origin, aircraft, runtime }) {
     const flight = renderView(model);
     state.renderer = gl;
     const store = useFlyStore.getState();
-    const held = store.phase === 'paused' || store.screen !== 'flight' || runtime?.worldLoading ||
+    const held = store.cameraMode === 'photo' || store.phase === 'paused' || store.screen !== 'flight' || runtime?.worldLoading ||
       store.atlasOpen || store.logbookOpen || store.inspectHex || document.hidden;
     if (!held) state.time += Math.min(delta, .1);
     const now = state.time, visual = flight.aircraftVisual;
     rotation.setFromEuler(attitude.set(flight.pitch, -flight.heading, -flight.bank));
     const wind = runtime?.weather?.wx;
     const density = livingContrailStrength(flight.pos.y, flight.speed, flight.operations?.grounded, wind);
-    const windX = (wind?.windX ?? 0) * .35, windZ = (wind?.windZ ?? 0) * .35;
+    const kSite = runtime.cinemaGeography?.worldUnitsPerMetre ?? mercatorScale(flight.latDeg || 0);
+    const { x: windX, z: windZ } = skyTrailWind(wind, kSite, _wind);
     const stations = visual?.id === id ? visual.engines : state.engines;
     for (let e = 0; e < state.histories.length; e++) {
       emitter.fromArray(stations[e]).applyQuaternion(rotation).add(flight.pos);
       if (!held) state.histories[e].record(emitter.x, emitter.y, emitter.z, now, density,
         Math.max(FX.spacingM, flight.speed * FX.sampleSec), windX, windZ);
     }
-    const vapor = aircraft?.afterburner?.enabled ? wingVaporStrength(flight) : 0;
+    const vapor = aircraft?.afterburner?.enabled ? wingVaporStrength(flight, wind) : 0;
     for (let e = 0; e < 2; e++) {
       const tip = visual?.id === id ? visual.tips[e] : [(e ? 1 : -1) * 8, 0, 0];
       emitter.fromArray(tip).applyQuaternion(rotation).add(flight.pos);
@@ -92,13 +93,12 @@ export function Contrail({ flight: model, origin, aircraft, runtime }) {
 }
 
 /**
- * SKY_TRAILS: the player's persistent trail. Wall-clock ageing (it spreads
- * and drifts while you pause, as the traffic's do); fed only while flying.
+ * Player plumes share the same flight clock, even across pauses and photo mode.
  * Velocity comes from the position itself, smoothed, so the trail's dead
  * reckoning between feeds follows the aircraft through turns and climbs.
  */
 function playerSkyTrail(state, flight, origin, camera, store, runtime, density, held, stations, delta) {
-  const sky = state.sky, now = performance.now() / 1000;
+  const sky = state.sky, now = state.time;
   const on = !!runtime?.cinemaEnvironment && store.mapStyle === 'satellite' && (SKY_TRAILS_CFG.maxTrails[store.qualityTier] ?? 0) > 0;
   if (!on) { if (sky.stats.trails) sky.clear(); sky.mesh.visible = false; state.prev = null; return; }
   const renderer = state.renderer;
@@ -112,8 +112,6 @@ function playerSkyTrail(state, flight, origin, camera, store, runtime, density, 
       state.velDt = 1;
     }
     state.prev = (state.prev ?? new Vector3()).copy(_src);
-    const kSite = runtime.cinemaGeography?.worldUnitsPerMetre ?? mercatorScale(flight.latDeg || 0);
-    skyTrailWind(runtime.weather?.wx, kSite, _wind);
     const life = SKY_TRAILS_CFG.playerLifeSec ?? trailPersistence(flight.pos.y, Math.floor(Date.now() / 3600000));
     if (density > 0.003 || sky.byHex.has('player'))
       sky.feed('player', _src, state.vel, density * SKY_VIEW.density, now, _wind, { engine: state.span, life, backfillSec: 0 });

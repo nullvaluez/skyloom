@@ -690,10 +690,10 @@ try {
   const { FlyAudio } = await imp('lib/fly/audio-engine.js');
   const PA = await imp('lib/fly/player-aircraft.js');
   const amp = (p) => Math.abs(p.last) + p.inputs.reduce((s, n) => s + (n.gain ? Math.abs(n.gain.last) : 0), 0);
-  const build = (id) => {
+  const build = (id, synth = false) => {
     const a = new FlyAudio();
     const ac = PA.resolveAircraft(id);
-    a.setProfile(ac.audio, ac.cfg.speeds);
+    a.setProfile(synth ? { ...ac.audio, recording: null } : ac.audio, ac.cfg.speeds);
     a.resume(); // builds the graph on the mock context (the first-click path)
     return { a, ac };
   };
@@ -703,9 +703,18 @@ try {
   const hasQuiet = typeof FD.quietBed === 'function' && typeof FD.wakeBed === 'function';
   gate('(9-) front-door exports quietBed / wakeBed / lockBlipWanted (the hook calls them)', hasQuiet && typeof FD.lockBlipWanted === 'function');
 
-  // (9a) the thrum exists in flight — the instrument sees the LFO.
+  // Recorded loops must not have a second, synthesized prop oscillator.
+  const recorded = props.filter(id => PA.resolveAircraft(id).audio.recording);
+  gate('(9a-recorded) real prop voices have no additive LFO',
+    recorded.length > 0 && recorded.every(id => {
+      const { a, ac } = build(id);
+      cruise(a, ac);
+      return a._lfoGain === null && a.engGain.gain.inputs.length === 0;
+    }), recorded.join(', '));
+
+  // (9a) the synthesized prop thrum exists in flight — the instrument sees the LFO.
   const f = props.map((id) => {
-    const { a, ac } = build(id);
+    const { a, ac } = build(id, true);
     cruise(a, ac);
     return { id, amp: +amp(a.engGain.gain).toFixed(4), lfo: a.engGain.gain.inputs.length };
   });
@@ -715,20 +724,20 @@ try {
   if (hasQuiet) {
     setFD(true);
     // (9b) every aircraft's engine is SILENT on the title / in the hangar.
-    const q = ids.map((id) => {
-      const { a, ac } = build(id);
+    const q = ids.flatMap((id) => [false, true].map(synth => {
+      const { a, ac } = build(id, synth);
       cruise(a, ac);
       FD.quietBed(a);
-      return { id, eng: +amp(a.engGain.gain).toFixed(4), wind: +amp(a.windGain.gain).toFixed(4) };
-    });
+      return { id, synth, eng: +amp(a.engGain.gain).toFixed(4), wind: +amp(a.windGain.gain).toFixed(4) };
+    }));
     gate(`(9b) quietBed: engine + wind amplitude 0 for all ${ids.length} aircraft (incl. the LFO summed onto engGain.gain)`,
       q.every((r) => r.eng === 0 && r.wind === 0), q.some((r) => r.eng || r.wind) ? JSON.stringify(q.filter((r) => r.eng || r.wind)) : `all ${ids.length} at 0 (${ids.join(', ')})`);
     // (9c) back in flight the tremolo depth is exactly a fresh graph's, and the
     // bed is exactly the never-quieted bed.
     const w = props.map((id) => {
-      const fresh = build(id);
+      const fresh = build(id, true);
       cruise(fresh.a, fresh.ac);
-      const { a, ac } = build(id);
+      const { a, ac } = build(id, true);
       cruise(a, ac);
       FD.quietBed(a);
       FD.wakeBed(a);
@@ -742,7 +751,7 @@ try {
     const { a: j } = build('fighter');
     FD.quietBed(j);
     const pr = PA.resolveAircraft(props[0]);
-    j.setProfile(pr.audio, pr.cfg.speeds);
+    j.setProfile({ ...pr.audio, recording: null }, pr.cfg.speeds);
     const before = j._lfoGain?.gain.value;
     FD.quietBed(j, true);
     gate('(9d) a prop voice installed while quiet is silenced immediately (LFO value 0, engine amplitude 0)',

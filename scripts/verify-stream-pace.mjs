@@ -120,10 +120,15 @@ if (mode === '--child-on') {
   fp.resetFinalizePace();
   // resetFinalizePace clears the turn floor; the next pace step sets it again
   sp.stepStreamPace({ dtMs: 33.4, workMs: 20, targetMs: DISPLAY_MS, sample: true, curtain: false, epoch: 0, bootDone: true });
+  // Compare both budgets at the same instant. OS scheduling between
+  // calls can consume more than the difference under test (0.45 ms).
+  const frameTime = performance.now();
+  Object.defineProperty(performance, 'now', { configurable:true, value: () => frameTime });
   fp.noteFinalizeFrame(1 / 60);
   out.finalizeLeft = fp.budgetLeftMs();
   fp.setTurnBudgetK(0.5);
   out.finalizeLeftTurn = fp.budgetLeftMs();
+  delete performance.now;
   fp.setTurnBudgetK(1);
   // the curtain
   // A warp curtain (epoch 1) on frames under every ceiling: the full factor.

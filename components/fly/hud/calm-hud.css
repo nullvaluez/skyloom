@@ -500,7 +500,11 @@
 
 /* The first-flight tips sit above the dock. Touch owns its own safe area. */
 [data-fly-root]:not([data-touch='1']) .explorer-guide[data-calm] {
-  bottom: 168px;
+  bottom: auto;
+  top: 96px;
+  left: 24px;
+  transform: none;
+  width: min(310px, 32vw);
 }
 
 /* --- the notice lane (ExplorerGuide) -------------------------------------- */
@@ -541,6 +545,8 @@
   background: #ffc98a;
 }
 .calm-notice button {
+  min-height: 44px;
+  min-width: 44px;
   flex: none;
   padding: 3px 9px;
   border-radius: 999px;

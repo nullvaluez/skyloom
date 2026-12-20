@@ -12,9 +12,11 @@ function scenario() {
   const guide=createFirstFlight();
   const state={active:true,epoch:1,crash:0,bank:0,altitude:700,nearest:'abc',lock:'abc',now:0};
   const tick=patch=>guide.sample(Object.assign(state,patch));
-  assert.equal(tick({bank:Math.PI/9}),null);
-  assert.equal(tick({bank:-.4}),'bank');
+  assert.equal(tick({bank:Math.PI/18}),null);
+  assert.equal(guide.progress,10);
+  assert.equal(tick({bank:-Math.PI/9}),'bank');
   assert.equal(tick({altitude:849}),null);
+  assert.equal(guide.progress,149);
   assert.equal(tick({epoch:2,altitude:2100}),null);
   assert.equal(tick({crash:1,altitude:2500}),null);
   assert.equal(tick({altitude:2650}),'climb');
@@ -37,6 +39,11 @@ function scenario() {
   assert.equal(tick({active:true,atlasOpen:false}),null);
   tick({active:false,atlasOpen:true});
   assert.equal(tick({epoch:3,atlasOpen:false}),'atlas');
+  assert.equal(guide.step,'done');
+}
+{
+  const {guide,tick}=scenario();
+  assert.equal(tick({lock:'other',eligibleLock:true}),'lock');
   assert.equal(guide.step,'done');
 }
 {

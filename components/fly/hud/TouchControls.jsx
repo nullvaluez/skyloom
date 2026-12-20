@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Aperture, ChevronsUp, Menu, Pause, Plane, X } from 'lucide-react';
 import { Zone } from '@/components/fly/LayoutRoot';
-import { HANGAR } from '@/lib/fly/fly-constants';
+import { HANGAR, FLIGHT_FEEL } from '@/lib/fly/fly-constants';
+import { pinned } from '@/lib/fly/fly-pins';
 import { readReducedMotion } from '@/lib/fly/immersive';
 import { useOverlayBack, anyOverlayOpen } from '@/hooks/use-overlay-back';
 import { dismissTouchInfo, readTouchSurface, setTouchSurface, useTouchSurface } from '@/hooks/use-touch-actions';
@@ -12,6 +13,33 @@ import { hasPilotSeat, pilotSeatSelected } from '@/lib/fly/pilot-seat';
 import { resolveAircraft } from '@/lib/fly/player-aircraft';
 import { useEncounterStore } from '@/stores/encounter-store';
 import { TouchActionPanel, TouchPower } from './TouchActionPanel';
+
+function Recover({ runtime, touch }) {
+  const [cue, setCue] = useState('');
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const d = runtime.flight?.dynamics;
+      setCue(d?.stalled ? 'Stall · ease off' : d?.buffet > .42 ? 'Low speed' : d?.recovering ? 'Levelling' : '');
+    }, 120);
+    return () => clearInterval(timer);
+  }, [runtime]);
+  return <button type="button" className="flight-recover" data-testid="flight-recover"
+    aria-keyshortcuts="X" onPointerDown={e => e.stopPropagation()}
+    onClick={e => { runtime.input?.press('x'); e.currentTarget.blur(); }}>
+    Recover{!touch && <kbd>X</kbd>}
+    {cue && <span role="status">{cue}</span>}
+  </button>;
+}
+
+function canRecover(s) {
+  return s.flightMode === 'free' && s.screen === 'flight' && !anyOverlayOpen(s) &&
+    resolveAircraft(s.aircraftId).cfg.rollControl && pinned(FLIGHT_FEEL, '__flyFlightFeelOverride').enabled;
+}
+
+export function DesktopRecover({ runtime }) {
+  const available = useFlyStore(canRecover);
+  return available ? <Recover runtime={runtime} /> : null;
+}
 
 const KNOB_TRAVEL = 52;
 const hasTouchSurface = () => readTouchSurface() !== null;
@@ -99,6 +127,7 @@ export function TouchControls({ runtime }) {
   const surface = useTouchSurface();
   const [lookMode, setLookMode] = useState(false);
   const aircraftId = useFlyStore(s => s.aircraftId);
+  const recover = useFlyStore(canRecover);
   const canRoll = resolveAircraft(aircraftId).cfg.rollControl;
   const [rollAircraft, setRollAircraft] = useState(null);
   const rollMode = canRoll && rollAircraft === aircraftId;
@@ -179,6 +208,7 @@ export function TouchControls({ runtime }) {
   const locked = !!lockedHex && lockState !== 'none';
   const chasing = lockState === 'intercepting' || lockState === 'formation';
   const actions = {
+    close,
     roll: () => navigate(() => setRollAircraft(rollMode ? null : aircraftId)),
     look: () => {
       runtime.input?.clearTouchSteer();
@@ -206,6 +236,11 @@ export function TouchControls({ runtime }) {
       {!surface && freeFlight && <>
         <div className="flight-shortcuts" onPointerDown={event => event.stopPropagation()}>
           <button type="button" data-testid="quick-pause" aria-label="Pause flight" onClick={actions.pause}><Pause size={19} fill="currentColor" /></button>
+        </div>
+        <div className="flight-shortcuts flight-aerobatics" onPointerDown={event => event.stopPropagation()}>
+          {recover && <Recover runtime={runtime} touch />}
+          {canRoll && <button type="button" className="flight-roll-mode" aria-pressed={rollMode}
+            aria-label="Roll stick" onClick={actions.roll}>{rollMode ? 'Roll' : 'Steer'}</button>}
         </div>
         <div className="flight-power" onPointerDown={event => event.stopPropagation()}>
           {seatAvailable && <button type="button" data-testid="quick-seat" aria-label={pilotSelected ? 'Outside view' : 'Cockpit view'} onClick={actions.seat}>

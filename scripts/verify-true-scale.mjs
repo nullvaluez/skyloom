@@ -385,8 +385,9 @@ check(
   const canvas = readFileSync(path.join(ROOT, 'components/fly/FlyCanvas.jsx'), 'utf8');
   const scene = readFileSync(path.join(ROOT, 'components/fly/FlyScene.jsx'), 'utf8');
   const set = scene.indexOf('setTrueScaleK(cinemaOn(flyState) ? mercatorScale(flight.latDeg) : 1);');
-  const rig = scene.indexOf('chase.update(dt, flight, camera');
-  const ok = /onCreated=\{\(\{ gl, camera \}\) => \{[\s\S]{0,1600}installTrueScaleCamera\(camera\);/.test(canvas) && set > 0 && rig > set;
+  const rigs = [...scene.matchAll(/chase\.update\(dt, renderView\(flight\), camera/g)];
+  const ok = /onCreated=\{\(\{ gl, camera \}\) => \{[\s\S]{0,1600}installTrueScaleCamera\(camera\);/.test(canvas) && set > 0 &&
+    rigs.length === 2 && rigs.every(rig => rig.index > set) && scene.indexOf('chase.update(') === rigs[0].index;
   check('(14) installed in FlyCanvas onCreated; k0 published before any camera rig runs', ok);
 }
 check('(15) a forced refresh moves a static local camera with its parent', on.forcedCameraX === 75);

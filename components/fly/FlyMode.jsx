@@ -28,7 +28,7 @@ import { SpotToast } from './hud/SpotToast';
 import { Contracts } from './hud/Contracts';
 import { WarpFlash } from './hud/WarpFlash';
 import { ArrivalBanner } from './hud/ArrivalBanner';
-import { TouchControls } from './hud/TouchControls';
+import { DesktopRecover, TouchControls } from './hud/TouchControls';
 import { useTouchSurface } from '@/hooks/use-touch-actions';
 import { CrashFlash } from './CrashFlash';
 import { JuiceHud } from './hud/JuiceHud';
@@ -440,7 +440,7 @@ export function FlyMode({ onClose }) {
       <WarpFlash runtime={runtime} />
       <CrashFlash />
       <HudGroup hidden={photoActive || titleUp || watchingAirport}>
-        {isTouch && <TouchControls runtime={runtime} />}
+        {isTouch ? <TouchControls runtime={runtime} /> : <DesktopRecover runtime={runtime} />}
       </HudGroup>
       <OnDemand when={photoActive}><PhotoModeBar /></OnDemand>
       {/* Round 18 (A4): combo chip + boost meter + end-of-run summary, all in

@@ -61,6 +61,7 @@ export function CrashFlash() {
         className="absolute inset-0"
         style={{
           background:
+            kind === 'water' ? 'radial-gradient(circle, #ecffff, #7bc3dc99 44%, transparent)' :
             'radial-gradient(circle at 50% 50%, rgba(255,238,228,0.95) 0%, rgba(255,120,70,0.6) 38%, rgba(150,20,10,0.2) 72%, transparent 100%)',
           animation: `fly-crash-slam ${ms}ms ease-out forwards`,
         }}
@@ -70,6 +71,7 @@ export function CrashFlash() {
         className="absolute inset-0"
         style={{
           background:
+            kind === 'water' ? 'radial-gradient(ellipse, transparent 36%, #03516e99 85%, #062f4c)' :
             'radial-gradient(ellipse at 50% 50%, transparent 42%, rgba(120,8,8,0.55) 82%, rgba(70,0,0,0.85) 100%)',
           animation: `fly-crash-vignette ${ms}ms ease-in forwards`,
         }}
@@ -78,7 +80,7 @@ export function CrashFlash() {
         className="fly-display-lg absolute left-1/2 top-1/2 max-w-[92vw] font-mono font-bold uppercase text-white"
         style={{ animation: `fly-crash-text ${ms}ms ease-out forwards` }}
       >
-        Crashed
+        {kind === 'water' ? 'Water impact' : 'Crashed'}
       </div>
     </div>
   );

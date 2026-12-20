@@ -9,7 +9,7 @@ import { LoadingScene } from '@/components/LaunchScreen';
 import { LoadingChoices } from './LoadingStatus';
 import { arrivalOn, arrivalTerms, markReveal } from '@/lib/fly/settle';
 import { useFlyStore } from '@/stores/fly-store';
-import { worldReadiness, retryWorldContent } from '@/lib/fly/world-readiness';
+import { flightSurfaceReady, worldReadiness, retryWorldContent } from '@/lib/fly/world-readiness';
 import { holdCapMs } from '@/lib/fly/load-guard';
 import { LIVING_EARTH } from '@/lib/fly/living-earth';
 // ONE REVEAL (FLY_HORIZON_FILL.md second round, stream L): the final-picture gate.
@@ -98,10 +98,10 @@ export function WarpFlash({ runtime }) {
         setProgress(previous => Math.max(previous, pct));
         if(REVEAL_GATE)setRevealWait(content.ready&&termsMissing.length?termsMissing[0]:null);
         if(ready){readySince??=now;}else readySince=null;
-        if(now-helpSince>=LIVING_EARTH.loadingHelpMs&&!content.ready)setHelp(true);
+        if(now-helpSince>=LIVING_EARTH.loadingHelpMs)setHelp(!flightSurfaceReady(rt) ? 'hold' : !content.ready);
         rt.arrivalStats={kind,epoch:warpEpoch,gateArmed:true,holdStartAt:t0,holdCapMs:capMs,terms:content,revealAt:null};
         const {settled,capped}=warpDecision(REVEAL_GATE,{readySinceMs:readySince,nowMs:now,elapsedMs:now-t0,flashMs:WARP.flashMs,capMs,reduced:reducedEntry.current,step:revealStep});
-        if(settled||reducedEntry.current||capped){
+        if((settled||reducedEntry.current||capped)&&flightSurfaceReady(rt)){
           noteHold({kind:'warp',warpKind:kind,gate:REVEAL_GATE,holdMs:Math.round(now-t0),capMs,ceilingMs:ONE_REVEAL_ACTIVE.revealHold?.ceilingMs?.warp??null,
             released:reducedEntry.current?'explicit-reduced':capped?(REVEAL_GATE?revealStep.reason:'time-cap'):cloud&&termsMissing.length?'geometry':REVEAL_GATE?'final':'content',
             extendedMs:Math.round(revealClock.extendedMs),heldMs:Object.fromEntries(Object.entries(revealClock.held).map(([k,v])=>[k,Math.round(v)])),
@@ -389,7 +389,7 @@ export function WarpFlash({ runtime }) {
           </div>
           {satellite && <progress aria-label="Scenery loading" max="100" value={revealing ? 100 : progress} />}
           {help && !revealing && (
-            <LoadingChoices retry={() => { retryWorldContent(runtimeRef.current); setHelp(false); }}
+            <LoadingChoices hold={help === 'hold'} retry={() => { retryWorldContent(runtimeRef.current); setHelp(false); }}
               reduced={() => { reducedEntry.current = true; }} />
           )}
         </div>

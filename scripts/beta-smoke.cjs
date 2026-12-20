@@ -6,7 +6,8 @@ const path=require('node:path');
 const {chromium}=require('playwright');
 const {attachFixture,fixturePin}=require('./_fixture');
 const {departureId,waitForDeparture}=require('./_hangar-pick'); // G2G W0.8: either hangar departure UI
-const OUT=path.resolve('.graphics-review/beta');mkdirSync(OUT,{recursive:true});
+const { evidence, buildDir } = require('./beta-paths.cjs');
+const OUT=path.resolve(evidence);mkdirSync(OUT,{recursive:true});
 const PORT=Number(process.env.PORT||3094),base=`http://127.0.0.1:${PORT}`;
 const flags=process.env.BETA_FLAGS||'';
 const desktopQuality=process.env.BETA_QUALITY||'high';
@@ -69,7 +70,7 @@ async function ready(){for(let i=0;i<120;i++){try{if((await fetch(base)).ok)retu
 (async()=>{
  let server,browser,fixture,page;let log='',renderer='unavailable';
  try{
-  if(!process.env.BETA_EXTERNAL_SERVER){server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','-p',String(PORT)],{env:{...process.env,FLY_BUILD_DIR:'.next-explorer',NEXT_TELEMETRY_DISABLED:'1'},stdio:['ignore','pipe','pipe'],windowsHide:true});server.stdout.on('data',b=>{log+=b;});server.stderr.on('data',b=>{log+=b;});}
+  if(!process.env.BETA_EXTERNAL_SERVER){server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','-H','127.0.0.1','-p',String(PORT)],{env:{...process.env,FLY_BUILD_DIR:buildDir,NEXT_TELEMETRY_DISABLED:'1'},stdio:['ignore','pipe','pipe'],windowsHide:true});server.stdout.on('data',b=>{log+=b;});server.stderr.on('data',b=>{log+=b;});}
   await ready();
   browser=await chromium.launch({...(browserChannel?{channel:browserChannel}:{}),args:[...(process.env.BETA_SOFTWARE==='1'?['--use-angle=swiftshader']:process.platform==='win32'?['--use-angle=d3d11']:[]),'--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
   const context=await browser.newContext({viewport:{width:1440,height:900},acceptDownloads:true});
@@ -92,6 +93,7 @@ async function ready(){for(let i=0;i<120;i++){try{if((await fetch(base)).ok)retu
   if(software)page.setDefaultTimeout(Number(process.env.BETA_SOFTWARE_TIMEOUT_MS||300000));
   check('production title offers destination discovery',await page.getByTestId('title-explore').isVisible());
   await press(page.getByTestId('title-settings'));
+  await page.getByLabel('Steering sensitivity',{exact:true}).waitFor();
   check('settings keep weather and time live without condition presets',await page.getByTestId('conditions-panel').count()===0);
   check('?graphicsReview=1 keeps both look rows (PLAYER_SURFACE review surface)',await page.getByTestId('settings-visuals-classic').isVisible()&&await page.getByTestId('settings-visuals-enhanced').isVisible()&&await page.getByTestId('settings-style-toy').isVisible());
   await page.getByLabel('Steering sensitivity',{exact:true}).fill('1.25');
@@ -113,7 +115,7 @@ async function ready(){for(let i=0;i<120;i++){try{if((await fetch(base)).ok)retu
   await shot(page,'airport-desktop.png');
   // Execute the actual webpack worker asset, using Comlink's wire protocol.
   // This catches errors hidden by a successful bundler/static lint pass.
-  const chunks=path.resolve('.next-explorer/static/chunks');
+  const chunks=path.resolve(buildDir,'static/chunks');
   const workerModule=readdirSync(chunks).find(f=>f.endsWith('.js')&&readFileSync(path.join(chunks,f),'utf8').includes('async buildTile('));
   const moduleId=workerModule?.split('.')[0];
   // Webpack splits the worker module from its executable bootstrap. Loading

@@ -325,6 +325,35 @@
   top: calc(var(--touch-safe-top) + 10px);
   z-index: 26;
 }
+.flight-shortcuts { display: flex; gap: 6px; }
+.flight-recover { position: relative; touch-action: manipulation; }
+[data-fly-root] .flight-shortcuts .flight-recover { padding-inline: 9px; }
+[data-fly-root]:not([data-touch="1"]) .flight-recover {
+  position: absolute; z-index: 25; bottom: 82px; left: 20px;
+  display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 14px;
+  background: #0d2134ed; border: 1px solid #abc9e04d; border-radius: 11px;
+  color: #f3faff; font: 600 13px var(--font-geist-sans), sans-serif;
+  pointer-events: auto; cursor: pointer;
+}
+.flight-recover kbd { color: #ffda87; }
+.flight-recover:hover, .flight-recover:focus-visible { outline: 2px solid #ffda87; outline-offset: 2px; }
+.flight-recover span {
+  position: absolute; left: 0; bottom: calc(100% + 5px); padding: 6px 10px;
+  color: #ffda87; background: #0d2134f5; border-radius: 7px; white-space: nowrap;
+  pointer-events: none;
+}
+.flight-shortcuts.flight-aerobatics {
+  top: auto; bottom: calc(var(--floor) + var(--stick) + 10px);
+}
+.flight-panel-close { padding: 0 14px; color: var(--sun); font-weight: 700; }
+[data-fly-root]:has(.explorer-guide, .calm-notice[data-kind="scenery"]) :is(.tgt-invite, [data-testid$="-toast"]) {
+  visibility: hidden;
+}
+[data-fly-root][data-touch="1"] .explorer-guide[data-step] {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px;
+}
+[data-fly-root][data-touch="1"] .explorer-guide[data-step] div { margin: 0; flex: none; }
+[data-fly-root][data-touch="1"] .explorer-guide[data-step] strong { font-size: 15px; margin: 0; }
 .flight-shortcuts { left: calc(var(--touch-safe-left) + 12px); right: auto; }
 .flight-power {
   position: absolute;

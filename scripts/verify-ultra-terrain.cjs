@@ -6,7 +6,8 @@ const fs=require('node:fs');
 const {spawn}=require('node:child_process');
 const {chromium}=require('playwright');
 const {attachFixture,fixturePin}=require('./_fixture');
-const out='.graphics-review/beta',port=Number(process.env.PORT||3094),base=`http://127.0.0.1:${port}`;
+const { evidence: out, buildDir } = require('./beta-paths.cjs');
+const port=Number(process.env.PORT||3094),base=`http://127.0.0.1:${port}`;
 const cityPreview=process.argv.includes('--city-continuity');
 const sceneryPreview=process.argv.includes('--scenery-color');
 const name=(cityPreview?'ultra-terrain-city':'ultra-terrain')+(sceneryPreview?'-color':'');
@@ -16,7 +17,7 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
  const report={at:new Date().toISOString(),venue:'Production fixture; governor held to exercise each requested profile',stages:[],errors:[],shaderErrors:[]};
  fs.mkdirSync(out,{recursive:true});
  try{
-  if(!process.env.BETA_EXTERNAL_SERVER)server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','-p',String(port)],{env:{...process.env,FLY_BUILD_DIR:'.next-explorer',NEXT_TELEMETRY_DISABLED:'1'},stdio:'ignore',windowsHide:true});
+  if(!process.env.BETA_EXTERNAL_SERVER)server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','-H','127.0.0.1','-p',String(port)],{env:{...process.env,FLY_BUILD_DIR:buildDir,NEXT_TELEMETRY_DISABLED:'1'},stdio:'ignore',windowsHide:true});
   for(let i=0;i<120;i++){try{if((await fetch(base)).ok)break;}catch{}await delay(500);if(i===119)throw Error('Preview did not start');}
   browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||undefined,args:[...(process.platform==='win32'?['--use-angle=d3d11']:['--use-angle=swiftshader']),'--enable-unsafe-swiftshader']});
   const context=await browser.newContext({viewport:{width:1280,height:800}});

@@ -24,7 +24,12 @@ registerHooks({ resolve(specifier, context, next) {
   }
   return next(url, context);
 } });
-globalThis.window = { location: { search: '' }, __flyWorldPassTierOverride: true };
+// Exercise the original authored domestic glow as well as the shipping
+// City Night room filter. Pin before any shader module is evaluated.
+const stockGlow = process.argv.includes('--stock-glow');
+if (!stockGlow) execFileSync(process.execPath, [process.argv[1], ...process.argv.slice(2), '--stock-glow'], { stdio:'inherit' });
+globalThis.window = { location: { search: '' }, __flyWorldPassTierOverride: true,
+  ...(stockGlow ? { __flyCityNightOverride: {enabled:false} } : {}) };
 const { ShaderLib, ShaderChunk, Scene, PerspectiveCamera } = await import('three');
 const { useFlyStore } = await import('../stores/fly-store.js');
 useFlyStore.setState({ mapStyle: 'satellite', visuals: 'enhanced', qualityPreset: 'ultra', qualityTier: 'high' });
@@ -126,7 +131,12 @@ for (const [name, factory] of Object.entries(make)) for (const shadowed of [fals
     assert.ok(Math.max(...far) - Math.min(...far) < 1e-12, 'fully unresolved clusters cannot shimmer');
     assert.ok(far[0] < .14, 'retired far mean stays below the old wall glow');
     close(sample(3, 2, [.8, .8], 100, 4, 1), .14, 'High remains on its existing two-level path');
-    close(sample(3, 2, [.8, .8], 100, 0), .14, 'domestic glow remains authored');
+    for (const family of [0,6]) {
+      const domestic = sample(3, 2, [.8, .8], 100, family);
+      if (stockGlow) close(domestic, .14, 'domestic glow remains authored');
+      else close(domestic, .14 * .18, 'City Night retains 18% of the authored glow in a dark room');
+      close(sample(3, 2, [.03, .03], 100, family, 0, 0), .14, 'near domestic windows retain authored glow');
+    }
     close(sample(3, 2, [.03, .03], 100, 4, 0, 0), .14, 'near individual windows stay unchanged');
   });
 }

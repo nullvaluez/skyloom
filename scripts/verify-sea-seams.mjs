@@ -1,7 +1,7 @@
 /**
  * SEA_STATE — verify-sea-seams: the Enhanced water body cannot carry imagery
  * seams, its regional colour cannot tint open water, and ?flags=-SEA_STATE is
- * still the 2026-09-28 water, byte for byte.
+ * still the rollback water, byte for byte.
  *
  * History. 2026-10-20: SEA_STATE took the water body's albedo from each
  * terrain tile's own high-zoom imagery; Esri's per-capture water tones drew
@@ -97,7 +97,7 @@ if (process.argv[2] === '--arm') {
   console.log(JSON.stringify({
     fs: sha(fs), vs: sha(shader.vertexShader), key: m.customProgramCacheKey(),
     water: sha(COASTAL_WATER_GLSL), legacy: sha(COASTAL_WATER_VARIANTS.legacy),
-    call: (fs.match(/water=coastalWater\(vEarthWorld,[^;]*;/) || [''])[0],
+    call: (fs.match(/water=coastalWater\(vec3\(vEarthFlat\.x,vEarthHeight,vEarthFlat\.y\),[^;]*;/) || [''])[0],
     refSampler: fs.includes('uniform sampler2D uR25Ref;'),
   }));
   process.exit(0);
@@ -117,23 +117,23 @@ const gate = (name, ok, detail = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  — ${detail}` : ''}`);
 };
 
-// Frozen from 58ff089 (SEA_GATE_ROOT=<git archive 58ff089> ... --print). The
-// earth-chain hashes are also 430338b's: the seam fix moved only the ON text.
+// Frozen before the production overhaul (292bd96c with local scenery + d7718d5f launch).
+// Rock shading, City Night and scenery color changed the rollback chain.
 const BEFORE = {
-  earthOff: { fs: '8a0baacdffc6d1a2b9726025e5d795eab82fd0dcce0aca49b42b04f187031dc3', vs: 'd6fa94be352b3c7a3d1e0f43cef901917637a1e7643b6441be45d9f672e236de',
-    key: 'world-bend-fade-hill-r19-efl24-near-ground-terrain-v1|ground-light-v3-terrain-daylight-terrain-v2-earth-surface-v12-cinema-art|painterly-v3-r5|painterly-v3-r5-terrain-world-art1' },
-  twinOff: { fs: 'd8ed878d4fd3388cd18f6e88b7186280faaceac63d2c54e1e2936115ad4823f7', vs: '16b187066af5fdafe4b046f20c85bb243a8f26b52a7a33e9d7bef8894c72604c',
-    key: 'world-bend-fade-hill-r19-efl24-near-ground-terrain-v1|ground-light-v3-terrain-daylight-terrain-v2-earth-surface-v12-cinema-art|painterly-v3-r5|painterly-v3-r5-terrain-world-art1-nsck25-r25g' },
+  earthOff: { fs: '66d3f1998c55734137b3d0a584ee27e8aa57baf90dde2c59e982bf7c3816373c', vs: 'd6fa94be352b3c7a3d1e0f43cef901917637a1e7643b6441be45d9f672e236de',
+    key: 'world-bend-fade-hill-r19-efl24-near-ground-terrain-v1|ground-light-v3-terrain-daylight-terrain-v2-earth-surface-v12-cinema-art|rock-field-v3|painterly-v3-r5|city-night-1|painterly-v3-r5-terrain-world-art1' },
+  twinOff: { fs: 'ff8b8e38caa3bc2bc2f1e777fd9f080eea8256654a50935f33364eb9cadd29e1', vs: '16b187066af5fdafe4b046f20c85bb243a8f26b52a7a33e9d7bef8894c72604c',
+    key: 'world-bend-fade-hill-r19-efl24-near-ground-terrain-v1|ground-light-v3-terrain-daylight-terrain-v2-earth-surface-v12-cinema-art|rock-field-v3|painterly-v3-r5|city-night-1|painterly-v3-r5-terrain-world-art1-nsck25-r25g-scenery-color' },
   // 58ff089's flag-on twin: the uniform albedo (v13-sea-state).
   twinOnFs: 'bebd3568dc23d64eaceae9969a917d036a464619fa9530ffb1de82cf0de7a1ec',
-  legacy: '24c4af91cf8e4fd627d5f6fcfcbafadbd7bf1a29718cd42b91d80729c070f6a9',
+  legacy: '1d4633f49066bf86bcd539fb671497cf4e9b122bd408acdcbe34c6bbe62e4745',
 };
 
 console.log('\n[1] flag off: the 2026-09-28 water, byte for byte');
 const earthOff = arm('off', 'earth'), twinOff = arm('off', 'twin');
-gate('(1a) earth chain, flag off: fragment, vertex and key == 58ff089 / 430338b',
+gate('(1a) earth chain, flag off: fragment, vertex and key match rollback snapshot',
   earthOff.fs === BEFORE.earthOff.fs && earthOff.vs === BEFORE.earthOff.vs && earthOff.key === BEFORE.earthOff.key, `${earthOff.fs.slice(0, 12)} ${earthOff.key.slice(-60)}`);
-gate('(1b) Enhanced R25 twin, flag off: fragment, vertex and key == 58ff089',
+gate('(1b) Enhanced R25 twin, flag off: fragment, vertex and key match rollback snapshot',
   twinOff.fs === BEFORE.twinOff.fs && twinOff.vs === BEFORE.twinOff.vs && twinOff.key === BEFORE.twinOff.key, `${twinOff.fs.slice(0, 12)} ${twinOff.key.slice(-60)}`);
 gate('(1c) legacy GLSL unchanged and selected', earthOff.legacy === BEFORE.legacy && earthOff.water === BEFORE.legacy && twinOff.call.includes('earthWaterImagery'));
 

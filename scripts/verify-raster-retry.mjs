@@ -106,6 +106,10 @@ try {
   await finish(bad.tile._retryErrorMaterial(bad.loader), true);
   check('backoff caps at 30s', () => assert.equal(bad.tile._rasterRetryAt, now + 30000));
 
+  now = bad.tile._rasterRetryAt;
+  await bad.tile._retryErrorMaterial(bad.loader);
+  check('resident failures stop after nine attempts', () => assert.equal(pending.length, 0));
+
   const fleet = [fixture(), fixture(), fixture()];
   for (const item of fleet) await arm(item);
   const a = fleet[0].tile._retryErrorMaterial(fleet[0].loader), b = fleet[1].tile._retryErrorMaterial(fleet[1].loader);

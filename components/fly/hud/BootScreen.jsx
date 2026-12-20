@@ -9,7 +9,7 @@ import { ultraPaths } from '@/lib/fly/ultra-cpu';
 import { preparePlaceRaster } from '@/lib/fly/ultra-place-raster';
 import { arrivalOn, arrivalTerms, markReveal } from '@/lib/fly/settle';
 import { useFlyStore } from '@/stores/fly-store';
-import { worldReadiness, retryWorldContent } from '@/lib/fly/world-readiness';
+import { flightSurfaceReady, worldReadiness, retryWorldContent } from '@/lib/fly/world-readiness';
 import { holdCapMs } from '@/lib/fly/load-guard';
 import { LIVING_EARTH } from '@/lib/fly/living-earth';
 import { bootCompactFor } from '@/lib/fly/front-door';
@@ -116,7 +116,8 @@ export function BootScreen({ runtime, children }) {
       const content = living ? worldReadiness(rt, now - t0, titlePreview) : null;
       if(living){
         rt.worldLoading=true;rt.worldReadiness=content;
-        if (now - t0 >= LIVING_EARTH.loadingHelpMs) setHelp(!content.ready);
+        if (now - t0 >= LIVING_EARTH.loadingHelpMs)
+          setHelp(!flightSurfaceReady(rt) ? 'hold' : !content.ready);
       }
 
       // --- gate (a): world streamed in --------------------------------
@@ -254,7 +255,7 @@ export function BootScreen({ runtime, children }) {
       else if (shadersP < 1) phase = 'shaders';
       else phase = 'ready';
 
-      if (allDone) {
+      if (allDone && (!living || flightSurfaceReady(rt))) {
         // ONE REVEAL: when the base world is ready and only a final-picture
         // term (a late far photo, say) ran the hold out, nothing is missing
         // that the bypasses exist for and the world is not degraded. Gate off,
@@ -358,7 +359,7 @@ export function BootScreen({ runtime, children }) {
         {!CLOUD && <span>{view.pct}%</span>}
       </div>
       <progress aria-label="Flight loading" value={view.pct} max="100" />
-      {help && !revealing && <LoadingChoices retry={retry} reduced={reduced} />}
+      {help && !revealing && <LoadingChoices hold={help === 'hold'} retry={retry} reduced={reduced} />}
     </div>
   );
 

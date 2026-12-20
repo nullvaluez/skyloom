@@ -20,13 +20,14 @@ export function TitleLoadingStatus({ destination, progress }) {
   );
 }
 
-export function LoadingChoices({ retry, reduced }) {
+export function LoadingChoices({ retry, reduced, hold }) {
   return (
     <div className="loading-choices">
-      <p role="status">Scenery is taking longer than usual.</p>
+      <p role="status">{hold ? 'Flight held until the aircraft and ground are ready.' : 'Scenery is taking longer than usual.'}</p>
       <div>
         <button type="button" onClick={retry}>Retry loading</button>
-        <button type="button" onClick={reduced}>Continue with reduced detail</button>
+        {hold ? <button type="button" onClick={() => window.location.assign('/')}>Return to title</button>
+          : <button type="button" onClick={reduced}>Continue with reduced detail</button>}
       </div>
     </div>
   );

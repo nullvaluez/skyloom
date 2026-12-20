@@ -3,7 +3,9 @@ import { satelliteVisualsOn, satelliteEffectTier } from '@/lib/fly/satellite-vis
 import { cinemaOn, cinemaProfile, subscribeCinemaEffects, getCinemaEffectLevel } from '@/lib/fly/cinema-policy';
 import {isMobileGraphicsClass} from '@/lib/fly/device-class';
 import { resolveSatelliteAtmosphere } from '@/lib/fly/satellite-atmosphere';
-import { immersiveOn } from '@/lib/fly/immersive';
+import { airflow } from '@/lib/fly/scenic-motion';
+import { FLIGHT_IMMERSION_ON } from '@/lib/fly/scenic-flags';
+import { immersiveOn, readReducedMotion } from '@/lib/fly/immersive';
 import { ImmersiveCloudPass } from '@/lib/fly/immersive-cloud-pass';
 // LIVING WORLD (FILM_GRADE): display-space grain, merged into the grade pass.
 import { FilmGradeEffect, filmGradeOn } from '@/lib/fly/film-grade';
@@ -211,7 +213,7 @@ export function buildPassList(style, tier, ctx = {}) {
   const toneMode = TONE_MODES[toneName];
   const aerialOn = sat && AERIAL_PERSPECTIVE.enabled && (tier === 'high' || immersiveOn('lighting'));
   const cloudOn = sat && immersiveOn('clouds');
-  const speedOn = SPEED_FEEL.enabled && tier === 'high' && ctx.speedMount !== false && !(sat && immersiveOn('camera'));
+  const speedOn = SPEED_FEEL.enabled && tier === 'high' && ctx.speedMount !== false && (FLIGHT_IMMERSION_ON || !(sat && immersiveOn('camera')));
   // R25 C: which aerial TEXT. The live chain passes the instance it chose
   // (ctx.r25Aerial alongside ctx.aerial); the prewarm passes nothing and gets
   // the same predicate evaluated now. Classic keeps the R19 constructor call.
@@ -717,12 +719,18 @@ export const Effects = memo(function Effects({ runtime }) {
     const flight = runtime?.flight;
     if (!flight) return;
     const dt = Math.min(delta, 0.05);
+    const store = useFlyStore.getState();
+    if (FLIGHT_IMMERSION_ON && (readReducedMotion() || store.cameraMode === 'photo' ||
+      store.screen !== 'flight' || store.phase === 'paused' || runtime.worldLoading)) {
+      speedLines.clearFeel();
+      return;
+    }
     speedTimeRef.current += dt;
     const F = flight.cfg ?? FLIGHT;
     const speedFrac = Math.min(1, flight.speed / F.speeds.boost);
-    // EXACTLY 0 at and below onFrac — cruise is 0.24 against a 0.55 gate, so
-    // this is a literal zero and the shader's early-out fires.
-    const strength = speedFeelStrength(speedFrac, SPEED_FEEL);
+    const air = airflow(flight.speed, F.speeds);
+    const strength = FLIGHT_IMMERSION_ON && sat && !flight.operations?.profile
+      ? air * (.15 + .34 * air * air) : speedFeelStrength(speedFrac, SPEED_FEEL);
     const agl = Number.isFinite(flight.agl) ? Math.max(0, flight.agl) : Infinity;
     const band = SPEED_FEEL.groundRush.aglBandM;
     // Ground rush: the low band multiplies the smear, because near the deck the
@@ -737,7 +745,7 @@ export const Effects = memo(function Effects({ runtime }) {
       smearUv: SPEED_FEEL.smear.maxUv,
       lines: SPEED_FEEL.streaks.lines,
       streakGain: SPEED_FEEL.streaks.gain,
-      scroll: SPEED_FEEL.streaks.scrollHz,
+      scroll: SPEED_FEEL.streaks.scrollHz * (FLIGHT_IMMERSION_ON ? .5 + air : 1),
       r0: SPEED_FEEL.radius.r0,
       r1: SPEED_FEEL.radius.r1,
       speedFrac,

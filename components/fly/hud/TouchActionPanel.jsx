@@ -131,7 +131,7 @@ export function TouchActionPanel({ runtime, speedPreset, actions, lookMode, canR
       data-reduced-motion={reducedMotion ? '1' : undefined}
       onPointerDown={(event) => event.stopPropagation()}>
       <header className="touch-actions-heading">
-        <h2 id="touch-actions-title">Flight actions</h2><span>Flight stays live</span>
+        <h2 id="touch-actions-title">Flight actions</h2><button type="button" className="flight-panel-close" onClick={actions.close}>Close</button>
       </header>
       <div className="touch-actions-scroll">
         <TouchPower runtime={runtime} speedPreset={speedPreset} />

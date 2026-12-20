@@ -200,7 +200,7 @@ function aircraftArt(id) {
 }
 
 export const TITLE_MODES = [
-  { key: 'free', testid: 'title-explore', label: 'Free Flight', desc: 'Anywhere on Earth, in any aircraft.', Icon: Globe2 },
+  { key: 'free', testid: 'title-explore', label: 'Free Flight', desc: 'Choose your aircraft and destination.', Icon: Globe2 },
   { key: 'journeys', testid: 'title-adventures', label: 'Guided Journeys', desc: 'Curated flights, four discoveries each.', Icon: Compass },
   { key: 'watch', testid: 'watch-airport', label: 'Watch an Airport', desc: 'A window seat on real arrivals.', Icon: Binoculars, tag: 'Live' },
   { key: 'ops', testid: 'title-takeoff-landing', label: 'Takeoff & Landing', desc: 'Real runways, worldwide.', Icon: PlaneTakeoff },
@@ -225,7 +225,7 @@ function TitleStill({ subject, sunElDeg, visible }) {
   );
 }
 
-export function TitleView({ device, view, pass, contPass, aircraft, select, modes = TITLE_MODES,
+export function TitleView({ device, view, pass, contPass, aircraft, select: confirmChoice, modes = TITLE_MODES,
   stops, here, step, motion, attributions, titleZ = 50, dwellMs = 48000,
   tick = noop, unlock = noop, markInput = noop, progress, shadePanel, routeMap, headingTape,
   covered, logbookOpen, bootReady, auto, hop, shade = 'down', shownKey, icons = true, children, fast = false }) {
@@ -310,12 +310,18 @@ export function TitleView({ device, view, pass, contPass, aircraft, select, mode
     }
   };
 
-  const place = view?.place;
+  const place = hop ?? view?.place;
   const shadeSubject = hop ? { name: hop.name, region: hop.region, destId: hop.id } : place;
-  const loading = !bootReady || !!hop;
-  const status = progress;
+  const loading = !bootReady || !!hop || (fast && passState === 'boarding');
   const boarding = fast && passState === 'boarding';
-  const displayPass = boarding ? { ...pass, label: 'Boarding…' } : pass;
+  const select = (kind, id) => confirmChoice(kind, kind === 'fly' ? place?.destId ?? place?.id : id);
+  const status = boarding ? (
+    <div className="loading-status launch-pending">
+      <span role="status">Preparing flight…</span>
+      <button type="button" onClick={() => useTitleShellStore.getState().resetPass()}>Cancel</button>
+    </div>
+  ) : progress;
+  const displayPass = hop && !contPass ? { ...pass, fields: pass.fields.map(row => row[0] === 'To' ? ['To', hop.name] : row) } : pass;
   const index = hop ? stops.indexOf(hop) : here;
   const leftOff = !!contPass && !!place && !hop && contPass.seed === `free:${place.destId}`;
   const placeKicker = index >= 0 ? (leftOff ? 'Where you left off' : 'Now showing') : 'Live view';
@@ -696,7 +702,7 @@ export function TitleShell({ children }) {
   const pending = useTitleShellStore(s => s.intent);
   const params = useMemo(() => preview(initial, place, device), [initial, place, device]);
   const step = dir => {
-    if (pending) return;
+    if (pending) useTitleShellStore.getState().resetPass();
     const stop = params.stops[tourStep(params.stops.length, params.here, dir)];
     window.__flyTitleSelection = stop.id;
     setPlace(stop);
