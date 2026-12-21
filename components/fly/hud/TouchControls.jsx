@@ -32,8 +32,7 @@ function Recover({ runtime, touch }) {
 }
 
 function canRecover(s) {
-  return s.flightMode === 'free' && s.screen === 'flight' && !anyOverlayOpen(s) &&
-    resolveAircraft(s.aircraftId).cfg.rollControl && pinned(FLIGHT_FEEL, '__flyFlightFeelOverride').enabled;
+  return s.fighterControls && s.screen === 'flight' && !anyOverlayOpen(s);
 }
 
 export function DesktopRecover({ runtime }) {
@@ -71,7 +70,10 @@ function Thumbstick({ runtime, lookMode, rollMode, reducedMotion }) {
         (event.clientY - last.current.y) / window.innerHeight);
       last.current.x = event.clientX;
       last.current.y = event.clientY;
-    } else runtime.input?.setTouchSteer(x / travel, y / travel, rollMode && !runtime.operations?.lowSpeed);
+    } else {
+      const ops = runtime.operations;
+      runtime.input?.setTouchSteer(x / travel, y / travel, rollMode && (!ops?.lowSpeed || ops.automaticApproach));
+    }
   };
   const release = (event) => {
     event.stopPropagation();
@@ -128,7 +130,8 @@ export function TouchControls({ runtime }) {
   const [lookMode, setLookMode] = useState(false);
   const aircraftId = useFlyStore(s => s.aircraftId);
   const recover = useFlyStore(canRecover);
-  const canRoll = resolveAircraft(aircraftId).cfg.rollControl;
+  const canRoll = recover || (freeFlight && resolveAircraft(aircraftId).cfg.rollControl &&
+    !pinned(FLIGHT_FEEL, '__flyFlightFeelOverride').enabled);
   const [rollAircraft, setRollAircraft] = useState(null);
   const rollMode = canRoll && rollAircraft === aircraftId;
   const [inputEpoch, setInputEpoch] = useState(0);
@@ -233,22 +236,26 @@ export function TouchControls({ runtime }) {
       <Zone name="controls-left" className="flight-stick-zone" style={{ left: 'calc(var(--touch-safe-left) + 12px)', bottom: 'var(--floor)' }}>
         <Thumbstick key={inputEpoch} runtime={runtime} lookMode={lookMode} rollMode={rollMode} reducedMotion={reducedMotion} />
       </Zone>
-      {!surface && freeFlight && <>
+      {!surface && freeFlight && (
         <div className="flight-shortcuts" onPointerDown={event => event.stopPropagation()}>
           <button type="button" data-testid="quick-pause" aria-label="Pause flight" onClick={actions.pause}><Pause size={19} fill="currentColor" /></button>
         </div>
+      )}
+      {!surface && canRoll && (
         <div className="flight-shortcuts flight-aerobatics" onPointerDown={event => event.stopPropagation()}>
           {recover && <Recover runtime={runtime} touch />}
-          {canRoll && <button type="button" className="flight-roll-mode" aria-pressed={rollMode}
-            aria-label="Roll stick" onClick={actions.roll}>{rollMode ? 'Roll' : 'Steer'}</button>}
+          <button type="button" className="flight-roll-mode" aria-pressed={rollMode}
+            aria-label="Roll stick" onClick={actions.roll}>{rollMode ? 'Roll' : 'Steer'}</button>
         </div>
+      )}
+      {!surface && freeFlight && (
         <div className="flight-power" onPointerDown={event => event.stopPropagation()}>
           {seatAvailable && <button type="button" data-testid="quick-seat" aria-label={pilotSelected ? 'Outside view' : 'Cockpit view'} onClick={actions.seat}>
             {pilotSelected ? <Plane size={20} /> : <Aperture size={20} />}
           </button>}
           <TouchPower runtime={runtime} speedPreset={speedPreset} />
         </div>
-      </>}
+      )}
       <Zone name="controls-right" className="flight-menu-zone" style={{ right: 'calc(var(--touch-safe-right) + 12px)', bottom: 'auto' }}>
         <button ref={fab} type="button" data-testid="touch-fab" className="hud-glass touch-actions-fab"
           aria-expanded={!!surface} aria-controls={surface === 'contracts' ? 'touch-contracts-panel' : 'touch-actions-panel'}

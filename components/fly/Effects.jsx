@@ -730,7 +730,7 @@ export const Effects = memo(function Effects({ runtime }) {
     const F = flight.cfg ?? FLIGHT;
     const speedFrac = Math.min(1, flight.speed / F.speeds.boost);
     const air = airflow(flight.speed, F.speeds);
-    const strength = FLIGHT_IMMERSION_ON && sat && !flight.operations?.profile
+    const strength = FLIGHT_IMMERSION_ON && sat && (!flight.operations?.profile || flight.dynamics?.active)
       ? air * (.15 + .34 * air * air) : speedFeelStrength(speedFrac, SPEED_FEEL);
     const agl = Number.isFinite(flight.agl) ? Math.max(0, flight.agl) : Infinity;
     const band = SPEED_FEEL.groundRush.aglBandM;

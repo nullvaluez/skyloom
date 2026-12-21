@@ -15,6 +15,7 @@ const initialState = {
 
   // 'slow' | 'cruise' | 'boost'
   speedPreset: 'cruise',
+  fighterControls: false,
 
   // 'high' | 'medium' | 'low' — drives DPR / bloom / cloud degradation
   qualityTier: 'high',

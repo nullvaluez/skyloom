@@ -251,7 +251,7 @@
   outline: 2px solid var(--sky);
   outline-offset: 2px;
 }
-[data-fly-root][data-touch="1"]:has([data-testid="mobile-flight-deck"]) :is(.flight-power,.flight-shortcuts) { display: none; }
+[data-fly-root][data-touch="1"]:has([data-testid="mobile-flight-deck"]) :is(.flight-power,.flight-shortcuts:not(.flight-aerobatics)) { display: none; }
 [data-fly-root][data-touch="1"] .rwy-deck[data-touch="1"] { --bottom: var(--floor); }
 [data-fly-root][data-touch="1"] .mfd-power { bottom: var(--floor); }
 [data-fly-root][data-touch="1"] .touch-actions-panel { overscroll-behavior: contain; background: #0c1d2efa; }

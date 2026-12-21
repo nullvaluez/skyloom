@@ -2204,10 +2204,10 @@ export function FlyScene({ runtime }) {
     if (controlsBlocked) input.neutralize();
     const runwayControl = operations.runway && operations.profile && operations.lowSpeed;
     input.syncRunwayPhase(runwayControl ? operations.phase : null);
-    input.sampleGamepad(!controlsBlocked && !operations.profile && autopilot.mode === 'off');
+    input.sampleGamepad(!controlsBlocked && (!operations.profile || flight.manualDynamics) && autopilot.mode === 'off');
     const cmd = input.read(!!flight.dynamics);
     cmd.recover = input.consumePress('x') && !controlsBlocked && !runtime.arrival?.veil &&
-      flyState.screen === 'flight' && autopilot.mode === 'off' && !operations.profile && !!flight.dynamics;
+      flyState.screen === 'flight' && autopilot.mode === 'off' && flight.fighterControls;
     if (!paused && pilotAvailable && input.consumePress('4')) {
       flyState.selectF35View();
     }
@@ -2470,7 +2470,7 @@ export function FlyScene({ runtime }) {
       prevPose.x=flight.pos.x;prevPose.y=flight.pos.y;prevPose.z=flight.pos.z;
       prevAtt.heading=flight.heading;prevAtt.pitch=flight.pitch;prevAtt.bank=flight.bank;
       publishRenderPose(1);
-    } else if (flight.dynamics && !apCmd && (!operations.profile || operations.freeRoam)) {
+    } else if (flight.manualDynamics && !apCmd) {
       // This model owns its bounded 120 Hz clock and render pose.
       flight.step(delta, cmd, assistedFloor);
     } else if (frameStep) {
@@ -3427,6 +3427,8 @@ export function FlyScene({ runtime }) {
       if (process.env.NODE_ENV !== 'development') gl.info.reset();
     }
     // Discrete store sync only when the preset actually changes.
+    const fighterControls = flight.fighterControls && !crashing && autopilot.mode === 'off';
+    if (store.fighterControls !== fighterControls) useFlyStore.setState({ fighterControls });
     if (store.speedPreset !== cmd.speedPreset) store.setSpeedPreset(cmd.speedPreset);
 
     if (process.env.NODE_ENV === 'development') {

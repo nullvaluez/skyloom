@@ -4,7 +4,11 @@ import { PerspectiveCamera, Quaternion } from 'three';
 
 register('./_node-resolve.mjs', import.meta.url);
 const { FlightModel } = await import('../lib/fly/flight-model.js');
+const { airportById, airportFrame, airportPoint } = await import('../lib/fly/operations-airports.js');
+const { wrapAngle } = await import('../lib/fly/coords.js');
+const { FlightOperations } = await import('../lib/fly/flight-operations.js');
 const { registerCameraModel } = await import('../lib/fly/camera-framing.js');
+const { PilotCamera } = await import('../lib/fly/pilot-camera.js');
 const { ChaseCamera } = await import('../lib/fly/chase-camera.js');
 const { createCameraDirector } = await import('../lib/fly/camera-director.js');
 const { cameraOwner } = await import('../lib/fly/camera-mode.js');
@@ -138,6 +142,142 @@ function descent(altitude) {
 assert.equal(descent(600),null);
 assert.equal(descent(40),'terrain');
 console.log('PASS axial and barrel roll, keyboard and touch, interruptible recovery and late impact');
+
+for (const id of fighters) {
+  const f=make(id);
+  run(f,60,1,{...neutral,turn:1});
+  const rate=f.turnRate, load=f.dynamics.load;
+  f.step(1/60,neutral,false);
+  assert.ok(f.turnRate>rate*.9 && f.dynamics.load>load*.85,id+' carries turn and load into rollout');
+  run(f,60,3);
+  assert.ok(Math.abs(f.turnRate)<.01 && Math.abs(f.bank)<.01);
+  for (const sign of [-1,1]) {
+    const plane=make(id), ops=new FlightOperations(), input=new InputController();
+    const field=airportById('KCMH'), p=airportPoint(field,-4000);
+    Object.assign(ops,{phase:'airborne',profile:null,freeAircraftId:id,lowSpeed:false});
+    plane.pos.set(p.x,p.y+300,p.z);
+    plane.groundElev=p.y;
+    plane.heading=airportFrame(field).heading;
+    plane.latDeg=field.a.lat;
+    assert.ok(ops.advance(1/60,plane,{...neutral,speedPreset:'slow'}));
+    assert.ok(ops.lowSpeed && ops.freeRoam);
+    input.keys.add(sign<0?'q':'e');
+    input.keys.add('s');
+    let travel=0, highest=plane.pos.y;
+    for (let i=0;i<300 && travel<2*Math.PI;i++) {
+      const cmd=input.read(true), bank=plane.bank;
+      assert.equal(ops.advance(1/60,plane,cmd),false,id+' roll exits automatic approach');
+      plane.step(1/60,cmd,false);
+      assert.ok(plane.dynamics.active);
+      travel+=sign*wrapAngle(plane.bank-bank);
+      highest=Math.max(highest,plane.pos.y);
+    }
+    assert.ok(travel>=2*Math.PI && highest>p.y+320,id+' complete rolling pull');
+  }
+  const jet=make(id), mission=new FlightOperations();
+  assert.ok(mission.begin(jet,id,'KCMH'));
+  const roll={...neutral,roll:1};
+  assert.ok(mission.advance(1/60,jet,roll));
+  assert.equal(jet.bank,0);
+  mission.phase='airborne';
+  jet.pos.y+=1500;
+  jet.speed=jet.cfg.speeds.cruise;
+  assert.equal(mission.advance(1/60,jet,roll),false);
+  jet.step(1/60,roll,false);
+  assert.ok(jet.dynamics.active,id+' cruise after departure uses fighter dynamics');
+  assert.ok(mission.retry(jet));
+  assert.ok(mission.advance(1/60,jet,roll),id+' dedicated landing practice retains control');
+}
+console.log('PASS five fighters carry turn load, exit automatic approaches and roll through 360° both ways');
+
+// Use the actual runway controller up to the handoff, including go-around
+// from practice. Then start the same measured loop with room to dive.
+function enterFlight(jet, mode) {
+  const ops = new FlightOperations();
+  const id = jet.cfg.aircraftId;
+  if (mode === 'free') {
+    ops.freeAircraftId = id;
+    ops.phase = 'airborne';
+    return ops;
+  }
+  assert.ok(ops.begin(jet,id,'KLCK'));
+  if (mode === 'go-around') {
+    assert.ok(ops.retry(jet));
+    assert.ok(ops.goAround(jet));
+  } else {
+    assert.ok(ops.lineUp(jet));
+    assert.ok(ops.startTakeoff(jet));
+  }
+  const climb = {...neutral,throttle:1,pitch:.7};
+  for (let i=0; i<60*60 && ops.advance(1/60,jet,climb); i++) {
+    assert.equal(jet.manualDynamics,false,'runway owns taxi, takeoff and final');
+  }
+  assert.equal(ops.takeoffs,mode === 'go-around' ? 0 : 1);
+  assert.equal(ops.phase,'airborne');
+  assert.equal(ops.lowSpeed,false);
+  jet.pos.y = jet.groundElev + 1000;
+  jet.agl = 1000;
+  jet.bank = jet.pitch = 0;
+  jet.speed = jet.cfg.speeds.cruise;
+  if (mode === 'atlas') {
+    ops.freeRoam = true;
+    ops.guided = true;
+    assert.ok(ops.guideApproach(jet));
+  }
+  return ops;
+}
+
+const upY = ({x,z}) => 1 - 2*(x*x+z*z);
+function verifyLoop(id,mode,device,sign,hz) {
+  const jet = make(id), input = new InputController();
+  const ops = enterFlight(jet,mode);
+  const origin = jet.heading;
+  const aspect = device === 'touch' ? 390/844 : 16/9;
+  const camera = new PerspectiveCamera(60,aspect,.1,100000), chase = new ChaseCamera();
+  const seat = new PerspectiveCamera(60,aspect,.1,100000), pilot = new PilotCamera();
+  if (device === 'touch') input.setTouchSteer(0,-sign);
+  else if (device === 'mouse') { input.mouseActive = true; input.mouse.y = -sign; }
+  else input.keys.add(sign>0 ? 's' : 'w');
+  const label = [id,mode,device,sign,hz].join(' ');
+  let arc = 0, last = 0, apex = false;
+  for (let i=0; i<18*hz && arc<2*Math.PI; i++) {
+    const cmd = input.read(true);
+    assert.equal(cmd.pitch,sign,label+' pitch');
+    assert.equal(ops.advance(1/hz,jet,cmd),false,label+' no runway capture mid-loop');
+    jet.step(1/hz,cmd,false);
+    assert.ok(jet.dynamics.active,label+' manual dynamics');
+    // Euler pitch folds at the poles. Unwrap the vertical arc instead.
+    const angle = Math.atan2(Math.sin(jet.pitch),Math.cos(jet.pitch)*Math.cos(jet.heading-origin));
+    arc += sign * wrapAngle(angle-last);
+    last = angle;
+    chase.update(1/hz,jet.dynamics.view,camera,cmd.freeLook,1);
+    pilot.update(1/hz,jet,seat,input,1,cmd);
+    if (arc >= Math.PI && !apex) {
+      assert.ok(Math.cos(jet.bank)<-.99 && upY(seat.quaternion)<-.8,label+' inverted cockpit');
+      assert.ok(upY(camera.quaternion)<-.8,label+' inverted chase');
+      chase.snap();
+      chase.update(1/hz,jet.dynamics.view,camera,cmd.freeLook,1);
+      assert.ok(upY(camera.quaternion)<-.8,label+' return to chase at apex');
+      apex = true;
+    }
+  }
+  assert.ok(arc >= 2*Math.PI && apex,label+' full loop');
+  assert.ok(Math.cos(jet.bank)>.99 && Math.cos(jet.heading-origin)>.99,label+' upright exit');
+  assert.ok(upY(camera.quaternion)>.8,label+' upright camera');
+  run(jet,hz,4);
+  assert.ok(Math.abs(jet.pitch)<.01,label+' settles on release');
+}
+
+for (const id of fighters) {
+  for (const mode of ['free','takeoff','go-around','atlas']) {
+    for (const sign of [-1,1]) {
+      for (const hz of [30,60,144]) verifyLoop(id,mode,'keyboard',sign,hz);
+      verifyLoop(id,mode,'mouse',sign,60);
+      verifyLoop(id,mode,'touch',sign,60);
+    }
+  }
+  console.log('PASS',id,'both loop directions, cockpit and chase on keyboard, mouse and touch through departure, go-around, guidance and Free Flight');
+}
 
 for (const id of fighters) {
   for (const inverted of [false,true]) {

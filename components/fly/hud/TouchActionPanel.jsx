@@ -136,7 +136,7 @@ export function TouchActionPanel({ runtime, speedPreset, actions, lookMode, canR
       <div className="touch-actions-scroll">
         <TouchPower runtime={runtime} speedPreset={speedPreset} />
         <div className="touch-actions-grid">
-          {canRoll && !runtime.operations?.lowSpeed && <Action id="roll" label="Roll stick" Icon={RotateCw} active={rollMode} onClick={actions.roll} />}
+          {canRoll && (!runtime.operations?.lowSpeed || runtime.operations.automaticApproach) && <Action id="roll" label="Roll stick" Icon={RotateCw} active={rollMode} onClick={actions.roll} />}
           {seatAvailable && <Action id="seat" label={pilotSelected ? 'Outside view' : 'Cockpit view'} Icon={Plane} onClick={actions.seat} />}
           {showSpotting && <Action id="spotting" label="Spotting" Icon={Crosshair} active={spotting}
             onClick={() => useFlyStore.getState().setSpotting(!spotting)} />}

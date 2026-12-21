@@ -40,6 +40,23 @@ test('keyboard steering takes over from a parked mouse until the pointer moves a
   } finally { t.input.detach(); }
 });
 
+test('manual roll allows a fresh mouse pull but never inherits lateral steering on release', () => {
+  const t = setup();
+  try {
+    t.move(950, 60);
+    t.key('e');
+    assert.equal(t.input.read(true).pitch, 0, 'ignore the parked cursor');
+    t.move(1100, 45);
+    const cmd = t.input.read(true);
+    assert.equal(cmd.roll, 1);
+    assert.equal(cmd.turn, 0);
+    assert.ok(cmd.pitch > .6 && cmd.pitchIntent, 'pull through the roll');
+    t.fire(window, 'keyup', { key:'e' });
+    assert.equal(t.input.read(true).turn, 0);
+    assert.equal(t.input.read(true).pitch, 0);
+  } finally { t.input.detach(); }
+});
+
 test('laptop keyboard preference persists, ignores trackpad steering, and keeps touch controls', () => {
   const t = setup();
   try {
