@@ -288,12 +288,15 @@ await check('enabling sound cannot bypass pause or page visibility; subscription
   const {useFlyStore}=await import('../stores/fly-store.js');
   const prior={soundOn:useFlyStore.getState().soundOn,phase:useFlyStore.getState().phase};
   const visibility=new EventTarget();visibility.hidden=false;
+  visibility.defaultView=new EventTarget();
   const master={muted:false,setMuted(value){this.muted=value;}};
   useFlyStore.setState({soundOn:false,phase:'paused'});
   const binding=connectFlyAudioMute(master,useFlyStore,visibility);
   try {
     useFlyStore.setState({soundOn:true});assert.equal(master.muted,true,'sound-on while paused stays muted synchronously');
     useFlyStore.setState({phase:'flying'});assert.equal(master.muted,false,'resume restores sound without waiting for the audio tick');
+    visibility.defaultView.dispatchEvent(new Event('blur'));binding.sync();assert.equal(master.muted,true);
+    visibility.defaultView.dispatchEvent(new Event('focus'));assert.equal(master.muted,false);
     visibility.hidden=true;visibility.dispatchEvent(new Event('visibilitychange'));assert.equal(master.muted,true,'hiding mutes immediately');
     useFlyStore.setState({soundOn:false});useFlyStore.setState({soundOn:true});assert.equal(master.muted,true,'sound-on while hidden stays muted');
     useFlyStore.setState({phase:'paused'});visibility.hidden=false;visibility.dispatchEvent(new Event('visibilitychange'));assert.equal(master.muted,true,'showing a paused page stays muted');

@@ -9,7 +9,7 @@
   "files": {
     "index.js": {
       "baselineSha256": "931e09ee8d594e709ec19f91be92ecb8fc28cd54054e352ac11d8275df86cb97",
-      "integratedSha256": "94faa8bc484f2a829b65857579fc7be6fe487f8cbab81783eb463dba6e4da7e6",
+      "integratedSha256": "29d7726248d373977e5fb28002cff11975437cfe5de47b0bdc542dbdef65957f",
       "changedFunctions": [
         {
           "name": "TerrainLercLoader.doLoad",
@@ -92,6 +92,11 @@
           "reason": "Include the pre-skirt minimum surface elevation; keep ordered bounds below sea level and invalidate cache when that minimum changes."
         },
         {
+          "name": "TileCanvasLoader._createCanvasContext",
+          "change": "modified",
+          "reason": "Use the same detached drawing surface when OffscreenCanvas is unavailable."
+        },
+        {
           "name": "TileGeometry.setAttributes",
           "change": "modified",
           "reason": "Store the worker surface minimum or compute it before main-thread skirt assembly."
@@ -125,6 +130,11 @@
           "name": "We",
           "change": "modified",
           "reason": "Preserve main fast-skirt branch and add the parallel fast-skirt fallback/counters."
+        },
+        {
+          "name": "createTileCanvas",
+          "change": "added",
+          "reason": "Choose native OffscreenCanvas or a sized detached HTML canvas on the main thread."
         },
         {
           "name": "flyBoundaryEdgesFast",
@@ -162,6 +172,16 @@
           "reason": "Expose hold/rejection/retry counters."
         },
         {
+          "name": "getSubImage",
+          "change": "modified",
+          "reason": "Crop imagery through the shared canvas factory."
+        },
+        {
+          "name": "ot",
+          "change": "modified",
+          "reason": "Read DEM pixels on a canvas with willReadFrequently to avoid a synchronous GPU readback."
+        },
+        {
           "name": "qe",
           "change": "modified",
           "reason": "R25 D GROUND (VENDOR.md R25-31): an inserted branch creates the LERC worker from the R25 relief splice (layered on A's PATCH 20 splice) when R24_SWITCHES.r25Relief (the flag) is set; A's branch and the verbatim factory body follow unchanged."
@@ -182,6 +202,11 @@
           "reason": "R25 D GROUND (VENDOR.md R25-31): takes A's r24SpliceWorkerTail output and substitutes the two inert R25 markers — wraps the worker grid->Martini function (found by shape) for the grid capture, and keeps the skirt in the worker only when A's or C's switch asked for it."
         },
         {
+          "name": "rt",
+          "change": "modified",
+          "reason": "Use the CPU readback hint for clipped RGB heights before handing pixels to the worker."
+        },
+        {
           "name": "setDemErrorTable",
           "change": "added",
           "reason": "Set optional worker DEM error curve."
@@ -190,13 +215,39 @@
           "name": "setFlyPatch",
           "change": "added",
           "reason": "Set parallel-lineage rollback controls without importing app code."
+        },
+        {
+          "name": "tileBoundsClip",
+          "change": "modified",
+          "reason": "Use the same canvas fallback when masking a tile boundary."
         }
       ]
     },
     "plugin.js": {
       "baselineSha256": "a8b8b7afbb5c51f787ad048993e23715eb3f8a3382e94783e703aadb8c1e2e21",
-      "integratedSha256": "a8b8b7afbb5c51f787ad048993e23715eb3f8a3382e94783e703aadb8c1e2e21",
-      "changedFunctions": []
+      "integratedSha256": "e79c9fbd7b22aca3e3dff4d806ec5a2f99779ecb72ea7f93863c73364cdc5c17",
+      "changedFunctions": [
+        {
+          "name": "GeoJSONLoader._getTileTexture",
+          "change": "modified",
+          "reason": "Allocate the shared blank texture lazily, so importing the engine needs no canvas."
+        },
+        {
+          "name": "GeoJSONLoader.drawTile",
+          "change": "modified",
+          "reason": "Render GeoJSON using the shared canvas factory."
+        },
+        {
+          "name": "MVTLoader.drawTile",
+          "change": "modified",
+          "reason": "Render vectors using the shared canvas factory."
+        },
+        {
+          "name": "SingleImageLoader._getTileTexture",
+          "change": "modified",
+          "reason": "Use a detached canvas for clipped image textures when needed."
+        }
+      ]
     },
     "workers/skirt-tail.src.js": {
       "baselineSha256": "65c8ab554b75b705e68f788ee79850cb6bb1cec82a4f45dfa915a6962feded81",
@@ -298,6 +349,24 @@
       "integratedSha256": "94faa8bc484f2a829b65857579fc7be6fe487f8cbab81783eb463dba6e4da7e6",
       "summary": "Prioritize local terrain during existing bounded arrivals; no new tiles, geometry, LOD thresholds or steady-flight traversal.",
       "evidence": "node scripts/verify-startup.mjs: a single available loader slot reaches the local quadrant first, scene child order is preserved, and cleared focus restores the original traversal. node scripts/verify-living-earth.mjs: arrival bounds and longitude wrapping."
+    },
+    {
+      "date": "2026-12-20",
+      "file": "index.js",
+      "patch": "tile-canvas",
+      "previousIntegratedSha256": "94faa8bc484f2a829b65857579fc7be6fe487f8cbab81783eb463dba6e4da7e6",
+      "integratedSha256": "29d7726248d373977e5fb28002cff11975437cfe5de47b0bdc542dbdef65957f",
+      "summary": "Include the 7334f99 bounded nine-attempt raster retry and the reviewed tile canvas and readback changes.",
+      "evidence": "scripts/verify-raster-retry.mjs exercises the plugin import, detached canvas crop, native canvas choice and resident retry limits."
+    },
+    {
+      "date": "2026-12-20",
+      "file": "plugin.js",
+      "patch": "tile-canvas",
+      "previousIntegratedSha256": "a8b8b7afbb5c51f787ad048993e23715eb3f8a3382e94783e703aadb8c1e2e21",
+      "integratedSha256": "e79c9fbd7b22aca3e3dff4d806ec5a2f99779ecb72ea7f93863c73364cdc5c17",
+      "summary": "Lazy blank texture and shared tile canvas fallback for WebKit.",
+      "evidence": "scripts/verify-raster-retry.mjs exercises the plugin import, detached canvas crop, native canvas choice and resident retry limits."
     }
   ]
 }

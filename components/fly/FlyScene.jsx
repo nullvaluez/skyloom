@@ -2411,7 +2411,7 @@ export function FlyScene({ runtime }) {
     // verify-fly-formation / verify-inspect-actions gate the closing speeds it
     // produces. So while the autopilot is engaged the meter neither drains nor
     // blocks — it quietly refills.
-    if (BOOST_METER.enabled && !(paused && flight.dynamics)) {
+    if (BOOST_METER.enabled && !paused) {
       const apOn = autopilot.mode !== 'off';
       const m = boostRef.current;
       // W1 integration (Fable): the meter meters EFFECTIVE boost — held Shift
@@ -2425,7 +2425,7 @@ export function FlyScene({ runtime }) {
         process.env.NODE_ENV === 'development' &&
         typeof window !== 'undefined' &&
         window.__flyBoostInfinite === true;
-      const wantsBoost = cmd.boost || cmd.speedPreset === 'boost';
+      const wantsBoost = !flight.cfg.unpowered && (cmd.boost || cmd.speedPreset === 'boost');
       if (wantsBoost && !apOn && m.armed && !boostInfinite) {
         m.frac = Math.max(0, m.frac - dt / BOOST_METER.capacitySec);
         if (m.frac <= 0) m.armed = false;
@@ -2530,7 +2530,10 @@ export function FlyScene({ runtime }) {
         const wet = FLIGHT_IMMERSION_ON && flyState.mapStyle === 'satellite' && hit.kind === 'terrain' &&
           Number.isFinite(hit.x) && !surfaceAt(operations, hit.x, hit.z) && runtime.waterAt?.(hit.x, hit.z) === true;
         crash.kind = wet ? 'water' : hit.kind;
-        if (wet) runtime.waterStrike = { x:hit.x, y:hit.topY, z:hit.z, k:contactScale, epoch:flyState.warpEpoch };
+        if (wet) runtime.waterStrike = {
+          x:hit.x, y:hit.topY, z:hit.z, k:contactScale, epoch:flyState.warpEpoch,
+          heading:flight.heading, speed:flight.speed, length:flight.cfg.lengthM,
+        };
         // Capture the track AT IMPACT — the tumble is about to scramble both,
         // and the respawn is measured back along the line you were flying.
         crash.track = { x: flight.pos.x, z: flight.pos.z, heading: flight.heading,
@@ -2666,7 +2669,7 @@ export function FlyScene({ runtime }) {
       // the chase rig, whose damped world position is stale by exactly the
       // distance flown while composing.
       chase.snap();
-      chase.update(dt, renderView(flight), camera, cmd.freeLook, mercatorScale(flight.latDeg), runtime.groundImmersion);
+      chase.update(dt, renderView(flight), camera, cmd.freeLook, mercatorScale(flight.latDeg), runtime.groundImmersion, paused);
     } else if (owner === 'title') {
       // R25 W0: title orbit, same absolute frame as the cinema rig.
       runtime.titleCam.update(dt, flight, camera, mercatorScale(flight.latDeg), flight.groundElev);
@@ -2685,7 +2688,7 @@ export function FlyScene({ runtime }) {
         flight.groundElev
       );
     } else {
-      chase.update(dt, renderView(flight), camera, cmd.freeLook, mercatorScale(flight.latDeg), runtime.groundImmersion);
+      chase.update(dt, renderView(flight), camera, cmd.freeLook, mercatorScale(flight.latDeg), runtime.groundImmersion, paused);
     }
     cameraTransition.update(camera,pilotNow ? 'pilot' : transitionMode(runtime, flyState),flyState.warpEpoch,dt,reduceCameraMotion);
     camera.position.x -= origin.anchor.x;

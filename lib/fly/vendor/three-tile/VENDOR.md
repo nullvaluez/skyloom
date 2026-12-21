@@ -445,3 +445,21 @@ The integration receipt records this method and the two traversal call sites.
 The cached LERC loader requests the two transferable arrays only when the
 worker owns the skirt. The app checks array identity, versions and bounds and
 otherwise builds the original index on demand. No edits to the upstream blob.
+
+### Tile canvas compatibility, December 20, 2026
+
+The WebKit 26.5 Windows port provided WebGL2 without OffscreenCanvas. The
+GeoJSON loader created its blank texture during import, so opening Settings
+could fail before loading any map. The plugin now creates that texture on the
+first empty tile. Both modules share `createTileCanvas` from the vendored
+core. It selects native OffscreenCanvas when available and otherwise creates
+a detached, explicitly sized HTML canvas. The imagery cache shares this
+path. The elevation readers request a CPU-readable canvas before passing
+pixel arrays to the existing workers. No canvas is posted to a worker.
+
+The integration receipt records these edits and the existing nine-attempt
+resident retry bound from 7334f99. The runtime import census includes the
+showcase elevation adapter and the multiline import in the raster cache.
+`verify-raster-retry.mjs` checks import, native canvas selection, cropping,
+and retry behavior. `verify-vendor-three-tile.mjs` retains the immutable
+historical source comparisons and exact current function inventory.

@@ -15,6 +15,14 @@ const runtime={flight:{pos:new Vector3(0,1000,0),latDeg:0,heading:0,speed:80,agl
   engine:{worldToGeo:p=>new Vector3(p.x/111320,-p.z/111320,p.y),getElevationAt:()=>null},
   traffic:{items:[track],tracks:new Map([[track.hex,track]])},autopilot:{mode:'off'},interceptHex:()=>{interceptions++;return true;}};
 const release=connectEncounters(runtime);
+const {startLesson}=await import('../lib/fly/first-flight.js');
+const finishLesson=startLesson(runtime);
+for(let i=0;i<75;i++)runtime.encounters.tick(.5);
+assert.equal(useEncounterStore.getState().offer,null,'a lesson cannot spend an invitation');
+assert.equal(useEncounterStore.getState().candidates.length,1);
+finishLesson();
+runtime.encounters.tick(.5);
+assert.equal(useEncounterStore.getState().offer?.id,'live:abc123');
 runtime.encounters.nearby();assert.equal(useEncounterStore.getState().candidates.length,1);
 assert.ok(runtime.encounters.accept('live:abc123'));assert.equal(interceptions,0,'accepting never takes flight controls');
 assert.equal(runtime.encounters.waypoint().altM,1000);

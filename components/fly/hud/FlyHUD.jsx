@@ -110,7 +110,7 @@ export function FlyHUD({ runtime }) {
           place.at = now;
           placeNameRef.current.textContent = name;
           if (name && poiRef.current.style.opacity === '1' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
-            placeNameRef.current.animate?.([{ opacity: 0, letterSpacing: '0.42em', filter: 'blur(3px)' }, { opacity: 1 }], { duration: 900, easing: 'cubic-bezier(.16,1,.3,1)' });
+            placeNameRef.current.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' });
         }
         if (dist !== place.dist) {
           place.dist = dist;
@@ -174,10 +174,9 @@ export function FlyHUD({ runtime }) {
       >
         {CALM && (
           <>
-            {/* Keep just this changing glyph run on a stable compositor layer.
-                The text, inherited shadows, blur keyframes and timing stay live. */}
+            {/* Keep the distance steady while the place name fades in. */}
             <span className="calm-place-name" ref={placeNameRef}
-              style={ultraPaths.place && !isTouch ? { willChange: 'filter, opacity, transform' } : undefined} />
+              style={ultraPaths.place && !isTouch ? { willChange: 'opacity' } : undefined} />
             <span className="calm-place-sep"> · </span>
             <span className="calm-place-dist" ref={placeDistRef} />
           </>

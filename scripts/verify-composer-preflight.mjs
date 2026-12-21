@@ -27,7 +27,8 @@ function fixture(parallel = true) {
         objects.push(o);
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
           const key = [m.type, m.side, m.version, m.customProgramCacheKey(), !!o.isInstancedMesh, !!o.isSkinnedMesh, lights.length, !!world.fog, world.environment?.id, binding?.texture.colorSpace ?? 'screen'].join('/');
-      if (!cache.has(key)) cache.set(key, { cacheKey: key, isReady: () => gl.ready && !gl.programBlocked?.(key), usedTimes: 1 });
+      if (!cache.has(key)) cache.set(key, { cacheKey: key, isReady: () => gl.ready && !gl.programBlocked?.(key), usedTimes: 1,
+        getUniforms() { assert.ok(this.isReady()); gl.inspected = (gl.inspected ?? 0) + 1; } });
           const program = cache.get(key), props = properties.get(m) ?? { programs: new Map() };
           props.programs.set(key, program); props.currentProgram = program; properties.set(m, props); materials.add(m);
         }
@@ -198,6 +199,30 @@ check('renderer-owned transparent side version bumps do not trigger per-frame co
   assert.equal(f.gl.calls.length, before);
   f.material.needsUpdate = true; f.warm.prepare();
   assert.equal(f.gl.calls.length, before + 3, 'An external change between draws still prepares the material');
+  f.dispose();
+});
+
+check('title prepares the selected aircraft without showing it or warming dormant children', () => {
+  const f = fixture(), player = new Group(), gear = new Mesh(f.geometry, new MeshStandardMaterial());
+  player.visible = false;
+  player.userData.warmForLaunch = true;
+  player.add(f.object, gear);
+  gear.visible = false;
+  f.scene.add(player);
+  assert.equal(f.warm.prepare(), false);
+  assert.equal(f.gl.inspected, undefined);
+  f.gl.ready = true;
+  assert.ok(f.warm.prepare());
+  assert.ok(f.gl.inspected > 0);
+  assert.equal(player.visible, false);
+  const batch = f.gl.calls[0].objects;
+  assert.equal(batch.length, 1);
+  checkSource(batch[0], f.object);
+  const count = f.gl.calls.length;
+  player.visible = true;
+  assert.ok(f.warm.prepare());
+  assert.equal(f.gl.calls.length, count);
+  gear.material.dispose();
   f.dispose();
 });
 

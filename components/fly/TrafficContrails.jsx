@@ -42,7 +42,7 @@ function sources(t) {
  * Records contain no aircraft metadata and are retired when the track leaves. */
 export function TrafficContrails({ runtime, origin }) {
   const renderer = useThree((s) => s.gl);
-  const state = useMemo(() => ({ time: 0, recs: new Map(), pool: [], chosen: [], chooseAt: 0, limit: null,
+  const state = useMemo(() => ({ recs: new Map(), pool: [], chosen: [], chooseAt: 0, limit: null,
     batch: new WakeBatch(FX.maxTraffic.high * 4, 96, patchAirWake), sky: new SkyTrails(), observing: false, skyChosen: [],
     // SKY_TRAILS: a second, flight-mode batch (near and age fades), so the
     // lounge's own program and state stay exactly as they were.
@@ -52,7 +52,6 @@ export function TrafficContrails({ runtime, origin }) {
   // (the first trail fed) restarts beside the aircraft instead of keeping
   // float32 positions thousands of kilometres from it.
   const warpEpoch = useFlyStore((s) => s.warpEpoch);
-  useEffect(() => { state.flightSky?.clear(); state.flightChooseAt = 0; }, [state, warpEpoch]);
   useEffect(() => {
     // Depth-less vapor against the sky: drawn after the cloud composite.
     const unregister = registerSkyOverlay(state.batch.mesh);
@@ -60,14 +59,13 @@ export function TrafficContrails({ runtime, origin }) {
     const unregisterFlight = state.flightSky ? registerSkyOverlay(state.flightSky.mesh) : null;
     return () => { unregister(); unregisterSky(); unregisterFlight?.(); state.batch.dispose(); state.sky.dispose(); state.flightSky?.dispose(); };
   }, [state]);
-  useFrame(({ camera }, delta) => {
+  useFrame(({ camera }) => {
     const store = useFlyStore.getState(), items = runtime.traffic?.items ?? [];
-    const dt = document.hidden ? 0 : Math.min(delta, .1);
-    state.time += dt;
-    const now = state.time, limit = FX.maxTraffic[store.qualityTier] ?? FX.maxTraffic.medium;
+    const now = performance.now() / 1000, limit = FX.maxTraffic[store.qualityTier] ?? FX.maxTraffic.medium;
     const observing = !!runtime.airportWatch?.active && store.mapStyle === 'satellite';
-    if (observing !== state.observing) {
-      // Mode switch: each system starts clean.
+    if (observing !== state.observing || state.epoch !== warpEpoch) {
+      // Retire both histories before admitting contacts at the new origin.
+      state.epoch = warpEpoch;
       state.observing = observing;
       for (const [, rec] of state.recs) for (const h of rec.histories) h.clear();
       state.recs.clear();
@@ -78,7 +76,7 @@ export function TrafficContrails({ runtime, origin }) {
     if (observing) {
       // Wall-clock seconds: the trail ages on the same clock the traffic
       // engine moves the aircraft on (a hitch must not bend the trail).
-      skyFrame(state, runtime, origin, camera, renderer, items, store, performance.now() / 1000);
+      skyFrame(state, runtime, origin, camera, renderer, items, store, now);
       if (state.flightSky) state.flightSky.mesh.visible = false;
       state.batch.begin(camera, false);
       state.batch.end(1, false, null);
@@ -86,7 +84,9 @@ export function TrafficContrails({ runtime, origin }) {
     }
     state.sky.mesh.visible = false;
     const wxNow = runtime.weather?.wx;
-    if (state.flightSky) flightSkyFrame(state, runtime, origin, camera, renderer, items, store, performance.now() / 1000, wxNow);
+    const kSite = runtime.cinemaGeography?.worldUnitsPerMetre ?? mercatorScale(runtime.flight?.latDeg || 0);
+    const { x: wx, z: wz } = skyTrailWind(wxNow, kSite, _wind);
+    if (state.flightSky) flightSkyFrame(state, runtime, origin, camera, renderer, items, store, now, wxNow);
     // Preserve admitted tracks through a small range band so equal-distance
     // neighbours cannot trade slots and erase one another's histories.
     // Admission is a spatial decision, not animation. Reuse its bounded set
@@ -106,9 +106,9 @@ export function TrafficContrails({ runtime, origin }) {
     }
     }
     const chosen=state.chosen;
-    const wind = runtime.weather?.wx, wx = (wind?.windX ?? 0) * .35, wz = (wind?.windZ ?? 0) * .35;
     state.batch.begin(camera,!!runtime.cinemaEnvironment&&store.mapStyle==='satellite');
     for (const t of chosen) {
+      if (!t.fix1) continue;
       const offsets = sources(t), fix = t.fix1, speed = Math.hypot(fix.vE, fix.vN);
       const density = livingContrailStrength(t.ry, speed, t.flags & 1, wxNow);
       let rec = state.recs.get(t.hex);
@@ -121,6 +121,17 @@ export function TrafficContrails({ runtime, origin }) {
       if (fresh) { rec = { sources: offsets, histories: offsets.map(() => state.pool.pop() ?? new WakeHistory(96, SKY_TRAILS_ON ? SKY_TRAILS_CFG.nearLifeSec : undefined)) }; state.recs.set(t.hex, rec); }
       rotation.setFromEuler(attitude.set(speed > 20 ? Math.atan2(fix.vUp, speed) : 0, -t.yaw, -t.bank));
       const k = Number.isFinite(fix.latRad) ? 1 / Math.cos(fix.latRad) : 1;
+      // The traffic engine snaps a corrected fix outside its blend radius.
+      // Move the short plume with it just as the long plume moves, leaving
+      // only the displacement the aircraft actually flew in this frame.
+      if (!fresh && rec.fix !== fix && t.snapDipUntil != null) {
+        const dt = now - rec.time;
+        for (const h of rec.histories) {
+          if (dt >= 3) h.clear();
+          else h.shift(t.rx-rec.x-fix.vE*k*dt,t.ryd-rec.y-fix.vUp*dt,t.rz-rec.z+fix.vN*k*dt);
+        }
+      }
+      rec.time=now; rec.fix=fix; rec.x=t.rx; rec.y=t.ryd; rec.z=t.rz;
       for (let e = 0; e < offsets.length; e++) {
         const h = rec.histories[e];
         emitter.fromArray(offsets[e]).applyQuaternion(rotation);
@@ -131,12 +142,12 @@ export function TrafficContrails({ runtime, origin }) {
         // velocity-estimated wake (visual only, like the existing tracers),
         // then replace it with recorded positions. Never backfill ground or
         // upper-air gaps, and never pretend this is historical ADS-B data.
-        if (fresh && density > .003) for (let j = 64; j > 0; j--) {
+        if (fresh && t.stale !== 2 && density > .003) for (let j = 64; j > 0; j--) {
           const age = j * .32, climb = Math.max(-speed * .12, Math.min(speed * .12, fix.vUp));
           h.record(emitter.x - fix.vE * k * age, emitter.y - climb * age, emitter.z + fix.vN * k * age,
             now - age, density * livingContrailStrength(t.ry - climb * age, speed, false, wxNow), 0, wx, wz);
         }
-        if (dt > 0) h.record(emitter.x, emitter.y, emitter.z, now, t.stale === 2 ? 0 : density,
+        if (!document.hidden) h.record(emitter.x, emitter.y, emitter.z, now, t.stale === 2 ? 0 : density,
           Math.max(FX.spacingM, speed * .38), wx, wz);
         state.batch.add(h, now, origin.anchor, { opacity: (t.opacity ?? 1) * (t.horizonFade ?? 1) });
       }
@@ -184,10 +195,9 @@ function flightSkyFrame(state, runtime, origin, camera, renderer, items, store, 
     eligible.sort((a, b) => (a.distM - (sky.byHex.has(a.hex) ? 4000 : 0)) - (b.distM - (sky.byHex.has(b.hex) ? 4000 : 0)));
     state.flightChosen = eligible.slice(0, cap);
   }
-  const kSite = runtime.cinemaGeography?.worldUnitsPerMetre ?? mercatorScale(runtime.flight?.latDeg || 0);
-  skyTrailWind(wxNow, kSite, _wind);
   const hourKey = Math.floor(Date.now() / 3600000);
   for (const t of state.flightChosen) {
+    if (!t.fix1 || t.stale === 2) continue;
     const fix = t.fix1, speed = Math.hypot(fix.vE, fix.vN);
     // Each trail its own optical depth (engine count, fuel flow, the air it
     // forms in), deterministic per aircraft so a re-admitted trail matches.

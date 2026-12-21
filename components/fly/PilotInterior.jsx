@@ -169,7 +169,7 @@ function PilotInteriorPass({ runtime, pilot, aircraftId }) {
           const width = MathUtils.clamp(2*Math.tan(camera.fov*Math.PI/360)*camera.aspect*.62,.67,compact ? .90 : .68);
           visor.scale.setScalar(width);
           displays.update(runtime,pilot.world,width,visor.position.y);
-        } else interior.update(runtime, thrust);
+        } else interior.update(runtime, runtime.flight?.engineSpool ?? thrust);
         const moving = Math.abs(runtime.flight?.rollRate ?? 0) > .1 || Math.abs(runtime.flight?.pitchRate ?? 0) > .1;
         nextDisplay = now + (rebuilt && moving ? (compact ? 83 : 45) : (compact ? 100 : 65));
       }

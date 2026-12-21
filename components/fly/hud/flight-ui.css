@@ -383,7 +383,7 @@
   backdrop-filter: none;
 }
 [data-flight-ui] .touch-action { background: #20394e; font-weight: 650; }
-[data-flight-ui] .touch-actions-fab[aria-expanded=true],
+[data-flight-ui][data-touch="1"] .touch-actions-fab[aria-expanded=true],
 [data-flight-ui] .touch-action:is(:active, [aria-pressed=true]) {
   color: var(--flight-ink);
   border-color: transparent;

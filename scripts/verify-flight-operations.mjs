@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { Vector3, BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, EventDispatcher } from 'three';
+import { Vector3, BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, EventDispatcher, PlaneGeometry } from 'three';
 import { FlightOperations } from '../lib/fly/flight-operations.js';
 import { OPERATIONS_AIRPORTS,airportById,airportFrame,airportPoint,airportLocal,airportSurface,airportTaxiExits,taxiRoute,airportEligible,registerAirport,retainDiscoveredAirports } from '../lib/fly/operations-airports.js';
 import { operationsProfile } from '../lib/fly/operations-profiles.js';
@@ -79,6 +79,25 @@ test('airport terrain deformation preserves skirt depth instead of collapsing tr
   assert.ok(Math.abs(g.attributes.position.getY(0)-g.attributes.position.getY(4)-40)<.001);
   const a=new Vector3(),b=new Vector3(),c=new Vector3();
   for(let i=0;i<g.index.count;i+=3){a.fromBufferAttribute(g.attributes.position,g.index.getX(i));b.fromBufferAttribute(g.attributes.position,g.index.getX(i+1));c.fromBufferAttribute(g.attributes.position,g.index.getX(i+2));assert.ok(b.sub(a).cross(c.sub(a)).lengthSq()>0);}
+  release();g.dispose();mesh.material.dispose();
+});
+test('a lower skirt vertex can precede its surface and indexed normals match Three',()=>{
+  const point=airportPoint(airportById('KOSU'),530,0);
+  const g=new PlaneGeometry(420,420,64,64);
+  const p=g.attributes.position;
+  // The first entry sits below the last one in the same rounded XZ column.
+  const last=p.count-1;
+  p.setXYZ(0,0,0,-40);
+  p.setXYZ(last,0,0,0);
+  const mesh=new Mesh(g,new MeshBasicMaterial());
+  mesh.position.set(point.x,point.y+20,point.z);
+  mesh.rotateX(-Math.PI/2);
+  const release=installOperationsTerrain({object:mesh,map:new EventDispatcher(),_anchor:new Vector3()});
+  assert.ok(Math.abs(p.getZ(last)+20)<.001);
+  assert.ok(Math.abs(p.getZ(last)-p.getZ(0)-40)<.001);
+  const normals=g.attributes.normal.array.slice();
+  g.computeVertexNormals();
+  assert.deepEqual(normals,g.attributes.normal.array);
   release();g.dispose();mesh.material.dispose();
 });
 {

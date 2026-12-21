@@ -40,7 +40,7 @@
  *     components/fly/FlyScene.jsx           offsetUnits (381)
  *
  * WHAT IS EXCLUDED, AND WHY — the exclusion is asserted, not assumed (gate 2):
- *   · `lib/fly/vendor/three-tile/plugin.js` — a VERBATIM vendored third-party
+ *   · `lib/fly/vendor/three-tile/plugin.js` — a vendored third-party
  *     bundle (see its VENDOR.md). Its own scoping is not ours to lint: the
  *     minified JPEG decoder inside it references `log`, `DNLMarkerError`,
  *     `SOS`, `EOI` and friends through bundler scoping that `no-undef` cannot

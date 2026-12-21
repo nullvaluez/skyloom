@@ -97,6 +97,15 @@ const got = pinned(base, '__flyTwilightFixOverride');
 delete globalThis.window;
 check('(4) pinned() reads the URL-installed pin', got.enabled === true && got.k === 1 && base.enabled === false);
 
+// Read the same latched value used by terrain, water contact and the camera.
+const player = await import('../lib/fly/scenic-flags.js');
+globalThis.window = { location: { search: '?flags=-FLIGHT_IMMERSION' } };
+installUrlFlags();
+const rollback = await import('../lib/fly/scenic-flags.js?rollback');
+delete globalThis.window;
+check('Flight Immersion defaults on and supports one-load rollback',
+  player.FLIGHT_IMMERSION_ON && !rollback.FLIGHT_IMMERSION_ON && rollback.SCENIC_FLIGHTS_ON);
+
 // (5) registry: every TRUE EARTH block is read under its own pin name
 const constants = readFileSync(path.join(ROOT, 'lib/fly/fly-constants.js'), 'utf8');
 const marker = constants.indexOf('TRUE EARTH FLAGS');

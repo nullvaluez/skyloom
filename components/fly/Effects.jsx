@@ -4,6 +4,7 @@ import { cinemaOn, cinemaProfile, subscribeCinemaEffects, getCinemaEffectLevel }
 import {isMobileGraphicsClass} from '@/lib/fly/device-class';
 import { resolveSatelliteAtmosphere } from '@/lib/fly/satellite-atmosphere';
 import { airflow } from '@/lib/fly/scenic-motion';
+import { reheatLevel } from '@/lib/fly/flight-character';
 import { FLIGHT_IMMERSION_ON } from '@/lib/fly/scenic-flags';
 import { immersiveOn, readReducedMotion } from '@/lib/fly/immersive';
 import { ImmersiveCloudPass } from '@/lib/fly/immersive-cloud-pass';
@@ -741,7 +742,7 @@ export const Effects = memo(function Effects({ runtime }) {
       strength,
       time: speedTimeRef.current,
       rush,
-      haze: strength > 0 && flight.boosting ? SPEED_FEEL.heatHaze.strength : 0,
+      haze: strength > 0 ? SPEED_FEEL.heatHaze.strength * reheatLevel(flight.engineSpool, flight.boosting) : 0,
       smearUv: SPEED_FEEL.smear.maxUv,
       lines: SPEED_FEEL.streaks.lines,
       streakGain: SPEED_FEEL.streaks.gain,

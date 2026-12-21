@@ -43,6 +43,7 @@ import { useFlyStore } from '@/stores/fly-store';
 import { useTitleHidden } from '@/lib/fly/front-door';
 import { createEngineExhaust, measureAircraftAnchors, softenAircraftLights } from '@/lib/fly/aircraft-presentation';
 import { smoothBand } from '@/lib/fly/aircraft-effects';
+import { reheatLevel } from '@/lib/fly/flight-character';
 import { readReducedMotion } from '@/lib/fly/immersive';
 import { cinemaOn } from '@/lib/fly/cinema-policy';
 import { groundHullOffset, idleBobAmplitude, poseAircraftRig } from '@/lib/fly/aircraft-pose';
@@ -125,7 +126,7 @@ export function PlayerPlane({ flight, aircraft }) {
   }, -30);
 
   return (
-    <group ref={group} visible={playerVisible({ titleHidden, observing, parked })} matrixAutoUpdate={false}>
+    <group ref={group} visible={playerVisible({ titleHidden, observing, parked })} userData-warmForLaunch={titleHidden} matrixAutoUpdate={false}>
       <Suspense fallback={<PrimitivePlane />}>
         <group ref={groundHull}><PlayerAssetBoundary key={`${ac.id}:${assetRevision}`}><PlayerModel flight={flight} aircraft={ac} /></PlayerAssetBoundary></group>
         <LandingGear flight={flight} aircraftId={ac.id} />
@@ -590,7 +591,7 @@ function Afterburner({ flight, anchors, cfg, fidelity, aircraftId }) {
     const speedPower = Math.max(0, Math.min(1, (flight.speed - cfg.startMps) / (cfg.fullMps - cfg.startMps)));
     // Thrust should be visible on engagement, before the aircraft has accelerated.
     const fullPower = flight.operations?.lowSpeed ? flight.enginePower > .95 : flight.boosting;
-    const target = fidelity ? (fullPower ? smoothBand(.72, 1, flight.engineSpool) : 0)
+    const target = fidelity ? reheatLevel(flight.engineSpool, fullPower)
       : flight.dynamics?.active ? (flight.boosting ? Math.max(.65, speedPower) : 0)
       : cinema && flight.boosting ? Math.max(.65, speedPower) : speedPower;
     const u = exhaust.uniforms;

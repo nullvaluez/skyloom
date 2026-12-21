@@ -108,7 +108,12 @@ async function ready(){for(let i=0;i<120;i++){try{if((await fetch(base)).ok)retu
   await press(page.getByTestId('title-takeoff-landing'));
   await page.getByTestId('hangar').waitFor();
   await page.getByLabel('Find an airport or runway').fill('LOWI');
-  await press(page.getByRole('button').filter({hasText:'Innsbruck'}).first());
+  const picker=page.getByRole('region',{name:'Worldwide airports'});
+  await press(picker.getByRole('button',{name:/Innsbruck.*LOWI/}).first());
+  await page.waitForFunction(()=>document.querySelector('#departure-airport')?.value.startsWith('LOWI:') ||
+    document.querySelector('.airport-picker [role="alert"]'),null,{polling:100});
+  const airportError=picker.getByRole('alert');
+  if(await airportError.count())throw Error('Innsbruck selection failed: '+await airportError.innerText());
   await waitForDeparture(page,'LOWI:');
   check('regional airport loads into preparation',await departureId(page).then(v=>!!v&&v.startsWith('LOWI:')));
   check('generic airport does not promise apron operations',await page.getByRole('button',{name:'Apron',exact:true}).count()===0);

@@ -12,6 +12,20 @@ const {airportTerrainHeight}=await import('../lib/fly/operations-terrain.js');
 let checks=0;
 async function check(name,fn){await fn();checks++;console.log('PASS '+name);}
 const index=await catalog.runwayIndex();
+await check('a timed-out runway selection retries once and shares the region request',async()=>{
+ const original=globalThis.fetch;
+ let attempts=0;
+ globalThis.fetch=async url=>{
+   if(++attempts===1)throw new DOMException('Slow response','TimeoutError');
+   return original(url);
+ };
+ try{
+   const [first,second]=await Promise.all([catalog.ensureAirport('LOWI:08-26'),catalog.ensureAirport('LOWI:08-26')]);
+   assert.equal(first.id,'LOWI:08-26');
+   assert.equal(first,second);
+   assert.equal(attempts,2);
+ }finally{globalThis.fetch=original;}
+});
 await check('simultaneous index readers share one fetch',async()=>{await Promise.all([catalog.runwayIndex(),catalog.runwayIndex()]);assert.equal(calls.get('/data/runways/v1/index.json'),1);});
 await check('a fifth region evicts the least recently used of four',async()=>{const regions=[...new Set(index.map(a=>a.region))].slice(0,5);for(const id of regions)await catalog.loadRunwayRegion(id);const url=`/data/runways/v1/regions/${regions[0]}.json`,before=calls.get(url);await catalog.loadRunwayRegion(regions[0]);assert.equal(calls.get(url),before+1);});
 const selected=await catalog.ensureAirport('KJFK');
@@ -81,6 +95,18 @@ await check('early terrain rejection preserves the original height and shoulder 
   const p=registry.airportPoint(a,-500+(length+1000)*i/149,cross),height=90+i;
   assert.ok(Math.abs(airportTerrainHeight(p.x,p.z,height)-originalHeight(p.x,p.z,height))<1e-10);
  }}
+});
+await check('overlapping fields keep first-surface priority and exact quantized shoulder boundaries',()=>{
+ const a=registry.registerAirport({id:'BLND:09-27',name:'Blend A',width:40,
+   a:{lat:30,lon:10,elevation:80},b:{lat:30,lon:10.02,elevation:84}});
+ registry.registerAirport({id:'BLND:10-28',name:'Blend B',width:56,
+   a:{lat:30.0002,lon:10,elevation:110},b:{lat:30.0002,lon:10.02,elevation:119}});
+ for(let i=0;i<=256;i++)for(const sign of [-1,1]){
+   const point=registry.airportPoint(a,700,sign*(24+i*156/256));
+   const h=airportTerrainHeight(point.x,point.z,50);
+   assert.ok(Math.abs(h-originalHeight(point.x,point.z,50))<1e-10);
+ }
+ registry.retainDiscoveredAirports(registry.OPERATIONS_AIRPORTS.map(a=>a.id).filter(id=>!id.startsWith('BLND:')));
 });
 // G2G W0: eviction used to spin forever once every active row was protected
 // (find() returned undefined and delete(undefined) removed nothing). Whole

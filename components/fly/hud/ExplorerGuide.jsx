@@ -10,7 +10,7 @@ import { anyOverlayOpen } from '@/hooks/use-overlay-back';
 import { useIsTouch } from '@/hooks/use-is-touch';
 import { FIRST_FLIGHT_ON } from '@/lib/fly/launch-pass';
 import { TARGETING } from '@/lib/fly/fly-constants';
-import { savedLesson, createFirstFlight, newPilot } from '@/lib/fly/first-flight';
+import { savedLesson, createFirstFlight, newPilot, startLesson } from '@/lib/fly/first-flight';
 import { track } from '@/lib/fly/analytics';
 import { useTouchSurface } from '@/hooks/use-touch-actions';
 import { imageryUnavailable, worldReadiness, retryWorldContent } from '@/lib/fly/world-readiness';
@@ -125,6 +125,12 @@ export function ExplorerGuide({runtime}){
   // CALM: the lane's notice is drawn by the HUD dock (CalmHud), under exactly
   // the conditions this guide would have drawn it.
   const showTips = prefs.tutorial === 'new' && (!FIRST_FLIGHT_ON || firstRun) && !guidedJourney;
+  useEffect(() => {
+    if (!showTips) return;
+    // Keep the Nearby list available without spending an invitation or
+    // playing its chime under the lesson.
+    return startLesson(runtime);
+  }, [runtime, showTips]);
   const showOutage = outage && !observing && flying && !photo && readyEpoch === epoch;
   const laneShown=CALM&&!observing&&flying&&!photo&&readyEpoch===epoch
     ? showOutage ? imageryNotice : !showTips&&!guidedJourney ? lane : null

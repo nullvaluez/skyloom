@@ -14,11 +14,12 @@
  * offline world fixture, accepts a software renderer, and labels the report
  * as instrument evidence only. Its numbers certify nothing. */
 const {chromium}=require('playwright');
+const {buildDir,evidence}=require('./beta-paths.cjs');
 const {spawn}=require('node:child_process');
 const {mkdirSync,writeFileSync}=require('node:fs');
 const path=require('node:path');
 const FIXTURE=process.env.BETA_SOAK_FIXTURE==='1';
-const OUT=path.resolve(process.env.BETA_SOAK_OUT||(FIXTURE?'.graphics-review/ship-pass/frame/soak-fixture':'.graphics-review/beta')),PORT=3095,base=FIXTURE?(process.env.FLY_URL||'http://localhost:3131'):`http://127.0.0.1:${PORT}`;
+const OUT=path.resolve(process.env.BETA_SOAK_OUT||(FIXTURE?'.graphics-review/ship-pass/frame/soak-fixture':evidence)),PORT=Number(process.env.PORT||3095),base=FIXTURE?(process.env.FLY_URL||'http://localhost:3131'):`http://127.0.0.1:${PORT}`;
 const minutes=Number(process.env.BETA_SOAK_MINUTES||(FIXTURE?2:20));
 if(!(minutes>0&&minutes<=30))throw Error('Expected 1–30 minutes');
 mkdirSync(OUT,{recursive:true});
@@ -41,9 +42,9 @@ const quantile=(rows,q)=>rows.length?[...rows].sort((a,b)=>a-b)[Math.min(rows.le
  const watchdog=setInterval(()=>{if(Date.now()-lastProgress>STALL_MS){errors.push(`Browser did not report progress for ${STALL_MS/1000} seconds`);writeFileSync(path.join(OUT,'soak-stalled.json'),JSON.stringify({at:new Date().toISOString(),errors,samples,events},null,2));browser?.close().catch(()=>{});server?.kill();}},10000);
  try {
   const {BUDGET_TABLE,missedShare}=await import('../lib/fly/tier-budgets.js');
-  if(!FIXTURE){server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','-p',String(PORT)],{env:{...process.env,FLY_BUILD_DIR:'.next-explorer',NEXT_TELEMETRY_DISABLED:'1'},stdio:['ignore','pipe','pipe'],windowsHide:true});server.stdout.on('data',b=>log+=b);server.stderr.on('data',b=>log+=b);}
+  if(!FIXTURE){server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','-H','127.0.0.1','-p',String(PORT)],{env:{...process.env,FLY_BUILD_DIR:buildDir,NEXT_TELEMETRY_DISABLED:'1'},stdio:['ignore','pipe','pipe'],windowsHide:true});server.stdout.on('data',b=>log+=b);server.stderr.on('data',b=>log+=b);}
   for(let i=0;i<120;i++){try{if((await fetch(base)).ok)break;}catch{}if(i===119)throw Error('Server unavailable');await delay(500);}
-  browser=await chromium.launch({args:[...(process.platform==='win32'?['--use-angle=d3d11']:[]),'--ignore-gpu-blocklist',...(FIXTURE?['--enable-unsafe-swiftshader','--use-angle=swiftshader']:[])]});
+  browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL,args:[...(process.platform==='win32'?['--use-angle=d3d11']:[]),'--ignore-gpu-blocklist',...(FIXTURE?['--enable-unsafe-swiftshader','--use-angle=swiftshader']:[])]});
   // FIXTURE: a quarter of the pixels, so the software rasterizer reports at all.
   const context=await browser.newContext({viewport:FIXTURE?{width:960,height:540}:{width:1920,height:1080},deviceScaleFactor:1});
   if(FIXTURE){const {attachFixture,fixturePin}=require('./_fixture');const fx=await attachFixture(context);await context.addInitScript(pin=>{window.__flyTileFixture=pin;window.__flyWeatherOverride='baseline';},fixturePin(fx.url,15));}
@@ -60,7 +61,10 @@ const quantile=(rows,q)=>rows.length?[...rows].sort((a,b)=>a-b)[Math.min(rows.le
   page.on('response',res=>{const host=new URL(res.url()).hostname;if(host==='127.0.0.1')return;const key=`${host}:${res.status()}`;responses[key]=(responses[key]||0)+1;});
   await page.goto(base+'/?graphicsReview=1&diag=1',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__fly?.launchSetup&&window.__flyStats?.frame);
-  if(await page.getByRole('button',{name:'Hide',exact:true}).count())await page.getByRole('button',{name:'Hide',exact:true}).click();
+  // The title covers the diagnostic panel until the first scripted launch.
+  // Collapse only the probe UI, without aiming a pointer through the title.
+  const hide=page.getByTestId('diag-panel').getByRole('button',{name:'Hide',exact:true});
+  if(await hide.count())await hide.evaluate(button=>button.click());
   // SHIP PASS FRAME (FR-7): ask three's own canvas (data-engine) for its context; getContext('webgl2')
   // on every canvas makes a context on each spare one.
   renderer=await page.evaluate(()=>{const c=document.querySelector('canvas[data-engine]');const gl=c?c.getContext('webgl2'):[...document.querySelectorAll('canvas')].map(c=>c.getContext('webgl2')).find(Boolean);const e=gl.getExtension('WEBGL_debug_renderer_info');return gl.getParameter(e.UNMASKED_RENDERER_WEBGL);});

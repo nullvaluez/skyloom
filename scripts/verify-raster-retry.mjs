@@ -11,6 +11,31 @@ const originalFactory = LoaderFactory.getMaterialLoader;
 LoaderFactory.getMaterialLoader = () => ({ load: params => new Promise((resolve, reject) => pending.push({ resolve, reject, params })) });
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log(`PASS ${name}`); };
+const { createTileCanvas, getSubImage } = await import('../lib/fly/vendor/three-tile/index.js');
+// WebGL2 alone does not imply OffscreenCanvas. Import the plugin before
+// installing a document so eager texture creation cannot break the title.
+const { ArcGisSource } = await import('../lib/fly/vendor/three-tile/plugin.js');
+check('terrain import and tile clipping without OffscreenCanvas', () => {
+  assert.equal(typeof ArcGisSource, 'function');
+  const drawCalls = [];
+  const ctx = {drawImage: (...args)=>drawCalls.push(args)};
+  globalThis.document = {createElement(tag) {
+    assert.equal(tag,'canvas');
+    return {getContext:()=>ctx};
+  }};
+  try {
+    const image={width:256,height:256};
+    const clipped=getSubImage(image,[0,0,.5,.5]);
+    assert.equal(clipped.width,256);
+    assert.equal(clipped.height,256);
+    assert.deepEqual(drawCalls,[[image,0,0,128,128,0,0,256,256]]);
+    globalThis.OffscreenCanvas=class NativeCanvas {};
+    assert.ok(createTileCanvas(1,1) instanceof OffscreenCanvas);
+  } finally {
+    delete globalThis.document;
+    delete globalThis.OffscreenCanvas;
+  }
+});
 function trackedMaterial() {
   const material = new MeshBasicMaterial({ map: new Texture() });
   const receipt = { material: 0, texture: 0 };

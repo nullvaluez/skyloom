@@ -109,7 +109,7 @@ export function PlayerGroundShadow({
 
   // R25 W0: hidden on the title (the disc writes its own visibility per frame).
   return (
-    <group visible={!titleHidden}>
+    <group visible={!titleHidden} userData-warmForLaunch={titleHidden}>
       <primitive ref={ref} object={mesh} dispose={null} />
     </group>
   );

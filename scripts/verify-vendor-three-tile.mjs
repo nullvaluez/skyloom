@@ -248,11 +248,13 @@ gate('11 no source file imports the bare `three-tile` specifier', bareImporters.
 
 const vendorImporters = files
   .filter((f) => !relative(f).startsWith('scripts/')) // fixtures are not runtime imports
-  .filter((f) => /^\s*(?:import|export)[^\n]*from\s*['"][^'"]*vendor\/three-tile\/(index|plugin)\.js['"]/m.test(read(f)))
+  .filter((f) => /^\s*(?:import|export)\s+[^;'"\x60]*?from\s*['"][^'"]*vendor\/three-tile\/(index|plugin)\.js['"]/m.test(read(f)))
   .map(relative)
   .sort();
-gate('12 exactly the two known runtime files import the vendored copy',
-  vendorImporters.length === 2 &&
+gate('12 exactly the four known runtime files import the vendored copy',
+  vendorImporters.length === 4 &&
+    vendorImporters.includes('lib/fly/raster-cache.js') &&
+    vendorImporters.includes('lib/fly/showcase-elevation.js') &&
     vendorImporters.includes('lib/fly/terrain-engine.js') &&
     vendorImporters.includes('lib/fly/tile-sources.js'),
   vendorImporters.join(', '));

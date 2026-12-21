@@ -16,16 +16,27 @@ import { gameplayLive, lockBlipWanted, quietBed, wakeBed } from '@/lib/fly/front
 
 /** Keep every master-mute edge under the same sound/pause/visibility policy. */
 export function connectFlyAudioMute(audio, store, visibility) {
+  const view = visibility.defaultView;
+  let focused = visibility.hasFocus?.() ?? true;
   const sync = () => {
     const state = store.getState();
-    const silent = !state.soundOn || visibility.hidden;
+    const silent = !state.soundOn || visibility.hidden || !focused;
     audio.setMuted(silent || state.phase === 'paused', silent);
   };
+  const focus = () => { focused = true; sync(); };
+  const blur = () => { focused = false; sync(); };
   sync();
   const offSound = store.subscribe((s) => s.soundOn, sync);
   const offPhase = store.subscribe((s) => s.phase, sync);
   visibility.addEventListener('visibilitychange', sync);
-  return { sync, dispose() { offSound(); offPhase(); visibility.removeEventListener('visibilitychange', sync); } };
+  view?.addEventListener('focus', focus);
+  view?.addEventListener('blur', blur);
+  return { sync, dispose() {
+    offSound(); offPhase();
+    visibility.removeEventListener('visibilitychange', sync);
+    view?.removeEventListener('focus', focus);
+    view?.removeEventListener('blur', blur);
+  } };
 }
 
 /**
@@ -133,8 +144,12 @@ export function useFlyAudio(runtime) {
           wakeBed(audio);
           bedQuiet = false;
         }
+        const chase = state.cameraMode === 'chase' && !runtime.operations?.profile;
+        const reference = chase ? runtime.chaseRig?.referenceDistanceM : 0;
+        const perspective = distance * (reference > 60 ? 60 / reference : 1);
         audio.update(f.speed, !runtime.operations?.lowSpeed && f.boosting, runtime.operations,
-          runtime.input?.pilotLook === true, distance, f.enginePower, f.dynamics, f.engineSpool, f);
+          runtime.input?.pilotLook === true, perspective, f.enginePower, f.dynamics, f.engineSpool, f,
+          runtime.immersiveClouds?.inside ?? 0);
       } else {
         quietBed(audio);
         bedQuiet = true;

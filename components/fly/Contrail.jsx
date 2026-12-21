@@ -20,6 +20,15 @@ import { mercatorScale } from '@/lib/fly/coords';
 const attitude = new Euler(0, 0, 0, 'YXZ'), rotation = new Quaternion(), emitter = new Vector3();
 const _src = new Vector3(), _wind = { x: 0, z: 0 };
 
+// The airframe rotates in physical metres before its horizontal axes are
+// projected. Use that same order for the near ribbons and persistent trail.
+function stationOffset(station, k) {
+  emitter.fromArray(station).applyQuaternion(rotation);
+  emitter.x *= k;
+  emitter.z *= k;
+  return emitter;
+}
+
 /** Each sample owns its density, age and wind. Descending leaves a dissipating
  * wake; all engine stations rotate in three axes with the aircraft. */
 export function Contrail({ flight: model, origin, aircraft, runtime }) {
@@ -64,14 +73,14 @@ export function Contrail({ flight: model, origin, aircraft, runtime }) {
     const { x: windX, z: windZ } = skyTrailWind(wind, kSite, _wind);
     const stations = visual?.id === id ? visual.engines : state.engines;
     for (let e = 0; e < state.histories.length; e++) {
-      emitter.fromArray(stations[e]).applyQuaternion(rotation).add(flight.pos);
+      stationOffset(stations[e], kSite).add(flight.pos);
       if (!held) state.histories[e].record(emitter.x, emitter.y, emitter.z, now, density,
         Math.max(FX.spacingM, flight.speed * FX.sampleSec), windX, windZ);
     }
     const vapor = aircraft?.afterburner?.enabled ? wingVaporStrength(flight, wind) : 0;
     for (let e = 0; e < 2; e++) {
       const tip = visual?.id === id ? visual.tips[e] : [(e ? 1 : -1) * 8, 0, 0];
-      emitter.fromArray(tip).applyQuaternion(rotation).add(flight.pos);
+      stationOffset(tip, kSite).add(flight.pos);
       if (!held) state.tips[e].record(emitter.x, emitter.y, emitter.z, now, vapor, Math.max(6, flight.speed * .06), windX, windZ);
     }
     state.batch.begin(camera,!!runtime?.cinemaEnvironment&&store.mapStyle==='satellite');
@@ -79,7 +88,7 @@ export function Contrail({ flight: model, origin, aircraft, runtime }) {
     for (const h of state.tips) state.batch.add(h, now, origin.anchor,
       { width: FX.vaporWidthM, spread: FX.vaporSpreadMps, opacity: .65 });
     state.batch.end(runtime?.sun?.frac ?? 1, store.mapStyle === 'toy', runtime?.cinemaEnvironment);
-    if (state.sky) playerSkyTrail(state, flight, origin, camera, store, runtime, density, held, stations, delta);
+    if (state.sky) playerSkyTrail(state, flight, origin, camera, store, runtime, density, held, stations, delta, kSite);
     if (process.env.NODE_ENV === 'development' && window.__flyStats) {
       window.__flyStats.contrailPts = state.histories.reduce((n, h) => n + h.count, 0);
       window.__flyStats.aircraftWake = { engines: state.histories.length, ribbons: state.batch.used,
@@ -97,14 +106,14 @@ export function Contrail({ flight: model, origin, aircraft, runtime }) {
  * Velocity comes from the position itself, smoothed, so the trail's dead
  * reckoning between feeds follows the aircraft through turns and climbs.
  */
-function playerSkyTrail(state, flight, origin, camera, store, runtime, density, held, stations, delta) {
+function playerSkyTrail(state, flight, origin, camera, store, runtime, density, held, stations, delta, kSite) {
   const sky = state.sky, now = state.time;
   const on = !!runtime?.cinemaEnvironment && store.mapStyle === 'satellite' && (SKY_TRAILS_CFG.maxTrails[store.qualityTier] ?? 0) > 0;
   if (!on) { if (sky.stats.trails) sky.clear(); sky.mesh.visible = false; state.prev = null; return; }
   const renderer = state.renderer;
   if (!held && delta > 0) {
     _src.set(0, 0, 0);
-    for (const st of stations) _src.add(emitter.fromArray(st).applyQuaternion(rotation));
+    for (const st of stations) _src.add(stationOffset(st, kSite));
     _src.multiplyScalar(1 / Math.max(1, stations.length)).add(flight.pos);
     if (state.prev) {
       const k = Math.min(1, delta * 4);
