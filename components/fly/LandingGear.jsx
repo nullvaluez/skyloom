@@ -5,7 +5,7 @@ import {useFrame} from '@react-three/fiber';
 import {operationsProfile} from '@/lib/fly/operations-profiles';
 import {buildFleetGear} from '@/lib/fly/fleet-gear.mjs';
 export function LandingGear({flight,aircraftId,preview=false}){
-  const gear=useMemo(()=>buildFleetGear(aircraftId,operationsProfile(aircraftId)),[aircraftId]);
+  const gear=useMemo(()=>buildFleetGear(aircraftId,operationsProfile(aircraftId),preview),[aircraftId,preview]);
   useEffect(()=>()=>gear.dispose(),[gear]);
   useFrame(()=>{const deployed=preview||aircraftId==='prop'||aircraftId==='glider'?1:(flight.operations?.gear??0);
     gear.root.visible=deployed>.01;const fold=1-deployed*deployed*(3-2*deployed);

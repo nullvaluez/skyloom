@@ -1,0 +1,560 @@
+/* Flight preparation. Keep this layer clear of the horizon and give pointer
+   events outside the controls to the orbit camera. */
+.ops-hangar.apron {
+  --pad: clamp(22px, 3.1vw, 72px);
+  --edge: calc(var(--pad) + env(safe-area-inset-left));
+  --right: calc(var(--pad) + env(safe-area-inset-right));
+  --top: calc(clamp(16px, 3svh, 36px) + env(safe-area-inset-top));
+  --base: calc(34px + env(safe-area-inset-bottom));
+  --rail: clamp(82px, 11.4svh, 124px);
+  --above: calc(var(--base) + var(--rail) + clamp(17px, 2.8svh, 34px));
+  --panel: clamp(334px, 27.2vw, 418px);
+  --frost: #07172cf5;
+  --line: #dce9ff38;
+  --accent: #ffcb89;
+  color: #f5faff;
+  font: 500 14px/1.3 var(--font-geist-sans), system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  background-color: #172339;
+  outline: none;
+}
+.apron.ops-hangar .ops-bay { inset: 0; cursor: grab; overflow: clip; }
+.apron .ops-bay canvas { touch-action: none; }
+.apron.ops-hangar .ops-hangar-shade {
+  background:
+    linear-gradient(180deg,#031124c7,transparent 23%,transparent 58%,#06162a99 77%,#030e1efc 100%),
+    linear-gradient(110deg,#0713258c,transparent 37%);
+}
+.apron.ops-hangar[data-bay="preparing"] .ops-hangar-shade {
+  background: linear-gradient(#18273b99,#412b3759 42%,#030e1efa);
+  backdrop-filter: blur(8px);
+}
+.apron.ops-hangar .ops-heading {
+  inset: var(--top) var(--right) auto var(--edge);
+  display: flex;
+  gap: 20px;
+  justify-content: start;
+  z-index: 4;
+}
+.apron-tools, .apron-heading, .apron.ops-hangar .ops-heading button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.apron-tools { margin-left: auto; pointer-events: auto; }
+.apron-heading { gap: 18px; text-shadow: 0 2px 6px #06163480; }
+.apron-heading h1 { font-size: 19px; font-weight: 760; letter-spacing: -.025em; }
+.apron-heading > span { font-size: 14px; color: #e0edff; padding-left: 18px; border-left: 1px solid #eaf2ff6b; }
+.apron.ops-hangar .ops-heading button, .apron.ops-hangar .apron-step {
+  position: static;
+  justify-content: center;
+  pointer-events: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #061b33b8;
+  color: #f5faff;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 640;
+  touch-action: manipulation;
+}
+.apron.ops-hangar .ops-hangar-back { padding-left: 10px; }
+.apron.ops-hangar .ops-heading button:is(:hover,[aria-expanded="true"]), .apron.ops-hangar .apron-step:hover {
+  background: #104783;
+  border-color: #bdd9ff90;
+}
+.apron.ops-hangar .ops-heading button:disabled { opacity: .55; cursor: default; }
+.apron.ops-hangar .ops-aircraft-title {
+  top: calc(var(--top) + clamp(64px, 9.8svh, 120px));
+  left: var(--edge);
+  width: min(43%, 610px);
+  text-shadow: 0 3px 22px #09142870;
+}
+.apron.ops-hangar .ops-aircraft-title h2 {
+  font: 700 clamp(50px, min(7.65vw, 10.7svh), 108px)/.94 "Barlow Condensed", var(--font-geist-sans), sans-serif;
+  color: #fff;
+  margin: 0 0 10px;
+  letter-spacing: -.015em;
+  text-transform: uppercase;
+}
+.apron.ops-hangar .ops-aircraft-class {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  color: #fff1dc;
+  font-weight: 680;
+  font-size: clamp(14px, 1.2vw, 19px);
+  line-height: 1.25;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.apron .ops-aircraft-class::before {
+  content: "";
+  width: 25px;
+  height: 12px;
+  background: repeating-linear-gradient(90deg,var(--accent) 0 4px,transparent 4px 7px);
+  transform: skewX(-18deg);
+}
+.apron.ops-hangar .ops-aircraft-title p {
+  color: #f6f9ff;
+  font-size: 14px;
+  line-height: 1.4;
+  text-wrap: balance;
+  margin-top: 10px;
+  text-shadow: 0 1px 4px #030c1b;
+}
+.apron-instruments { position: absolute; bottom: var(--above); left: var(--edge); pointer-events: none; }
+.apron-stats { display: flex; gap: 24px; margin-bottom: 17px; text-shadow: 0 2px 6px #05142caa; }
+.apron-stats > div + div { border-left: 1px solid #dae8ff66; padding-left: 24px; }
+.apron-stats dt { font-size: 12px; font-weight: 620; color: #e6efff; }
+.apron-stats dd { font-weight: 770; font-size: 23px; letter-spacing: -.025em; }
+.apron-stats dd span { font-size: 14px; margin-left: 4px; color: #d1e6ff; font-weight: 550; }
+.apron.ops-hangar .apron-instruments .ops-views {
+  position: static;
+  width: fit-content;
+  max-width: none;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #06162bda;
+  backdrop-filter: none;
+  overflow: hidden;
+  pointer-events: auto;
+}
+.apron .apron-instruments .ops-views > svg { margin: 0 14px 0 10px; color: #d1e3ff; }
+.apron.ops-hangar .apron-instruments .ops-views button {
+  padding: 0 clamp(10px, 1.05vw, 17px);
+  min-height: 44px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: #d2e2f5;
+  font-size: 13px;
+  font-weight: 630;
+}
+.apron.ops-hangar .apron-instruments .ops-views button:hover { background: #ffffff16; }
+.apron.ops-hangar .apron-instruments .ops-views button[aria-pressed="true"] {
+  color: white;
+  background: #2668b65e;
+  box-shadow: inset 0 -3px var(--accent);
+}
+.apron.ops-hangar .ops-orbit-hint {
+  position: absolute;
+  left: auto;
+  right: var(--right);
+  bottom: calc(9px + env(safe-area-inset-bottom));
+  color: #ccdbed;
+  font-size: 11px;
+  line-height: 15px;
+  pointer-events: none;
+}
+.apron.ops-hangar .ops-hangar-credit {
+  left: var(--edge);
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  color: #c9d9ef;
+  font-size: 10px;
+  line-height: 16px;
+}
+.apron .apron-loading {
+  position: absolute;
+  inset: 27% 34% 32% 5%;
+  display: grid;
+  grid-template-rows: minmax(0,1fr) auto;
+  justify-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+.apron-loading .boarding-aircraft { width: 100%; }
+.apron-loading span { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 7px; background: var(--frost); }
+.apron:not([data-still]) .apron-loading svg { animation: ops-spin 1.5s linear 6; }
+
+/* The fleet sits across the bottom, leaving the stage available to orbit. */
+.apron-fleet {
+  position: absolute;
+  inset: auto var(--right) var(--base) var(--edge);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--rail);
+}
+.apron.ops-hangar .apron-step { display: grid; place-items: center; padding: 0; }
+.apron.ops-hangar .apron-fleet .ops-fleet {
+  position: relative;
+  inset: auto;
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  backdrop-filter: none;
+}
+.apron.ops-hangar .apron-fleet .ops-fleet button {
+  flex: 1 0 112px;
+  scroll-snap-align: center;
+  display: grid;
+  justify-items: center;
+  grid-template-rows: minmax(0,1fr) auto;
+  gap: 5px;
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+  padding: 8px 6px 10px;
+  border-radius: 8px;
+  background: #102642ab;
+  border: 1px solid #cee3ff2b;
+  transition: background-color .14s, border-color .14s;
+}
+.apron .apron-fleet .boarding-aircraft { width: 94%; filter: none; }
+.apron .apron-fleet .ops-fleet button span { font-size: 13px; color: #edf5ff; font-weight: 650; }
+.apron.ops-hangar .apron-fleet .ops-fleet button:hover { background: #254c75; border-color: #ffffff80; }
+.apron.ops-hangar .apron-fleet .ops-fleet button[aria-pressed=true] {
+  background: linear-gradient(120deg,#073d89,#0c65d3);
+  border-color: #c9e6ff;
+  box-shadow: inset 0 -3px #e4f7ff;
+}
+.apron.ops-hangar :is(button,input,select,a):focus-visible {
+  outline: 2px solid #ffe1ac;
+  outline-offset: -3px;
+}
+.apron.ops-hangar .ops-dispatch, .apron.ops-hangar .aircraft-customization {
+  background: var(--frost);
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 38px #03132a38;
+  border-radius: 14px;
+  overflow: hidden;
+  color: #f5faff;
+  backdrop-filter: none;
+}
+[data-fly-root] .apron.ops-hangar :is(.ops-dispatch,.aircraft-customization) {
+  top: auto;
+  right: var(--right);
+  left: auto;
+  bottom: var(--above);
+  width: var(--panel);
+  max-height: calc(100% - var(--top) - 65px - var(--above));
+  transform: none;
+  padding: 16px;
+}
+[data-fly-root] .apron.ops-hangar .ops-dispatch-scroll { overflow-y: auto; min-height: 0; overscroll-behavior: contain; scrollbar-color: #6482a7 transparent; }
+.apron.ops-hangar .ops-dispatch .ops-dispatch-action {
+  border-top: 1px dashed #c3d7f063;
+  padding-top: 12px;
+  margin-top: 10px;
+  flex: none;
+}
+.apron.ops-hangar .ops-dispatch .ops-primary,
+.apron.ops-hangar .aircraft-customization .skin-done {
+  background: #f4f9ff;
+  color: #062f6b;
+  font-size: 15px;
+  font-weight: 800;
+  border: 0;
+  border-radius: 8px;
+  clip-path: none;
+  min-height: 48px;
+}
+.apron.ops-hangar .ops-dispatch .ops-primary:hover:not(:disabled),
+.apron.ops-hangar .aircraft-customization .skin-done:hover { background: #c7e9ff; }
+.apron.ops-hangar .ops-primary:disabled { opacity: .68; }
+.apron .ops-dispatch :is(.ops-dispatch-heading h3,.scenic-place h3,.journey-dispatch h2),
+.apron .aircraft-customization h3 {
+  font: 700 26px/1 "Barlow Condensed", var(--font-geist-sans), sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0;
+}
+.apron.ops-hangar .ops-dispatch-heading { margin-bottom: 14px; }
+.apron .ops-dispatch .ops-start-options { margin-top: 14px; }
+.apron.ops-hangar .ops-start-options .selected, .apron .aircraft-customization .skin-choices button[aria-checked="true"] { background: #114988; border-color: #87bfff; }
+.apron .aircraft-customization .skin-copy strong { font-size: 14px; }
+.apron .aircraft-customization .skin-copy small { font-size: 12px; color: #c5d9f5; }
+.apron .aircraft-customization .skin-choices button { flex-shrink: 0; }
+.apron .aircraft-customization .skin-search { font-size: 16px; }
+.apron .ops-dispatch .ops-airport-select { margin-top: 8px; }
+.apron .ops-dispatch .ops-airport-select select { font-size: 13px; }
+.apron.ops-hangar .airport-picker input { font-size: 16px; }
+.apron.ops-hangar .ops-dispatch .ops-help { color: #c5d9ee; font-size: 11px; }
+
+/* A small strip of the destination is the only non-apron image in the plan. */
+[data-fly-root] .apron.ops-hangar .ops-dispatch.scenic-browser {
+  height: min(55svh, 516px);
+  padding-top: 0;
+}
+.apron .scenic-browser .scenic-selection {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin: 0 -16px 12px;
+  padding: 14px 16px;
+  min-height: 92px;
+  background: linear-gradient(90deg,#041938ee,#08255861),var(--arrival-view,none) center 40% / cover, #064da1;
+}
+.apron .scenic-browser .scenic-selection > div { display: block; }
+.apron .scenic-selection strong {
+  font: 700 32px/1.03 "Barlow Condensed", var(--font-geist-sans), sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .005em;
+  text-wrap: balance;
+}
+.apron .scenic-selection span { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #f1f7ff; }
+.apron .scenic-browser .scenic-star { background: #06162ac7; }
+.apron .scenic-browser .ops-free-search input { font-size: 14px; min-height: 44px; background: #061428; }
+.apron .scenic-browser .scenic-filters button { font-weight: 600; }
+.apron .scenic-browser .scenic-filters svg { display: none; }
+.apron .scenic-browser .ops-free-results { position: static; max-height: none; }
+.apron .scenic-browser .ops-free-results button { min-height: 48px; padding: 6px 12px; }
+@media (min-width: 1370px) {
+  .apron.ops-hangar .apron-fleet .ops-fleet button { flex-basis: 84px; }
+}
+.apron .scenic-browser .scenic-filters button[aria-pressed=true] { color: white; border-color: var(--accent); }
+.apron.ops-hangar .scenic-browser .scenic-places { margin: 6px 0; gap: 5px; }
+.apron.ops-hangar .scenic-browser .scenic-places button {
+  padding: 6px;
+  background: #e1edff0c;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  min-height: 60px;
+}
+.apron.ops-hangar .scenic-browser .scenic-places .scenic-stop { grid-template-columns: 44px minmax(0,1fr); }
+.apron.ops-hangar .scenic-browser .scenic-places button[aria-pressed=true] { background: #153e71; border-color: #88c6ff; }
+.apron.ops-hangar .scenic-browser .scenic-places button:hover { background: #214673; }
+.apron .scenic-browser .ops-dispatch-action { display: block; }
+.apron .scenic-browser .scenic-launch small { font-size: 11px; font-weight: 650; }
+.apron .scenic-browser .scenic-thumbnail { height: 36px; object-fit: cover; }
+.apron .scenic-dispatch .scenic-preview { object-fit: cover; object-position: center 42%; }
+.apron .scenic-dispatch .scenic-back { margin-top: -8px; }
+.apron .scenic-dispatch .scenic-stage { margin-top: 0; }
+@media (max-height: 780px) {
+  .apron.ops-hangar .ops-aircraft-title p, .apron-stats { display: none; }
+  .apron .scenic-browser .scenic-selection { min-height: 72px; padding-block: 9px; }
+}
+@media (max-width: 1120px) {
+  .apron.ops-hangar .ops-aircraft-title p { display: none; }
+  .apron.ops-hangar .apron-instruments .ops-views > svg { display: none; }
+  .apron.ops-hangar .apron-fleet .ops-fleet button { flex-basis: 97px; }
+}
+
+@media (orientation:portrait), (max-height:610px), (max-width:920px) {
+  .ops-hangar.apron {
+    --pad: clamp(12px, 3vw, 22px);
+    --top: calc(10px + env(safe-area-inset-top));
+    --base: calc(24px + env(safe-area-inset-bottom));
+    --rail: clamp(64px,9.6svh,87px);
+    --above: calc(var(--base) + var(--rail) + 9px);
+    --plan-height: clamp(199px,30svh,290px);
+  }
+  .apron.ops-hangar .ops-heading, .apron-tools { gap: 6px; }
+  .apron.ops-hangar .ops-heading button { padding-inline: 10px; font-size: 12px; gap: 5px; }
+  .apron.ops-hangar .apron-heading { flex-direction: column; align-items: flex-start; gap: 0; margin-left: 6px; }
+  .apron-heading h1 { font-size: 15px; }
+  .apron-heading > span { padding-left: 0; border: 0; font-size: 11px; }
+  .apron.ops-hangar .ops-aircraft-title { top: calc(var(--top) + 58px); width: 78%; }
+  .apron.ops-hangar .ops-aircraft-title h2 { font-size: clamp(40px,min(12vw,6.5svh),64px); margin: 0 0 6px; }
+  .apron.ops-hangar .ops-aircraft-class { font-size: 13px; gap: 7px; }
+  .apron .ops-aircraft-class::before { height: 10px; width: 18px; }
+  .apron.ops-hangar .ops-aircraft-title p, .apron-stats, .apron.ops-hangar .ops-orbit-hint { display: none; }
+  .apron .apron-fleet { gap: 4px; }
+  .apron.ops-hangar .apron-fleet .ops-fleet button { flex-basis: clamp(83px,19vw,103px); padding: 5px 3px 6px; gap: 2px; }
+  .apron.ops-hangar .apron-fleet .ops-fleet button span { font-size: 11px; }
+  .apron .apron-step svg { width: 19px; }
+  .apron.ops-hangar .ops-hangar-credit { font-size: 9px; bottom: calc(4px + env(safe-area-inset-bottom)); }
+  .apron.ops-hangar .apron-instruments .ops-views { width: 100%; padding: 0; }
+  .apron.ops-hangar .apron-instruments .ops-views button { flex: 1; min-width: 0; padding-inline: 5px; font-size: 12px; }
+  .apron.ops-hangar .apron-instruments .ops-views button:first-of-type { flex: 1.45; }
+  .apron.ops-hangar .apron-instruments .ops-views > svg { display: none; }
+  [data-fly-root] .apron.ops-hangar :is(.ops-dispatch,.aircraft-customization),
+  [data-fly-root] .apron.ops-hangar .ops-dispatch.scenic-browser {
+    padding: 9px;
+    max-height: none;
+    height: var(--plan-height);
+    border-radius: 12px;
+  }
+  .apron.ops-hangar .ops-dispatch .ops-dispatch-action { margin-top: 6px; padding-top: 6px; }
+  .apron.ops-hangar .ops-dispatch .ops-primary { min-height: 44px; font-size: 13px; }
+  .apron.ops-hangar .ops-help { display: none; }
+  .apron .scenic-browser .apron-search { display: flex; gap: 6px; align-items: center; }
+  .apron .scenic-browser .apron-search .ops-free-search { flex: 1; min-width: 0; }
+  .apron .scenic-browser .apron-search .ops-free-search input { font-size: 16px; padding-right: 8px; min-width: 0; }
+  .apron .scenic-browser[data-searching=true] .apron-search .ops-free-search input { padding-right: 46px; }
+  .apron .scenic-browser .apron-search .scenic-filters { position: static; gap: 0; width: auto; background: none; }
+  .apron .scenic-browser .scenic-filters button { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; }
+  .apron .scenic-browser .scenic-filters svg { display: block; }
+  .apron .scenic-browser .scenic-filters span { display: none; }
+  .apron .scenic-browser .scenic-selection { margin: 0; padding: 0; min-height: 0; background: none; }
+  .apron .scenic-browser .scenic-selection > div { display: none; }
+  .apron .scenic-browser .scenic-selection .scenic-star { position: absolute; right: 9px; bottom: 9px; }
+  .apron .scenic-browser .scenic-launch { margin-right: 51px; }
+  .apron.ops-hangar .scenic-browser[data-searching=false] .ops-dispatch-scroll {
+    overflow: auto hidden;
+    touch-action: pan-x;
+    overscroll-behavior: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    min-height: 44px;
+  }
+  .apron.ops-hangar .scenic-browser .ops-free-grid.scenic-places {
+    display: flex;
+    height: calc(100% - 6px);
+    min-height: 44px;
+    margin: 6px 0 0;
+  }
+  .apron.ops-hangar .scenic-browser .scenic-places button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    justify-content: end;
+    flex: 0 0 42%;
+    min-height: 44px;
+    padding: 6px 8px;
+    scroll-snap-align: start;
+    height: 100%;
+    gap: 2px;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .apron .scenic-browser .scenic-places .scenic-thumbnail {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    width: 100%;
+    z-index: -2;
+    object-fit: cover;
+  }
+  .apron .scenic-browser .scenic-places .scenic-stop::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(#0524460a, #02142ade 85%);
+    z-index: -1;
+  }
+  .apron .scenic-browser .scenic-places :is(span,small) { align-self: start; text-align: left; }
+  .apron .scenic-browser .scenic-places span { font-size: 13px; color: white; }
+  .apron .scenic-browser .scenic-places small { font-size: 11px; color: #c6e6ff; }
+  .apron .scenic-browser .scenic-empty { padding: 7px 4px; }
+  .apron .ops-dispatch .scenic-place h3 { font-size: 19px; }
+  .apron .aircraft-customization .skin-copy small { font-size: 11px; }
+  .apron.ops-hangar .aircraft-customization .skin-done { min-height: 44px; }
+  .apron .aircraft-customization footer { padding-top: 7px; }
+  .apron .aircraft-customization header { margin-bottom: 8px; }
+  .apron.ops-hangar .aircraft-customization header p { display: none; }
+}
+@media (orientation:portrait) {
+  [data-fly-root] .apron.ops-hangar :is(.ops-dispatch,.aircraft-customization),
+  [data-fly-root] .apron.ops-hangar .ops-dispatch.scenic-browser {
+    left: var(--edge); right: var(--right); width: auto;
+  }
+  .ops-hangar.apron:has(.scenic-browser) { --plan-height: clamp(174px, 24svh, 228px); }
+  .apron .apron-instruments {
+    bottom: calc(var(--above) + var(--plan-height) + 8px);
+    right: var(--right);
+  }
+  .apron .apron-loading { inset: 22% 7% 54%; }
+  .apron.ops-hangar .ops-heading .apron-tools button { padding: 0; }
+  .apron .apron-tools button span { display: none; }
+  .apron.ops-hangar .apron-fleet .apron-step { display: none; }
+  .apron.ops-hangar:has(.scenic-dispatch) .ops-bay { inset: 0; }
+  [data-fly-root] .apron.ops-hangar .ops-dispatch.scenic-dispatch,
+  [data-fly-root] .apron.ops-hangar .aircraft-customization,
+  [data-fly-root] .apron.ops-hangar .journey-dispatch {
+    height: min(47svh, calc(100% - var(--above) - var(--top) - 152px));
+  }
+  .apron.ops-hangar:has(.scenic-dispatch,.journey-dispatch) .apron-instruments,
+  .apron.ops-hangar[data-customizing=true] .apron-instruments { display: none; }
+  [data-fly-root] .apron.ops-hangar:has(.scenic-dispatch,.journey-dispatch,.aircraft-customization) .ops-bay {
+    top: -9svh;
+  }
+  [data-fly-root] .apron.ops-hangar .ops-dispatch:has(.airport-picker[data-searching]),
+  [data-fly-root] .apron.ops-hangar .ops-dispatch[data-browsing],
+  [data-fly-root] .apron.ops-hangar .ops-dispatch.scenic-browser[data-searching="true"] {
+    height: auto;
+    top: calc(var(--top) + 57px);
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    z-index: 5;
+  }
+  .apron.ops-hangar:has(.scenic-browser[data-searching="true"]) :is(.apron-fleet,.apron-instruments,.ops-aircraft-title) { display: none; }
+}
+@media (orientation:landscape) and (max-height:610px), (orientation:landscape) and (max-width:920px) {
+  .ops-hangar.apron {
+    --pad: 12px;
+    --top: calc(5px + env(safe-area-inset-top));
+    --rail: clamp(54px,15svh,72px);
+    --above: calc(var(--base) + var(--rail) + 6px);
+    --panel: clamp(256px,38vw,345px);
+    --plan-height: calc(100% - var(--above) - var(--top) - 50px);
+  }
+  [data-fly-root][data-orient] .apron.ops-hangar :is(.ops-dispatch,.aircraft-customization) {
+    top: calc(var(--top) + 50px);
+    left: auto; right: var(--right); bottom: var(--above);
+    width: var(--panel); max-height: none; height: auto; padding: 7px;
+  }
+  .apron.ops-hangar .ops-aircraft-title { top: calc(var(--top) + 48px); width: 52%; }
+  .apron.ops-hangar .ops-aircraft-title h2 { font-size: clamp(28px,8.8svh,45px); margin-bottom: 3px; }
+  .apron .apron-instruments { width: min(calc(100% - var(--panel) - var(--edge) - var(--right) - 8px),395px); }
+  .apron.ops-hangar .apron-instruments .ops-views button { font-size: 11px; padding: 0 4px; }
+  .apron .apron-loading { inset: 30% 45% 38% 4%; gap: 2px; }
+  .apron .apron-loading span { padding-block: 4px; font-size: 11px; }
+  .apron.ops-hangar .apron-fleet .ops-fleet button { flex-basis: 82px; }
+  .apron.ops-hangar .ops-aircraft-class { font-size: 11px; }
+  .apron.ops-hangar .ops-dispatch .ops-start-options { margin-top: 4px; }
+  .apron .scenic-browser .scenic-selection .scenic-star { right: 7px; bottom: 7px; }
+  .apron .scenic-browser .scenic-filters button { font-size: 12px; }
+  .apron .scenic-browser .scenic-places span { font-size: 11px; }
+  .apron.ops-hangar .ops-dispatch .ops-primary { font-size: 12px; padding: 5px 9px; }
+  .apron.ops-hangar .aircraft-customization header { display: none; }
+  .apron.ops-hangar .aircraft-customization .skin-search { min-height: 44px; margin-bottom: 4px; }
+  .apron.ops-hangar .aircraft-customization .skin-choices button { min-height: 50px; }
+  .apron .scenic-dispatch .scenic-back { margin: 0; }
+}
+@media (max-height:365px), (orientation:portrait) and (max-height:650px) {
+  .apron.ops-hangar .ops-dispatch .ops-dispatch-action { margin-top: 3px; padding-top: 4px; }
+  .apron.ops-hangar .ops-aircraft-class, .apron .apron-tools button span { display: none; }
+  .apron .scenic-browser .scenic-places small { display: none; }
+  .apron.ops-hangar .scenic-browser .scenic-places button { min-height: 44px; }
+  .apron .scenic-browser .scenic-places span { font-size: 11px; }
+  .apron .scenic-browser .scenic-places svg { display: none; }
+  .apron .scenic-browser .apron-search .ops-free-search input::placeholder { font-size: 11px; }
+  .apron .scenic-browser .apron-search .ops-free-search input { padding-left: 27px; }
+  .apron .scenic-browser .apron-search .ops-free-search > svg { left: 6px; }
+  .apron.ops-hangar .ops-aircraft-title h2 { font-size: 31px; }
+}
+.apron.ops-hangar[data-inspect="true"] .apron-instruments { display: block; }
+[data-fly-root] .apron.ops-hangar[data-inspect="true"] .ops-bay { inset: 0; }
+.apron.ops-hangar[data-customizing="true"] > .ops-dispatch,
+.apron.ops-hangar[data-inspect="true"] :is(.ops-hangar-back,.apron-heading,.apron-tools button:first-child,.apron-fleet,.ops-dispatch,.apron-stats,.ops-aircraft-title) { display: none; }
+.apron.ops-hangar[data-inspect="true"] .ops-hangar-shade { background: linear-gradient(#07132759,transparent 16%,transparent 82%,#061325ab); }
+.apron.ops-hangar[data-inspect="true"] .apron-instruments {
+  width: min(560px,calc(100% - var(--edge) - var(--right)));
+  left: 50%; right: auto; bottom: var(--base); transform: translateX(-50%);
+}
+.apron.ops-hangar[data-inspect="true"] .ops-views { width: 100%; }
+.apron.ops-hangar[data-inspect="true"] .ops-views button { flex: 1; }
+.apron.ops-hangar[data-inspect="true"] .apron-loading { inset: 25% 12%; }
+@media (max-width: 365px), (orientation: landscape) and (max-width: 670px) {
+  .apron.ops-hangar .apron-instruments .ops-views button { padding: 0 2px; font-size: 11px; }
+  .apron.ops-hangar .apron-instruments .ops-views button:last-child { flex: 1.2; }
+}
+@media (orientation:portrait) {
+  [data-fly-root] .apron.ops-hangar .aircraft-customization {
+    height: auto;
+    max-height: min(47svh, calc(100% - var(--above) - var(--top) - 152px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .apron.ops-hangar *, .apron.ops-hangar *::after { transition: none; animation: none; }
+}

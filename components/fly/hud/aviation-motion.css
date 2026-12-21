@@ -20,18 +20,14 @@
   animation:bay-light var(--av-scene) var(--av-land) both;
 }
 @keyframes bay-light { from {transform:translateX(-90%)} to {transform:translateX(95%)} }
-[data-aviation][data-pass-state="boarding"] .tcn-pass-stub {
-  transform-origin:left center; animation:pass-tear var(--av-answer) var(--av-land) forwards;
-}
-@keyframes pass-tear { 60% {transform:rotate(7deg)} to {opacity:0;transform:translateX(44px) rotate(12deg)} }
 .pass-stub-status {
   position:absolute; z-index:62; top:calc(env(safe-area-inset-top) + 16px); left:50%;
   display:flex; align-items:center; gap:12px; border-radius:6px;
-  font:600 12px var(--font-geist-mono),monospace; color:#071422; background:#ffce75;
+  font:600 12px var(--font-geist-mono),monospace; color:white; background:#084a9e;
   padding:8px 16px; white-space:nowrap; pointer-events:none;
   animation:pass-land 2.2s var(--av-ease) both;
 }
-.pass-stub-status span { padding-right:12px; border-right:1px dashed #07142270 }
+.pass-stub-status span { padding-right:12px; border-right:1px dashed #cce6ff99 }
 @keyframes pass-land {
   from { transform:translate(-75%,-8px) rotate(-7deg); opacity:0 }
   18%,77% { transform:translate(-50%,0); opacity:1 }
@@ -75,6 +71,6 @@
 }
 @media (prefers-reduced-motion:reduce) {
   [data-hud-state] .calm-value, .flight-atlas, .pass-stub-status, .flight-flap [aria-hidden] > span,
-  [data-aviation] .tcn-pass-stub, .ops-hangar[data-bay] .ops-bay::after { animation:none!important }
+  .ops-hangar[data-bay] .ops-bay::after { animation:none!important }
   .pass-stub-status, .ops-hangar[data-bay] .ops-bay::after { display:none }
 }

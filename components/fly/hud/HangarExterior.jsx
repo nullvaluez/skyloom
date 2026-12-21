@@ -10,7 +10,7 @@ import { AVIATION_MOTION_ON } from '@/lib/fly/launch-pass';
 // A bounded, geographic apron view, using the game's existing imagery provider.
 // The preview owns a coarse horizon and a small sharp apron patch; no live-world
 // objects are reparented, and every texture is disposed when leaving the hangar.
-function ImageryTile({tile,onLoaded}){
+function ImageryTile({tile,onLoaded,apron}){
   const [texture,setTexture]=useState(null);
   useHangarShaderChange(AVIATION_MOTION_ON ? null : texture);
   useEffect(()=>{
@@ -28,10 +28,10 @@ function ImageryTile({tile,onLoaded}){
   },[tile]);
   useEffect(()=>()=>geometry.dispose(),[geometry]);
   // A previously compiled material without a map needs a new shader variant.
-  return <mesh geometry={geometry} visible={!tile.detail||!!texture}><meshBasicMaterial key={texture?.uuid||'loading'} map={texture} color={texture?'#ffffff':'#53645b'} toneMapped={false}/></mesh>;
+  return <mesh geometry={geometry} visible={!tile.detail||!!texture}><meshBasicMaterial key={texture?.uuid||'loading'} map={texture} color={texture?(apron?'#bc9484':'#ffffff'):'#53645b'} toneMapped={false}/></mesh>;
 }
 
-export function HangarExterior({airport,onLoaded}){
+export function HangarExterior({airport,onLoaded,apron=false}){
   const layout=useMemo(()=>{
     const a=airport,f=airportFrame(a),stand=airportPoint(a,a.standAlong,a.taxiSide*(a.taxiOffset+75));
     const half=Math.PI*6378137;
@@ -49,7 +49,8 @@ export function HangarExterior({airport,onLoaded}){
   },[airport]);
   return <group name="hangar-airport-exterior">
     <mesh rotation-x={-Math.PI/2} position-y={-.16}><planeGeometry args={[9000,9000]}/><meshStandardMaterial color="#45574d" roughness={1}/></mesh>
-    {layout.tiles.map(tile=><ImageryTile key={airport.id+tile.id} tile={tile} onLoaded={onLoaded}/>)}
+    {layout.tiles.map(tile=><ImageryTile key={airport.id+tile.id} tile={tile} onLoaded={onLoaded} apron={apron}/>)}
+    {!apron && <>
     {Array.from({length:Math.floor(layout.length/65)},(_,i)=>{
       const x=(i*65+30-airport.standAlong)*airport.taxiSide;
       return <group key={i} position={[x,-.055,layout.runwayZ]}>
@@ -68,5 +69,6 @@ export function HangarExterior({airport,onLoaded}){
         <mesh position={[0,42,0]}><cylinderGeometry args={[9,9,1,8]}/><meshStandardMaterial color="#d0dee3"/></mesh>
       </group>}
     </group>)}
+    </>}
   </group>;
 }

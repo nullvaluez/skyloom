@@ -4,6 +4,8 @@
 
 ## Fly Mode assets
 
+- **Boarding pass aircraft** (image) — Skyloom, Skyloom player aircraft exteriors, revision 5 · [MIT](https://github.com/nullvaluez/skyloom) · modifications: Thirteen transparent Three.js renders for the title and departure screens. Lighting uses the CC0 Kloofendal sky credited below.
+- **Barlow Condensed Bold** (font) — The Barlow Project Authors, Fontsource 5.3.1, Latin and Latin Extended · [OFL 1.1](https://github.com/jpt/barlow) · modifications: Unmodified WOFF2 subsets. License in public/licenses/barlow-condensed-OFL.txt.
 - **Player aircraft exteriors, revision 5** (geometry) — Skyloom, Original Skyloom geometry · [MIT](https://github.com/nullvaluez/skyloom) · modifications: Revised lofts, skin details, engine finishes and moving surfaces for thirteen player aircraft at two resolutions. No third-party models.
 - **Vector flight recording** (audio) — Staff Sgt. Joseph Park, 8th Fighter Wing, DVIDS, F-15 taxi and takeoff · [Public domain (US government work)](https://www.dvidshub.net/video/460230/f-15-taxi-and-takeoff-b-roll) · modifications: Filtered, level matched and looped as three adaptive layers. Selected passes use granular and spectral processing.
 - **Talon flight recording** (audio) — Senior Airman Robert Dantzler, 455th Air Expeditionary Wing, DVIDS, F-16 taxi and takeoff · [Public domain (US government work)](https://www.dvidshub.net/video/484383/f-16-taxi-and-take-off) · modifications: Filtered, level matched and looped as three adaptive layers. Selected passes use granular and spectral processing.

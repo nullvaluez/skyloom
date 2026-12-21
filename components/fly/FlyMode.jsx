@@ -385,8 +385,8 @@ export function FlyMode({ onClose }) {
       data-touch={isTouch ? '1' : undefined}
       data-touch-panel={isTouch ? touchSurface : undefined}
     >
-      {hudState && hudState !== 'title' && !photoActive && <div key={hudState} aria-hidden="true" className="pass-stub-status">
-        <span>1A</span>{hudState === 'hangar' ? 'Boarding' : 'In flight'}
+      {hudState === 'flight' && !photoActive && <div aria-hidden="true" className="pass-stub-status">
+        <span>1A</span>In flight
       </div>}
       <FlyErrorBoundary onExit={onClose}>
         {spawn && memoryProbeReady && <FlyCanvas runtime={runtime} />}

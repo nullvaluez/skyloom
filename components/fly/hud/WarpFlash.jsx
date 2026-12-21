@@ -380,14 +380,15 @@ export function WarpFlash({ runtime }) {
     <div key={warpEpoch} className="arrival-cover" data-testid="warp-hold" data-stage={stage}
       data-kind={shownKind === 'airport' ? 'airport' : undefined}
       style={{ transitionDuration: WARP.far.revealMs + 'ms' }}>
-      <LoadingScene name={destination ?? 'Flight path'} still={still} backdrop={backdrop}>
-        <div className="loading-name">{destination ? `Flying to ${destination}` : 'Preparing your flight'}</div>
+      <LoadingScene name={destination ?? 'Flight path'} still={still} backdrop={backdrop}
+        aircraftId={useFlyStore.getState().aircraftId} seed={stop ? 'here:' + stop.id : destination}>
+        <div className="loading-name">{destination ? <><small>Flying to</small>{destination}</> : 'Preparing your flight'}</div>
         <div className="loading-status">
           <div className="loading-caption">
             <span role="status">{airport?.ident && `${airport.ident} · `}{caption}</span>
-            {satellite && !CLOUD && <span>{revealing ? 100 : progress}%</span>}
+            {satellite && <span>{revealing ? 100 : progress}%</span>}
           </div>
-          {satellite && <progress aria-label="Scenery loading" max="100" value={revealing ? 100 : progress} />}
+          <progress aria-label="Scenery loading" max="100" value={satellite ? (revealing ? 100 : progress) : undefined} />
           {help && !revealing && (
             <LoadingChoices hold={help === 'hold'} retry={() => { retryWorldContent(runtimeRef.current); setHelp(false); }}
               reduced={() => { reducedEntry.current = true; }} />

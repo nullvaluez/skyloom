@@ -9,6 +9,7 @@ export const useTitleShellStore = create((set, get) => ({
   intent: null,
   passState: 'idle',
   liveVisible: false,
+  watchRequested: false,
   commit(kind, id = null) {
     if (get().passState !== 'idle' || !['continue', 'fly', 'mode'].includes(kind)) return false;
     set({ intent: { kind, id }, passState: 'boarding' });

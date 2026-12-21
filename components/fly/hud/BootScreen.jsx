@@ -356,7 +356,7 @@ export function BootScreen({ runtime, children }) {
     <div className="loading-status" data-testid={compact ? 'boot-strip' : undefined}>
       <div className="loading-caption">
         <span role="status" data-testid="boot-caption">{caption}</span>
-        {!CLOUD && <span>{view.pct}%</span>}
+        <span>{view.pct}%</span>
       </div>
       <progress aria-label="Flight loading" value={view.pct} max="100" />
       {help && !revealing && <LoadingChoices hold={help === 'hold'} retry={retry} reduced={reduced} />}
@@ -370,7 +370,7 @@ export function BootScreen({ runtime, children }) {
         <div className="boot-cover" data-testid="boot-screen" data-stage={stage}
           data-compact={compact ? '1' : undefined} style={{ transitionDuration: BOOT.revealMs + 'ms' }}>
           {!compact && (
-            <LoadingScene>
+            <LoadingScene aircraftId={useFlyStore.getState().aircraftId}>
               <div className="loading-name">Sky<span>loom</span></div>
               {status}
             </LoadingScene>

@@ -1,7 +1,7 @@
 'use client';
 
 import { use, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { TitlePresenter, TitleView, TITLE_MODES } from '@/components/title/TitleShell';
+import { TitlePresenter, TitleView, TITLE_MODES, titleAircraft } from '@/components/title/TitleShell';
 import { useTitleShellStore } from '@/stores/title-shell-store';
 import { FAST_START_ACTIVE, FAST_START_ON, FIRST_FLIGHT_ON, launchPassOn } from '@/lib/fly/launch-pass';
 import { CONTRACT_TEMPLATES, DAILY_TEMPLATE_IDS } from '@/lib/fly/contracts';
@@ -11,7 +11,6 @@ import { BootReady, BootStatus, TitleLoadingStatus } from './LoadingStatus';
 import { useFlyStore } from '@/stores/fly-store';
 import { useAdventureStore } from '@/stores/adventure-store';
 import { FRONT_DOOR } from '@/lib/fly/fly-constants';
-import { quickInspectOn } from '@/lib/fly/inspect-model';
 import { attributionsFor } from '@/lib/fly/tile-sources';
 import { CITIES } from '@/lib/fly/poi';
 import { OPERATIONS_AIRPORTS, airportById } from '@/lib/fly/operations-airports';
@@ -62,8 +61,8 @@ import './cinema-title.css';
  *     the hangar's own pre-stream), and the shade lifts once that world reads
  *     ready — streaming happens behind the shade, never on screen. The same
  *     shade covers the boot and a hangar pick still streaming;
- *   - a boarding pass as the primary action (Continue, or Fly here), a
- *     numbered mode menu with arrow-key focus, and H to hide the interface.
+ *   - a boarding pass for the featured flight, a separate saved flight,
+ *     arrow-key navigation and H to watch the panorama.
  *
  * Every harness address of the old title is kept: title-screen (data-ready),
  * title-spot, title-continue, title-explore, title-adventures, watch-airport,
@@ -190,12 +189,11 @@ function useLiveView(runtime) {
         time: clockAt(c.place.tz, lon),
         light: lightPhrase(sun?.sinEl),
         altFt: Number.isFinite(eyeY) && eyeY > 0 ? Math.round((eyeY * 3.28084) / 100) * 100 : null,
-        orbitKm: Number.isFinite(cam?.radiusM) && cam.radiusM > 0 ? (cam.radiusM / 1000).toFixed(1) : null,
         traffic: Number.isFinite(tracks) && tracks > 0 ? tracks : 0,
         tempC: wx?.found && Number.isFinite(wx.tempC) ? Math.round(wx.tempC) : null,
         sky: wx?.found ? skyWord(wx.coverPct) : null,
       };
-      const sig = JSON.stringify([next.place.key, next.coords, next.time, next.light?.label, Math.round((next.light?.el ?? 0)), next.altFt, next.orbitKm, next.traffic, next.tempC, next.sky]);
+      const sig = JSON.stringify([next.place.key, next.coords, next.time, next.light?.label, next.altFt, next.traffic, next.tempC, next.sky]);
       setView((prev) => (prev && prev.sig === sig ? prev : { ...next, sig }));
     };
     tick();
@@ -314,16 +312,6 @@ export function continueFields(last, adventure) {
     aircraftId: last.aircraftId,
   };
 }
-
-function savedAircraft() {
-  try {
-    const id = localStorage.getItem('fly-aircraft');
-    return isAircraftId(id) ? id : 'fighter';
-  } catch {
-    return 'fighter';
-  }
-}
-
 
 /** A still covers the world while its camera and scenery are changing. */
 function Shade({ state, subject }) {
@@ -451,6 +439,7 @@ function CinemaBody({ runtime }) {
   const { isPhone } = device;
   const bootStatus = use(BootStatus);
   const pending = useTitleShellStore(s => s.intent);
+  const watchRequested = useTitleShellStore(s => s.watchRequested);
   const bootReady = use(BootReady);
   const view = useLiveView(runtime);
   const [last] = useState(() => readLastSetup()); // read on mount = every showing
@@ -481,26 +470,14 @@ function CinemaBody({ runtime }) {
   };
 
   // --- the menu: the pass, then the modes ----------------------------------
-  const contPass = continueFields(last, adventure);
-  const placeName = view?.place?.name ?? '—';
-  const hereAircraft = savedAircraft();
-  const herePass = {
-    aircraftId: hereAircraft,
-    label: 'Fly here',
-    sub: view?.place?.region ? `Free flight · ${view.place.region}` : 'Free flight from this window',
-    fields: [
-      ['Mode', 'Free flight'],
-      ['Aircraft', aircraftName(hereAircraft)],
-      ['To', placeName],
-    ],
-    seed: `here:${view?.place?.key ?? 'earth'}`,
-  };
+  const saved = continueFields(last, adventure);
+  const [hereAircraft] = useState(() => titleAircraft(last));
   const [goal] = useState(() => {
     if (!FIRST_FLIGHT_ON || !last) return null;
     const [id] = pickDaily(utcDayNumber(dailyNowMs()), DAILY_TEMPLATE_IDS);
     return CONTRACT_TEMPLATES.find(t => t.id === id)?.label;
   });
-  const pass = goal && contPass && !adventure ? { ...contPass, sub: 'Today · ' + goal } : contPass ?? herePass;
+  const contPass = goal && saved && !adventure ? { ...saved, sub: 'Today · ' + goal } : saved;
   const flyHere = destination => {
     confirm();
     if (launchPassOn('FIRST_FLIGHT','skipHangar')) {
@@ -536,13 +513,13 @@ function CinemaBody({ runtime }) {
   useEffect(() => {
     const browsing = pending?.kind === 'mode' && pending.id === 'free' && !!runtime?.stageDestination;
     if (!(FAST_START_ON || FIRST_FLIGHT_ON) || (!bootReady && !browsing)) return;
-    useTitleShellStore.setState({ engine: 'ready', liveVisible: bootReady && (!isPhone || FAST_START_ACTIVE.phoneLive) });
+    useTitleShellStore.setState({ engine: 'ready', liveVisible: bootReady && (!isPhone || FAST_START_ACTIVE.phoneLive || watchRequested) });
     if (!pending) return;
     const intent = useTitleShellStore.getState().takeIntent();
     if (!intent) return;
     execute(intent.kind, intent.id);
     if (useFlyStore.getState().screen === 'title') useTitleShellStore.getState().resetPass();
-  }, [bootReady, pending, isPhone, runtime]);
+  }, [bootReady, pending, isPhone, runtime, watchRequested]);
   useEffect(() => () => {
     if ((FAST_START_ON || FIRST_FLIGHT_ON) && useFlyStore.getState().screen !== 'title') useTitleShellStore.getState().resetPass();
   }, []);
@@ -672,12 +649,12 @@ function CinemaBody({ runtime }) {
   return (
     <TitlePresenter>
       <TitleView
-        {...{ device, view, pass, contPass, select, modes, stops, here, step, tick, unlock, markInput,
+        {...{ device, view, contPass, select, modes, stops, here, step, tick, unlock, markInput,
           progress, covered, bootReady, auto, hop, shade, shownKey, attributions }}
         logbookOpen={logbookOpen || (FAST_START_ON && (browserOpen || libraryOpen))}
         fast={FAST_START_ON}
         motion={FAST_START_ON && !reduced ? 'done' : motion}
-        icons={quickInspectOn()}
+        aircraftId={hereAircraft}
         titleZ={FRONT_DOOR.titleZ}
         dwellMs={DWELL_MS}
         aircraft={aircraftName(hereAircraft)}

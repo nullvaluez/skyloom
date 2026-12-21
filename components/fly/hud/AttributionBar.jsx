@@ -1,6 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useRef } from 'react';
+import { MapSources } from '@/components/MapSources';
 import { attributionsFor } from '@/lib/fly/tile-sources';
 import { useFlyStore } from '@/stores/fly-store';
 import { Zone } from '../LayoutRoot';
@@ -29,8 +30,7 @@ export function AttributionBar() {
   const mapStyle = useFlyStore((s) => s.mapStyle);
   const trafficSource = useFlyStore((s) => s.trafficSource);
   const attributions = attributionsFor(mapStyle, trafficSource);
-  // The provider list wraps differently with orientation, feed and text
-  // size. Reserve the actual lines instead of guessing a fixed bottom inset.
+  // Reserve only the source control. Its expanded list floats above it.
   useLayoutEffect(() => {
     const el = bar.current;
     const root = el?.closest('[data-fly-root]');
@@ -48,24 +48,14 @@ export function AttributionBar() {
     <Zone name="attribution">
       <div
         ref={bar}
-        className="pointer-events-auto absolute bottom-2 left-2 z-10 flex flex-wrap gap-x-3 rounded bg-zinc-950/60 px-2 py-1 text-[10px] leading-4 text-zinc-300"
+        className="pointer-events-auto absolute bottom-2 left-2 z-10 rounded bg-zinc-950/60 text-zinc-300"
         style={{
           marginBottom: 'env(safe-area-inset-bottom)',
           marginLeft: 'env(safe-area-inset-left)',
           marginRight: 'env(safe-area-inset-right)',
         }}
       >
-        {attributions.map((a) => (
-          <a
-            key={a.label}
-            href={a.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-zinc-100 hover:underline"
-          >
-            {a.label}
-          </a>
-        ))}
+        <MapSources sources={attributions} />
       </div>
     </Zone>
   );

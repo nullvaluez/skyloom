@@ -143,7 +143,8 @@ check('React integration preserves one-shot contact callbacks and re-arm uses st
   const contact=fs.readFileSync(new URL('../node_modules/@react-three/drei/core/ContactShadows.js',import.meta.url),'utf8');
   assert.equal((scene.match(/frames=\{preparing\?Infinity:1\}/g)??[]).length,2);
   assert.match(contact,/let count = 0/);assert.match(contact,/count\+\+/);assert.match(rig,/advance\(clock\.elapsedTime, effects\)/);
-  assert.match(scene,/frameloop=\{prepared\?'always':'never'\}/);assert.match(rig,/controller\.current\?\.resume\(\)/);
+  assert.match(scene,/frameloop=\{prepared\?\(idle\?'demand':'always'\):'never'\}/);
+  assert.match(rig,/controller\.current\?\.resume\(idle \? 'demand' : 'always'\)/);
 });
 check('installed R3F queued-frame escape reproduces, then the gate stops both callbacks and main draws',()=>{
   const f=fiberLoopFixture(),hangar=f.root(),flight=f.root();

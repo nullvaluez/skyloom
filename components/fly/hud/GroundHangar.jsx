@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Star, X, ArrowUpRight, PlaneTakeoff, PlaneLanding, Navigation, MapPin, Check, Rotate3D, LoaderCircle, ChevronLeft, Search, Globe2, Mountain, MountainSnow, Building2, Waves, Sun, TreePine, Plane } from 'lucide-react';
+import { Star, X, ArrowUpRight, PlaneTakeoff, PlaneLanding, Navigation, MapPin, Check, Camera, Maximize2, Minimize2, Paintbrush, LoaderCircle, ChevronLeft, ChevronRight, Search, Globe2, History, Mountain, MountainSnow, Building2, Waves, Sun, TreePine, Plane } from 'lucide-react';
 import { CARD_THEME } from './inspect/inspect-tokens';
 import { useGLTF } from '@react-three/drei';
 import { useFlyStore } from '@/stores/fly-store';
@@ -36,6 +36,8 @@ import { FEATURED_DESTINATIONS, defaultDestination, flightPlanOn, saveLastSetup,
 import './operations.css';
 import './mobile-flight.css';
 import { AirportPicker } from './AirportPicker';
+import { AircraftArt } from '@/components/title/Boarding';
+import './apron.css';
 const SERVICE_RETRY_MS=250;
 export function GroundHangar({runtime}){
   // The store starts in hangar until FlyMode resolves the opening screen.
@@ -59,6 +61,13 @@ export function GroundHangar({runtime}){
 }
 function HangarBody({runtime,idle}){
   const [drawn, setDrawn] = useState(null);
+  const [inspection, setInspect] = useState(false);
+  const inspect = inspection && !idle;
+  const inspectButton = useRef(null);
+  const toggleInspect = () => {
+    setInspect(value => !value);
+    inspectButton.current?.focus({preventScroll:true});
+  };
   const still = AVIATION_MOTION_ON && readReducedMotion();
   const root=useRef(),customizeButton=useRef();
   const [customizing,setCustomizing]=useState(false);
@@ -100,7 +109,7 @@ function HangarBody({runtime,idle}){
   const browse=()=>{
     selectTrip('free');
     setShowTrips(false);
-    requestAnimationFrame(()=>root.current?.querySelector('.ops-free-grid button[aria-pressed="true"]')?.focus());
+    requestAnimationFrame(()=>root.current?.querySelector('.ops-free-grid button[aria-pressed="true"]')?.focus({preventScroll:true}));
   };
   const selectTrip=value=>{setChoice(value);setRestart(false);setLaunchError('');};
   useEffect(()=>{if(adventure)runtime.adventures?.previewEnvironment(adventure.id);},[adventure,runtime]);
@@ -134,8 +143,48 @@ function HangarBody({runtime,idle}){
   // the root, so the window Esc chain never sees an Esc pressed inside the
   // hangar: the pre-flight Esc → title (FRONT_DOOR) is handled here, unless the
   // search box already used it to clear its query.
-  const keyboard=e=>{e.stopPropagation();if(e.key==='Escape'&&customizing){e.preventDefault();closeCustomization();return;}if(e.key==='Escape'&&route&&!e.isDefaultPrevented()){e.preventDefault();browse();return;}if(e.key==='Escape'&&!confirmReturn&&!e.isDefaultPrevented()&&toTitle())e.preventDefault();if(e.key==='Tab'){const items=[...e.currentTarget.querySelectorAll('button:not(:disabled),select:not(:disabled),input:not(:disabled),a[href],[tabindex="0"]')];const first=items[0],last=items.at(-1);if(e.shiftKey&&(document.activeElement===first||document.activeElement===root.current)){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}};
+  const keyboard = e => {
+    e.stopPropagation();
+    if (e.defaultPrevented) return;
+    if (e.key === 'Escape') {
+      if (customizing) closeCustomization();
+      else if (inspect) toggleInspect();
+      else if (route) browse();
+      else if (confirmReturn || !toTitle()) return;
+      e.preventDefault();
+    } else if (!customizing && !confirmReturn && !e.altKey && !e.ctrlKey && !e.metaKey &&
+      !e.target.closest('input, select, textarea, .ops-dispatch')) {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        changeAircraft(e.key === 'ArrowLeft' ? -1 : 1);
+      } else if (e.key.toLowerCase() === 'i' && !e.repeat) {
+        e.preventDefault();
+        toggleInspect();
+      }
+    }
+    if (e.key !== 'Tab') return;
+    const items = [...e.currentTarget.querySelectorAll('button:not(:disabled),select:not(:disabled),input:not(:disabled),a[href],[tabindex="0"]')]
+      .filter(el => el.getClientRects().length && !el.closest('[inert]'));
+    const first=items[0], last=items.at(-1);
+    if(e.shiftKey && (document.activeElement===first || document.activeElement===root.current)){
+      e.preventDefault();
+      last?.focus();
+    } else if(!e.shiftKey && document.activeElement===last){
+      e.preventDefault();
+      first?.focus();
+    }
+  };
   const pick=next=>{if(next===id)return;setReady(false);setFailed(false);setRestart(false);setId(next);if(!airportEligible(airportById(airport),next)&&next!=='glider')setAirport(next==='prop'||next==='warbird-prop'?'KOSU':'KCMH');};
+  const changeAircraft = direction => {
+    const fleet = PLAYER_AIRCRAFT.filter(a => contentAccess(`aircraft:${a.id}`).allowed);
+    const index = fleet.findIndex(a => a.id === id);
+    const next = fleet[(index + direction + fleet.length) % fleet.length];
+    if (!next) return;
+    pick(next.id);
+    if (document.activeElement?.closest('.ops-fleet')) {
+      root.current?.querySelector(`[data-testid="hangar-pick-${next.id}"]`)?.focus({preventScroll:true});
+    }
+  };
   const remember=()=>{
     if(!SCENIC_FLIGHTS_ON)return;
     const entry=departureCatalog().entry(place);
@@ -179,15 +228,52 @@ function HangarBody({runtime,idle}){
     const cover = stillFor(place, Math.asin(runtime.sun?.sinEl ?? 0) * 180 / Math.PI);
     if (cover) theme['--bay-photo'] = 'url(' + cover.src[1280] + ')';
   }
-  return <section ref={root} tabIndex={-1} onKeyDown={keyboard} onPointerDown={e=>e.stopPropagation()} aria-hidden={idle || undefined} inert={idle} data-overlay={idle ? undefined : 'hangar'} className={'ops-hangar'+(adventure?' journey-hangar':'')} style={theme} role="dialog" aria-modal="true" aria-labelledby="hangar-title" data-testid={idle ? undefined : 'hangar'} data-bay={AVIATION_MOTION_ON ? idle ? 'idle' : drawn === id ? 'presented' : 'preparing' : undefined} data-still={still || undefined} data-exterior-ready={exteriorReady} data-customizing={customizing}>
-    <div className="ops-bay" key={retry}><HangarScene idle={idle} onDrawn={setDrawn} aircraft={aircraft} airport={airportById(airport)||airportById('KOSU')} view={view} onReady={loaded} onError={failure} onExteriorReady={exteriorLoaded}/></div>
+  return <section ref={root} tabIndex={-1} onKeyDown={keyboard} onPointerDown={e=>e.stopPropagation()} aria-hidden={idle || undefined} inert={idle} data-overlay={idle ? undefined : 'hangar'} data-inspect={inspect} className={'ops-hangar apron'+(adventure?' journey-hangar':'')} style={theme} role="dialog" aria-modal="true" aria-labelledby="hangar-title" data-testid={idle ? undefined : 'hangar'} data-bay={AVIATION_MOTION_ON ? idle ? 'idle' : drawn === id ? 'presented' : 'preparing' : undefined} data-still={still || undefined} data-exterior-ready={exteriorReady} data-customizing={customizing}>
+    <div className="ops-bay" key={retry}><HangarScene inspect={inspect} idle={idle} onDrawn={setDrawn} aircraft={aircraft} airport={airportById(airport)||airportById('KOSU')} view={view} onReady={loaded} onError={failure} onExteriorReady={exteriorLoaded}/></div>
     {!idle && <>
     <div className="ops-hangar-shade"/>
-    <header className="ops-heading">{plan&&FRONT_DOOR.enabled&&<button type="button" className="ops-hangar-back" data-testid="hangar-back" onClick={toTitle}><ChevronLeft size={16}/>{adventure?'Adventures':'Title'}</button>}<div className="ops-wordmark"><Navigation size={22}/><span>Skyloom</span><span className="ops-location-divider"/><h1 id="hangar-title">Hangar</h1>{plan&&<span className="ops-mode-chip" data-testid="hangar-mode" data-mode={free?'free':'ops'}>{adventure?'Adventure':free?'Free Flight':'Takeoff & Landing'}</span>}</div>{free&&dest?<div className="ops-location"><MapPin size={14}/><span>{dest.name} <span className="ops-location-name">/ {dest.region}</span></span></div>:<div className="ops-location"><MapPin size={14}/><span>{airport} <span className="ops-location-name">/ {airportById(airport)?.name}</span></span></div>}</header>
-    <div className="ops-aircraft-title"><span className="ops-aircraft-class">{categories[id]}</span><h2>{aircraft.entry.name}</h2><p>{aircraft.entry.blurb}</p>{profile&&<dl><div><dt>Rotation</dt><dd>{Math.round(profile.rotate*1.94384)}<span>kt</span></dd></div><div><dt>Approach</dt><dd>{Math.round(profile.approach*1.94384)}<span>kt</span></dd></div><div><dt>Airframe</dt><dd>{aircraft.entry.targetLenM}<span>m</span></dd></div></dl>}</div>
-    <div className="ops-views" aria-label="Inspect aircraft"><Rotate3D size={16}/>{[['quarter','Overview'],['front','Front'],['side','Side'],['rear','Rear']].map(([key,label])=><button key={key} aria-pressed={view===key} onClick={()=>setView(key)}>{label}</button>)}<button ref={customizeButton} type="button" data-testid="hangar-customize" aria-expanded={customizing} onClick={()=>setCustomizing(v=>!v)}>Customize</button></div>
+    <header className="ops-heading">
+      {plan && FRONT_DOOR.enabled && <button type="button" className="ops-hangar-back" data-testid="hangar-back" onClick={toTitle}>
+        <ChevronLeft size={19} aria-hidden="true"/>{adventure?'Journeys':'Main menu'}
+      </button>}
+      <div className="apron-heading">
+        <h1 id="hangar-title">Hangar</h1>
+        {plan && <span data-testid="hangar-mode" data-mode={free?'free':'ops'}>{adventure?'Journey':free?'Free Flight':'Takeoff & Landing'}</span>}
+      </div>
+      <div className="apron-tools">
+        <button ref={customizeButton} type="button" aria-label="Customize aircraft" data-testid="hangar-customize"
+          aria-expanded={customizing} onClick={()=>setCustomizing(v=>!v)}>
+          <Paintbrush size={17} aria-hidden="true"/><span>Customize</span>
+        </button>
+        <button ref={inspectButton} type="button" data-testid="hangar-inspect" aria-pressed={inspect}
+          aria-label={inspect?'Exit inspection':'Inspect aircraft'} title="Inspect aircraft (I)" disabled={customizing} onClick={toggleInspect}>
+          {inspect?<Minimize2 size={18}/>:<Maximize2 size={18}/>}<span>{inspect?'Exit inspection':'Inspect'}</span>
+        </button>
+      </div>
+    </header>
+    <div className="ops-aircraft-title" aria-live="polite">
+      <h2>{aircraft.entry.name}</h2>
+      <span className="ops-aircraft-class">{categories[id]}</span>
+      <p>{aircraft.entry.blurb}</p>
+    </div>
+    <div className="apron-instruments">
+      {profile && <dl className="apron-stats">
+        <div><dt>Length</dt><dd>{aircraft.entry.targetLenM}<span>m</span></dd></div>
+        <div><dt>Rotation</dt><dd>{Math.round(profile.rotate*1.94384)}<span>kt</span></dd></div>
+        <div><dt>Approach</dt><dd>{Math.round(profile.approach*1.94384)}<span>kt</span></dd></div>
+      </dl>}
+      <div className="ops-views" role="group" aria-label="Camera view">
+        <Camera size={18} aria-hidden="true"/>
+        {[['quarter','Overview'],['front','Front'],['side','Side'],['rear','Rear'],['canopy','Detail'],['field','Airfield']].map(([key,label])=>
+          <button key={key} type="button" data-testid={'hangar-view-'+key} aria-pressed={view===key} onClick={()=>setView(key)}>{label}</button>)}
+      </div>
+    </div>
     {customizing&&<AircraftCustomization key={id} id={id} name={aircraft.entry.name} onClose={closeCustomization}/>}
-    {!ready&&!failed&&<div className="ops-preview-loading" role="status"><LoaderCircle size={18}/>Preparing your aircraft</div>}
+    {!failed && (!ready || (AVIATION_MOTION_ON && drawn!==id)) &&
+      <div className="apron-loading" role="status">
+        <AircraftArt id={id}/>
+        <span><LoaderCircle size={17} aria-hidden="true"/>Preparing {aircraft.entry.name}</span>
+      </div>}
     {adventure?<div className="ops-dispatch journey-dispatch"><div className="ops-dispatch-scroll"><p className="journey-meta">Adventure · {adventure.place}</p><h2>{adventure.name}</h2><RouteTrace route={adventure}/><p>{aircraftAdvice(id,adventure.aircraftId)}</p><p className="journey-duration">About {adventureMinutes(adventure,id)} minutes <span>+ optional activities</span></p><p className="journey-meta" data-testid="journey-live-conditions">Real time and live weather at your destination.</p><p className="journey-meta">Three optional activities. All aircraft are free to fly.</p></div><div className="ops-dispatch-action">{restart&&<p role="alert">Changing aircraft restarts this journey. Earned rewards stay yours.</p>}<button data-testid="hangar-fly" className="ops-primary" disabled={!ready||!live} onClick={start}>{!ready?'Loading aircraft…':!live?'Preparing flight…':restart?'Restart with '+aircraft.entry.name:active?.id===adventure.id?'Continue adventure':'Fly '+adventure.place}<ArrowUpRight size={18}/></button>{restart&&<button onClick={()=>{pick(active.aircraftId);setRestart(false);}}>Keep current setup</button>}<p className="ops-help">{stage.state==='ready'?'World ready':stage.state==='staging'?'Preparing scenery · '+stage.pct+'%':'Airborne start. Your journey awaits.'}</p>{launchError&&<p role="alert">{launchError}</p>}{failed&&<p role="alert">Aircraft preview could not load. <button onClick={()=>{useGLTF.clear(aircraft.entry.url);setFailed(false);setRetry(v=>v+1);}}>Retry</button></p>}</div></div>:free&&route?<TripDispatch key={route.id} {...{route,trips,choice,selectTrip,short,continued,active,restart,launchError,aircraft,dest,stage,ready,live,start,browse,failed}} retryPreview={()=>{useGLTF.clear(aircraft.entry.url);setFailed(false);setRetry(v=>v+1);}}/>:free?<FreeDispatch dest={dest} query={query} setQuery={v=>{setQuery(v);setCursor(0);}} results={results} cursor={cursor} onSearchKey={searchKey} choose={chooseDest} stage={stage} ready={ready} live={live} failed={failed} retryPreview={()=>{useGLTF.clear(aircraft.entry.url);setFailed(false);setRetry(v=>v+1);}} start={start}/>:<div className={'ops-dispatch'+(runwayPreview?' runway-dispatch':'')}>
       <div className="ops-dispatch-scroll">
         <div className="ops-dispatch-heading"><PlaneTakeoff size={20}/><h3>{runwayPreview?'Choose your runway':'Make it your flight'}</h3></div>
@@ -206,7 +292,16 @@ function HangarBody({runtime,idle}){
         {failed&&<p role="alert">Aircraft preview could not load. <button onClick={()=>{useGLTF.clear(aircraft.entry.url);setFailed(false);setRetry(v=>v+1);}}>Retry</button></p>}
       </div>
     </div>}
-    <nav className="ops-fleet" aria-label="Choose aircraft">{PLAYER_AIRCRAFT.map(a=><button key={a.id} disabled={!contentAccess(`aircraft:${a.id}`).allowed} onClick={()=>pick(a.id)} aria-pressed={id===a.id} data-testid={`hangar-pick-${a.id}`}><AircraftGlyph id={a.id}/><span>{a.name}</span><small>{categories[a.id]}</small></button>)}</nav>
+    <div className="apron-fleet">
+      <button className="apron-step" type="button" aria-label="Previous aircraft" onClick={()=>changeAircraft(-1)}><ChevronLeft/></button>
+      <nav className="ops-fleet" aria-label="Choose aircraft">
+        {PLAYER_AIRCRAFT.map(a=><button type="button" key={a.id} disabled={!contentAccess(`aircraft:${a.id}`).allowed}
+          onClick={()=>pick(a.id)} aria-pressed={id===a.id} data-testid={`hangar-pick-${a.id}`} title={a.name+' · '+categories[a.id]}>
+          <AircraftArt id={a.id}/><span>{a.name}</span>
+        </button>)}
+      </nav>
+      <button className="apron-step" type="button" aria-label="Next aircraft" onClick={()=>changeAircraft(1)}><ChevronRight/></button>
+    </div>
     <p className="ops-orbit-hint">Drag to orbit <span/> Scroll or pinch to zoom</p>
     <a className="ops-hangar-credit" href="https://www.esri.com/" target="_blank" rel="noreferrer">Airport imagery © Esri, Maxar, Earthstar Geographics</a>
     </>}
@@ -260,24 +355,53 @@ function ScenicPlaces({dest,query,setQuery,results,cursor,onSearchKey,choose,sta
   const search=useRef(null);
   const scroller=useRef(null);
   useEffect(()=>{
-    if(searching)scroller.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({block:'nearest'});
-    else if(scroller.current)scroller.current.scrollTop=0;
-  },[tab,searching,cursor]);
+    const strip=scroller.current;
+    if(!strip)return;
+    const selected=strip.querySelector(searching?'[aria-selected="true"]':'[aria-pressed="true"]');
+    if (!selected) {
+      strip.scrollTo({top:0,left:0});
+      return;
+    }
+    // Move only this list. scrollIntoView can also pan the full-screen
+    // hangar while the entrance light sweep extends past its boundary.
+    const reveal=()=>{
+      const bounds=strip.getBoundingClientRect(), r=selected.getBoundingClientRect();
+      if(strip.scrollWidth>strip.clientWidth){
+        strip.scrollLeft+=r.left-bounds.left+(r.width-bounds.width)/2;
+      }
+      if(r.top<bounds.top)strip.scrollTop+=r.top-bounds.top;
+      else if(r.bottom>bounds.bottom)strip.scrollTop+=r.bottom-bounds.bottom;
+    };
+    reveal();
+    const resize=new ResizeObserver(reveal);
+    resize.observe(strip);
+    return ()=>resize.disconnect();
+  },[tab,searching,cursor,dest?.id]);
   const status=stage.state==='staging'?'Loading '+stage.pct+'%':stage.state==='ready'?'Ready':STAGE_TEXT[stage.state];
+  const cover = stillFor(dest?.id, 12);
   return <div className="ops-dispatch ops-free scenic-browser" data-searching={searching}>
+    {dest && <div className="scenic-selection" data-testid="hangar-dest-selected" data-dest={dest.id}
+      style={cover ? {'--arrival-view':'url('+cover.src[640]+')'} : undefined}>
+      <div><strong>{dest.name}</strong><span><MapPin size={13} aria-hidden="true"/>{dest.region || KIND_LABEL[dest.kind]}</span></div>
+      <SavePlace dest={dest}/>
+    </div>}
+    <div className="apron-search">
     <div className="ops-free-search">
       <Search size={16} aria-hidden="true"/>
       <input ref={search} type="search" name="destination" role="combobox" aria-autocomplete="list"
         aria-label="Search cities, airports and landmarks" data-testid="hangar-dest-search" autoComplete="off"
-        placeholder="Search cities, airports and landmarks" value={query} onChange={e=>setQuery(e.target.value)}
+        placeholder="Find a place" value={query} onChange={e=>setQuery(e.target.value)}
         onKeyDown={onSearchKey} aria-expanded={searching} aria-controls={searching?'free-flight-results':undefined}
         aria-activedescendant={searching&&results[cursor]?'flight-result-'+cursor:undefined}/>
       {searching&&<button type="button" aria-label="Clear search" onClick={()=>{setQuery('');search.current?.focus();}}><X size={16}/></button>}
     </div>
     {!searching&&<div className="scenic-filters" role="group" aria-label="Places">
-      {['Explore','Favorites','Recent'].map(name=><button key={name} type="button" aria-pressed={tab===name}
-        onClick={()=>setTab(name)}>{name}</button>)}
+      {[['Explore',Globe2],['Favorites',Star],['Recent',History]].map(([name,Icon])=><button key={name} type="button"
+        aria-label={name} title={name} aria-pressed={tab===name} onClick={()=>setTab(name)}>
+        <Icon size={17} aria-hidden="true"/><span>{name}</span>
+      </button>)}
     </div>}
+    </div>
     <div className="ops-dispatch-scroll" ref={scroller}>
       {searching?<><ul id="free-flight-results" className="ops-free-results" role="listbox" aria-label="Search results">
         {results.map((d,n)=><li key={d.id} role="presentation"><button id={'flight-result-'+n} type="button" role="option"
@@ -299,10 +423,6 @@ function ScenicPlaces({dest,query,setQuery,results,cursor,onSearchKey,choose,sta
       </div>}
     </div>
     <div className="ops-dispatch-action">
-      {dest&&<div className="scenic-selection" data-testid="hangar-dest-selected" data-dest={dest.id}>
-        <div><strong>{dest.name}</strong><span>{dest.blurb||dest.region||KIND_LABEL[dest.kind]}</span></div>
-        <SavePlace dest={dest}/>
-      </div>}
       <div className="scenic-launch">
         <button type="button" className="ops-primary" data-testid="hangar-fly" disabled={!ready||!live||!dest} onClick={start}>
           <span>{!ready?'Loading aircraft…':!live?'Preparing flight…':'Fly to '+dest?.name}</span>

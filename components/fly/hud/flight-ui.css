@@ -78,9 +78,9 @@
 [data-flight-ui] :is(.lg-panel, .ops-dispatch, .ops-fleet, .aircraft-customization, .tgt-panel, .tgt-ec,
     .tgt-lock, .journey-brief-body, .airport-browser, .lounge-card) { border-radius: 15px; }
 
-/* Callsign type for the subject, upright type for the information below. */
-[data-flight-ui] :is(.tcn-name, .journey-index > h1, .journey-landscape span,
-    .ops-aircraft-title h2, .lg-title, .ab-head h2, .lc-ident h2, .lh-code,
+/* Menu headings share the pass lettering. Flight instruments retain their
+   existing callsign face and warning colours. */
+[data-flight-ui] :is(.lg-title, .lc-ident h2, .lh-code,
     .tgt-panel-head h2, .tgt-lock-name, .tgt-ec-name, .tgt-moment-name, .tgt-escort-title,
     .tgt-scope-label strong, .ops-flight-title, .journey-summary h2) {
   font-family: var(--flight-font);
@@ -91,14 +91,14 @@
   padding-inline-end: .09em;
 }
 [data-flight-ui] :is(.journey-brief h2, .ops-dispatch-heading h3, .aircraft-customization h3,
-    .tgt-contact-text strong, .lg-nav-label, .journey-route strong, .tcn-row-text strong,
+    .tgt-contact-text strong, .lg-nav-label, .journey-route strong,
     .ops-fleet button span, .ops-aircraft-title dd, .ab-section h3, .lc-tiles dd, .lb-id) {
   font-family: var(--flight-font);
   font-weight: 775;
   letter-spacing: -.028em;
 }
 [data-flight-ui] :is(.lg-label, .ab-kicker, .lc-kicker, .tgt-section, .ops-aircraft-class,
-    .journey-meta, .tcn-kicker, .tgt-ec-kicker, .tgt-lock-kicker) {
+    .journey-meta, .tgt-ec-kicker, .tgt-lock-kicker) {
   font-weight: 700;
   color: var(--flight-ice);
   letter-spacing: .095em;
@@ -135,7 +135,7 @@
   box-shadow: inset 0 0 0 2px var(--flight-ink), inset 0 0 0 4px var(--flight-white);
 }
 [data-flight-ui] :is(.lg-icon-btn, .tgt-iconbtn, .copy-link, .ab-search, .ops-free-search, .lg-seg,
-    .lg-nav-item, .tcn-tour-btn, .lounge-btn, .lg-btn, .tgt-ghost, .lc-chip, .skin-choices > button) {
+    .lg-nav-item, .lounge-btn, .lg-btn, .tgt-ghost, .lc-chip, .skin-choices > button) {
   border-radius: 7px;
 }
 [data-flight-ui] :is(.lg-seg > button[data-on], .ops-views button[aria-pressed=true],
@@ -152,50 +152,20 @@
   scrollbar-color: #53728c transparent;
 }
 [data-flight-ui] .lg-nav-item:hover { background-color: #264058; }
-[data-flight-ui] .tcn-pause .lg-pause-head .lg-title { font-weight: 900; font-style: italic; }
 [data-flight-ui] .tcn-pause .lg-nav-label { font-weight: 700; }
-[data-flight-ui] .lg-pause-head { border-bottom-color: var(--flight-line); }
 [data-flight-ui] .lg-title { line-height: 1.06; }
 [data-flight-ui] .lg-settings input { accent-color: var(--flight-ice); }
 
-/* Departure board. Keep the live orbit, pass perforations and aircraft art. */
-[data-flight-ui] .tcn .tcn-spot,
-[data-flight-ui] .tcn .tcn-tour-btn {
-  background: #0d1b2ade;
-  border-color: var(--flight-line);
-  border-radius: 7px;
-  backdrop-filter: none;
-}
-[data-flight-ui] .tcn-brand .fly-title-wordmark { font-style: italic; letter-spacing: -.06em; }
-[data-flight-ui] .tcn-name { line-height: .98; }
-[data-flight-ui] .tcn .tcn-pass::before { background: linear-gradient(108deg,#ffe19b,#ffce62 68%,#ffbf46); }
-[data-flight-ui] .tcn-pass :is(.tcn-pass-top, .tcn-pass-sub, small) { color: #344053; }
-[data-flight-ui] .tcn-pass .tcn-pass-label { font-style: italic; font-weight: 900; }
-[data-flight-ui] .tcn-pass .tcn-pass-lamp { background: var(--flight-ink); color: var(--flight-gold); box-shadow: none; }
-[data-flight-ui] .tcn-pass .tcn-pass-lamp svg { filter: none; }
-[data-flight-ui] .tcn-pass[data-active] { filter: drop-shadow(0 8px 22px #08152385); }
-[data-flight-ui] .tcn-menu {
-  background: linear-gradient(120deg,#192e43f0,#0a1521ed);
-  box-shadow: inset 0 0 0 1px var(--flight-line);
-  border-radius: 13px;
-}
-[data-flight-ui] .tcn .tcn-row { transition: background-color .12s; }
-[data-flight-ui] .tcn .tcn-row:first-child { border-radius: 13px 13px 0 0; border-top-color: transparent; }
-[data-flight-ui] .tcn .tcn-row:last-child { border-radius: 0 0 13px 13px; border-bottom-color: transparent; }
-[data-flight-ui] .tcn .tcn-row::before { top: 22%; bottom: 22%; width: 3px; background: var(--flight-gold); box-shadow: none; transition-duration: .14s; }
-[data-flight-ui] .tcn .tcn-row-no { color: var(--flight-ice); }
-[data-flight-ui] .tcn .tcn-row-text strong { color: var(--flight-white); text-shadow: none; transition-duration: .12s; }
-[data-flight-ui] .tcn .tcn-row-text span { color: var(--flight-mist); text-shadow: none; }
-[data-flight-ui] .tcn .tcn-row-go { opacity: .68; transform: none; grid-column: 4; transition-duration: .12s; }
-[data-flight-ui] .tcn .tcn-row[data-active] { background: var(--flight-raised); }
-[data-flight-ui] .tcn-row[data-active] :is(.tcn-row-no, .tcn-row-go) { color: var(--flight-gold); opacity: 1; }
-[data-flight-ui] .tcn .tcn-row[data-active] strong { transform: none; }
-[data-flight-ui] .tcn .tcn-secondary button { font-weight: 650; border-radius: 7px; }
-[data-flight-ui] .tcn :is(.tcn-secondary svg, .tcn-no, .tcn-data dt) { color: var(--flight-ice); }
-[data-flight-ui] .tcn .tcn-data dd { font-weight: 750; }
-
 /* Hangar and journey selection. Keep the stage itself clear. */
-[data-flight-ui] .ops-hangar .ops-aircraft-title h2 { font-weight: 900; letter-spacing: -.06em; }
+.ops-hangar .ops-aircraft-title { display: flex; flex-direction: column; }
+.ops-hangar .ops-aircraft-title h2 { order: -1; margin-bottom: 6px; }
+.ops-hangar .ops-aircraft-class {
+  color: #c2e6fb;
+  font: 600 13px/1.2 var(--font-geist-sans), sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.ops-hangar .ops-aircraft-title p { margin-top: 12px; }
 [data-flight-ui] .ops-aircraft-title :is(dt, p, dd span) { color: #c5d9ea; }
 [data-flight-ui] .ops-aircraft-title dd { font-weight: 800; }
 [data-flight-ui] :is(.ops-wordmark, .ops-flight-title, .ops-dispatch-heading h3) { font-weight: 850; }
@@ -217,15 +187,11 @@
 }
 [data-flight-ui] .ops-hangar .ops-fleet button[aria-pressed=true] svg { color: var(--flight-white); }
 [data-flight-ui] .ops-hangar .ops-fleet small { color: var(--flight-mist); }
-[data-flight-ui] .ops-hangar :is(.ops-primary, .skin-done) { background: var(--flight-gold); color: var(--flight-ink); }
-[data-flight-ui] .ops-hangar .ops-primary:hover { background: #ffdf91; }
 [data-flight-ui] .ops-dispatch :is(input[type=text],input[type=search],select),
 [data-flight-ui] .skin-search input { background-color: #091725; border-radius: 7px; }
 [data-flight-ui] .ops-dispatch input::placeholder { color: #93adc4; }
-[data-flight-ui] .tcn-sheet .journey-brief-body { background: var(--flight-panel); backdrop-filter: none; }
-[data-flight-ui] .tcn-sheet :is(.journey-landscape span, .journey-index > h1) { line-height: 1; font-weight: 900; }
-[data-flight-ui] .tcn-sheet .journey-route[aria-pressed=true] { background: #1b3449e6; }
-[data-flight-ui] .tcn-sheet .journey-route[aria-pressed=true]::before { background: var(--flight-gold); box-shadow: none; }
+[data-flight-ui] .tcn-sheet .journey-route[aria-pressed=true] { background: #06499feb; }
+[data-flight-ui] .tcn-sheet .journey-route[aria-pressed=true]::before { background: white; box-shadow: none; }
 [data-flight-ui] .tcn-sheet .journey-brief h2 { font-weight: 800; }
 [data-flight-ui] :is(.journey-flight-header, .journey-flight-footer, .journey-discovery,
     .journey-flight-detail-content, .ops-touchdown, .ops-next-action, .ops-notice) {
@@ -233,8 +199,69 @@
   border-color: var(--flight-line);
   background-color: #0d1b2aeb;
 }
-[data-flight-ui] :is(.tcn-sheet button.journey-primary, .journey-dialog .journey-primary) {
-  background: var(--flight-gold); color: var(--flight-ink); border-color: transparent; box-shadow: none;
+[data-flight-ui] :is(.lg-drawer, .lg-credits, .lg-pause, .ops-hangar, .tcn-sheet,
+    .airport-browser, [data-testid="logbook"]) {
+  --flight-panel: linear-gradient(140deg, #092e5d, #051c3b 65%, #04162e);
+  --flight-raised: #104e98;
+  --flight-ice: #afe2ff;
+}
+[data-flight-ui] :is(.lg-drawer-head, .lg-credits-head, .lg-pause-head) {
+  background: linear-gradient(110deg, #03295b, #095cbd);
+  border-bottom: 1px dashed #addcff85;
+}
+[data-flight-ui] .airport-browser .ab-head, [data-flight-ui] [data-testid="logbook"] > div > div:first-child {
+  padding-bottom: 12px;
+  border-bottom: 1px dashed #addcff66;
+}
+[data-flight-ui] .airport-browser .ab-head p { color: #d4eaff; }
+[data-flight-ui] :is(.tcn-sheet .journey-landscape span, .tcn-sheet .journey-index > h1,
+    .ops-hangar .ops-aircraft-title h2, .lg-drawer-head .lg-title, .lg-credits-head .lg-title,
+    .tcn-pause .lg-pause-head .lg-title, .airport-browser .ab-head h1) {
+  font-family: "Barlow Condensed", var(--flight-font);
+  font-style: normal;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .005em;
+  line-height: 1;
+}
+[data-flight-ui] .lg :is(.lg-seg > button[data-on], .lg-nav-item:hover:not(:disabled)),
+[data-flight-ui] .ops-hangar :is(.ops-views button[aria-pressed=true], .ops-fleet button[aria-pressed=true]) {
+  background: #0959b6;
+  color: white;
+  box-shadow: inset 0 -2px #a3dbff;
+}
+[data-flight-ui] .ops-hangar :is(.ops-dispatch, .ops-preview-loading),
+[data-flight-ui] .tcn-sheet .journey-brief-body {
+  background: var(--flight-panel);
+  backdrop-filter: none;
+}
+[data-flight-ui] .journey-dialog.tcn-sheet .journey-index > p,
+[data-flight-ui] .journey-dialog.tcn-sheet .journey-route :is(small, span:last-child) { color: #d2e7ff; }
+[data-flight-ui] .journey-dialog.tcn-sheet .journey-mobile-launch button.journey-primary {
+  background: #f5faff;
+  color: #052f69;
+  clip-path: none;
+}
+@media (max-width: 760px) {
+  [data-flight-ui] .journey-dialog.tcn-sheet {
+    background: linear-gradient(#06183173, #061831bc 24%, #041329 57%), var(--tcn-photo, none) 50% 0/auto 62svh no-repeat, #041329;
+  }
+}
+[data-flight-ui] .ops-hangar .ops-preview-loading { border-color: #a8d6ff55; font-weight: 650; }
+[data-flight-ui] .ops-hangar .ops-dispatch-action { border-top: 1px dashed #addcff66; }
+[data-flight-ui] :is(.ops-hangar .ops-primary, .ops-hangar .skin-done,
+    .tcn-sheet button.journey-primary, .journey-dialog .journey-primary, .lg-pause-head .lg-btn-lit) {
+  background: #f5faff;
+  color: #052f69;
+  border-color: transparent;
+  box-shadow: none;
+  clip-path: none;
+  font-weight: 800;
+}
+[data-flight-ui] :is(.ops-hangar .ops-primary, .ops-hangar .skin-done,
+    .tcn-sheet button.journey-primary, .journey-dialog .journey-primary, .lg-pause-head .lg-btn-lit):hover:not(:disabled) {
+  background: #cceeff;
+  color: #052f69;
 }
 
 /* Flight strip. Keep the HUD out of the central sight line and avoid extra
@@ -319,7 +346,6 @@
   border-color: var(--flight-line);
   backdrop-filter: none;
 }
-[data-flight-ui] .airport-browser .ab-head h2 { font-size: 25px; }
 [data-flight-ui] :is(.lc-ident, .lb-id) strong { font-weight: 850; font-style: italic; letter-spacing: -.025em; }
 
 /* Atlas, journal, capture controls and notifications still have legacy
@@ -333,10 +359,15 @@
   box-shadow: var(--flight-shadow);
   backdrop-filter: none;
 }
-[data-flight-ui] :is([data-testid="atlas"],[data-testid="logbook"]) > div > div:first-child h2 {
+[data-flight-ui] [data-testid="atlas"] > div > div:first-child h2 {
   font: italic 900 clamp(19px, 1.7vw, 30px)/1.15 var(--flight-font) !important;
   letter-spacing: -.045em;
   padding-right: .08em;
+}
+[data-flight-ui] [data-testid="logbook"] > div > div:first-child h2 {
+  font: 700 clamp(23px, 2vw, 32px)/1 "Barlow Condensed", var(--flight-font) !important;
+  text-transform: uppercase;
+  letter-spacing: 0;
 }
 [data-flight-ui] [data-testid="logbook"] button[aria-pressed] {
   font-family: var(--flight-font) !important;
@@ -411,11 +442,6 @@
 [data-flight-ui] [data-testid="flight-stats-strip"] .uppercase { color: var(--flight-mist); letter-spacing: .06em; }
 [data-flight-ui] [data-zone="attribution"] > div { background-color: #06111dd1; color: #ccdbea; }
 @media (max-width: 700px), (max-height: 540px) {
-  [data-flight-ui] .tcn .tcn-row { column-gap: 6px; grid-template-columns: 32px minmax(0,1fr) auto auto; padding-inline-end: 10px; }
-  [data-flight-ui] .tcn .tcn-row-no { padding-left: 10px; }
-  [data-flight-ui] .tcn .tcn-row-no svg { width: 17px; height: 17px; }
-  [data-flight-ui] .tcn .tcn-row-tag { letter-spacing: .04em; }
-  [data-flight-ui] .tcn .tcn-row-go { width: 16px; }
   [data-flight-ui] .tcn-sheet .journey-landscape span { font-size: clamp(34px, 9vw, 56px); }
   [data-flight-ui] .tcn-sheet .journey-index > h1 { font-size: 35px; }
   [data-flight-ui] .tgt-scope-label strong { font-size: 12px; }
@@ -433,18 +459,8 @@
   }
   [data-flight-ui] [data-testid="logbook-close"] { position: absolute; top: -6px; right: 0; }
   [data-flight-ui] [data-testid="logbook"] button[aria-pressed] { min-width: 0 !important; min-height: 44px !important; }
-  [data-flight-ui][data-device=phone] .tcn-data > div { padding-left: 7px; margin-left: 7px; }
-  [data-flight-ui][data-device=phone] .tcn-data dd { font-size: 12px; }
-  [data-flight-ui][data-device=phone] .tcn-pass-top { padding-right: 52px; letter-spacing: .1em; }
-  [data-flight-ui][data-device=phone] .tcn-name { line-height: .92; }
-  [data-flight-ui][data-device=phone] .tcn { row-gap: 7px; }
-  [data-flight-ui][data-device=phone] .tcn .tcn-row-text { gap: 3px; }
-}
-@media (max-width: 375px), (max-width: 640px) and (max-height: 820px) {
-  [data-flight-ui][data-device=phone] .tcn-data { display: none; }
-  [data-flight-ui][data-device=phone] .tcn .tcn-row-text span { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-flight-ui] :is(.tcn-row, .tcn-row-go, .tcn-row-text strong, .ops-fleet button,
+  [data-flight-ui] :is(.ops-fleet button,
       .ops-primary, .lg-btn-lit, .journey-primary, .tgt-btn-primary, .lounge-btn-primary) { transition: none; }
 }

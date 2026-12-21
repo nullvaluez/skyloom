@@ -2,6 +2,7 @@
 
 import { use, createContext, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowRight,
   ArrowUpRight,
   Binoculars,
   BookOpen,
@@ -10,8 +11,9 @@ import {
   Compass,
   EyeOff,
   Globe2,
-  Info,
   MapPin,
+  Plane,
+  RotateCcw,
   Moon,
   Play,
   PlaneTakeoff,
@@ -23,10 +25,10 @@ import { deviceAttr, useDeviceLayout } from '@/hooks/use-device-layout';
 import { useTitleShellStore } from '@/stores/title-shell-store';
 import { recordBootStage } from '@/lib/fly/analytics';
 import { FAST_START_ACTIVE, launchPassOn } from '@/lib/fly/launch-pass';
-import { newPilot } from '@/lib/fly/first-flight';
-import { explorerPreferences } from '@/lib/fly/explorer-preferences.mjs';
+import { AircraftArt, LoadingPass, PassHeader, PreparingFlight } from './Boarding';
+import { MapSources } from '@/components/MapSources';
 import { titleSeed, sunElevationDeg } from '@/lib/fly/title-start';
-import { formatLatLon, lightPhrase, passBarcode, passFlightNo, tourStops, tourStep } from '@/lib/fly/title-tour';
+import { formatLatLon, lightPhrase, tourStops, tourStep } from '@/lib/fly/title-tour';
 import { stillFor } from '@/lib/fly/stills-manifest.mjs';
 import { FLEET_PRESENTATION } from '@/lib/fly/fleet-aircraft.mjs';
 import '@/components/fly/hud/title.css';
@@ -37,6 +39,7 @@ import '@/components/fly/hud/touch-flight.css';
 const pad2 = (n) => String(n).padStart(2, '0');
 const noop = () => {};
 const LiveTitle = createContext(null);
+const SHEET_LABELS = { settings: 'Settings', credits: 'Credits', logbook: 'Travel journal' };
 
 // FlyMode contributes the live title to the same React position as the preview.
 // The pass, buttons, focus and keyboard state survive the engine mounting.
@@ -102,101 +105,22 @@ export function Wordmark() {
   );
 }
 
-const FLAP = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-/** Split-flap text: a change scrambles left to right before it settles (still under reduced motion). */
-function FlapText({ text, reduced }) {
-  const [scramble, setScramble] = useState(null); // the in-between glyphs, null when settled
-  const prev = useRef(text);
-  useEffect(() => {
-    if (text === prev.current) return undefined;
-    const from = prev.current;
-    prev.current = text;
-    // The first real value replaces the placeholder at once; later changes flap.
-    if (from === '—' || reduced) return undefined;
-    let step = 0;
-    const steps = 11;
-    const id = setInterval(() => {
-      step++;
-      const k = Math.floor((step / steps) * text.length);
-      if (step >= steps) {
-        clearInterval(id);
-        setScramble(null);
-        return;
-      }
-      setScramble([...text].map((ch, i) => (i < k || ch === ' ' ? ch : FLAP[(Math.random() * FLAP.length) | 0])).join(''));
-    }, 36);
-    return () => {
-      clearInterval(id);
-      setScramble(null);
-    };
-  }, [text, reduced]);
-  return <span className="tcn-flap">{scramble ?? text}</span>;
+// The fast shell only knows the fleet presentation. The engine validates the
+// saved setup and supplies the authoritative aircraft name once mounted.
+function previewAircraft(id) {
+  if (id === 'c17') return 'C-17';
+  if (id === 'f35') return 'F-35A';
+  const slug = FLEET_PRESENTATION[id]?.slug ?? 'vector';
+  return slug[0].toUpperCase() + slug.slice(1);
 }
 
-function Barcode({ seed }) {
-  const bars = useMemo(() => passBarcode(seed, 64), [seed]);
-  return (
-    <svg className="tcn-barcode" viewBox="0 0 64 20" preserveAspectRatio="none" aria-hidden="true">
-      {bars.map((b) => (
-        <rect key={b.x} x={b.x} y="0" width={b.w} height="20" />
-      ))}
-    </svg>
-  );
-}
-
-/** The boarding pass: the title's one lit action. */
-function BoardingPass({ pass, testid, onClick, onFocusIn, innerRef, active, reduced }) {
-  const art = aircraftArt(pass.aircraftId);
-  return (
-    <button
-      ref={innerRef}
-      type="button"
-      className="tcn-pass"
-      data-testid={testid}
-      data-tcn-nav=""
-      data-active={active ? '' : undefined}
-      onClick={onClick}
-      onFocus={onFocusIn}
-      onPointerEnter={onFocusIn}
-      aria-label={`${pass.label}: ${pass.sub}`}
-    >
-      <span className="tcn-pass-main">
-        <span className="tcn-pass-top">
-          <span>Boarding pass · {passFlightNo(pass.seed)}</span>
-        </span>
-        <span className="tcn-pass-head">
-          <span className="tcn-pass-lamp" aria-hidden="true">
-            <Play size={14} fill="currentColor" />
-          </span>
-          <span className="tcn-pass-label">{pass.label}</span>
-          <span className="tcn-pass-sub">{pass.sub}</span>
-        </span>
-        <span className="tcn-pass-fields">
-          {pass.fields.map(([k, v]) => (
-            <span key={k}>
-              <small>{k}</small>
-              <b>{k === 'To' || k === 'From' ? <FlapText reduced={reduced} text={String(v)} /> : v}</b>
-            </span>
-          ))}
-        </span>
-      </span>
-      <span className="tcn-pass-stub" aria-hidden="true">
-        <span className="tcn-pass-seat">
-          <small>Seat</small>
-          <b>1A</b>
-          <small>Window</small>
-        </span>
-        <Barcode seed={pass.seed} />
-      </span>
-      {art && <span className="tcn-pass-art" style={{ backgroundImage: `url(${art})` }} aria-hidden="true" />}
-      <span className="tcn-pass-sheen" aria-hidden="true" />
-    </button>
-  );
-}
-
-/** The hangar's own render of an aircraft (the fleet rail's thumbnail), or null. */
-function aircraftArt(id) {
-  return FLEET_PRESENTATION[id]?.thumbnail || (id === 'fighter' ? '/models/player-vector-v4.svg' : null);
+// A short scenic flight can change the selected aircraft without replacing
+// Continue. Older saves may have only the last full flight.
+export function titleAircraft(last) {
+  let id;
+  try { id = localStorage.getItem('fly-aircraft'); } catch { /* Saved setups are optional. */ }
+  const selected = id ?? last?.aircraftId;
+  return Object.hasOwn(FLEET_PRESENTATION, selected) ? selected : 'fighter';
 }
 
 export const TITLE_MODES = [
@@ -218,27 +142,29 @@ function TitleStill({ subject, sunElDeg, visible }) {
       <div className="tcn-shade-panel" style={still ? { backgroundImage: 'url(' + still.blur + ')' } : undefined}>
         {still && <picture key={still.src[1280]}>
           {still.avif && <source type="image/avif" srcSet={candidates(still.avif)} sizes="100vw" />}
-          <img alt="" src={still.src[1280]} srcSet={candidates(still.src)} sizes="100vw" fetchPriority="high" />
+          <img alt="" width="1280" height="720" src={still.src[1280]} srcSet={candidates(still.src)} sizes="100vw" fetchPriority="high" />
         </picture>}
       </div>
     </div>
   );
 }
 
-export function TitleView({ device, view, pass, contPass, aircraft, select: confirmChoice, modes = TITLE_MODES,
+export function TitleView({ device, view, contPass, aircraft, aircraftId, select: confirmChoice, modes = TITLE_MODES,
   stops, here, step, motion, attributions, titleZ = 50, dwellMs = 48000,
   tick = noop, unlock = noop, markInput = noop, progress, shadePanel, routeMap, headingTape,
-  covered, logbookOpen, bootReady, auto, hop, shade = 'down', shownKey, icons = true, children, fast = false }) {
+  covered, logbookOpen, bootReady, auto, hop, shade = 'down', shownKey, children, fast = false }) {
   const { isPhone, isTouch, orientation } = device;
   const passState = useTitleShellStore(s => s.passState);
   const liveVisible = useTitleShellStore(s => s.liveVisible);
   const [uiHidden, setUiHidden] = useState(false);
-  const [offerHangar] = useState(() => launchPassOn('FIRST_FLIGHT', 'skipHangar') && newPilot(explorerPreferences()));
-  const changeAircraft = offerHangar && !contPass;
+  const intent = useTitleShellStore(s => s.intent);
+  const boarding = fast && passState === 'boarding' && !bootReady;
+  const cancelRef = useRef(null);
+  const returnFocus = useRef(null);
   const rootRef = useRef(null);
   const attrRef = useRef(null);
   const passRef = useRef(null);
-  const [active, setActive] = useState('pass');
+  const [active, setActive] = useState(contPass ? 'continue' : 'pass');
   const activate = (key) => {
     if (active === key) return;
     setActive(key);
@@ -248,6 +174,18 @@ export function TitleView({ device, view, pass, contPass, aircraft, select: conf
   useEffect(() => {
     if (!isTouch) passRef.current?.focus({ preventScroll: true });
   }, [isTouch]);
+  useEffect(() => {
+    if (boarding) cancelRef.current?.focus({ preventScroll: true });
+    else if (returnFocus.current) {
+      // Cancelling restores the launch button. A newly mounted hangar or
+      // dialog has already taken focus and must keep it.
+      if (document.activeElement === document.body || rootRef.current?.contains(document.activeElement)) {
+        returnFocus.current.focus({ preventScroll: true });
+      }
+      returnFocus.current = null;
+    }
+  }, [boarding]);
+
   // --- the credit strip reserve (the sheets stop above it) ------------------
   useEffect(() => {
     const root = rootRef.current;
@@ -268,6 +206,9 @@ export function TitleView({ device, view, pass, contPass, aircraft, select: conf
 
   // --- keyboard: ↑↓ menu focus, ← → places, H hides the interface ------------
   const hideUi = () => {
+    if (fast && isPhone && !liveVisible) {
+      useTitleShellStore.setState({ watchRequested: true, engine: bootReady ? 'ready' : 'loading' });
+    }
     setUiHidden(true);
     rootRef.current?.focus({ preventScroll: true });
   };
@@ -282,6 +223,14 @@ export function TitleView({ device, view, pass, contPass, aircraft, select: conf
     }
     markInput(e);
     if (covered || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (boarding) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        useTitleShellStore.getState().resetPass();
+      }
+      return;
+    }
     if (uiHidden) {
       e.preventDefault();
       e.stopPropagation();
@@ -296,7 +245,7 @@ export function TitleView({ device, view, pass, contPass, aircraft, select: conf
       const lit = items.findIndex((el) => el.hasAttribute('data-active'));
       const at = lit >= 0 ? lit : items.indexOf(document.activeElement);
       const next = items[(at < 0 ? 0 : at + (k === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
-      next.focus({ preventScroll: !isTouch });
+      next.focus();
       e.preventDefault();
       e.stopPropagation();
     } else if (k === 'ArrowLeft' || k === 'ArrowRight') {
@@ -312,22 +261,16 @@ export function TitleView({ device, view, pass, contPass, aircraft, select: conf
 
   const place = hop ?? view?.place;
   const shadeSubject = hop ? { name: hop.name, region: hop.region, destId: hop.id } : place;
-  const loading = !bootReady || !!hop || (fast && passState === 'boarding');
-  const boarding = fast && passState === 'boarding';
-  const select = (kind, id) => confirmChoice(kind, kind === 'fly' ? place?.destId ?? place?.id : id);
-  const status = boarding ? (
-    <div className="loading-status launch-pending">
-      <span role="status">Preparing flight…</span>
-      <button type="button" onClick={() => useTitleShellStore.getState().resetPass()}>Cancel</button>
-    </div>
-  ) : progress;
-  const displayPass = hop && !contPass ? { ...pass, fields: pass.fields.map(row => row[0] === 'To' ? ['To', hop.name] : row) } : pass;
+  const select = (kind, id) => {
+    if (fast && !bootReady) returnFocus.current = document.activeElement;
+    confirmChoice(kind, kind === 'fly' ? place?.destId ?? place?.id : id);
+  };
   const index = hop ? stops.indexOf(hop) : here;
-  const leftOff = !!contPass && !!place && !hop && contPass.seed === `free:${place.destId}`;
-  const placeKicker = index >= 0 ? (leftOff ? 'Where you left off' : 'Now showing') : 'Live view';
-  const nextStop = stops[tourStep(stops.length, here, 1)];
-  const len = (place?.name ?? '').length;
+  const seed = 'here:' + (place?.key ?? place?.id ?? 'earth');
+  const label = place?.name || 'Free flight';
   const LightIcon = view?.light?.kind === 'night' ? Moon : view?.light?.kind === 'golden' ? Sunrise : Sun;
+  const resuming = intent?.kind === 'continue' ? contPass : null;
+  const opening = intent?.kind === 'mode' && (SHEET_LABELS[intent.id] ?? modes.find(m => m.key === intent.id)?.label);
   const navProps = (key) => ({
     'data-tcn-nav': '',
     'data-active': active === key ? '' : undefined,
@@ -368,287 +311,130 @@ export function TitleView({ device, view, pass, contPass, aircraft, select: conf
     >
       {fast ? <TitleStill subject={shadeSubject} sunElDeg={view?.light?.el} visible={shade !== 'up' || !liveVisible} /> : shadePanel}
       <div className="tcn-scrim" aria-hidden="true" />
-      {isTouch ? (
-        <div className="launch-view tcn-ui" inert={uiHidden}>
-          <header>
-            <div className="tcn-brand lwt"><Wordmark /></div>
-            <nav aria-label="More">
-              <button type="button" data-testid="title-logbook" aria-label="Travel journal" onClick={() => select('mode', 'logbook')}><BookOpen /></button>
-              <button type="button" data-testid="title-credits" aria-label="Credits" onClick={() => select('mode', 'credits')}><Info /></button>
-              <button type="button" data-testid="title-hide-ui" aria-label="Hide the interface and watch" onClick={hideUi}><EyeOff /></button>
-              <button type="button" data-testid="title-settings" aria-label="Settings" onClick={() => select('mode', 'settings')}><Settings /></button>
-            </nav>
-            {status}
-          </header>
-          <section className="launch-place" aria-label="World tour" data-testid="title-spot">
-            {place && <>
-              <h2 data-len={len > 14 ? 'long' : undefined}>{place.name}</h2>
-              <div className="launch-local">
-                <span>{place.region}</span>
-                <LightIcon size={16} aria-label={view.light?.label || 'Local time'} />
-                {view.time}
+      <div className="launch-view tcn-ui" inert={uiHidden || boarding || covered} hidden={boarding}>
+        <header className="tcn-top">
+          <div className="tcn-brand lwt"><Wordmark /></div>
+          <nav className="tcn-secondary" aria-label="More">
+            <button type="button" data-testid="title-logbook" aria-label="Travel journal" onClick={() => select('mode', 'logbook')}>
+              <BookOpen /><span>Travel journal</span>
+            </button>
+            <button type="button" data-testid="title-hide-ui" onClick={hideUi} aria-label="Hide the interface and watch">
+              <EyeOff /><span>Watch</span>
+            </button>
+            <button type="button" data-testid="title-settings" aria-label="Settings" onClick={() => select('mode', 'settings')}>
+              <Settings /><span>Settings</span>
+            </button>
+          </nav>
+          {!boarding && (progress || headingTape)}
+        </header>
+
+        <AircraftArt id={aircraftId} />
+        <div className="tcn-deck">
+          <section className="boarding-ticket launch-place" aria-label="World tour" data-testid="title-spot">
+            <PassHeader seed={seed} />
+            <div className="tcn-stop">
+              <div className="tcn-city"><h2 className="tcn-name" aria-live="polite"
+                data-len={label.length > 16 ? 'extra' : label.length > 11 ? 'long' : label.length > 8 ? 'mid' : undefined}>
+                {label}
+              </h2></div>
+              <div className="launch-tour">
+                <button type="button" data-testid="title-tour-prev" aria-label="Previous place" onClick={e => step(-1, e)}><ChevronLeft /></button>
+                <button type="button" data-testid="title-tour-next" aria-label="Next place" onClick={e => step(1, e)}><ChevronRight /></button>
               </div>
-            </>}
-            <div className="launch-tour">
-              <button type="button" data-testid="title-tour-prev" aria-label="Previous place" onClick={e => step(-1, e)}><ChevronLeft /></button>
-              <span>{index >= 0 ? `${pad2(index + 1)} / ${pad2(stops.length)}` : '—'}</span>
-              <button type="button" data-testid="title-tour-next" aria-label="Next place" onClick={e => step(1, e)}><ChevronRight /></button>
-              {contPass && <button type="button" data-testid="title-fly-here" onClick={() => select('fly')}>Fly here</button>}
-              {changeAircraft && <button type="button" data-testid="title-change-aircraft" onClick={() => select('mode', 'free')}>Change aircraft</button>}
+            </div>
+            <div className="launch-local">
+              {place?.region && <span><MapPin size={16} />{place.region}</span>}
+              {view?.time && !hop && <span><LightIcon size={16} aria-label={view.light?.label || 'Local time'} />{view.time}</span>}
+            </div>
+            <div className="tcn-stub">
+              <button type="button" className="tcn-aircraft" data-testid="title-change-aircraft" onClick={() => select('mode', 'free')}>
+                <Plane aria-hidden="true" />
+                <span><strong>{aircraft}</strong>Change aircraft</span>
+                <ChevronRight aria-hidden="true" />
+              </button>
+              <button type="button" className="tcn-pass" ref={contPass ? null : passRef} {...navProps('pass')}
+                data-testid="title-fly-here" onClick={() => select('fly')} aria-label={'Fly here · ' + label + ' · ' + aircraft}>
+                <Play size={18} fill="currentColor" aria-hidden="true" />Fly here
+              </button>
             </div>
           </section>
-          <nav className="launch-modes" aria-label="Ways to fly">
-            <button type="button" className="launch-primary" ref={passRef} {...navProps('pass')}
-              data-testid={contPass ? 'title-continue' : 'title-fly-here'} onClick={() => select(contPass ? 'continue' : 'fly')}>
-              <Play fill="currentColor" aria-hidden="true" />
-              <strong>{displayPass.label}</strong>
-              <span>{contPass ? pass.sub : aircraft}</span>
-            </button>
+          <nav className="tcn-menu" aria-label="Ways to fly">
+            {contPass && (
+              <button type="button" className="tcn-row tcn-resume" ref={passRef} {...navProps('continue')}
+                data-testid="title-continue" onClick={() => select('continue')}>
+                <RotateCcw aria-hidden="true" />
+                <span className="tcn-row-text">
+                  <strong>Continue</strong>
+                  <span>{contPass.fields[2][1]} · {contPass.fields[1][1]}</span>
+                  <span>{contPass.sub}</span>
+                </span>
+                <ArrowRight className="tcn-row-go" aria-hidden="true" />
+              </button>
+            )}
             {modes.map(m => (
-              <button type="button" key={m.key} {...navProps(m.key)} data-testid={m.testid}
-                onClick={() => select('mode', m.key)}>
-                <m.Icon aria-hidden="true" /><strong>{m.label}</strong>
+              <button type="button" key={m.key} className="tcn-row" {...navProps(m.key)}
+                data-testid={m.testid} onClick={() => select('mode', m.key)}>
+                <m.Icon aria-hidden="true" />
+                <span className="tcn-row-text">
+                  <strong>{m.label}</strong>
+                  <span>{m.desc}</span>
+                </span>
+                {m.tag && <span className="tcn-row-tag">{m.tag}</span>}
+                <ArrowUpRight className="tcn-row-go" aria-hidden="true" />
               </button>
             ))}
           </nav>
         </div>
-      ) : <>
-      <div className="tcn-frame" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-        <i />
-      </div>
-      <div className="tcn-reticle" aria-hidden="true">
-        <span className="tcn-reticle-ring" />
-        {view && (
-          <span className="tcn-reticle-tag">
-            <b>{view.coords}</b>
-            {view.orbitKm && <span>Orbit {view.orbitKm} km</span>}
-          </span>
-        )}
-      </div>
 
-      <header className="tcn-top tcn-ui">
-        <div className="tcn-brand lwt" data-motion={motion === 'enter' ? 'enter' : 'done'}>
-          <Wordmark />
-          <p className="tcn-tagline">Fly the living Earth</p>
-        </div>
-        {loading ? status : headingTape}
-        <div className="tcn-status">
-          {view?.traffic > 0 && (
-            <span className="tcn-live" title="Real aircraft, live ADS-B">
-              <i aria-hidden="true" />
-              Live · {view.traffic.toLocaleString('en-US')} aircraft
-            </span>
-          )}
-          {view && (
-            <div className="fly-title-spot tcn-spot" data-testid="title-spot" data-sun={view.light?.kind ?? 'unknown'}>
-              <MapPin size={13} aria-hidden="true" />
-              <span className="fly-title-spot-name">{place.name}</span>
-              <span className="fly-title-spot-sep" aria-hidden="true" />
-              <span className="fly-title-spot-time">{view.time}</span>
-              {view.light && (
-                <span className="fly-title-spot-sun" title={view.light.label} aria-label={view.light.label}>
-                  <LightIcon size={13} />
+        <aside className="tcn-tour" aria-label="Tour details">
+          {routeMap}
+          <div className="tcn-tour-head">
+            World tour
+            <span className="tcn-dots" aria-hidden="true">
+              {stops.map((d, i) => (
+                <span key={d.id} data-on={i === index ? '' : undefined}>
+                  {i === index && !hop && shade === 'up' && auto && <i key={shownKey} data-run={!covered ? '' : undefined} />}
                 </span>
-              )}
+              ))}
+            </span>
+            {index >= 0 && <span>{pad2(index + 1)} / {pad2(stops.length)}</span>}
+          </div>
+          {place?.blurb && <p>{place.blurb}</p>}
+          {view && !hop && (
+            <div className="tcn-data">
+              <span>{view.coords}</span>
+              {view.altFt != null && <span>{view.altFt.toLocaleString('en-US')} ft</span>}
+              {(view.tempC != null || view.sky) && <span>{[view.tempC != null && view.tempC + '°C', view.sky].filter(Boolean).join(' ')}</span>}
+              {view.traffic > 0 && <span className="tcn-live">{view.traffic.toLocaleString('en-US')} aircraft</span>}
             </div>
           )}
-        </div>
-      </header>
-
-      <p className="tcn-claims tcn-ui">
-        <span>Real places.</span>
-        <span>Real weather.</span>
-        <span>Real traffic.</span>
-      </p>
-
-      <section className="tcn-place tcn-ui" aria-label="Now showing">
-        {place && (
-          <div key={place.key} className="tcn-place-in">
-            <p className="tcn-kicker">
-              <span className="tcn-no">№ {index >= 0 ? `${pad2(index + 1)} / ${pad2(stops.length)}` : '—'}</span>
-              <i aria-hidden="true" />
-              <span>{placeKicker}</span>
-            </p>
-            <h2 className="tcn-name" data-len={len > 14 ? 'long' : len > 10 ? 'mid' : undefined}>
-              {place.name}
-            </h2>
-            <p className="tcn-region">
-              {place.region && <span>{place.region}</span>}
-              <span className="tcn-coords">{view.coords}</span>
-            </p>
-            {place.blurb && <p className="tcn-blurb">{place.blurb}</p>}
-            <dl className="tcn-data">
-              <div>
-                <dt>Local</dt>
-                <dd>{view.time}</dd>
-              </div>
-              {view.light && (
-                <div>
-                  <dt>Light</dt>
-                  <dd>
-                    {view.light.label}
-                    <small>{Math.round(view.light.el)}°</small>
-                  </dd>
-                </div>
-              )}
-              {view.altFt != null && (
-                <div>
-                  <dt>Altitude</dt>
-                  <dd>
-                    {view.altFt.toLocaleString('en-US')}
-                    <small>ft</small>
-                  </dd>
-                </div>
-              )}
-              {(view.tempC != null || view.sky) && (
-                <div>
-                  <dt>Air</dt>
-                  <dd>{[view.tempC != null ? `${view.tempC}°C` : null, view.sky].filter(Boolean).join(' · ')}</dd>
-                </div>
-              )}
-            </dl>
-          </div>
-        )}
-      </section>
-
-      <div className="tcn-deck tcn-ui">
-        <BoardingPass
-          pass={displayPass}
-          reduced={motion === 'still'}
-          testid={contPass ? 'title-continue' : 'title-fly-here'}
-          innerRef={passRef}
-          active={active === 'pass'}
-          onFocusIn={() => activate('pass')}
-          onClick={() => select(contPass ? 'continue' : 'fly')}
-        />
-        <nav className="tcn-menu" aria-label="Ways to fly">
-          {modes.map((m, i) => (
-            <button
-              key={m.key}
-              type="button"
-              className="tcn-row"
-              data-testid={m.testid}
-              {...navProps(m.key)}
-              onClick={() => select('mode', m.key)}
-            >
-              <span className="tcn-row-no" aria-hidden="true">
-                {icons ? <m.Icon size={20} strokeWidth={1.8} /> : pad2(i + 1)}
-              </span>
-              <span className="tcn-row-text">
-                <strong>{m.label}</strong>
-                <span>{m.desc}</span>
-              </span>
-              {m.tag && (
-                <span className="tcn-row-tag" aria-hidden="true">
-                  <i />
-                  {m.tag}
-                </span>
-              )}
-              <ArrowUpRight className="tcn-row-go" size={18} aria-hidden="true" />
-            </button>
-          ))}
-        </nav>
+        </aside>
+        {!isTouch && <p className="tcn-keys" aria-hidden="true">
+          <span><kbd>↑</kbd><kbd>↓</kbd> Choose</span>
+          <span><kbd>Enter</kbd> Select</span>
+          <span><kbd>←</kbd><kbd>→</kbd> Places</span>
+          <span><kbd>H</kbd> Watch</span>
+        </p>}
       </div>
-
-      <aside className="tcn-tour tcn-ui" aria-label="World tour" data-auto={auto ? '' : undefined}>
-        <div className="tcn-tour-head">
-          <span>World tour</span>
-          <span className="tcn-tour-next">
-            {hop ? (
-              <>
-                Flying to <b>{hop.name}</b>
-              </>
-            ) : nextStop && auto ? (
-              <>
-                Next <b>{nextStop.name}</b>
-              </>
-            ) : (
-              <>← → to travel</>
-            )}
-          </span>
-        </div>
-        {routeMap ?? <div className="tcn-route tcn-route-space" aria-hidden="true" />}
-        <div className="tcn-tour-rail">
-          <button type="button" className="tcn-tour-btn" data-testid="title-tour-prev" aria-label="Previous place" onClick={(e) => step(-1, e)}>
-            <ChevronLeft size={18} aria-hidden="true" />
-          </button>
-          <span className="tcn-dots" aria-hidden="true">
-            {stops.map((d, i) => (
-              <span key={d.id} data-on={i === index ? '' : undefined}>
-                {i === index && !hop && shade === 'up' && auto && <i key={shownKey} data-run={!covered ? '' : undefined} />}
-              </span>
-            ))}
-          </span>
-          <button type="button" className="tcn-tour-btn" data-testid="title-tour-next" aria-label="Next place" onClick={(e) => step(1, e)}>
-            <ChevronRight size={18} aria-hidden="true" />
-          </button>
-          {changeAircraft && (
-            <button type="button" className="tcn-tour-fly" data-testid="title-change-aircraft" onClick={() => select('mode', 'free')}>
-              Change aircraft
+      {boarding && (
+        <div className="tcn-boarding" role="dialog" aria-label="Preparing Skyloom">
+          <LoadingPass aircraftId={resuming?.aircraftId ?? aircraftId} seed={resuming?.seed ?? seed}>
+            <div className="loading-name">{opening || resuming?.fields[2][1] || label}</div>
+            {progress || <PreparingFlight />}
+            <button ref={cancelRef} type="button" className="tcn-cancel" onClick={() => useTitleShellStore.getState().resetPass()}>
+              Cancel
             </button>
-          )}
-          {contPass && (
-            <button type="button" className="tcn-tour-fly" data-testid="title-fly-here" onClick={() => select('fly')}>
-              Fly here
-              <ArrowUpRight size={15} aria-hidden="true" />
-            </button>
-          )}
+          </LoadingPass>
         </div>
-      </aside>
-
-      </>}
+      )}
       <footer className="tcn-foot">
-        {!isTouch && <>
-        <nav className="tcn-secondary tcn-ui" aria-label="More">
-          <button type="button" data-testid="title-logbook" onClick={() => select('mode', 'logbook')}>
-            <BookOpen size={15} aria-hidden="true" />
-            <span>Travel journal</span>
-          </button>
-          <button type="button" data-testid="title-settings" onClick={() => select('mode', 'settings')}>
-            <Settings size={15} aria-hidden="true" />
-            <span>Settings</span>
-          </button>
-          <button type="button" data-testid="title-credits" onClick={() => select('mode', 'credits')}>
-            <Info size={15} aria-hidden="true" />
-            <span>Credits</span>
-          </button>
-          <button type="button" data-testid="title-hide-ui" onClick={hideUi} aria-label="Hide the interface and watch">
-            <EyeOff size={15} aria-hidden="true" />
-            <span>Watch</span>
-          </button>
-        </nav>
-        <p className="tcn-keys tcn-ui" aria-hidden="true">
-          <span>
-            <kbd>↑</kbd>
-            <kbd>↓</kbd>
-            Choose
-          </span>
-          <span>
-            <kbd>Enter</kbd>
-            Select
-          </span>
-          <span>
-            <kbd>←</kbd>
-            <kbd>→</kbd>
-            Places
-          </span>
-          <span>
-            <kbd>H</kbd>
-            Watch
-          </span>
-        </p>
-        </>}
-        {/* Esri's terms: the imagery credit stays visible in every state —
-            the hidden interface included — and the sheets stop above it. */}
-        <div ref={attrRef} className="fly-title-attribution tcn-attr" data-testid="title-attribution">
-          {typeof attributions === 'string' ? attributions : attributions.map((a) => (
-            <a key={a.label} href={a.href} target="_blank" rel="noopener noreferrer">
-              {a.label}
-            </a>
-          ))}
+        <div ref={attrRef} className="tcn-attr" data-testid="title-attribution">
+          <MapSources sources={attributions}>
+            <button type="button" data-testid="title-credits" disabled={boarding || covered} onClick={e => {
+              e.currentTarget.closest('details').open = false;
+              select('mode', 'credits');
+            }}>Credits and licenses</button>
+          </MapSources>
         </div>
       </footer>
 
@@ -666,15 +452,15 @@ export function TitleView({ device, view, pass, contPass, aircraft, select: conf
 // The flight plan validates saved setups before launch, including older saves.
 function preview(seed, place, device) {
   const { last, now } = seed;
-  const aircraft = last?.aircraftId === 'fighter' || !last ? 'Vector' : last.aircraftId;
+  const aircraftId = seed.aircraftId;
+  const aircraft = previewAircraft(aircraftId);
   const name = seed.place?.name ?? last?.airportId ?? place?.name ?? 'Free flight';
   const mode = last?.flightMode === 'ops' ? 'Takeoff & landing' : 'Free flight';
-  const pass = {
-    aircraftId: last?.aircraftId ?? 'fighter',
-    label: last ? 'Continue' : 'Fly here',
-    sub: last ? (mode === 'Free flight' ? 'Free flight over ' : mode + ' · ') + name : 'Free flight · ' + place.region,
-    fields: [['Mode', mode], ['Aircraft', aircraft], ['To', last ? name : place.name]],
-    seed: (last ? 'free:' : 'here:') + ((last ? seed.place : place)?.id ?? name),
+  const contPass = last && {
+    aircraftId: last.aircraftId,
+    fields: [['Mode', mode], ['Aircraft', previewAircraft(last.aircraftId)], ['To', name]],
+    sub: mode,
+    seed: 'free:' + (seed.place?.id ?? name),
   };
   const sun = place && sunElevationDeg(place, now);
   const view = place ? {
@@ -684,14 +470,17 @@ function preview(seed, place, device) {
   } : null;
   const stops = tourStops({ now });
   return {
-    device, view, pass, contPass: last && pass, aircraft, stops, here: stops.findIndex(d => d.id === place?.id),
+    device, view, contPass, aircraft, aircraftId, stops, here: stops.findIndex(d => d.id === place?.id),
     attributions: stillFor(place?.id, sun)?.credit ?? 'Skyloom',
   };
 }
 
 export function TitleShell({ children }) {
   const device = useDeviceLayout();
-  const [initial] = useState(titleSeed);
+  const [initial] = useState(() => {
+    const seed = titleSeed();
+    return { ...seed, aircraftId: titleAircraft(seed.last) };
+  });
   useEffect(() => {
     const id = requestAnimationFrame(() => recordBootStage('title_interactive'));
     return () => cancelAnimationFrame(id);
@@ -712,8 +501,7 @@ export function TitleShell({ children }) {
       {children}
       <div data-fly-root="" data-flight-ui="" data-device={deviceAttr(device)} data-orient={device.orientation} data-touch={device.isTouch ? '1' : undefined}>
         {presentation === undefined ? (
-          <TitleView {...params} fast step={step} select={commit} motion="done"
-            progress={pending && <div className="loading-status" role="status">Preparing your flight…</div>} />
+          <TitleView {...params} fast step={step} select={commit} motion="done" />
         ) : presentation}
       </div>
     </LiveTitle>

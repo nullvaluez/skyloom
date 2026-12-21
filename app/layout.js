@@ -41,7 +41,7 @@ function preloadTitle(data, solar, choose) {
   const style = document.createElement('style');
   style.textContent = '.launch-screen .loading-photo{background-image:image-set(url(' + image.base +
     '1280.avif) type("image/avif"),url(' + image.base + '1280.webp) type("image/webp"))!important}' +
-    '.launch-screen .loading-credit{font-size:0}.launch-screen .loading-credit::after{font-size:10px;content:' +
+    '.launch-screen .loading-source{display:none}.launch-screen .map-source-list::after{content:' +
     JSON.stringify(place.name + ' · ' + data.credits[image.credit]) + '}';
   document.head.appendChild(style);
 }
