@@ -3857,6 +3857,10 @@ export function FlyScene({ runtime }) {
         {mapStyle === 'satellite' && CLUTTER.enabled && qualityTier !== 'low' && (
           <SatClutterLayer key={`SatClutterLayer:${airportContentEpoch}`} runtime={runtime} flight={flight} />
         )}
+        {/* WILD EARTH FOREST mounts begin (absolute scene coordinates, inside worldRoot) */}
+        {/* WILD EARTH FOREST mounts end */}
+        {/* WILD EARTH TERRAIN mounts begin (absolute scene coordinates, inside worldRoot) */}
+        {/* WILD EARTH TERRAIN mounts end */}
         {/* Round 17: keyed on the pick so a hangar swap is a clean remount —
             the old clone's graded materials dispose, the new GLB mounts. */}
         {pilotAvailable ? <group ref={pilotExterior}><PlayerPlane key={aircraftId} flight={flight} aircraft={aircraft} /></group>
