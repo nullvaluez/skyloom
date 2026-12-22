@@ -148,6 +148,19 @@ function parsePresentWeather(wxString, rawOb) {
   return { precip: snow ? 'snow' : 'rain', precipMm: mm };
 }
 
+/** Relative humidity from air and dew point (Magnus), for a station that reports both. */
+function humidityPct(tempC, dewC) {
+  if (!Number.isFinite(tempC) || !Number.isFinite(dewC)) return null;
+  const e = (t) => Math.exp((17.625 * t) / (243.04 + t));
+  return Math.round(Math.min(100, (100 * e(dewC)) / e(tempC)));
+}
+
+/** Rain over the last hours (mm), or null when the feed has none of them. */
+function recentRainMm(hours) {
+  const known = Array.isArray(hours) ? hours.filter(Number.isFinite) : [];
+  return known.length ? Math.round(known.reduce((sum, mm) => sum + mm, 0) * 10) / 10 : null;
+}
+
 // WMO codes that mean frozen precipitation (open-meteo weather_code).
 const WMO_SNOW = new Set([71, 73, 75, 77, 85, 86, 56, 57, 66, 67]);
 
@@ -157,7 +170,7 @@ const SOURCES = [
     url: (lat, lon) => {
       const url=providerURL((process.env.SKYLOOM_WEATHER_URL || 'https://api.open-meteo.com/v1/forecast')+`?latitude=${lat}&longitude=${lon}` +
       '&current=temperature_2m,cloud_cover,wind_speed_10m,wind_direction_10m,' +
-      'precipitation,snowfall,visibility,weather_code&wind_speed_unit=ms&timezone=UTC');
+      'precipitation,snowfall,visibility,weather_code,relative_humidity_2m&hourly=precipitation&past_hours=6&forecast_hours=1&wind_speed_unit=ms&timezone=UTC');
       if(process.env.SKYLOOM_WEATHER_KEY)url.searchParams.set('apikey',process.env.SKYLOOM_WEATHER_KEY);
       return url.toString();
     },
@@ -188,6 +201,8 @@ const SOURCES = [
         precip,
         precipMm,
         tempC: num(c.temperature_2m),
+        humidityPct: num(c.relative_humidity_2m),
+        wetMm: recentRainMm(data.hourly?.precipitation),
         metarRaw: null,
         station: null,
       };
@@ -246,6 +261,8 @@ const SOURCES = [
         precip,
         precipMm,
         tempC: num(best.temp),
+        humidityPct: humidityPct(best.temp, best.dewp),
+        wetMm: null, // a METAR reports what falls now, not what fell
         metarRaw: best.rawOb ? String(best.rawOb) : null,
         station: best.icaoId ? String(best.icaoId) : null,
       };
