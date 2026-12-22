@@ -1,12 +1,12 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
 import { SplitFlap } from './SplitFlap';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Camera, Check, ChevronDown, Compass, Navigation2, RotateCcw, Sparkles, X, Plane, Sun } from 'lucide-react';
 import { ADVENTURES, adventureById, bearingDeg, distanceM, LIVERIES } from '@/lib/fly/adventures.mjs';
 import { adventureMinutes } from '@/lib/fly/adventure-activities.mjs';
 import { adventurePhotoFrame } from '@/lib/fly/adventure-photo';
 import { contentAccess } from '@/lib/fly/content-access.mjs';
-import { scenicPlan } from '@/lib/fly/scenic-flights.mjs';
+import { scenicPlan, scenicCue } from '@/lib/fly/scenic-flights.mjs';
 import { useAdventureStore } from '@/stores/adventure-store';
 import { useFlyStore } from '@/stores/fly-store';
 import { trackAdventure } from '@/lib/fly/adventure-analytics';
@@ -85,31 +85,27 @@ function ScenicHUD({runtime,scenic}){
     const read=()=>{
       const gate=course.points[passed];
       if(!runtime.geo||!gate)return;
-      const dy=gate.altM-runtime.geo.z;
-      const side=course.kind==='orbit'?(course.shape>0?'right':'left'):null;
-      if(Math.abs(dy)>course.altitudeToleranceM*.5){
-        setHint((dy>0?'Climb ':'Descend ')+Math.round(Math.abs(dy)*3.28084/50)*50+' ft');
-      }else if(run.reading&&!run.reading.inside)setHint('Return to the line');
-      else if(!passed&&aircraftId==='glider')setHint('Ease back to hold altitude');
-      else if(!passed&&side&&course.speed>=160)setHint('Start a wide '+side+' turn at gate 1');
-      else if(!passed)setHint(isPhoneClass()?'Steer with the stick':'Steer with mouse or arrows');
-      else setHint(side?'Bank '+side:route.id==='manhattan-skyline'?'Follow the river':'Follow the gates');
+      const {x:lon,y:lat,z:altM}=runtime.geo;
+      setHint(scenicCue(course,passed,{lat,lon,altM},runtime.flight?.speed));
     };
     read();
     const timer=setInterval(read,250);
     return()=>clearInterval(timer);
-  },[passed,result,run,visible,runtime,course,route,aircraftId]);
+  },[passed,result,run,visible,runtime,course]);
   if(!visible)return null;
   const launch=id=>setError(!runtime.adventures?.flyScenic(route.id,id,aircraftId));
   const complete=result?.kind==='complete';
   const other=complete&&route.activities.find(a=>a.kind!=='photo'&&a.id!==course.id);
   const next=other&&scenicPlan(route.id,other.id,aircraftId)?.course;
   const line=complete?result.score+'/100 · '+(result.improved?'New personal best':'Best '+run.best)
-    :result?'Gate '+(passed+1)+' missed':hint+' · '+passed+' of '+course.points.length+' cleared';
+    :result?'Gate '+(passed+1)+' missed':hint;
   return <aside className="scenic-hud" data-testid="adventure-hud" aria-label="Scenic flight" data-result={result?.kind}
       onPointerDown={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==='Enter'||e.key===' ')e.stopPropagation();}}>
     <div>
       <strong>{course.name}</strong>
+      {!result&&<div className="scenic-progress" aria-label={passed+' of '+course.points.length+' gates cleared'} role="img">
+        {course.points.map((_,index)=><i key={index} data-state={index<passed?'cleared':index===passed?'target':'next'}/>)}
+      </div>}
       <span aria-live={result||error?'polite':'off'}>{error?'Unable to launch. Try again.':complete?<SplitFlap value={line}/>:line}</span>
       {result?.tip&&<small>{result.tip}</small>}
     </div>

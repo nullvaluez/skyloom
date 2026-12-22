@@ -113,6 +113,22 @@
 }
 .scenic-dispatch .scenic-description { margin-top: 10px; }
 .scenic-choices { display: grid; gap: 2px; }
+.scenic-trace { width: 52px; height: 28px; flex: none; color: #9adcf8; }
+.scenic-choices button[aria-pressed=true] .scenic-trace { color: #ffd675; }
+.scenic-choices button > span { flex: 1; }
+.scenic-course { display: flex; gap: 8px; align-items: center; color: #ffda91; font-variant-numeric: tabular-nums; }
+.scenic-brief { display: none; }
+.scenic-progress { display: flex; gap: 3px; max-width: 160px; margin: 5px 0; }
+.scenic-progress i { flex: 1; height: 3px; border-radius: 1px; background: #64768d; }
+.scenic-progress [data-state=cleared] { background: #93f3db; }
+.scenic-progress [data-state=target] { background: #ffd675; }
+@media (max-height: 610px) and (orientation:landscape) {
+  .scenic-stage .scenic-brief { display: flex; align-items: center; gap: 4px; color: #ffda91; }
+  .scenic-brief .scenic-trace { width: 36px; height: 18px; color: inherit; }
+  .scenic-brief + .scenic-departure { display: none; }
+  [data-touch="1"] .scenic-hud { top: calc(62px + env(safe-area-inset-top)); }
+}
+
 .ops-hangar .scenic-dispatch .scenic-compact { display: none; }
 .ops-hangar .scenic-choices button {
   display: flex;

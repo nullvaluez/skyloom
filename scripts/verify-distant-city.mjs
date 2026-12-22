@@ -53,6 +53,47 @@ const fixture=name=>gunzipSync(readFileSync(new URL('./fixtures/horizon-fill/'+n
 const tiles=deserialize(fixture('flight-powell.pack.gz'));
 const height=fixture('height-powell-551-774.bin.gz');
 const wp=worldPassRequest(),control=new FillCoverage(),preview=new FillCoverage();
+// A row of tall, isolated mapped rectangles. Compare the field itself,
+// including centroid, order, surveyed top and footprint containment.
+{
+  const extent=4096, span=2*Math.PI*6378137/16384, x=4823, y=6157;
+  const cx=(x+.5-8192)*span,cz=(y+.5-8192)*span;
+  const frame={tileSpan:span,cx,cz,mercX0:cx-span/2,mercYTop:-cz+span/2,
+    k:Math.cosh(cz/6378137),t0:performance.now(),visuals:true,trueAreas:true,
+    cityHorizon:{maxTriangles:1536,maxBodies:192,compact:false,footprintK:BUILDING_APPROACH.footprintK}};
+  const building={extent,length:36,feature(i){
+    const u=400+(i%6)*540, v=400+Math.floor(i/6)*540;
+    return {type:3,id:i+1,properties:{render_height:82+i,building:'office'},
+      loadGeometry:()=>[[[u,v],[u+95,v],[u+95,v+100],[u,v+100],[u,v]].map(([x,y])=>({x,y}))]};
+  }};
+  const build=crowns=>{
+    const worldPass=structuredClone(wp);
+    worldPass.reach.worker.crowns=crowns;
+    return buildSatSkyline(createTileCtx({layers:{building}},frame,
+      {z:14,x,y,v:1,detail:'sat-skyline',options:{worldPass,...request}})).satStandIns;
+  };
+  const flat=build(false), stepped=build(true);
+  assert.equal(flat.n,building.length);
+  assert.ok(stepped.n>flat.n && stepped.n<=flat.n+24);
+  let j=0;
+  for(let i=0;i<flat.n;i++,j++){
+    const k=4*j;
+    assert.equal(stepped.size[j],flat.size[i]);
+    assert.equal(stepped.pos[j*2],flat.pos[i*2]);
+    assert.equal(stepped.pos[j*2+1],flat.pos[i*2+1]);
+    if(stepped.parentOffsets?.[j+1]===1){
+      assert.equal(stepped.size[j+1],stepped.size[j]);
+      assert.equal(stepped.pos[j*2+2],stepped.pos[j*2]);
+      assert.equal(stepped.pos[j*2+3],stepped.pos[j*2+1]);
+      assert.ok(stepped.dim[k+4]<stepped.dim[k] && stepped.dim[k+5]<stepped.dim[k+1]);
+      assert.ok(stepped.dim[k+2]<stepped.dim[k+6]);
+      j++;
+    }
+    assert.equal(stepped.dim[4*j+2],flat.dim[4*i+2]);
+  }
+  assert.equal(j,stepped.n);
+  console.log('PASS inset skyline volumes, unchanged footprint anchors and measured tops',stepped.n-flat.n);
+}
 let tileCount=0;
 for (const [url,entry] of Object.entries(tiles)){
   const m=url.match(/\/14\/(\d+)\/(\d+)\.pbf/);
@@ -230,13 +271,19 @@ skyline.chunks.clear();
 // about 37 m away from its landmark point. A separate generic marker would
 // hide it. A low block, stale tile or a fading edge cannot claim the site.
 const landmark={wx:37,wz:0,hM:541};
-const tower={cx:0,cz:0, mesh:{material:skyline.material,geometry:{attributes:{
+const tower={cx:0,cz:0, standInCount:1, mesh:{visible:true,material:skyline.material,geometry:{attributes:{
   aStandInDim:{array:new Uint16Array([3200,3200,27262,0])},
 }}},standIns:{gspan:8000,ax:[0],az:[0],size:[416],n:1}};
 skyline.chunks.set('tower',tower);
 skyline._skyFade=1;
 skyline._horizonLiveEnd=18000;
 assert.ok(skyline.hasMappedTower(landmark,9000),'prefer mapped tower over duplicate generic marker');
+tower.standInCount=0;
+assert.equal(skyline.hasMappedTower(landmark,9000),false,'a resident but undrawn tower cannot suppress a landmark');
+tower.standInCount=1;
+tower.mesh.visible=false;
+assert.equal(skyline.hasMappedTower(landmark,9000),false,'a parked group cannot claim a landmark');
+tower.mesh.visible=true;
 assert.equal(skyline.hasMappedTower({...landmark,wx:300},9000),false);
 assert.equal(skyline.hasMappedTower(landmark,17500),false);
 tower.mesh.geometry.attributes.aStandInDim.array[2]=4000;

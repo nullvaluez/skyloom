@@ -216,7 +216,7 @@ function HangarBody({runtime,idle}){
   const toTitle=()=>{const s=useFlyStore.getState();if(!FRONT_DOOR.enabled||s.hangarDismissible)return false;s.setScreen('title');if(adventure){useAdventureStore.setState({selectedRouteId:adventure.id,libraryOpen:true});}return true;};
   if(confirmReturn)return <div ref={root} tabIndex={-1} onKeyDown={keyboard} onPointerDown={e=>e.stopPropagation()} data-overlay="hangar" className="ops-hangar ops-confirm" role="dialog" aria-modal="true" aria-label="Return to hangar">
     <div><h1>Return to the hangar?</h1><p>This ends your current flight. Choose another aircraft or departure airport in the hangar.</p>
-      <button onClick={()=>{runtime.operations.returnToHangar();setConfirmReturn(false);}}>End flight and open hangar</button>
+      <button onClick={()=>{runtime.adventures?.leaveScenic();runtime.operations.returnToHangar();setConfirmReturn(false);}}>End flight and open hangar</button>
       <button onClick={()=>useFlyStore.getState().setHangarOpen(false)}>Continue flight</button></div>
   </div>;
   const categories={fighter:'Interceptor',military:'Tactical jet','warbird-jet':'Classic jet','warbird-prop':'Warbird',prop:'Light aircraft',glider:'Glider',bizjet:'Business jet',airliner:'Airliner',cargo:'Heavy transport','flying-wing':'Stealth wing',f35:'Stealth fighter',c17:'Strategic airlift',concorde:'Supersonic airliner'};
@@ -274,7 +274,7 @@ function HangarBody({runtime,idle}){
         <AircraftArt id={id}/>
         <span><LoaderCircle size={17} aria-hidden="true"/>Preparing {aircraft.entry.name}</span>
       </div>}
-    {adventure?<div className="ops-dispatch journey-dispatch"><div className="ops-dispatch-scroll"><p className="journey-meta">Adventure · {adventure.place}</p><h2>{adventure.name}</h2><RouteTrace route={adventure}/><p>{aircraftAdvice(id,adventure.aircraftId)}</p><p className="journey-duration">About {adventureMinutes(adventure,id)} minutes <span>+ optional activities</span></p><p className="journey-meta" data-testid="journey-live-conditions">Real time and live weather at your destination.</p><p className="journey-meta">Three optional activities. All aircraft are free to fly.</p></div><div className="ops-dispatch-action">{restart&&<p role="alert">Changing aircraft restarts this journey. Earned rewards stay yours.</p>}<button data-testid="hangar-fly" className="ops-primary" disabled={!ready||!live} onClick={start}>{!ready?'Loading aircraft…':!live?'Preparing flight…':restart?'Restart with '+aircraft.entry.name:active?.id===adventure.id?'Continue adventure':'Fly '+adventure.place}<ArrowUpRight size={18}/></button>{restart&&<button onClick={()=>{pick(active.aircraftId);setRestart(false);}}>Keep current setup</button>}<p className="ops-help">{stage.state==='ready'?'World ready':stage.state==='staging'?'Preparing scenery · '+stage.pct+'%':'Airborne start. Your journey awaits.'}</p>{launchError&&<p role="alert">{launchError}</p>}{failed&&<p role="alert">Aircraft preview could not load. <button onClick={()=>{useGLTF.clear(aircraft.entry.url);setFailed(false);setRetry(v=>v+1);}}>Retry</button></p>}</div></div>:free&&route?<TripDispatch key={route.id} {...{route,trips,choice,selectTrip,short,continued,active,restart,launchError,aircraft,dest,stage,ready,live,start,browse,failed}} retryPreview={()=>{useGLTF.clear(aircraft.entry.url);setFailed(false);setRetry(v=>v+1);}}/>:free?<FreeDispatch dest={dest} query={query} setQuery={v=>{setQuery(v);setCursor(0);}} results={results} cursor={cursor} onSearchKey={searchKey} choose={chooseDest} stage={stage} ready={ready} live={live} failed={failed} retryPreview={()=>{useGLTF.clear(aircraft.entry.url);setFailed(false);setRetry(v=>v+1);}} start={start}/>:<div className={'ops-dispatch'+(runwayPreview?' runway-dispatch':'')}>
+    {adventure?<div className="ops-dispatch journey-dispatch"><div className="ops-dispatch-scroll"><p className="journey-meta">Adventure · {adventure.place}</p><h2>{adventure.name}</h2><RouteTrace route={adventure}/><p>{aircraftAdvice(id,adventure.aircraftId)}</p><p className="journey-duration">About {adventureMinutes(adventure,id)} minutes <span>+ optional activities</span></p><p className="journey-meta" data-testid="journey-live-conditions">Real time and live weather at your destination.</p><p className="journey-meta">Three optional activities. All aircraft are free to fly.</p></div><div className="ops-dispatch-action">{restart&&<p role="alert">Changing aircraft restarts this journey. Earned rewards stay yours.</p>}<button data-testid="hangar-fly" className="ops-primary" disabled={!ready||!live} onClick={start}>{!ready?'Loading aircraft…':!live?'Preparing flight…':restart?'Restart with '+aircraft.entry.name:active?.id===adventure.id?'Continue adventure':'Fly '+adventure.place}<ArrowUpRight size={18}/></button>{restart&&<button onClick={()=>{pick(active.aircraftId);setRestart(false);}}>Keep current setup</button>}<p className="ops-help">{stage.state==='ready'?'World ready':stage.state==='staging'?'Preparing scenery · '+stage.pct+'%':'Airborne start. Your journey awaits.'}</p>{launchError&&<p role="alert">{launchError}</p>}{failed&&<p role="alert">Aircraft preview could not load. <button onClick={()=>{useGLTF.clear(aircraft.entry.url);setFailed(false);setRetry(v=>v+1);}}>Retry</button></p>}</div></div>:free&&route?<TripDispatch key={route.id} {...{route,trips,choice,selectTrip,short,continued,active,restart,launchError,aircraft,dest,stage,ready,live,start,browse,failed}} retryPreview={()=>{useGLTF.clear(aircraft.entry.url);setFailed(false);setRetry(v=>v+1);}}/>:free?<FreeDispatch aircraftId={id} dest={dest} query={query} setQuery={v=>{setQuery(v);setCursor(0);}} results={results} cursor={cursor} onSearchKey={searchKey} choose={chooseDest} stage={stage} ready={ready} live={live} failed={failed} retryPreview={()=>{useGLTF.clear(aircraft.entry.url);setFailed(false);setRetry(v=>v+1);}} start={start}/>:<div className={'ops-dispatch'+(runwayPreview?' runway-dispatch':'')}>
       <div className="ops-dispatch-scroll">
         <div className="ops-dispatch-heading"><PlaneTakeoff size={20}/><h3>{runwayPreview?'Choose your runway':'Make it your flight'}</h3></div>
         <AirportPicker value={airport} aircraftId={id} runtime={runtime} onChange={value=>{setAirport(value);setStartMode(runwayPreview?startMode==='approach'?'approach':'runway':airportById(value)?.authored===false?'runway':'apron');setExteriorReady(false);}} />
@@ -341,9 +341,20 @@ function SavePlace({dest}){
   </button>;
 }
 
-function ScenicPlaces({dest,query,setQuery,results,cursor,onSearchKey,choose,stage,ready,live,failed,retryPreview,start}){
+function ScenicPlaces({aircraftId,dest,query,setQuery,results,cursor,onSearchKey,choose,stage,ready,live,failed,retryPreview,start}){
   const [tab,setTab]=useState('Explore');
   const places=departureCatalog();
+  const quickest=useMemo(()=>{
+    const times=new Map();
+    for(const dest of FEATURED_DESTINATIONS){
+      const route=scenicRoute(dest);
+      if(!route)continue;
+      const durations=route.activities.filter(a=>a.kind!=='photo')
+        .map(a=>scenicPlan(route.id,a.id,aircraftId)?.seconds).filter(Number.isFinite);
+      if(durations.length)times.set(dest.id,scenicTime(Math.min(...durations)));
+    }
+    return times;
+  },[aircraftId]);
   const favorites=useFlyAtlasStore(s=>s.favorites);
   const recents=useFlyAtlasStore(s=>s.recents);
   const visible=useMemo(()=>{
@@ -416,9 +427,17 @@ function ScenicPlaces({dest,query,setQuery,results,cursor,onSearchKey,choose,sta
           return <button type="button" key={d.id} data-testid={'hangar-dest-'+d.id}
             className={route?'scenic-stop':'scenic-point'} aria-pressed={dest?.id===d.id} onClick={()=>choose(d)}>
             {route?<DestinationImage route={route} className="scenic-thumbnail"/>:<Icon size={16} aria-hidden="true"/>}
-            <span>{d.name}</span><small>{route?'Short flights':d.region||KIND_LABEL[d.kind]}</small>
+            <span>{d.name}</span><small>{quickest.has(d.id)?'From '+quickest.get(d.id):d.region||KIND_LABEL[d.kind]}</small>
           </button>;
         })}
+        {tab==='Explore'&&<button type="button" className="scenic-point" onClick={()=>{
+          const options=visible.filter(d=>d.id!==dest?.id&&quickest.has(d.id));
+          const fresh=options.filter(d=>!recents.some(r=>r.key===places.entry(d)?.key));
+          const pool=fresh.length?fresh:options;
+          if(pool.length)choose(pool[Math.floor(Math.random()*pool.length)]);
+        }}>
+          <Globe2 size={16} aria-hidden="true"/><span>Surprise me</span><small>Short flights</small>
+        </button>}
         {!visible.length&&<p className="scenic-empty">{tab==='Recent'?'Places you fly to appear here.':'Tap the star beside a destination to save it here.'}</p>}
       </div>}
     </div>
@@ -434,7 +453,7 @@ function ScenicPlaces({dest,query,setQuery,results,cursor,onSearchKey,choose,sta
   </div>;
 }
 
-export function FreeDispatch({dest,query,setQuery,results,cursor,onSearchKey,choose,stage,ready,live,failed,retryPreview,start}){
+export function FreeDispatch({aircraftId,dest,query,setQuery,results,cursor,onSearchKey,choose,stage,ready,live,failed,retryPreview,start}){
   const { isPhone } = useDeviceLayout();
   const [browsing, setBrowsing] = useState(false);
   const search = useRef(null);
@@ -444,7 +463,7 @@ export function FreeDispatch({dest,query,setQuery,results,cursor,onSearchKey,cho
     search.current?.blur();
   };
   const select = d => { choose(d); if (isPhone) done(); };
-  if(SCENIC_FLIGHTS_ON)return <ScenicPlaces {...{dest,query,setQuery,results,cursor,onSearchKey,choose,stage,ready,live,failed,retryPreview,start}}/>;
+  if(SCENIC_FLIGHTS_ON)return <ScenicPlaces {...{aircraftId,dest,query,setQuery,results,cursor,onSearchKey,choose,stage,ready,live,failed,retryPreview,start}}/>;
   const ft=dest?Math.round(dest.altM*3.28084/100)*100:0;
   return <div className="ops-dispatch ops-free" data-browsing={expanded ? 'true' : undefined}
     onKeyDown={e => {
@@ -481,6 +500,27 @@ export function FreeDispatch({dest,query,setQuery,results,cursor,onSearchKey,cho
     </div>
   </div>;
 }
+// Keep the route and the in-flight gate sequence in the same order.
+// Rotate the entry leg left to right so a bank reads like a turn on a chart.
+function CourseTrace({course}) {
+  const origin=course.points[0];
+  const heading=course.headings[0]*Math.PI/180;
+  const points=course.points.map(p=>{
+    const east=(p.lon-origin.lon)*Math.cos(origin.lat*Math.PI/180);
+    const north=p.lat-origin.lat;
+    return [east*Math.sin(heading)+north*Math.cos(heading),east*Math.cos(heading)-north*Math.sin(heading)];
+  });
+  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+  const left=Math.min(...xs),top=Math.min(...ys);
+  const w=Math.max(...xs)-left,h=Math.max(...ys)-top;
+  const scale=Math.min(48/Math.max(w,.00001),24/Math.max(h,.00001));
+  const path=points.map(([x,y])=>[32+(x-left-w/2)*scale,16+(y-top-h/2)*scale]);
+  return <svg className="scenic-trace" viewBox="0 0 64 32" aria-hidden="true">
+    <polyline points={path.map(p=>p.join(',')).join(' ')} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/>
+    {path.map(([x,y],i)=><circle key={i} cx={x} cy={y} r={i===0?3.2:2.1} fill={i===0?'currentColor':'#12283b'} stroke="currentColor" strokeWidth="1.5"/>)}
+  </svg>;
+}
+
 function TripDispatch({route,trips,choice,selectTrip,short,continued,active,restart,launchError,aircraft,dest,stage,ready,live,start,browse,failed,retryPreview}){
   const back=useRef(null);
   useEffect(()=>{back.current?.focus({preventScroll:true});},[]);
@@ -488,11 +528,12 @@ function TripDispatch({route,trips,choice,selectTrip,short,continued,active,rest
   const recommend=resolveAircraft(route.recommendedAircraftId).entry.name;
   const options=[
     {id:'free',name:'Free flight',duration:'Open sky'},
-    ...trips.map(p=>({id:p.course.id,name:p.course.name,duration:scenicTime(p.seconds)})),
+    ...trips.map(p=>({id:p.course.id,name:p.course.name,duration:scenicTime(p.seconds),course:p.course})),
     {id:'journey',name:continued?'Continue journey':route.place+' journey',duration:adventureMinutes(route,aircraft.id)+' min'},
   ];
   const heading=String((Math.round(dest.headingDeg)+360)%360).padStart(3,'0');
   const best=useMemo(()=>short?scenicBest(short):null,[short]);
+  const firstMove=short?.course.kind==='orbit' ? (short.course.shape>0?'Bank right':'Bank left') : 'Hold course';
   const action=short?'Start flight':choice==='free'?'Fly to '+route.place:continued?'Continue journey':restart?'Replace saved journey':'Start journey';
   return <div className="ops-dispatch ops-free scenic-dispatch" data-testid="scenic-picker">
     <div className="ops-dispatch-scroll">
@@ -508,16 +549,19 @@ function TripDispatch({route,trips,choice,selectTrip,short,continued,active,rest
       <div role="group" aria-label="Flight options" className="scenic-choices">
         {options.map(o=><button type="button" key={o.id} data-testid={'scenic-'+o.id.split(':').at(-1)} disabled={!allow&&o.id!=='free'}
           aria-pressed={choice===o.id} onClick={()=>selectTrip(o.id)}>
-          <span>{o.name}</span><small>{o.duration}</small>
+          <span>{o.name}</span>{o.course&&<CourseTrace course={o.course}/>}<small>{o.duration}</small>
         </button>)}
       </div>
-      <p className="scenic-description">{short?short.course.instruction:choice==='free'?route.introduction:route.caption}
+      <p className="scenic-description" aria-live="polite">
+        {short&&<span className="scenic-course">{short.course.points.length} gold gates · {firstMove} {short.course.kind==='orbit'?'after':'for'} {short.entrySeconds} s</span>}
+        {short?short.course.instruction:choice==='free'?route.introduction:route.caption}
         {best!=null&&<strong> Personal best {best}/100</strong>}</p>
     </div>
     <div className="ops-dispatch-action">
       {restart&&<p role="alert">This replaces your saved {adventureById(active?.id)?.place} journey. Choose a short flight to keep it.</p>}
       <div className="scenic-stage" data-testid="hangar-stage-status" data-state={stage.state}>
-        <span>{Math.round(dest.altM*3.28084).toLocaleString('en-US')} ft · {heading}°</span>
+        {short&&<span className="scenic-brief"><CourseTrace course={short.course}/>{firstMove} at gate 1 · {short.entrySeconds} s</span>}
+        <span className="scenic-departure">{Math.round(dest.altM*3.28084).toLocaleString('en-US')} ft · {heading}°</span>
         <span>{stage.state==='staging'?'Loading… '+stage.pct+'%':stage.state==='ready'?'Ready':'Airborne start'}</span>
       </div>
       <button data-testid="hangar-fly" className="ops-primary" disabled={!ready||!live||(!allow&&choice!=='free')} onClick={start}>

@@ -1,5 +1,6 @@
 'use client';
 import { satelliteVisualsOn, satelliteEffectTier } from '@/lib/fly/satellite-visuals';
+import { referenceHigh } from '@/lib/fly/cinema-profile';
 import { cinemaOn, cinemaProfile, subscribeCinemaEffects, getCinemaEffectLevel } from '@/lib/fly/cinema-policy';
 import {isMobileGraphicsClass} from '@/lib/fly/device-class';
 import { resolveSatelliteAtmosphere } from '@/lib/fly/satellite-atmosphere';
@@ -210,7 +211,7 @@ export function buildPassList(style, tier, ctx = {}) {
   // its own tuning, independent of this allocation policy.
   const preview = sat && mobileEnhancedOn() ? resolveMobileEnhanced() : null;
   const budgetBloom = ctx.budgetBloom ?? (sat && cinemaOn() &&
-    (isMobileGraphicsClass() || useFlyStore.getState().qualityPreset === 'high'));
+    (isMobileGraphicsClass() || (!referenceHigh && useFlyStore.getState().qualityPreset === 'high')));
   const toneName = ctx.toneName ?? (cinemaOn()?'AgX':SKY.toneMapping.byStyle[style]) ?? 'ACES';
   const toneMode = TONE_MODES[toneName];
   const aerialOn = sat && AERIAL_PERSPECTIVE.enabled && (tier === 'high' || immersiveOn('lighting'));
@@ -893,7 +894,7 @@ export const Effects = memo(function Effects({ runtime }) {
   // tick, a parent re-render) reuses this exact array — and FlyEffectComposer's
   // pass-list diff then does nothing at all. `runtime` is deliberately NOT a
   // dependency: it is a stable mutable handle, never a render input.
-  const budgetBloom = !!effective && (isMobileGraphicsClass() || qualityPreset === 'high');
+  const budgetBloom = !!effective && (isMobileGraphicsClass() || (!referenceHigh && qualityPreset === 'high'));
   const children = useMemo(
     () =>
       buildPassList(mapStyle, qualityTier, {
