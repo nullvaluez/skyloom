@@ -23,6 +23,7 @@ const TERRAIN_ATTRIBUTIONS = [
   { label: 'Flight data © adsb.lol', href: 'https://adsb.lol' },
   { label: 'Flight data © adsb.fi', href: 'https://adsb.fi' },
   { label: 'Flight data © airplanes.live', href: 'https://airplanes.live' },
+  { label: 'ESA WorldCover 10 m 2021 v200 (CC BY 4.0), resampled from the copy on the Registry of Open Data on AWS', href: 'https://registry.opendata.aws/esa-worldcover-vito/' },
 ];
 
 const lines = [

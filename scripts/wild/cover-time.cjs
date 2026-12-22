@@ -1,6 +1,7 @@
 /** WILD_COVER: how long after a warp the forest is full, and what it waited for.
  *
  *   node scripts/wild/cover-time.cjs --port=3452 --out=<dir> --rounds=3 [--arms=off,on,cdn] [--places=smokies,zion,...] [--dumps=<dir>]
+ *        [--dist=.next] [--fault=blocked|hang|rubbish|limited] (what the page gets from our route) [--fly=smokies:60:250,...] (place:seconds:m/s, after the visits)
  *
  * It runs its own `next start` on --port. Every round of an arm is a new browser profile: the first visit to each place is
  * cold, the second (after all the others) is warm. Arms are interleaved, and the places start one further along each round.
@@ -50,7 +51,7 @@ const enter = () => {
   const r = window.__fly, s = window.__flyStore.getState();
   r.operations.phase = 'airborne'; r.operations.profile = null; r.operations.warp(r.flight); s.setHangarOpen(false); s.setPhase('flying');
   const f = r.flight, step = f.step.bind(f);
-  f.step = (dt, c) => { const h = window.__hold; step(dt, { ...c, turn: 0, pitch: 0, boost: false }); if (h) { f.pos.set(h.x, h.y, h.z); f.heading = h.heading; f.bank = f.pitch = 0; f.agl = f.pos.y - f.groundElev; f.view?.pos?.copy(f.pos); f.dynamics?.reset?.(); } };
+  f.step = (dt, c) => { const h = window.__hold; step(dt, { ...c, turn: 0, pitch: 0, boost: false }); if (h) { if (h.v) { const k = h.v * dt / Math.max(.05, Math.cos(f.latDeg * Math.PI / 180)); h.x += Math.sin(h.heading) * k; h.z -= Math.cos(h.heading) * k; h.y = Math.max(h.y, (f.groundElev || 0) + 250); } f.pos.set(h.x, h.y, h.z); f.heading = h.heading; f.bank = f.pitch = 0; f.agl = f.pos.y - f.groundElev; f.view?.pos?.copy(f.pos); f.dynamics?.reset?.(); } };
 };
 /** Warp, then watch the engine until the forest is full. Worker calls are timed on the way through. */
 const visit = async ({ p, limit }) => {
@@ -86,6 +87,15 @@ const visit = async ({ p, limit }) => {
     build: sum(build, (c) => c.t1 - c.t0), worker: sum(build, (c) => c.worker), photo: sum(done.filter((c) => c.k === 'forestPhoto'), (c) => c.t1 - c.t0), retried: build.filter((c) => c.reason === 'cover').length };
 };
 
+/** Fly straight on and watch, four times a second, how much of the wanted forest stands. */
+const cruise = async ({ sec, v }) => {
+  const e = window.__wildForest.engine, s0 = e.stats(), near = [], far = [], frames = []; window.__hold.v = v; let last = performance.now(), live = true;
+  (function raf() { requestAnimationFrame(() => { const n = performance.now(); frames.push(n - last); last = n; if (live) raf(); }); })();
+  for (const t0 = performance.now(); performance.now() - t0 < sec * 1000;) { await new Promise((go) => setTimeout(go, 250)); const g = e.progress(); if (g.near[1]) near.push(g.near[0] / g.near[1]); if (g.far[1]) far.push(g.far[0] / g.far[1]); }
+  live = false; window.__hold.v = 0; const s = e.stats(), mean = (a) => +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(3), low = (a) => +a.sort((x, y) => x - y)[Math.floor(a.length * .1)].toFixed(3); frames.sort((a, b) => a - b);
+  return { near: mean(near), nearP10: low(near), far: mean(far), farP10: low(far), misses: s.coverMisses - s0.coverMisses, sketches: s.sketches - s0.sketches, frame: +frames[frames.length >> 1].toFixed(1), p99: +frames[Math.floor(frames.length * .99)].toFixed(1), over50: frames.filter((f) => f > 50).length };
+};
+
 (async () => {
   for (let round = 0; round < Number(args.rounds || 3); round++) for (let a = 0; a < arms.length; a++) {
     const arm = arms[(a + round) % arms.length]; if (arm !== 'cdn' || !server) await restart();
@@ -107,6 +117,8 @@ const visit = async ({ p, limit }) => {
     await page.addInitScript(init);
     await page.route('**/api/aircraft?**', (r) => r.fulfill({ json: { ac: [], now: Date.now(), total: 0, source: 'review' } }));
     await page.route('**/api/weather**', (r) => r.fulfill({ json: { found: false } }));
+    // --fault: what the page gets from our route, instead of it. blocked, hang, rubbish or limited.
+    if (args.fault && arm !== 'off') await page.route('**/api/land-cover**', (r) => (args.fault === 'blocked' ? r.abort() : args.fault === 'hang' ? wait(60000).then(() => r.abort()).catch(() => {}) : args.fault === 'limited' ? r.fulfill({ status: 429 }) : r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html>nothing here' })));
     try {
       await page.goto(`${base}/?graphicsReview=1&flags=${arm === 'off' ? '-' : ''}WILD_COVER`, { waitUntil: 'domcontentloaded', timeout: 120000 });
       await page.waitForFunction(() => !!window.__fly?.operations && !!window.__flyStore && !!window.__wildForest?.engine.worker.near, undefined, { timeout: 180000 });
@@ -120,6 +132,11 @@ const visit = async ({ p, limit }) => {
         for (const k of ['wmts', 'route', 'vector']) { const l = net.filter((q) => q.k === k), ms = l.map((q) => q.ms).filter(Boolean).sort((x, y) => x - y); if (l.length) by[k] = { n: l.length, bad: l.filter((q) => q.s !== 200).length, med: Math.round(ms[ms.length >> 1] ?? 0), max: Math.round(ms.at(-1) ?? 0) }; }
         report.runs.push({ round, arm, visit: visitNo, name, ...v, net: by }); save();
         console.log(`${arm} r${round} ${visitNo} ${name} full=${v.at.full ?? '>' + limit} far=${v.at.far} near=${v.at.near} first=${v.at.first} reveal=${v.at.revealed} near ${v.near} far ${v.far} build=${JSON.stringify(v.build)} worker=${JSON.stringify(v.worker)} miss=${v.misses} net=${JSON.stringify(by)}`);
+      }
+      for (const [name, sec, v] of String(args.fly || '').split(',').filter(Boolean).map((x) => x.split(':'))) {
+        if (slot) fs.utimesSync(slot, new Date(), new Date()); report.jumps++; const [lat, lon, alt, h] = PLACES[name];
+        await Promise.race([page.evaluate(visit, { p: [lat, lon + .35, alt, h], limit: 25000 }), crash]); net = []; // beside the place just visited: new ground
+        const c = await Promise.race([page.evaluate(cruise, { sec: +sec, v: +v }), crash]); (report.flights ??= []).push({ round, arm, name, sec: +sec, v: +v, ...c, routes: net.filter((q) => q.k === 'route').length, wmts: net.filter((q) => q.k === 'wmts').length }); save(); console.log(`${arm} r${round} FLY ${name} ${v} m/s`, JSON.stringify(report.flights.at(-1)));
       }
     } catch (e) { report.errors.push(`${arm} r${round}: ${e.message.slice(0, 300)}`); console.log('ERR', e.message.slice(0, 200)); save(); }
     await browser.close().catch(() => {}); unlock();

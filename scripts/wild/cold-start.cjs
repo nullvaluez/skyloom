@@ -48,6 +48,7 @@ const init = ({ salt, quality }) => {
     if (b && !b.disabled) mark('title');
     if (r) mark('engine');
     if (window.__flyBoot?.phase !== window.__lastPhase) { window.__lastPhase = window.__flyBoot?.phase; (at.phases ??= []).push([Math.round(performance.now()), window.__lastPhase]); }
+    const need = (r?.worldReadiness?.blocking ?? []).join('+') + '|' + (window.__flyBoot?.phase ?? ''); if (need !== window.__lastNeed && !at.world) { window.__lastNeed = need; (at.need ??= []).push([Math.round(performance.now()), need]); }
     if (window.__flyBoot?.pct === 100) mark('world');
     if (s?.screen === 'flight') mark('flightScreen');
     if (s?.screen === 'flight' && window.__flyBoot?.pct === 100 && !r.worldLoading) mark('flying');
@@ -90,7 +91,7 @@ const init = ({ salt, quality }) => {
       const m = r.marks ?? {}, top = (r.progs ?? []).filter((p) => !p.deleted).map((p) => ({ ...p, ms: (p.done ?? 0) - p.at })).sort((a, b) => b.ms - a.ms);
       console.log(`${visit} #${i} fcp ${r.fcp} title ${m.title} engine ${m.engine} world ${m.world} flying ${m.flying} forest ${m.forest} settled ${m.settled} programs ${r.progs?.length} long ${r.long?.length} (${r.long?.reduce((n, l) => n + l[1], 0)} ms, worst ${Math.max(0, ...(r.long ?? []).map((l) => l[1]))}) ${errors.join(' | ')}`);
       const slow = (r.progs ?? []).filter((p) => !p.deleted && p.done - p.at > 700); console.log(`   slow links ${slow.length}: drawn ${slow.filter((p) => p.drawn).length}, never drawn ${slow.filter((p) => !p.drawn).length} (${Math.round(slow.filter((p) => !p.drawn).reduce((n, p) => n + p.done - p.at, 0) / 1000)} s of linking)`);
-      console.log('   phases', JSON.stringify(m.phases)); console.log('   hold', JSON.stringify(r.arrival), 'cloud', JSON.stringify(r.cloud), 'terrain', JSON.stringify(r.terrain), 'keeper', JSON.stringify(r.keeper ?? null));
+      console.log('   waits', (m.need ?? []).map((n) => `${(n[0] / 1000).toFixed(1)} ${n[1]}`).join('  ')); console.log('   hold', JSON.stringify(r.arrival), 'cloud', JSON.stringify(r.cloud), 'terrain', JSON.stringify(r.terrain), 'keeper', JSON.stringify(r.keeper ?? null));
       for (const p of top.slice(0, Number(args.top || 12))) console.log(`   ${String(p.ms).padStart(6)} ms  ${p.name.padEnd(34)} at ${p.at} blocked ${p.block} ${p.drawn ? 'drawn ' + p.drawn : 'NEVER DRAWN'} chars ${p.chars}`);
     }
     if (args.keep) console.log('profile', dir); else fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
