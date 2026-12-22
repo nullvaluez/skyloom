@@ -54,6 +54,7 @@ check('valleys: a sea at dawn, wisps at midday, more in the evening', L(4, true)
 check('midday mist is torn, dawn mist is a sheet', L(45, true).torn > 0.8 && L(3, true).torn < 0.05);
 check('wind clears it', L(4, true, { ...calm, windX: 14 }).valley < 0.12);
 check('water: cool mornings only', L(4, true).water > 0.5 && L(45, true).water === 0 && L(4, false).water < 0.1 && L(4, true, { ...calm, airC: 22 }).water === 0);
+check('a fog sheet only for reported fog in still air', L(20, true).sheet === 0 && L(20, true, { ...calm, fogT: 0.6 }).sheet === 0 && L(20, true, { ...calm, fogT: 1 }).sheet > 0.9 && L(20, true, { ...calm, fogT: 1, windX: 14 }).sheet < 0.1);
 check('forest: after rain only', L(20, true).wood === 0 && L(20, true, { ...calm, wetT: 1 }).wood > 0.5);
 
 // The grid on made-up land. 512 m cells; a river falls 5 % between 700 m walls, a canyon cuts a plateau, a coast has one wall, a plain has none.
