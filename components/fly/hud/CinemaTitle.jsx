@@ -40,6 +40,7 @@ import {
   tourStops,
   TITLE_TOUR,
 } from '@/lib/fly/title-tour';
+import { warmPlace } from '@/lib/fly/wild/cover';
 import { useDeviceLayout } from '@/hooks/use-device-layout';
 import { CreditsPanel } from './CreditsPanel';
 import { GLASS_ON, stillMotion } from './LivingGlass';
@@ -540,6 +541,11 @@ function CinemaBody({ runtime }) {
   const [stagePct, setStagePct] = useState(0);
   const [shownKey, setShownKey] = useState(0);
   const covered = settingsOpen || creditsOpen || logbookOpen || browserOpen || libraryOpen;
+  // WILD_COVER: the next stop's land cover, fetched while this one is on show.
+  useEffect(() => {
+    const next = shade === 'up' && auto ? stops[tourStep(stops.length, here, 1)] : null;
+    if (next) warmPlace(next.lat, next.lon);
+  }, [shade, auto, stops, here]);
   const live = useRef({});
   useEffect(() => {
     live.current = { auto, covered, here, stops, bootReady, pos: view ? { lat: view.lat, lon: view.lon } : null };

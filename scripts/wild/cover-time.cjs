@@ -16,7 +16,7 @@ const root = path.resolve(__dirname, '../..');
 const args = Object.fromEntries(process.argv.slice(2).map((s) => { const [k, ...v] = s.replace(/^--/, '').split('='); return [k, v.join('=') || true]; }));
 const PLACES = { smokies: [35.61, -83.48, 1900, 140], zion: [37.23, -112.96, 1900, 10], alps: [46.5935, 7.9091, 2700, 185], blackforest: [48.05, 8.05, 1000, 160], powell: [40.199, -83.0811, 520, 339] };
 const port = Number(args.port || 3452), base = `http://127.0.0.1:${port}`, out = path.resolve(args.out || '.graphics-review/cover/time');
-const arms = String(args.arms || 'off,on').split(','), names = String(args.places || Object.keys(PLACES).join(',')).split(','), limit = Number(args.limit || 120) * 1000;
+const arms = String(args.arms || 'off,on').split(','), names = String(args.places || Object.keys(PLACES).join(',')).split(','), limit = Number(args.limit || 90) * 1000;
 fs.mkdirSync(out, { recursive: true });
 const report = { arms, names, jumps: 0, crashes: [], errors: [], runs: [] }, save = () => fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -24,7 +24,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let server = null;
 async function restart() {
   if (server) { server.kill(); await new Promise((r) => server.once('exit', r)); }
-  server = spawn(process.execPath, [path.join(root, 'node_modules/next/dist/bin/next'), 'start', '-H', '127.0.0.1', '-p', String(port)], { cwd: root, stdio: 'ignore' });
+  server = spawn(process.execPath, [path.join(root, 'node_modules/next/dist/bin/next'), 'start', '-H', '127.0.0.1', '-p', String(port)], { cwd: root, stdio: 'ignore', env: { ...process.env, ...(args.dist ? { FLY_BUILD_DIR: args.dist } : {}) } });
   for (let i = 0; i < 60; i++) { try { if ((await fetch(base + '/robots.txt')).status) return; } catch { await wait(250); } }
   throw Error('server did not start');
 }
@@ -93,7 +93,15 @@ const visit = async ({ p, limit }) => {
     const browser = await chromium.launch({ channel: 'chrome', headless: true, ...(args.dumps ? { ignoreDefaultArgs: ['--disable-breakpad'] } : {}), args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', ...(args.dumps ? ['--enable-crash-reporter', '--crash-dumps-dir=' + path.resolve(args.dumps)] : [])] });
     const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 }); let net = [];
     page.on('pageerror', (e) => report.errors.push(e.message.slice(0, 300)));
-    page.on('crash', () => { report.crashes.push({ arm, round, jumps: report.jumps }); save(); console.log('PAGE CRASHED after', report.jumps, 'jumps'); });
+    const watch = await browser.newBrowserCDPSession(); await watch.send('Target.setDiscoverTargets', { discover: true });
+    let crashed; const crash = new Promise((_, no) => { crashed = no; }); crash.catch(() => {});
+    watch.on('Target.targetCrashed', async (e) => {
+      const c = { arm, round, jumps: report.jumps, status: e.status, code: '0x' + (e.errorCode >>> 0).toString(16), at: new Date().toISOString(), dumps: [] }; report.crashes.push(c); save(); console.log('PAGE CRASHED', JSON.stringify(c));
+      // The profile, and the dump in it, go when the browser closes.
+      if (args.dumps) try { const { arguments: a } = await watch.send('Browser.getBrowserCommandLine'), dir = a.find((x) => x.startsWith('--user-data-dir=')).slice(16); await wait(3000); fs.mkdirSync(args.dumps, { recursive: true });
+        for (const f of fs.readdirSync(dir, { recursive: true })) if (String(f).endsWith('.dmp')) { const to = path.join(args.dumps, `${Date.now()}-${path.basename(String(f))}`); fs.copyFileSync(path.join(dir, String(f)), to); c.dumps.push(to); } save(); } catch (x) { console.log('no dump', x.message); }
+      crashed(Error('page crashed'));
+    });
     const log = (kind) => async (q) => { const u = q.url(), k = u.includes('terrascope') ? 'wmts' : u.includes('/api/land-cover') ? 'route' : /openfreemap.*\.pbf/.test(u) ? 'vector' : null; if (!k) return; const s = kind ? await q.response().then((r) => r?.status(), () => 0) : 0, t = q.timing(); net.push({ k, s, ms: t.responseEnd > 0 ? t.responseEnd : null, at: Date.now() }); };
     page.on('requestfinished', log(true)); page.on('requestfailed', log(false));
     await page.addInitScript(init);
@@ -108,7 +116,7 @@ const visit = async ({ p, limit }) => {
       for (const visitNo of ['cold', 'warm']) for (const name of order) {
         if (slot) fs.utimesSync(slot, new Date(), new Date());
         net = []; report.jumps++;
-        const v = await page.evaluate(visit, { p: PLACES[name], limit }), by = {};
+        const v = await Promise.race([page.evaluate(visit, { p: PLACES[name], limit }), crash]), by = {};
         for (const k of ['wmts', 'route', 'vector']) { const l = net.filter((q) => q.k === k), ms = l.map((q) => q.ms).filter(Boolean).sort((x, y) => x - y); if (l.length) by[k] = { n: l.length, bad: l.filter((q) => q.s !== 200).length, med: Math.round(ms[ms.length >> 1] ?? 0), max: Math.round(ms.at(-1) ?? 0) }; }
         report.runs.push({ round, arm, visit: visitNo, name, ...v, net: by }); save();
         console.log(`${arm} r${round} ${visitNo} ${name} full=${v.at.full ?? '>' + limit} far=${v.at.far} near=${v.at.near} first=${v.at.first} reveal=${v.at.revealed} near ${v.near} far ${v.far} build=${JSON.stringify(v.build)} worker=${JSON.stringify(v.worker)} miss=${v.misses} net=${JSON.stringify(by)}`);
