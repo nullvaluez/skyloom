@@ -3,7 +3,8 @@ import { weatherStatus } from '@/lib/fly/data-status.mjs';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { SETTLE_CALM, WEATHER } from '@/lib/fly/fly-constants';
+import { SETTLE_CALM, WEATHER as REPORTED_WEATHER } from '@/lib/fly/fly-constants';
+import { wildWeather } from '@/lib/fly/wild-earth';
 import {
   computeTargets,
   createWeatherState,
@@ -11,6 +12,8 @@ import {
 } from '@/lib/fly/weather-model';
 import { settleOn, sinceRevealMs } from '@/lib/fly/settle';
 import { useFlyStore } from '@/stores/fly-store';
+
+const WEATHER = wildWeather(REPORTED_WEATHER);
 
 // Round 16 "Living World" — real weather at the player's position.
 //

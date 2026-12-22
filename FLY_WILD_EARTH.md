@@ -271,9 +271,10 @@ midday "wisps" were a solid sheet: the noise that tears them never fell to the t
 And after rain the scraps on forest read as dry scrub in the sun. Both are redone and the
 first has a gate; the air ledger has the numbers.
 
-**Third pass, December 22.** "WAY too much fog in Manhattan": the sunrise mist over its
-rivers and the sheet in reported fog. Both cut to wisps and low banks, reported fog's haze to
-two fifths, and low-sun haze by a quarter to a third (air ledger, "Third pass").
+**Third pass, December 22.** "WAY too much fog in Manhattan", then "why is there ANY fog in
+Manhattan or at this altitude". Now there is none: no mist near a city, and reported fog no
+longer touches the air a pilot flies through. Low-sun haze is a quarter to a third thinner
+(air ledger, "Third pass"). The rule: mist belongs to wild valleys, wild water and wet forest.
 
 **Open**
 

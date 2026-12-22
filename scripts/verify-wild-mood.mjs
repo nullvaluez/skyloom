@@ -69,7 +69,7 @@ check('valleys: a sea at dawn, wisps at midday, more in the evening', L(4, true)
 check('midday mist is torn, dawn mist is a sheet', L(45, true).torn > 0.8 && L(3, true).torn < 0.05);
 check('wind clears it', L(4, true, { ...calm, windX: 14 }).valley < 0.12);
 check('water: wisps on cool mornings only', L(4, true).water > 0.2 && L(4, true).water < 0.5 && L(45, true).water === 0 && L(4, false).water < 0.1 && L(4, true, { ...calm, airC: 22 }).water === 0);
-check('a fog sheet only for reported fog in still air', L(20, true).sheet === 0 && L(20, true, { ...calm, fogT: 0.6 }).sheet === 0 && L(20, true, { ...calm, fogT: 1 }).sheet > 0.9 && L(20, true, { ...calm, fogT: 1, windX: 14 }).sheet < 0.1);
+check('fog in a report feeds valley mist, and in still air only', L(20, true, { ...calm, fogReportT: 1 }).valley > L(20, true).valley && L(20, true, { ...calm, fogReportT: 1, windX: 14 }).valley < 0.3);
 { // The banks as the shader cuts them from the real noise, read as a 128 m step reads it, over 200 valleys of 900 m by 4 km.
   const raw = fs.readFileSync(new URL('../public/materials/cinema-v1/cloud-density.rg', import.meta.url)), mips = [Float32Array.from({ length: 64 ** 3 }, (_, i) => raw[i * 2] / 255)];
   for (let n = 32; n >= 4; n /= 2) { const w = 2 * n, m = new Float32Array(n ** 3); mips.at(-1).forEach((v, i) => { m[(i % w >> 1) + n * ((Math.floor(i / w) % w >> 1) + n * (Math.floor(i / w / w) >> 1))] += v / 8; }); mips.push(m); }
@@ -93,18 +93,18 @@ check('a rebase moves no mist', uses.join('|') === 'xz+uGMDrift.xy|world.xz+uGMD
   Object.defineProperty(globalThis, 'performance', { configurable: true, value: { now: () => now } });
   globalThis.fetch = async () => { if (++tries === 1) throw Error('offline'); return { ok: true, arrayBuffer: async () => new ArrayBuffer(64 ** 3 * 2) }; };
   mist.mistNoise(); await rest(); mist.mistNoise(); await rest(); const early = tries; now += 21000; mist.mistNoise(); await rest();
-  const first = [mist.updateMist(lv, 1 / 60, 14), turnOf.w]; for (let i = 0; i < 120; i++) mist.updateMist(lv, 1 / 60, 14);
-  check('the mist asks again for noise that failed, and fades in when it lands', early === 1 && tries === 2 && first[0] === 14 && first[1] < 0.02 && turnOf.w === 1, `${tries} tries, first frame ${first[1].toFixed(3)}`);
+  const first = [mist.updateMist(lv, 1 / 60, 14), turnOf.y]; for (let i = 0; i < 120; i++) mist.updateMist(lv, 1 / 60, 14);
+  check('the mist asks again for noise that failed, and fades in when it lands', early === 1 && tries === 2 && first[0] === 14 && first[1] < 0.02 && turnOf.y === 1, `${tries} tries, first frame ${first[1].toFixed(3)}`);
   Object.defineProperty(globalThis, 'performance', { configurable: true, value: real }); mist.disposeMistNoise();
 }
 
 // The grid on made-up land. 512 m cells; a river falls 5 % between 700 m walls, a canyon cuts a plateau, a coast has one wall, a plain has none.
 const block = { map: { cells: 96, aglK: 14, minKm: 36, maxKm: 120, budgetMs: 50, maxAgeSec: 30, blendSec: 5 }, floorM: 1400, reliefK: 0.32, depthM: [55, 380] };
-const grid = (height, water = () => false) => {
+const grid = (height, water = () => false, town = () => false) => {
   const f = new field.GroundField(block), w = { x0: 0, z0: 0, size: 96 * 512, cell: 512, cellM: 512 }, R = 6378137;
   const engine = { getGroundAt: (lon, lat) => ({ elev: height(lon * Math.PI / 180 * R, -Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * R), tileZ: 14 }) };
   const size = 128, span = 96 * 512 / 4, data = new Uint8Array((size * 4) ** 2);
-  for (let j = 0; j < size * 4; j++) for (let i = 0; i < size * 4; i++) data[j * size * 4 + i] = water((i + 0.5) / size * span, (j + 0.5) / size * span) ? 8 : 2;
+  for (let j = 0; j < size * 4; j++) for (let i = 0; i < size * 4; i++) { const x = (i + 0.5) / size * span, z = (j + 0.5) / size * span; data[j * size * 4 + i] = water(x, z) ? 8 : town(x, z) ? 7 : 2; }
   const uniforms = { uEarthOn: { value: 1 } };
   for (let i = 0; i < 3; i++) { uniforms[`uEarthBounds${i}`] = { value: { x: 0, y: 0, z: i ? 1e-6 : span } }; uniforms[`uEarthSlots${i}`] = { value: { x: 0, y: 0 } }; uniforms[`uEarthClass${i}`] = { value: i ? null : { image: { data, width: size * 4 } } }; }
   let n = 0; while (!f.step(engine, w, 0, 100, 50, { anchor: { x: 0, z: 0 }, uniforms }) && n++ < 400);
@@ -120,7 +120,13 @@ check('a canyon fills from its floor, not from its rim', canyon(mid, mid).floor 
 const coast = grid((x) => (x < mid ? 0 : Math.min(900, (x - mid) * 0.8)), (x) => x < mid);
 check('a coast is no valley, and its water is known', coast(mid - 1500, mid).valley < 0.05 && coast(mid - 3000, mid).water === 1 && coast(mid + 4000, mid).water === 0 && Math.abs(coast(mid - 3000, mid).level) < 1);
 check('nor is a plain or a ridge', grid(() => 300)(mid, mid).valley === 0 && grid((x) => Math.max(0, 900 - Math.abs(x - mid) * 0.4))(mid, mid).valley < 0.05);
-const { computeTargets, createWeatherState, stepWeather } = await import('../lib/fly/weather-model.js'), { WEATHER } = await import('../lib/fly/fly-constants.js');
+// A river 1.3 km wide between two walls, with a city on it in the north and a village 1.4 km across in the south.
+const urban = grid((x) => Math.min(400, Math.max(0, Math.abs(x - mid) - 700) * 0.4), (x) => Math.abs(x - mid) < 650, (x, z) => (z < 14 * 1024 && Math.abs(x - mid) < 5000) || Math.hypot(x - mid - 1400, z - 38 * 1024) < 700);
+const town = urban(mid, 8 * 1024), village = urban(mid, 38 * 1024);
+check('no mist in or beside a city, on water or in a valley; a village keeps it', town.water === 0 && town.valley === 0 && village.water > 0.9 && village.valley > 0.5, `city ${town.water} ${town.valley}, village ${village.water.toFixed(2)} ${village.valley.toFixed(2)}`);
+const { computeTargets, createWeatherState, stepWeather } = await import('../lib/fly/weather-model.js'), { WEATHER } = await import('../lib/fly/fly-constants.js'), { wildWeather } = await import('../lib/fly/wild-earth.js');
+const seen = (cfg) => computeTargets({ found: true, cloudCoverPct: 40, visM: 600 }, cfg, {});
+check('reported fog never fogs the air, and the report is still there to ask for', seen(WEATHER).fogT === 1 && seen(wildWeather(WEATHER)).fogT === 0 && seen(wildWeather(WEATHER)).fogMul === 1 && seen(wildWeather(WEATHER)).fogReportT === 1);
 const wx = createWeatherState(WEATHER), wet = computeTargets({ found: true, cloudCoverPct: 50, humidityPct: 98, wetMm: 9, tempC: 2 }, WEATHER, {}), was = { ...wx };
 stepWeather(wx, wet, 1 / 60);
 check('a new weather cell eases in', Math.abs(wx.humidT - was.humidT) < 0.01 && wx.wetT < 0.01 && Math.abs(wx.airC - was.airC) < 0.05 && wet.wetT === 1);

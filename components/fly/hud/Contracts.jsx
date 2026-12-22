@@ -414,7 +414,7 @@ export function Contracts({ runtime }) {
         if (wx.precip !== 'none' && wx.precipT > P.precipT) {
           advanceRef.current((tpl) => tpl.kind === 'weather-hold' && tpl.wx === 'precip');
         }
-        if (wx.fogT > P.fogT) {
+        if ((wx.fogReportT ?? wx.fogT) > P.fogT) {
           // Distance, not time: the fog leg is 8 km however fast you fly it.
           accumRef.current.fogM += Math.max(0, f.speed);
           while (accumRef.current.fogM >= CONTRACTS_LIVING.fogStepM) {
