@@ -121,9 +121,9 @@ def spray(b, reach, wide, twigs, leaves, size, prof, green, lean=.35, zspread=.2
         L = size * rnd(.7, 1.2); c = tone(green)
         b.leaf(q + off, out, up, L, L * aspect, c, prof, rnd(.05, .3), rnd(-.05, .28))
 
-def cell_oak(b): spray(b, 1.66, 1.44, 11, 1500, .125, LOBED, (.20, .31, .09), aspect=.42)
-def cell_fine(b): spray(b, 1.70, 1.36, 12, 2000, .080, OVAL, (.22, .31, .10), aspect=.36, zspread=.34, stem=.012)
-def cell_tropic(b): spray(b, 1.56, 1.44, 10, 620, .22, LANCE, (.17, .33, .08), aspect=.28, zspread=.25, stem=.018)
+def cell_oak(b): spray(b, 1.66, 1.44, 13, 3300, .083, LOBED, (.20, .31, .09), aspect=.42)
+def cell_fine(b): spray(b, 1.70, 1.36, 14, 4200, .055, OVAL, (.22, .31, .10), aspect=.36, zspread=.34, stem=.012)
+def cell_tropic(b): spray(b, 1.60, 1.44, 12, 1300, .150, LANCE, (.17, .33, .08), aspect=.28, zspread=.25, stem=.018)
 
 def needles(b, p, d, n, L, w, col, spread, flat=.35):
     d = d.normalized(); u = d.orthogonal().normalized(); v = d.cross(u)
