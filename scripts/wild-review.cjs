@@ -62,10 +62,19 @@ const save = () => fs.writeFileSync(path.join(out, 'report.json'), JSON.stringif
     return Math.round(lo);
   };
   await lock();
-  const browser = await chromium.launch({ channel: 'chrome', headless: !args.headed, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--enable-gpu-benchmarking', ...(args.uncapped ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [])] });
+  const browser = await chromium.launch({ channel: 'chrome', headless: !args.headed, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--enable-gpu-benchmarking', ...(args.dumps ? ['--enable-crash-reporter', '--crash-dumps-dir=' + path.resolve(args.dumps)] : []), ...(args.uncapped ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [])] });
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: Number(args.dpr || 1) });
   page.on('pageerror', e => { report.errors.push('pageerror ' + e.message.slice(0, 600)); save(); });
   page.on('console', m => { const t = m.text(); if (m.type() === 'error' && /shader|WebGL|GLSL|ReferenceError|TypeError/i.test(t)) { report.errors.push(t.slice(0, 3000)); save(); } });
+  const watch = await browser.newBrowserCDPSession();
+  await watch.send('Target.setDiscoverTargets', { discover: true });
+  watch.on('Target.targetCrashed', e => { report.errors.push(`page crashed: ${e.status} ${e.errorCode} (0x${(e.errorCode >>> 0).toString(16)})`); save(); console.log(report.errors.at(-1));
+    // The profile, and the dump in it, are deleted when the browser closes.
+    if (args.dumps) watch.send('Browser.getBrowserCommandLine').then(async ({ arguments: a }) => {
+      const dir = (a.find(x => x.startsWith('--user-data-dir=')) || '').slice(16);
+      await new Promise(r => setTimeout(r, 1500));
+      for (const f of fs.readdirSync(dir, { recursive: true })) if (String(f).endsWith('.dmp')) fs.copyFileSync(path.join(dir, String(f)), path.join(args.dumps, Date.now() + '-' + path.basename(String(f))));
+    }).catch(x => console.log('no dump: ' + x.message)); });
   const first = shots[0];
   await page.addInitScript(({ quality, sun, view }) => {
     Object.defineProperty(navigator, 'webdriver', { configurable: true, get: () => false });
@@ -165,4 +174,4 @@ const save = () => fs.writeFileSync(path.join(out, 'report.json'), JSON.stringif
     }
   }
   save(); await browser.close(); console.log(`DONE errors=${report.errors.length} -> ${out}`);
-})().catch(e => { report.errors.push('fatal ' + e.message); save(); console.error(e); process.exit(1); });
+})().catch(async e => { report.errors.push('fatal ' + e.message); if (args.dumps) await new Promise(r => setTimeout(r, 4000)); save(); console.error(e); process.exit(1); });
