@@ -8,7 +8,7 @@ register('./_node-resolve.mjs', import.meta.url);
 const { createPassPrewarm } = await import('../lib/fly/pass-prewarm.mjs');
 
 const listeners = {};
-const gl = { extensions: { has: () => true }, domElement: { addEventListener: (n, f) => { listeners[n] = f; }, removeEventListener() {} },
+const gl = { extensions: { has: () => true }, domElement: { addEventListener: (n, f) => { (listeners[n] ??= []).push(f); }, removeEventListener() {} },
   getRenderTarget: () => null, setRenderTarget() {}, compile: () => new Set(), getContext: () => ({ isContextLost: () => false }), properties: { get: () => ({}) } };
 const pass = { scene: { traverse() {} }, camera: {}, fullscreenMaterial: null };
 const A = [{ uuid: 'a1' }, { uuid: 'a2' }], B = [{ uuid: 'b1' }, { uuid: 'a2' }];
@@ -19,7 +19,7 @@ w.prepare(gl, pass, B, null); assert.equal(w.state.status, 'compiling', 'a new b
 w.prepare(gl, pass, A, null); assert.equal(w.state.status, 'ready', 'a linked batch is ready at once');
 w.prepare(gl, pass, B, null); assert.equal(w.state.status, 'ready');
 console.log('PASS a linked batch never waits twice');
-listeners.webglcontextlost(); w.prepare(gl, pass, A, null); assert.equal(w.state.status, 'compiling');
+listeners.webglcontextlost.forEach(f => f()); w.prepare(gl, pass, A, null); assert.equal(w.state.status, 'compiling');
 console.log('PASS a lost context forgets every batch');
 const src = readFileSync(new URL('../lib/fly/immersive-cloud-pass.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const body = src.slice(src.indexOf('  heldSky(now){') + '  heldSky(now){'.length, src.indexOf('  /** LIVING WORLD per-frame uniforms'));
