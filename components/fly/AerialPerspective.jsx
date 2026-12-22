@@ -93,6 +93,7 @@ import { bayAerialLight } from '@/lib/fly/bay-light';
 import { PHOTO_LIGHT_ON } from '@/lib/fly/photo-flags';
 import { cinemaOn } from '@/lib/fly/cinema-policy';
 import { isMobileGraphicsClass } from '@/lib/fly/device-class';
+import { WILD_AIR_ON } from '@/lib/fly/wild-earth';
 
 /**
  * Module-scope frame state. One satellite scene exists at a time, so a plain
@@ -250,7 +251,9 @@ export function getAerialState() {
 // BOTH orientations (reversed → un-reversed by the library; not reversed → the
 // standard clear), so one test is correct on every device and needs no uniform.
 // The height term stays as the second guard.
-const SKY_TEST = DEPTH_FIX.enabled ? 'depth >= 0.999999' : 'd >= 0.999999';
+// WILD EARTH (AIR) draws land out to the true horizon. 0.999999 is only 300 km
+// away, and unhazed land past it showed as a blue thread over the ocean.
+const SKY_TEST = DEPTH_FIX.enabled ? WILD_AIR_ON ? 'depth >= 0.9999999' : 'depth >= 0.999999' : 'd >= 0.999999';
 
 /**
  * ROUND 24 (D ATMOS) — the LAW variant of this pass.
