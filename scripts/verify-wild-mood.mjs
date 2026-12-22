@@ -40,16 +40,22 @@ check('both flags resolve', flags.WILD_MOOD_ON && flags.WILD_MIST_ON);
 const mood = await import('../lib/fly/wild/mood.js'), mist = await import('../lib/fly/wild/mist.js');
 const flat = (r) => Object.values(r).flat(), far = (a, b) => Math.max(...flat(a).map((v, i) => Math.abs(v - flat(b)[i]) / Math.max(1, Math.abs(v))));
 let jump = 0;
-for (const am of [true, false]) for (let el = -30; el < 80; el += 0.05) { const a = mood.moodAt(el, am), b = mood.moodAt(el + 0.05, am); a.el = b.el = 0; a.clear = b.clear = 0; jump = Math.max(jump, far(a, b)); }
+for (const pm of [0, 1]) for (let el = -30; el < 80; el += 0.05) { const a = mood.moodAt(el, pm), b = mood.moodAt(el + 0.05, pm); a.el = b.el = 0; a.clear = b.clear = 0; jump = Math.max(jump, far(a, b)); }
 check('the hours run into each other: no step in any term over 0.05 degrees of sun', jump < 0.03, `worst ${jump.toFixed(4)}`);
-check('rising and setting sun agree at midday and at midnight, where one becomes the other', far(mood.moodAt(60, true), mood.moodAt(60, false)) < 1e-9 && far(mood.moodAt(-30, true), mood.moodAt(-30, false)) < 1e-9);
+// A whole day a minute at a time, at a winter noon (4 and 26 degrees) as well as a high one.
+let turn = 0;
+for (const top of [4, 26, 60]) for (let m = -720; m < 720; m++) {
+  const at = (min) => { const h = min / 720 * Math.PI, sun = { hourAngle: h > Math.PI ? h - 2 * Math.PI : h }, el = top - 40 * (1 - Math.cos(h)) / 2, pm = mood.eveningShare(sun), r = mood.moodAt(el, pm); r.el = 0; return { ...r, ...mist.wildMistLevels(el, pm, { windX: 1, windZ: 0, airC: 6 }) }; };
+  turn = Math.max(turn, far(at(m), at(m + 1)));
+}
+check('nothing jumps at noon or at midnight, where morning becomes evening', turn < 0.05, `worst in one minute ${turn.toFixed(4)}`);
 const l = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-check('a hue never changes how bright the air is', [-10, -3, 2, 7, 20, 60].every((el) => ['air', 'sun', 'away', 'base', 'top'].every((h) => Math.abs(l(mood.moodAt(el, false)[h]) - 1) < 1e-6)));
+check('a hue never changes how bright the air is', [-10, -3, 2, 7, 20, 60].every((el) => ['air', 'sun', 'away', 'base', 'top'].every((h) => Math.abs(l(mood.moodAt(el, 0.4)[h]) - 1) < 1e-6)));
 const haze = mood.MOOD_AIR_GLSL.slice(mood.MOOD_AIR_GLSL.indexOf('vec3 wildAir('));
 check('haze takes no view angle: no line can follow the horizon', !/dir\.y|asin|acos/.test(haze));
 check('every shader that shows the sky has the band', sky.CINEMA_GLSL.split('vec3 cinemaSky(vec3 ray){').length === 2 && sky.CINEMA_GLSL.includes('cinemaSkyPlain'));
 
-const calm = { windX: 1, windZ: 0, humidT: 0.6, wetT: 0, airC: 8 }, L = (el, am, wx = calm) => mist.wildMistLevels(el, am, wx);
+const calm = { windX: 1, windZ: 0, humidT: 0.6, wetT: 0, airC: 8 }, L = (el, am, wx = calm) => mist.wildMistLevels(el, am ? 0 : 1, wx);
 check('valleys: a sea at dawn, wisps at midday, more in the evening', L(4, true).valley > 0.9 && L(50, true).valley < 0.45 && L(50, true).valley > 0.12 && L(2, false).valley > L(45, false).valley);
 check('midday mist is torn, dawn mist is a sheet', L(45, true).torn > 0.8 && L(3, true).torn < 0.05);
 check('wind clears it', L(4, true, { ...calm, windX: 14 }).valley < 0.12);
