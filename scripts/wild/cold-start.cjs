@@ -75,6 +75,8 @@ const init = ({ salt, quality }) => {
       if (typeof args.init === 'string') await page.addInitScript({ content: fs.readFileSync(args.init, 'utf8') });
       await page.route('**/api/aircraft?**', (r) => r.fulfill({ json: { ac: [], now: Date.now(), total: 0, source: 'review' } }));
       await page.route('**/api/weather**', (r) => r.fulfill({ json: { found: false } }));
+      // A player's browser is already running, so its GPU process is awake. Starting that takes seconds and is not ours.
+      await page.goto(new URL('/robots.txt', args.url || 'http://127.0.0.1:3451').href); await page.evaluate(async () => { const gl = document.createElement('canvas').getContext('webgl2'); for (let i = 0; i < 90; i++) { gl.clear(gl.COLOR_BUFFER_BIT); await new Promise((r) => requestAnimationFrame(r)); } gl.getExtension('WEBGL_lose_context')?.loseContext(); }); await wait(1000);
       const u = new URL(args.url || 'http://127.0.0.1:3451'); u.searchParams.set('graphicsReview', '1'); if (args.flags) u.searchParams.set('flags', args.flags);
       await page.goto(u.href, { waitUntil: 'commit', timeout: 60000 });
       await page.waitForFunction(() => window.__marks?.title, undefined, { timeout: 60000, polling: 50 }).catch(() => {});

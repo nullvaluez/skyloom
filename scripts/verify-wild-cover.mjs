@@ -99,6 +99,33 @@ ok('on, it does', WILD_COVER_ON && C.coverRequest()?.landCover === true);
   let late = 0, now = 0, x = X; for (; now < 60; now += .25) { x += 250 * k * .25; for (const u of need(x + 250 * k * 1.5, Z)) if (!added.includes(u)) late++; C.warmAhead({ x, z: Z }, k, now + .25); await wait(2); }
   ok('at 250 m/s nothing is asked for that is not already on its way', late === 0, `${added.length - here} more blocks in 15 km`); ok('no block is asked for twice', new Set(added).size === added.length);
 }
+
+// 7. A slow program is linked once more by a worker, and asked for only long after the page's own is done.
+const { KEEPER, shaderKeeper, startShaderKeeper } = await import(L + 'wild/shader-keeper.js'); Object.assign(KEEPER, { slowMs: 40, lookMs: 5, settleMs: 30 });
+Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: '', maxTouchPoints: 0, userAgentData: {}, hardwareConcurrency: 16 } }); globalThis.OffscreenCanvas = class {};
+const mail = []; let alive = 0; globalThis.Worker = class { constructor() { alive++; } postMessage(m) { mail.push([m, performance.now()]); if (m.collect !== undefined) setTimeout(() => this.onmessage({ data: { id: m.collect, ok: true, ms: 1 } }), 2); } terminate() { alive--; } };
+const start = performance.now(), program = (name, readyAt) => ({ name, vertexShader: name + '.v', fragmentShader: name + '.f', isReady: () => performance.now() - start > readyAt });
+const gl = { info: { programs: [program('quick', 20), program('ground', 120)] }, extensions: { has: (n) => n !== 'OES_never' }, getContext: () => ({ isContextLost: () => false, getSupportedExtensions: () => ['EXT_color_buffer_float', 'KHR_parallel_shader_compile', 'OES_never'], getShaderSource: (s) => `text of ${s}` }) };
+const stopKeeper = startShaderKeeper(gl); await wait(700); stopKeeper();
+ok('only the slow one is sent, with its own text', shaderKeeper.sent === 1 && mail[0]?.[0].fragment === 'text of ground.f', shaderKeeper.names.join());
+ok('the worker is never told to use the extension that loses programs', mail[0]?.[0].extensions.join() === 'EXT_color_buffer_float' && !/getExtension\(['"]KHR/.test(src('lib/fly/wild/shader-keeper.worker.js')));
+ok('it is asked for well after the page had it, and then let go', shaderKeeper.kept === 1 && mail[1]?.[1] - start > 120 + 100 && alive === 0, `${Math.round(mail[1]?.[1] - start)} ms`);
+
+// 8. What the curtain waits for: the nearest city photo first, nothing nobody draws, no fade nobody sees.
+const { pumpRevealPhotos } = await import(L + 'one-reveal-born.js'), span = WORLD / 2 ** 12, group = (gx, gy) => ({ z: 14, gx, gy }), chunks = new Map([['near', { state: 'ready', group: group(1205, 1540), standIns: { slot: -1 }, standInD: 0 }]]), photos = [];
+const engine = { _orWaiting: new Set(), chunks, _horizon: { groupN: 4 }, _photoArrived: [], _photos: { get: () => null, want: (list, budget = 1, atOnce = 1) => photos.push([list.map((e) => e.key), Math.min(budget, atOnce)]) }, _velPx: -WORLD / 2 + 1205.5 * span, _velPz: -WORLD / 2 + 1540.5 * span };
+for (let i = 1; i < 9; i++) { chunks.set('far' + i, { state: 'draping', group: group(1205 + i, 1540) }); engine._orWaiting.add('far' + i); }
+pumpRevealPhotos(engine, 1, 'reveal'); ok('behind the curtain the group under the aircraft gets its photo first, four at a time', photos[0][0].join() === 'near,far1,far2,far3,far4,far5,far6,far7,far8' && photos[0][1] === 4, photos[0][0].slice(0, 3).join());
+pumpRevealPhotos(engine, 2, true); ok('in flight they still come one at a time', photos[1][1] === 1);
+const { skyPrewarmObject, provideSkyPrewarm } = await import(L + 'sky-prewarm.js'); let cloned = 0; provideSkyPrewarm('cloud-r25', () => [{ clone: () => { cloned++; return {}; } }]);
+ok('no second set of cloud programs, no opaque or Classic ground program', skyPrewarmObject('cloud-r25').children.length === 0 && cloned === 0 && src('lib/fly/prewarm.js').includes('WILD_COVER_ON ? [true] : [false, true]') && src('lib/fly/r25-ground.js').includes('if (WILD_COVER_ON || _st.warm') && src('lib/fly/light-prewarm.js').includes('if (WILD_COVER_ON) return new Group()'));
+const { birthK, makeBirth } = await import(L + 'settle.js'), { setRevealCovered } = await import(L + 'one-reveal-state.js');
+setRevealCovered(true); const born = birthK(makeBirth(), 10, true, 1, 2.5); setRevealCovered(false); const seen2 = birthK(makeBirth(), 10, true, 1, 2.5); ok('a layer is simply there behind the curtain and grows in when it is up', born === 1 && seen2 === 0, `${born}, ${seen2}`);
+
+// 9. The forest builder's shortcuts are the long way round, bit for bit.
+const { noiseOver } = await import(L + 'toy-world/worker/wild-forest.js'), { vnoise } = await import(L + 'toy-world/worker/ground-canopy.js'), at = noiseOver(-912.4, -880.2, 455.1, 470.9, 6.8); let off = 0;
+for (let i = 0; i < 20000; i++) { const x = -912.4 + 32.2 * ((i * .61803) % 1), y = 455.1 + 15.8 * ((i * .41421) % 1); if (at(x, y) !== vnoise(x, y, 6.8)) off++; }
+ok('the noise table is the noise', off === 0, `${off} of 20000 differ`);
 globalThis.Request = RealRequest; Object.assign(globalThis, saved);
 ok('the workers read no flag', !/WILD_COVER_ON|wild-earth|wild\/cover'/.test(src('lib/fly/world-cover.js') + src('lib/fly/toy-world/worker/wild-forest.js') + src('lib/fly/land-cover-tiles.js')));
 console.log(fail ? `WILD COVER: ${fail} FAILED` : 'WILD COVER: all passed'); process.exit(fail ? 1 : 0);
