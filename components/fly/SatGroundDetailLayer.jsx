@@ -7,6 +7,8 @@ import { useFlyStore } from '@/stores/fly-store';
 import { mercatorScale } from '@/lib/fly/coords';
 import { NEAR_GROUND, nearGroundOn } from '@/lib/fly/near-ground';
 import { buildGroundDetail, buildGroundScrubGeometry, createGroundScrubMaterial, DETAIL_UNIFORMS } from '@/lib/fly/near-ground-detail';
+import { buildScrubCards, createScrubMaterial } from '@/lib/fly/wild/forest-scrub';
+import { wildForestActive } from '@/lib/fly/wild/forest-config';
 import { applyBendAnchor } from '@/lib/fly/toy-world/world-bend';
 import { NEAR_SUPPORT, updateNearContactMatrices } from '@/lib/fly/near-ground-support';
 import { beginGroundBatch, endGroundBatch } from '@/lib/fly/terrain-ground-query';
@@ -29,9 +31,11 @@ export function SatGroundDetailLayer({ runtime, flight }) {
       count: 0, cursor: 0, maxOffset: 0, baseRadius: 0, offset: -0.05 } });
   const support = useMemo(() => ({ active: true,
     heightAt: (x, z, y) => runtime.satVeg?.groundAtNear?.(x, z, y) ?? y }), [runtime]);
-  const geometry = useMemo(() => buildGroundScrubGeometry(), []);
-  const material = useMemo(() => createGroundScrubMaterial(applyBendAnchor), []);
-  const depth = useMemo(() => createGroundScrubMaterial(applyBendAnchor, true), []);
+  // WILD EARTH FOREST: leafy shrubs in place of the solid scrub, same rows and the same one draw.
+  const wild = useMemo(() => wildForestActive(), []);
+  const geometry = useMemo(() => (wild ? buildScrubCards() : buildGroundScrubGeometry()), [wild]);
+  const material = useMemo(() => (wild ? createScrubMaterial : createGroundScrubMaterial)(applyBendAnchor), [wild]);
+  const depth = useMemo(() => (wild ? createScrubMaterial : createGroundScrubMaterial)(applyBendAnchor, true), [wild]);
   useEffect(() => () => { geometry.dispose(); material.dispose(); depth.dispose(); }, [geometry, material, depth]);
   const detailFrame = () => {
     const mesh = meshRef.current;
