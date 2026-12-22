@@ -13,7 +13,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { wrap } from 'comlink';
-import { DataTexture, NearestFilter, NoColorSpace, RedFormat, SRGBColorSpace, TextureLoader, UnsignedByteType, Vector3 } from 'three';
+import { DataTexture, MathUtils, NearestFilter, NoColorSpace, RedFormat, SRGBColorSpace, TextureLoader, UnsignedByteType, Vector3 } from 'three';
 import { useFlyStore } from '@/stores/fly-store';
 import { cinemaProfile } from '@/lib/fly/cinema-policy';
 import { mercatorScale } from '@/lib/fly/coords';
@@ -31,6 +31,7 @@ import { ForestGround } from '@/lib/fly/wild/forest-ground';
 import { createForestUniforms } from '@/lib/fly/wild/forest-material';
 import { FOLIAGE } from '@/lib/fly/wild/forest-scrub';
 
+const { smoothstep } = MathUtils;
 const WORLD = 2 * Math.PI * 6378137, COVER = 32, TABLE = 64; // the table: rows 0..31 which z14 tiles have their own trees, from texel 2048 on the tile slot of each texture line
 
 function createForest(runtime) {
@@ -46,7 +47,7 @@ function createForest(runtime) {
   uniforms.uWfSlope.value.set(...FOREST.slope); uniforms.uWfCast.value.set(...tier.cast); uniforms.uWfTone.value.set(...FOREST.tone);
   const shadows = SAT_SHADOWS.enabled && globalThis.window?.__flySatShadowOverride !== 0;
   const draw = new ForestDraw(uniforms, shadows);
-  return { tier, uniforms, engine, ground, cover, draw, bake: null, textures: null, weight: 0, x0: 0, z0: 0, coverSig: null, vel: new Vector3(), last: null };
+  return { tier, uniforms, engine, ground, cover, draw, bake: null, textures: null, weight: 0, there: 0, x0: 0, z0: 0, coverSig: null, vel: new Vector3(), last: null };
 }
 
 export function WildForestLayer({ runtime, flight }) {
@@ -57,17 +58,19 @@ export function WildForestLayer({ runtime, flight }) {
     const workers = [make(), make()], api = workers.map((w) => withRunwayGeometry(wrap(w))); for (const a of api) a.init().catch(() => {});
     forest.engine.setWorkers(api[0], api[1]);
     let live = true; const loader = new TextureLoader();
-    const load = (name, space) => loader.loadAsync(`/materials/wild-forest-v1/${name}.webp`).then((t) => { t.colorSpace = space; t.anisotropy = 4; return t; });
-    Promise.all([load('leaves-color', SRGBColorSpace), load('leaves-mask', NoColorSpace)]).then(([color, mask]) => {
+    let retry = null; const load = (name, space) => loader.loadAsync(`/materials/wild-forest-v1/${name}.webp`).then((t) => { t.colorSpace = space; t.anisotropy = 4; return t; });
+    const foliage = (tries = 0) => Promise.all([load('leaves-color', SRGBColorSpace), load('leaves-mask', NoColorSpace)]).then(([color, mask]) => {
       if (!live) { color.dispose(); mask.dispose(); return; }
+      forest.error = null;
       forest.textures = { color, mask }; FOLIAGE.uWfColor.value = color; FOLIAGE.uWfMask.value = mask;
       forest.bake = new ForestBake(forest.textures); forest.uniforms.uWfAtlas.value = forest.bake.target.texture;
-    }).catch((error) => { forest.error = String(error?.message ?? error); });
-    const restored = () => { forest.engine.reset(); forest.bake?.dispose(); if (forest.textures) { forest.bake = new ForestBake(forest.textures); forest.uniforms.uWfAtlas.value = forest.bake.target.texture; } };
+    }).catch((error) => { forest.error = String(error?.message ?? error); if (live) retry = setTimeout(foliage, tries ? 15000 : 5000, tries + 1); });
+    foliage();
+    const restored = () => { forest.engine.reset(); forest.ground.reset(); forest.bake?.dispose(); if (forest.textures) { forest.bake = new ForestBake(forest.textures); forest.uniforms.uWfAtlas.value = forest.bake.target.texture; } };
     gl.domElement.addEventListener('webglcontextrestored', restored);
     if (globalThis.window) window.__wildForest = forest;
     return () => {
-      live = false; FOLIAGE.uWfColor.value = FOLIAGE.uWfMask.value = null; gl.domElement.removeEventListener('webglcontextrestored', restored); for (const w of workers) w.terminate();
+      live = false; clearTimeout(retry); FOLIAGE.uWfColor.value = FOLIAGE.uWfMask.value = null; gl.domElement.removeEventListener('webglcontextrestored', restored); for (const w of workers) w.terminate();
       forest.engine.dispose(); forest.ground.dispose(); forest.bake?.dispose(); forest.textures?.color.dispose(); forest.textures?.mask.dispose(); forest.cover.dispose(); forest.draw.dispose();
       WILD_UNIFORMS.uWildCanopy.value.set(0, 1, 0, 0); if (window.__wildForest === forest) delete window.__wildForest;
     };
@@ -112,8 +115,9 @@ export function WildForestLayer({ runtime, flight }) {
       covered: (q, b) => { const B = q.B, per = 4 / B, x = q.x * 4 - tx + Math.floor((b % B) * per), y = q.y * 4 - tz + Math.floor(Math.floor(b / B) * per); return x >= 0 && y >= 0 && x < COVER && y < COVER && data[y * TABLE + x] === 255; },
       nearCell: (q, cell) => f.engine.nearCell(q, cell),
     });
-    const far = f.engine.progress().far, there = far[1] ? far[0] / far[1] : 0;
-    WILD_UNIFORMS.uWildCanopy.value.set(f.tier.edge[0], f.tier.edge[1], f.weight * there, 0);
+    // The painted canopy gives way as the ring grows in; an edge tile still loading does not bring it back.
+    f.there += (smoothstep(f.engine.stood(), .2, .85) - f.there) * (1 - Math.exp(-dt));
+    WILD_UNIFORMS.uWildCanopy.value.set(f.tier.edge[0], f.tier.edge[1], f.weight * f.there, 0);
     if (t - statAt.current > .5 && window.__flyStats) { statAt.current = t; (window.__flyStats.wild ??= {}).forest = { ...f.engine.stats(), ...f.draw.stats, weight: +f.weight.toFixed(2), bakeMs: Math.round(f.bake?.ms ?? -1), ground: { ...f.ground.stats }, ...(f.error ? { error: f.error } : null) }; }
   }, -.85);
 

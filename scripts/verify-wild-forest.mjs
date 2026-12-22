@@ -57,4 +57,31 @@ ok('the impostor atlas fits a texture array and covers the upper hemisphere', LA
 const pool = new LinePool(100), p1 = pool.take(40), p2 = pool.take(40); pool.give(p1, 40); const p3 = pool.take(30); pool.give(p2, 40); pool.give(p3, 30);
 ok('the row pool reuses and merges its lines', pool.free.length === 1 && pool.free[0][1] === 100 && pool.used === 0);
 ok('tile slots fit the photo atlas and the rings', PHOTO_COLS * PHOTO_ROWS >= MAX_TILES && [C.WILD_FOREST.ultra, C.WILD_FOREST.high].every((t) => t.nearTiles + t.farTiles <= MAX_TILES && t.lines <= 2048 && t.hand[1] < t.nearR && t.edge[1] < t.farR));
+
+// 5. The streamer, flown headless with a stub worker, terrain and renderer.
+const { ForestEngine } = await import('../lib/fly/wild/forest-engine.js');
+const fly = async ({ tier, lat = 0, speed = 0, seconds, step = .05, ground, lines, each }) => {
+  const asked = [], reply = (z, x, y, kind, { wildForest: w }) => { asked.push({ key: `${z}/${x}/${y}`, elev: w.elev, at: now }); const n = lines[w.ring], B = 8; return Promise.resolve({ wildForest: { rows: { length: n * ROW_W * 4, subarray: () => null }, blocks: new Uint32Array(B * B * 2), nearIds: null, nearAt: null, cover: null, stats: { trees: 1, forms: [], ms: 1 } } }); };
+  const worker = { buildTile: reply, forestPhoto: async () => ({ data: null, judged: true, leaf: 1, green: 1 }) };
+  let now = 0; const e = new ForestEngine({ cfg: C.WILD_FOREST, tier, lines: tier.lines, ground, photoSource: () => ({ getUrl: () => 'x' }), reference: null });
+  e._copy = () => {}; e.setWorkers(worker, worker);
+  const k = 1 / Math.cos(lat * Math.PI / 180), z0 = -6378137 * Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)); let x = 2.2e6;
+  for (; now < seconds; now += step) { x += speed * k * step; e.update(now, x, z0, speed * k, 0, k); for (let i = 0; i < step * 60; i++) e.upload(null); each?.(e, now); await null; await null; await new Promise(setImmediate); }
+  return { e, asked };
+};
+const flat = { range: () => ({ lo: 0, hi: 10 }), height: () => 0 };
+{ // The first terrain over a new place is a tile that spans a continent.
+  let fine = false, bare = 0; const seen = new Set(), ground = { range: () => ({ lo: 0, hi: 10 }), height: (x, z, widest = Infinity) => (fine ? 1800 : widest < Infinity ? NaN : 0) };
+  const tier = { ...C.WILD_FOREST.high, nearTiles: 4, farTiles: 4 };
+  const { e, asked } = await fly({ tier, seconds: 16, ground, lines: { near: 10, far: 10 }, each: (q, t) => { fine = t > 8; for (const o of q.tiles.values()) if (o.state === 'live' && o.birth > .5) seen.add(o.key.replace('~', '')); for (const key of seen) if (![...q.tiles.values()].some((o) => o.key.replace('~', '') === key && o.state === 'live')) bare++; } });
+  ok('a tile waits for terrain that knows its height', asked[0].at >= 4, `first request at ${asked[0].at.toFixed(1)} s`);
+  ok('one built on a coarse guess is asked again, once, when the real height arrives', asked.length === 16 && asked.slice(8).every((a) => a.at > 8 && a.elev.every((h) => h === 1800)), `${asked.length} requests`);
+  ok('its old trees stand until the right ones have grown', bare === 0 && [...e.tiles.values()].every((t) => !t.sketch && !t.rough));
+  ok('the painted canopy gives way by how far the trees have grown', e.stood() === 1);
+}
+for (const name of ['high', 'ultra']) { // Full tropical tiles, the largest there are.
+  const tier = C.WILD_FOREST[name], since = new Map(); let worst = 0;
+  for (const speed of [150, 250]) await fly({ tier, lat: -3, speed, seconds: 150, step: .1, ground: flat, lines: { near: 49, far: 110 }, each: (q, t) => { if (t > 15) for (const o of q.uploads) if (o.slot < 0) { const key = `${speed}${o.key}`; if (!since.has(key)) since.set(key, t); worst = Math.max(worst, t - since.get(key)); } } });
+  ok(`the ${name} tree texture has room for full tropical forest in flight`, worst < 3, `longest wait ${worst.toFixed(1)} s`);
+}
 console.log(fail ? `${fail} FAILED` : 'ALL PASS'); process.exit(fail ? 1 : 0);

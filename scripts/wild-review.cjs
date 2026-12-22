@@ -62,7 +62,7 @@ const save = () => fs.writeFileSync(path.join(out, 'report.json'), JSON.stringif
     return Math.round(lo);
   };
   await lock();
-  const browser = await chromium.launch({ channel: 'chrome', headless: !args.headed, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--enable-gpu-benchmarking', ...(args.dumps ? ['--enable-crash-reporter', '--crash-dumps-dir=' + path.resolve(args.dumps)] : []), ...(args.uncapped ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [])] });
+  const browser = await chromium.launch({ channel: 'chrome', headless: !args.headed, ...(args.dumps ? { ignoreDefaultArgs: ['--disable-breakpad'] } : {}), args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--enable-gpu-benchmarking', ...(args.dumps ? ['--enable-crash-reporter', '--crash-dumps-dir=' + path.resolve(args.dumps)] : []), ...(args.uncapped ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [])] });
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: Number(args.dpr || 1) });
   page.on('pageerror', e => { report.errors.push('pageerror ' + e.message.slice(0, 600)); save(); });
   page.on('console', m => { const t = m.text(); if (m.type() === 'error' && /shader|WebGL|GLSL|ReferenceError|TypeError/i.test(t)) { report.errors.push(t.slice(0, 3000)); save(); } });

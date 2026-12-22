@@ -801,6 +801,13 @@ async function shipPassUnder(search) {
     assert(dg?.grade === 'high' && measured === 1 && store.size === 1, 'dgpu measures once and stores');
     api.benchmarkScore({ measure });
     assert(measured === 1, 'cached for the session');
+    // Below High: measured once more on the next boot, the better kept, then final.
+    store.clear();
+    let grades = ['low', 'medium', 'high'], boots = 0;
+    const boot = () => { api.resetBenchmark(undefined); return api.benchmarkScore({ measure: () => ({ ...hi, grade: grades[boots++] }), renderer: 'laptop' }).grade; };
+    assert([boot(), boot(), boot(), boot()].join() === 'low,medium,medium,medium' && boots === 2, `a low verdict is measured twice, not every boot (${boots})`);
+    store.clear(); grades = ['medium', 'low']; boots = 0;
+    assert([boot(), boot(), boot()].join() === 'medium,medium,medium' && boots === 2, 'the better verdict stands');
     const dp = read('lib/fly/device-policy.js');
     assert(/const sessionScore = \(\) => benchmarkScore\(\{ skip: deviceClassOf\(\) === 'software' \? 'software' : null \}\);/.test(dp) && !/[^.]benchmarkScore\(\)/.test(dp), 'every policy read goes through sessionScore');
     return 'software skipped (0 ms), dgpu measured once and cached';

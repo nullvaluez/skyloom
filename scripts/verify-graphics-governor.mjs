@@ -203,6 +203,12 @@ check('scenery goes when a desktop is really slow, after the hold and not before
   const dip = scenery((clock, gov) => (clock > 100 && clock < 104 ? 22 : Math.min(50, 34 * 1.09 ** gov.idx)), 200);
   assert.deepEqual(dip.events, [], 'a four second dip is not enough');
 });
+check('frames too long for the average (0.6 to 1.3 s) still shed scenery', () => {
+  for (const dt of [.6, .9, 1.3]) { const { events } = scenery((clock, gov) => 1 / (dt * .97 ** gov.idx), 90); assert.equal(events.at(-1)?.value, 'low', `${dt} s frames`); }
+});
+check('the scenery limit is clear of 30 fps, where 60.00 and 59.95 Hz panels would disagree', () => {
+  assert.ok(Math.abs(constants.LADDER_GAIN.sceneryFps - 30) > 1);
+});
 
 check('LADDER_GAIN: steps that buy no frames are given back and the rung is held', () => {
   const env = environment();
