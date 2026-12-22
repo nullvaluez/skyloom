@@ -73,7 +73,15 @@ gives relative humidity and the rain of the last six hours; both ease in.
 **Third pass, after the owner's "way too much fog in Manhattan" and "why is there ANY fog
 in Manhattan or at this altitude".** No mist at all in or near a city, on its rivers or in
 its streets: the grid counts built-up ground within 5 km (`city`, `cityM`), and a village in
-a valley does not count as a city. Fog that a station reports no longer touches the air
+a valley does not count as a city. The first version of that missed cities. The painted class
+map leaves out cells under roofs and streets, so the denser a city the less of it was seen, and
+a grid is often built before any of the map has loaded, then stands for 30 s: Bergen lay under a
+sheet, Innsbruck, Zurich, Rio, Pittsburgh and Hong Kong had some. `mappedGround`
+(`earth-surface-engine.js`) now counts those cells, and within 12 km of the aircraft (`holdM`)
+no mist forms until the map there is in; the grid is then built again, behind the loading
+curtain in under a second. Share of built-up ground, 43 places from their own map tiles: cities
+from Bolzano up 13 to 78 %, wild country and mountain towns (Chamonix, Banff, Interlaken) 0.3
+to 6 %, Aspen and Gatlinburg 9 and 10 %. The cut is 5 to 10 %. Fog that a station reports no longer touches the air
 (`wildWeather` in `wild-earth.js`: `wx.fogT` is 0, `wx.fogReportT` keeps the report for the
 contracts); it only feeds the mist on wild valley floors. Wild rivers and lakes have wisps,
 not a sheet. Haze at a low sun is thinner by a quarter to a third.

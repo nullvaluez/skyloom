@@ -90,6 +90,8 @@ cost with `--uncapped`, and a pop meter that saves the frames either side of a
 jump. At most two captures run at once across all worktrees (it takes a lock).
 `node scripts/_wild-sheet.cjs out.jpg <columns> <width> a.png b.png ...` makes a
 labelled contact sheet.
+`node scripts/wild-cost.cjs --port=<port>` measures frame cost: use it, not
+`--uncapped`, to compare two looks or two builds.
 
 ## Ledger
 
@@ -259,7 +261,16 @@ flight, two runs each. Budget: 1 ms.
 | High | 8.7 / 9.2, 6.3 / 6.6, 7.6 / 8.4 | 9.8 / 9.8, 6.6 / 6.2, 8.0 / 7.7 |
 | Medium | 8.0 / 7.9, 6.4 / 5.8, 6.2 / 6.1 | 8.1 / 7.7, 6.5 / 6.7, 6.1 / 6.0 |
 
-Only Manhattan at High is dearer by more than the runs differ, by about 0.9 ms.
+These runs, one page load after another, differ by more than they measure: the game waits for its
+main thread, and Windows moves a hidden browser between fast and slow cores. Over wet forest the
+same method read 4 to 7 ms. `scripts/wild-cost.cjs` opens both looks in one browser on the fast
+cores and lets them take turns, and compares them turn by turn. In flight, new against today:
+
+| | ms a frame | Full-screen passes on the GPU |
+|---|---|---|
+| Smokies after rain, morning, Ultra (the most mist) | +0.7, give or take 0.4 | +0.25 |
+| Manhattan 3,000 ft, noon, High | +0.0, give or take 0.6 | +0.1 |
+| Manhattan 3,000 ft, noon, Ultra | +0.3, give or take 0.7 | +0.15 |
 
 **Shimmer**, pixels that jump over 12 levels and back between steps of 0.6 m, per 10,000, two
 passes, today against new: 1,000 ft at noon 22.0, 21.0 against 25.3, 25.9; at golden hour 8.7,
@@ -275,6 +286,8 @@ first has a gate; the air ledger has the numbers.
 Manhattan or at this altitude". Now there is none: no mist near a city, and reported fog no
 longer touches the air a pilot flies through. Low-sun haze is a quarter to a third thinner
 (air ledger, "Third pass"). The rule: mist belongs to wild valleys, wild water and wet forest.
+Manhattan was clear at once; Bergen, Innsbruck, Zurich, Rio, Pittsburgh and Hong Kong were not,
+found by reading the mist grid at 32 places and fixed the same day (same ledger).
 
 **Open**
 

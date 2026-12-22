@@ -99,19 +99,17 @@ check('a rebase moves no mist', uses.join('|') === 'xz+uGMDrift.xy|world.xz+uGMD
 }
 
 // The grid on made-up land. 512 m cells; a river falls 5 % between 700 m walls, a canyon cuts a plateau, a coast has one wall, a plain has none.
+const mid = 24.25 * 1024;
 const block = { map: { cells: 96, aglK: 14, minKm: 36, maxKm: 120, budgetMs: 50, maxAgeSec: 30, blendSec: 5 }, floorM: 1400, reliefK: 0.32, depthM: [55, 380] };
-const grid = (height, water = () => false, town = () => false) => {
+const grid = (height, water = () => false, town = () => false, coming = () => false) => {
   const f = new field.GroundField(block), w = { x0: 0, z0: 0, size: 96 * 512, cell: 512, cellM: 512 }, R = 6378137;
   const engine = { getGroundAt: (lon, lat) => ({ elev: height(lon * Math.PI / 180 * R, -Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * R), tileZ: 14 }) };
-  const size = 128, span = 96 * 512 / 4, data = new Uint8Array((size * 4) ** 2);
-  for (let j = 0; j < size * 4; j++) for (let i = 0; i < size * 4; i++) { const x = (i + 0.5) / size * span, z = (j + 0.5) / size * span; data[j * size * 4 + i] = water(x, z) ? 8 : town(x, z) ? 7 : 2; }
-  const uniforms = { uEarthOn: { value: 1 } };
-  for (let i = 0; i < 3; i++) { uniforms[`uEarthBounds${i}`] = { value: { x: 0, y: 0, z: i ? 1e-6 : span } }; uniforms[`uEarthSlots${i}`] = { value: { x: 0, y: 0 } }; uniforms[`uEarthClass${i}`] = { value: i ? null : { image: { data, width: size * 4 } } }; }
-  let n = 0; while (!f.step(engine, w, 0, 100, 50, { anchor: { x: 0, z: 0 }, uniforms }) && n++ < 400);
+  const land = { at: (x, z) => (coming(x, z) ? -1 : water(x, z) ? 8 : town(x, z) ? 7 : 2), x: mid, z: mid, commits: 3 };
+  let n = 0; while (!f.step(engine, w, 0, 100, 50, land) && n++ < 400);
   const half = (v) => { const s = v >> 15 ? -1 : 1, e = v >> 10 & 31, m = v & 1023; return e ? s * 2 ** (e - 15) * (1 + m / 1024) : s * 2 ** -14 * m / 1024; };
-  return (x, z) => { const i = Math.floor(z / 512) * 96 + Math.floor(x / 512), o = i * 4, p = o + 96 * 96 * 4; return { floor: half(f.data[o]), depth: half(f.data[o + 2]), water: half(f.data[p]), wood: half(f.data[p + 1]), level: half(f.data[p + 2]), valley: half(f.data[p + 3]) }; };
+  return (x, z) => { const i = Math.floor(z / 512) * 96 + Math.floor(x / 512), o = i * 4, p = o + 96 * 96 * 4; return { live: f.live, floor: half(f.data[o]), depth: half(f.data[o + 2]), water: half(f.data[p]), wood: half(f.data[p + 1]), level: half(f.data[p + 2]), valley: half(f.data[p + 3]) }; };
 };
-const mid = 24.25 * 1024, bed = (z) => 2600 - 0.05 * z;
+const bed = (z) => 2600 - 0.05 * z;
 const river = grid((x, z) => bed(z) + Math.min(700, Math.max(0, Math.abs(x - mid) - 500) * 0.5));
 const at = [10, 24, 38].map((k) => k * 1024), off = Math.max(...at.map((z) => Math.abs(river(mid, z).floor - bed(z))));
 check('a falling river is its own floor', off < 60 && river(mid, at[1]).valley > 0.8, `floor within ${off.toFixed(0)} m of the bed`);
@@ -124,6 +122,22 @@ check('nor is a plain or a ridge', grid(() => 300)(mid, mid).valley === 0 && gri
 const urban = grid((x) => Math.min(400, Math.max(0, Math.abs(x - mid) - 700) * 0.4), (x) => Math.abs(x - mid) < 650, (x, z) => (z < 14 * 1024 && Math.abs(x - mid) < 5000) || Math.hypot(x - mid - 1400, z - 38 * 1024) < 700);
 const town = urban(mid, 8 * 1024), village = urban(mid, 38 * 1024);
 check('no mist in or beside a city, on water or in a valley; a village keeps it', town.water === 0 && town.valley === 0 && village.water > 0.9 && village.valley > 0.5, `city ${town.water} ${town.valley}, village ${village.water.toFixed(2)} ${village.valley.toFixed(2)}`);
+{ // The same valley before its map has loaded: clear round the aircraft, as before far off, and marked to be built again.
+  const early = grid((x) => Math.min(400, Math.max(0, Math.abs(x - mid) - 700) * 0.4), undefined, undefined, () => true), L = early(mid, mid).live;
+  check('no mist near the aircraft until the map there has loaded', early(mid, mid).valley === 0 && early(mid, mid + 10240).valley === 0 && early(mid, 2048).valley > 0.5 && L.waits > 0 && L.commits === 3 && urban(mid, mid).live.waits === 0, `${early(mid, mid).valley}, 22 km off ${early(mid, 2048).valley.toFixed(2)}`);
+  // Two bands of one class a tile. The fine row: a building on land with no class, a forest road, a tile on its way.
+  const { mappedGround } = await import('../lib/fly/earth-surface-engine.js'), W = 40075016.68557849;
+  const tile = (state, cls = 0, exclusion = 0) => ({ state, mask: state === 'ready' ? { classes: [cls], exclusion: [exclusion] } : null });
+  const band = (z, slots) => ({ span: W / 2 ** z, size: 1, minX: 2 ** z / 2 - 1, minY: 2 ** z / 2 - 1, slots: Array.from({ length: 16 }, (_, i) => slots[i] ?? tile('loading')) });
+  const coarse = band(12, [tile('ready', 8), tile('no-data')]), fine = band(14, [tile('ready', 0, 255), tile('ready', 2, 255), tile('loading'), tile('loading')]);
+  const under = (x) => mappedGround([coarse, fine], x, 1), F = fine.span;
+  const seen = [under(F * 0.5), under(F * 1.5), under(F * 2.5), under(-F * 0.5), under(F * 6), under(F * 60), mappedGround([{ ...coarse, minX: Infinity }], 1, 1)];
+  check('a roof or a street is town, a forest road is forest, a coarser tile answers for one on its way', seen.join() === '7,2,8,-1,0,0,-1', seen.join());
+  // The built-up share round real places, from their own map tiles (.graphics-review/town-survey.mjs, December 22, 2026).
+  const [c0, c1] = mist.WILD_MIST.city, left = (share) => { const t = Math.min(1, Math.max(0, (share - c0) / (c1 - c0))); return 1 - t * t * (3 - 2 * t); };
+  const cities = { Bolzano: 0.133, Bergen: 0.170, Innsbruck: 0.196, HongKong: 0.270, Rio: 0.294, Zurich: 0.419, Pittsburgh: 0.546, Manhattan: 0.683 }, towns = { Zermatt: 0.011, Banff: 0.042, Chamonix: 0.046, Interlaken: 0.056, Jackson: 0.061 };
+  check('the cut lies between real cities and real mountain towns', Object.values(cities).every((s) => left(s) === 0) && Object.values(towns).every((s) => left(s) > 0.85));
+}
 const { computeTargets, createWeatherState, stepWeather } = await import('../lib/fly/weather-model.js'), { WEATHER } = await import('../lib/fly/fly-constants.js'), { wildWeather } = await import('../lib/fly/wild-earth.js');
 const seen = (cfg) => computeTargets({ found: true, cloudCoverPct: 40, visM: 600 }, cfg, {});
 check('reported fog never fogs the air, and the report is still there to ask for', seen(WEATHER).fogT === 1 && seen(wildWeather(WEATHER)).fogT === 0 && seen(wildWeather(WEATHER)).fogMul === 1 && seen(wildWeather(WEATHER)).fogReportT === 1);
