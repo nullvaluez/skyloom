@@ -1,5 +1,7 @@
 # SkyTracker ADSB Application - Comprehensive Analysis & Action Plan
 
+> **December 22, 2026 · Wild Earth, second round (owner-requested, NOT on `main` until the owner has flown it).** An hour told by the air (`WILD_MOOD`), mist in valleys, over cold water and on wet forest (`WILD_MIST`), a deep Manhattan (`WILD_CITY`), and land cover through our own cached route with faster first loads (`WILD_COVER`). Read the flags only through `lib/fly/wild-earth.js`. [FLY_WILD_EARTH.md](FLY_WILD_EARTH.md), "Second round", has the plan, the record and what is open. Tools: `scripts/wild-lab.cjs` (a live page to tune in), `scripts/wild-review.cjs`.
+
 > **December 22, 2026 · Wild Earth (owner-requested, on `main`, three flags ON).** Real forests, cliffs, far relief, clearer air and better clouds for the land between the cities, on desktop High and Ultra. `?flags=-WILD_TERRAIN,-WILD_FOREST,-WILD_AIR` is the previous look; read the flags only through `lib/fly/wild-earth.js`. [FLY_WILD_EARTH.md](FLY_WILD_EARTH.md) has the rules, the record, what changes with the flags off, and what is open.
 
 > **December 18, 2026 · Launch Pass defaults.** At the owner's request, Fast Start, Cloud Arrival, First Flight, Aviation Motion, Low Sun Balance, Scenic Flights and Distant City now default on. Read [the integration record](FLY_LAUNCH_PASS.md) for per-load overrides, measurements and open release checks.
