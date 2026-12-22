@@ -10,6 +10,7 @@ import { LivingForest } from '@/lib/fly/living-forest';
 import { LivingAirports } from '@/lib/fly/living-airports';
 import { CityContinuity } from '@/lib/fly/city-continuity';
 import { CITY_CONTINUITY_ON } from '@/lib/fly/world-clarity';
+import { WILD_CITY_ON } from '@/lib/fly/wild-earth';
 import { useFlyStore } from '@/stores/fly-store';
 import { beginGroundBatch, endGroundBatch } from '@/lib/fly/terrain-ground-query';
 import { frameLeanOn, FRAME_LEAN_ACTIVE } from '@/lib/fly/frame-lean';
@@ -49,7 +50,7 @@ export function EarthSurfaceLayer({ runtime }) {
   useEffect(()=>{
     const worker=new Worker(new URL('../../lib/fly/toy-world/vector-tile.worker.js',import.meta.url),{type:'module'});
     const api=withRunwayGeometry(wrap(worker)),engine=new EarthSurfaceEngine(api);
-    if(CITY_CONTINUITY_ON) {
+    if(CITY_CONTINUITY_ON || WILD_CITY_ON) {
       engine.cityContinuity=new CityContinuity(engine.appearanceAtlas);
       runtime.cityContinuity=engine.cityContinuity.stats;
     }
