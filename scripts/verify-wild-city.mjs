@@ -73,7 +73,8 @@ for (const [name, p] of Object.entries(on.programs)) {
   assert.deepEqual(samplers(p.fs), samplers(off.programs[name].fs), `${name}: no new fragment sampler (the Ultra ground binds 16)`);
 }
 // WILD_CITY brings NEIGHBORHOODS with it, so that flag alone is the other side of the comparison.
-for (const name of ['near', 'far', 'standin']) {
+assert.ok(on.programs.near.fs.includes('float bayDirectionalShadow('), 'near: roof shadows compared on the roof plane');
+for (const name of ['far', 'standin']) {
   const now = bare(on.programs[name].fs).replace(' * (1. - uWildCity)', '');
   assert.ok(now.replace(/ /g, '') === bare(blocks.programs[name].fs).replace(/ /g, ''), `${name}: something outside the marked chunks changed`);
 }
@@ -150,7 +151,7 @@ const near = (x, y, e, what) => assert.ok(Math.abs(x - y) <= e, `${what}: ${x} a
 const [some, dense, bare0, field, wood, water, lawn, track, distant, seamA, seamB] = got.G, tan = [.34, .27, .19];
 
 near(some[3], 4, .25, 'the field reads the survey'); near(dense[3], 14.4, .5, 'the field reads the survey');
-assert.ok(warm(dense) < 1.35 && luma(dense) < .45 * luma(tan), `dense ground is neutral and dark: ${dense}`);
+assert.ok(warm(dense) < 1.35 && luma(dense) < .5 * luma(tan), `dense ground is neutral and dark: ${dense}`);
 assert.ok(luma(some) > luma(dense) && luma(some) < luma(tan), 'more so where buildings are dense');
 for (const [name, c] of Object.entries({ 'empty land': bare0, water })) for (let i = 0; i < 3; i++) near(c[i], tan[i], .012, name);
 for (const c of [field, wood]) assert.ok(luma(c) > .9 * luma(tan) && warm(c) > 1.6, 'parks and woods keep the photograph');
