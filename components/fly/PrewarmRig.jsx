@@ -19,6 +19,7 @@ import { shipPassOn } from '@/lib/fly/ship-pass';
 import { sliceBarSec } from '@/lib/fly/pace-adapt';
 import { cadenceState } from '@/lib/fly/frame-api';
 import { startShaderKeeper } from '@/lib/fly/wild/shader-keeper';
+import { behindCurtain } from '@/lib/fly/one-reveal-state';
 // Flag off: the identity (today's 24 ms bar).
 const SLICE_BAR = (base) => sliceBarSec(base, cadenceState().targetFps);
 
@@ -82,7 +83,16 @@ export function PrewarmRig({ runtime }) {
     });
   }, [runtime]);
 
-  useEffect(() => startShaderKeeper(gl), [gl]); // WILD_COVER: slow programs survive to the next visit
+  // WILD_COVER: slow programs survive to the next visit. Saving one freezes the picture, so only while nobody sees it;
+  // the first curtain is not used, as the player is waiting for it.
+  useEffect(() => {
+    let flown = false;
+    return startShaderKeeper(gl, () => {
+      const { phase } = useFlyStore.getState(), curtain = runtime.worldLoading || behindCurtain();
+      if (phase === 'flying' && !curtain) flown = true;
+      return document.hidden ? 'hidden' : phase === 'paused' ? 'paused' : curtain && flown ? 'curtain' : null;
+    });
+  }, [gl, runtime]);
 
   // The long-frame census + the post-reveal compile slice, both on the RAW
   // inter-frame delta at priority -99 (behind the governor at -100, ahead of

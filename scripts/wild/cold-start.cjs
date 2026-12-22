@@ -82,7 +82,8 @@ const init = ({ salt, quality }) => {
       await page.waitForFunction(() => window.__marks?.title, undefined, { timeout: 60000, polling: 50 }).catch(() => {});
       await page.evaluate(() => { document.querySelector('[data-testid="title-fly-here"]')?.click(); window.__marks.pressed = Math.round(performance.now()); });
       await page.waitForFunction(() => window.__marks.programs, undefined, { timeout: Number(args.limit || 150) * 1000, polling: 200 }).catch(() => errors.push('not settled in time'));
-      // A player stays a while: long enough for shader-keeper.js to finish, where it is on.
+      // A player pauses, or looks at another tab, at some point: shader-keeper.js saves its programs only then.
+      await page.evaluate(() => window.__flyStore?.getState().setPhase('paused')).catch(() => {});
       await page.waitForFunction(() => { const k = window.__flyStats?.shaderKeeper; return !k || k.kept + k.failed >= k.sent; }, undefined, { timeout: 90000, polling: 500 }).catch(() => errors.push('keeper not finished'));
       const r = await page.evaluate(() => ({ marks: window.__marks, long: window.__long, progs: window.__progs.map((p) => ({ ...p, src: undefined, at: Math.round(p.at), done: p.done && Math.round(p.done), block: Math.round(p.block), sync: Math.round(p.sync) })),
         fcp: Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? -1), arrival: window.__fly?.arrivalStats && { holdMs: window.__fly.arrivalStats.holdMs, reason: window.__fly.arrivalStats.reason }, reveal: window.__flyStats?.oneReveal?.holds ?? window.__flyStats?.oneReveal ?? null, cloud: window.__fly?.cloudWarm, terrain: window.__fly?.terrainPrewarm?.state && { ms: window.__fly.terrainPrewarm.state.ms, status: window.__fly.terrainPrewarm.state.status }, keeper: window.__flyStats?.shaderKeeper, tier: window.__flyStore?.getState().qualityTier })).catch((e) => ({ error: e.message }));

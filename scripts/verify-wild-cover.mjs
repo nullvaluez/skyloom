@@ -107,10 +107,11 @@ Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { us
 const mail = []; let alive = 0; globalThis.Worker = class { constructor() { alive++; } postMessage(m) { mail.push([m, performance.now()]); if (m.collect !== undefined) setTimeout(() => this.onmessage({ data: { id: m.collect, ok: true, ms: 1 } }), 2); } terminate() { alive--; } };
 const start = performance.now(), program = (name, readyAt) => ({ name, vertexShader: name + '.v', fragmentShader: name + '.f', isReady: () => performance.now() - start > readyAt });
 const gl = { info: { programs: [program('quick', 20), program('ground', 120)] }, extensions: { has: (n) => n !== 'OES_never' }, getContext: () => ({ isContextLost: () => false, getSupportedExtensions: () => ['EXT_color_buffer_float', 'KHR_parallel_shader_compile', 'OES_never'], getShaderSource: (s) => `text of ${s}` }) };
-const stopKeeper = startShaderKeeper(gl); await wait(700); stopKeeper();
+let sight = null; const stopKeeper = startShaderKeeper(gl, () => sight); await wait(700); const inSight = shaderKeeper.kept; sight = 'hidden'; const hidden = performance.now(); await wait(150); stopKeeper();
+ok('nothing is asked for while the player is looking', inSight === 0 && mail[1]?.[1] >= hidden);
 ok('only the slow one is sent, with its own text', shaderKeeper.sent === 1 && mail[0]?.[0].fragment === 'text of ground.f', shaderKeeper.names.join());
 ok('the worker is never told to use the extension that loses programs', mail[0]?.[0].extensions.join() === 'EXT_color_buffer_float' && !/getExtension\(['"]KHR/.test(src('lib/fly/wild/shader-keeper.worker.js')));
-{ const lost = { ...gl, info: { programs: [program('late', 1e9)] } }, before = alive, stop = startShaderKeeper(lost); await wait(120); const open = alive - before; lost.info.programs = []; await wait(60); ok('a program that is gone does not keep the worker', open === 1 && alive === before, `${open}, then ${alive - before}`); stop(); }
+{ const lost = { ...gl, info: { programs: [program('late', 1e9)] } }, before = alive, stop = startShaderKeeper(lost, () => null); await wait(120); const open = alive - before; lost.info.programs = []; await wait(60); ok('a program that is gone does not keep the worker', open === 1 && alive === before, `${open}, then ${alive - before}`); stop(); }
 ok('it is asked for well after the page had it, and then let go', shaderKeeper.kept === 1 && mail[1]?.[1] - start > 120 + 100 && alive === 0, `${Math.round(mail[1]?.[1] - start)} ms`);
 
 // 8. What the curtain waits for: the nearest city photo first, nothing nobody draws, no fade nobody sees.
