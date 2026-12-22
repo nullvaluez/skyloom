@@ -14,6 +14,7 @@ register('./_alias-loader.mjs', import.meta.url);
 if (process.argv[2] === '--arm') {
   globalThis.window = { location: { search: '', href: 'http://localhost/' }, addEventListener() {} };
   window.__flyWildTerrainOverride = { enabled: process.argv[3] === 'on' };
+  window.__flyWildCityOverride = { enabled: false }; // its own lines in the ground program: verify-wild-city.mjs
   const { ShaderLib, UniformsUtils } = await import('three');
   const { useFlyStore } = await import('../stores/fly-store.js');
   useFlyStore.setState({ mapStyle: 'satellite', visuals: 'enhanced', qualityTier: 'high', qualityPreset: 'high' });

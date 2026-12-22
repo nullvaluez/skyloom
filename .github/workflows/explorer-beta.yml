@@ -30,10 +30,11 @@ jobs:
       # Wild Earth draws on desktop High and Ultra only. In software it made every
       # step here about three times slower, and the airport step ran out of its
       # 300 s. This smoke tests the app around the picture, so it runs without;
-      # smoke:ultra below still builds and draws it.
+      # smoke:ultra below still builds and draws it. WILD_MOOD and WILD_MIST need
+      # WILD_AIR and go with it.
       - run: npm run smoke:beta
         env:
-          BETA_FLAGS: -WILD_TERRAIN,-WILD_FOREST,-WILD_AIR
+          BETA_FLAGS: -WILD_TERRAIN,-WILD_FOREST,-WILD_AIR,-WILD_CITY
       - run: npm run smoke:ultra
       - uses: actions/upload-artifact@v4
         if: always()

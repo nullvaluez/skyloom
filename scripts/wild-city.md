@@ -1,6 +1,6 @@
 # WILD_CITY: a deep city
 
-December 22, 2026. Off by default: `?flags=WILD_CITY`. Code in
+December 22, 2026. On; `?flags=-WILD_CITY` is the look before. Code in
 `lib/fly/wild/city.js`, gate `scripts/verify-wild-city.mjs`.
 
 ## What it does
@@ -117,4 +117,4 @@ RTX 5080 shared with other work, 1600 x 900.
 - The Empire State model is still the brightest thing in Midtown. It has its own material.
 - The riverside road on the West Side is still pale: the survey reads it as nearly empty.
 - Medium gets only `NEIGHBORHOODS`, the roof shadow lookup and an eased-out weight.
-- Not run on a phone or on any other GPU, and nobody has flown it yet.
+- Not run on a phone or on any other GPU.

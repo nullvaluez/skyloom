@@ -1,7 +1,7 @@
 # Wild Earth, second round: the air (`WILD_MOOD`, `WILD_MIST`)
 
-Plan and record: FLY_WILD_EARTH.md, "Second round". Both off by default:
-`?flags=WILD_MOOD,WILD_MIST`. Both need `WILD_AIR`. Desktop only. The hour's light
+Plan and record: FLY_WILD_EARTH.md, "Second round". Both on:
+`?flags=-WILD_MOOD,-WILD_MIST` is the look before. Both need `WILD_AIR`. Desktop only. The hour's light
 is on every desktop preset, Low too, like the exposure and horizon it extends
 (`lookLightingAllowed`); mist stops at Medium.
 

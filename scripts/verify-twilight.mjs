@@ -29,6 +29,7 @@ globalThis.window={
   __flyTwilightFixOverride:{enabled:false},
   __flyPhysSkyOverride:{enabled:false},
   __flySkyDepthOverride:{enabled:false},
+  __flyWildMoodOverride:{enabled:false}, // the hour's horizon: verify-wild-mood.mjs
 };
 register('./_node-resolve.mjs', import.meta.url);
 const sky = await import('../lib/fly/cinema-sky.js');

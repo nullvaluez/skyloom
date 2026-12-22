@@ -53,7 +53,8 @@ assert.match(vertex, /vBuildingStyle = standInStyle;/);
 assert.match(vertex, /vFacadeMetres = \(standInUV/);
 assert.ok(vertex.indexOf('if (vStandInFade <= 0.0)')<vertex.indexOf('float sCy = cos(sDim.w)'));
 assert.ok(vertex.includes('if (uArchitectureNearFade * vArchitectureCovered >= 1.0)'));
-assert.ok(shader.fragmentShader.includes('wbBayer4(gl_FragCoord.xy) < uArchitectureNearFade * vArchitectureCovered'));
+// Buildings of one street leave one after the other (NEIGHBORHOODS, on with WILD_CITY); all are gone by the time the vertex stage drops them.
+assert.ok(shader.fragmentShader.includes('wbBayer4(gl_FragCoord.xy) < clamp((uArchitectureNearFade * vArchitectureCovered - fract(floor(vBuildingStyle.y+.5)*.618034)*.48)/.52,0.,1.)'));
 assert.equal(vertex.match(/vArchitectureCovered = architectureCoverage\(/g)?.length,1);
 
 // For the reported +0.107-degree sun, the authored photo-ground blend must

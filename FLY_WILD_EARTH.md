@@ -169,7 +169,8 @@ unmodified game: `verify-ship-sky`, `verify-ship-frame` flags (b),
 
 December 22, 2026, owner-requested after flying the first round. Four flags at
 the end of `fly-constants.js`, read only through `lib/fly/wild-earth.js`. The three
-looks are off until the owner has flown them: `?flags=WILD_MOOD,WILD_MIST,WILD_CITY`.
+looks went on the same day, at the owner's request, after the third pass below;
+`?flags=-WILD_MOOD,-WILD_MIST,-WILD_CITY` is the look before them.
 `WILD_COVER` changes no picture, only how soon it is there, and is on;
 `?flags=-WILD_COVER` is the way back.
 
@@ -230,8 +231,8 @@ the city ledger and "Second pass" in the air ledger.
   for all of `/api` had cut a year to three seconds.
 - `scripts/verify-ultra-terrain.cjs`: on a software renderer its waits are 300 s, as in the
   beta smoke, and a missing evidence picture is noted and not failed, once every check has
-  passed. `.github/workflows/explorer-beta.yml`: the beta smoke runs with the three
-  first-round flags off.
+  passed. `.github/workflows/explorer-beta.yml`: the beta smoke runs without the first
+  round and the city look.
 
 **GitHub's check on `6a19e2d5`.** The 82 checks, the build and the asset check passed; the
 beta smoke ran out of its 300 s waiting for an airport. The runner has no graphics card, and
@@ -291,8 +292,8 @@ found by reading the mist grid at 32 places and fixed the same day (same ledger)
 
 **Open**
 
-- The owner's verdict on the third pass.
-- GitHub itself has not run any of this: nothing is pushed.
+- GitHub's own check runs from this push on. Its beta smoke leaves out the first round and the
+  city look, its Ultra smoke draws all of it.
 - The first visit ever still takes about half a minute, nearly all of it one shader program
   (`scripts/wild-cover.md`, "Left alone").
 - The Empire State model is the brightest thing in Midtown. It has its own material.

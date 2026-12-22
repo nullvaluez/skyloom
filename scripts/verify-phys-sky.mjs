@@ -57,6 +57,7 @@ if (legArg) {
   pins.__flySkyDepthOverride = { enabled: false }; // compare the underlying shader variants byte for byte
   pins.__flyTwilightFixOverride = { enabled: false };
   pins.__flyHdrGuardOverride = { enabled: false };
+  pins.__flyWildMoodOverride = { enabled: false }; // it adds the hour's horizon to the same sky text; verify-wild-mood.mjs has it
   pins.__flyTrueScaleOverride = { enabled: leg === 'on-ts' };
   if (leg === 'on-ts') pins.__flyTrueScaleOverride = { enabled: true };
   globalThis.window = { location: { search: '', href: 'http://localhost/' }, ...pins };

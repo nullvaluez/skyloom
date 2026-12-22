@@ -1,9 +1,9 @@
 /** WILD EARTH frame cost: two or more looks open in one browser, taking turns, so clocks, heat and streaming fall on all alike.
  *
- *   node scripts/wild-cost.cjs --port=3432 [--arms=today,new] [--pose=valley] [--time=forenoon] [--wx=wet|base] [--quality=ultra]
+ *   node scripts/wild-cost.cjs --port=3432 [--arms=before,now] [--pose=valley] [--time=forenoon] [--wx=wet|base] [--quality=ultra]
  *        [--rounds=6] [--fly=0|only] (parked only, flight only) [--prof] (a CPU profile of each arm) [--out=dir] [--cores=0xFFFF] [--yield=3431]
  *
- * An arm may name its own port, to compare two builds: --arms=new@3432,new@3433. A name that is no look is a flag list.
+ * An arm may name its own port, to compare two builds: --arms=now@3432,now@3433. A name that is no look is a flag list.
  * The last line of each pair is the difference to the first arm round by round, with its standard error: trust that one.
  * Prints JavaScript ms, the frame interval with vsync off, and the GPU ms of each full-screen pass (a timer query round that
  * draw alone), parked and in flight. The game is limited by its main thread, and Windows moves a hidden browser between fast
@@ -14,10 +14,10 @@ const { chromium } = require('playwright'), fs = require('node:fs'), path = requ
 const { pathToFileURL } = require('node:url'), { register } = require('node:module');
 const args = Object.fromEntries(process.argv.slice(2).map(s => { const [k, ...v] = s.replace(/^--/, '').split('='); return [k, v.join('=') || true]; }));
 const POSES = { valley: [35.585, -83.454, 1900, 140, 200], nycown: [40.7205, -74.0225, 975, 39, 180], nyclow: [40.698, -74.020, 305, 32, 120], rainier: [46.80, -121.90, 2300, 80, 220], smokies: [35.61, -83.48, 1900, 140, 220], harlem: [40.83, -73.945, 305, 200, 120], alps: [46.5935, 7.9091, 2700, 185, 220] };
-const FLAGS = { today: '', new: 'WILD_MOOD,WILD_MIST,WILD_CITY', mist: 'WILD_MIST', mood: 'WILD_MOOD', city: 'WILD_CITY', moodmist: 'WILD_MOOD,WILD_MIST' };
+const FLAGS = { now: '', before: '-WILD_MOOD,-WILD_MIST,-WILD_CITY', nomist: '-WILD_MIST', nomood: '-WILD_MOOD', nocity: '-WILD_CITY' };
 const WX = { wet: { found: true, cloudCoverPct: 45, visM: 24000, windMps: 1.5, windDirDeg: 200, precip: 'none', tempC: 11, humidityPct: 92, wetMm: 6 }, base: null };
 const TIMES = { noon: null, golden: 7, sunrise: 6, forenoon: 30 }, AM = new Set(['sunrise', 'forenoon']);
-const p = POSES[args.pose || 'valley'], time = args.time || 'forenoon', wx = WX[args.wx || 'wet'], arms = String(args.arms || 'today,new').split(','), rounds = Number(args.rounds || 6), out = path.resolve(args.out || '.graphics-review/cost');
+const p = POSES[args.pose || 'valley'], time = args.time || 'forenoon', wx = WX[args.wx || 'wet'], arms = String(args.arms || 'before,now').split(','), rounds = Number(args.rounds || 6), out = path.resolve(args.out || '.graphics-review/cost');
 fs.mkdirSync(out, { recursive: true });
 if (process.platform === 'win32' && args.cores !== '0') execSync(`powershell -NoProfile -Command "(Get-Process -Id ${process.pid}).ProcessorAffinity = [IntPtr]${args.cores || '0xFFFF'}"`); // the browser inherits it
 const busy = () => { try { return !!args.yield && new RegExp(`127\\.0\\.0\\.1:${args.yield}\\s+\\S+\\s+ESTABLISHED`).test(execSync('netstat -ano -p tcp', { encoding: 'utf8' })); } catch { return false; } };

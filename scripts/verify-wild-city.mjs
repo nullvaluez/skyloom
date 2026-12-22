@@ -41,6 +41,10 @@ if (process.argv[2] === '--arm') {
     step.push(city.WILD_CITY_UNIFORMS.uWildCity.value);
   }
   out.step = step;
+  // The city look reads the building height survey. Without Horizon Fill it has to credit it by itself.
+  window.__flyHorizonFillOverride = { enabled: false };
+  const { attributionsFor } = await import('../lib/fly/tile-sources.js');
+  out.credits = attributionsFor('satellite', null).filter((a) => a.label.includes('GHS-BUILT-H')).length;
   console.log('@@' + JSON.stringify(out));
   process.exit(0);
 }
@@ -89,6 +93,9 @@ assert.equal(on.step[0], 1);
 assert.ok(on.step[2] < 1 && on.step[2] > 0.5 && on.step[3] < on.step[2], 'a quality step eases');
 assert.ok(on.step.at(-1) === 0, 'and reaches the previous look');
 pass('a step to Medium eases the look out');
+
+assert.deepEqual([on.credits, off.credits, touch.credits], [1, 0, 0]);
+pass('the building height survey is credited while the look reads it, Horizon Fill or not');
 
 // ---- the GLSL, run --------------------------------------------------------
 const { chromium } = await import('playwright');

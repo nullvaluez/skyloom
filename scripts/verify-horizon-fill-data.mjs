@@ -15,7 +15,8 @@ import { gunzipSync } from 'node:zlib';
 
 register('./_node-resolve.mjs', import.meta.url);
 const { installUrlFlags } = await import('../lib/fly/fly-pins.js');
-globalThis.window = { location: { search: '' }, __flyWorldPassTierOverride: true };
+// WILD_CITY draws from the same survey and credits it on its own (verify-wild-city.mjs).
+globalThis.window = { location: { search: '' }, __flyWorldPassTierOverride: true, __flyWildCityOverride: { enabled: false } };
 installUrlFlags();
 
 const G = await import('../lib/fly/horizon-fill/fill-gen.js');

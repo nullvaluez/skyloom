@@ -21,6 +21,7 @@ const {createTileCtx}=await import('../lib/fly/toy-world/worker/tile-ctx.js');
 const {buildSatSkyline}=await import('../lib/fly/toy-world/worker/sat-skyline.js');
 const {bundleKey,encodeBundle,decodeBundle}=await import('../lib/fly/toy-world/worker/bundle-cache.js');
 const {BUILDING_APPROACH}=await import('../lib/fly/fly-constants.js');
+const {NEIGHBORHOODS_ON}=await import('../lib/fly/scenic-flags.js');
 const cfg=horizonFillConfig(),request=horizonFillRequest(),reach=worldPassConfig('reach');
 assert.deepEqual(request.horizonFill,{v:1,cells:true,bundleCache:true,distantCity:true});
 assert.equal(horizonFillState().distantCity,true);
@@ -211,7 +212,9 @@ for(let i=0;i<count;i++){
 const build=createStandInPreparation([{si,dx:0,dz:0}],new Float32Array(9),2,span,null,-1,1,true);
 advanceStandInPreparation(build,Infinity);
 const {occupied}=build.result;
-assert.equal(occupied.length,64);
+const side=NEIGHBORHOODS_ON?8:4; // the finer grid carries each bin's widest roof, for the view test
+assert.equal(occupied.length,side*side*4);
+assert.equal(build.result.radii?.length,NEIGHBORHOODS_ON?side*side:undefined);
 const rectangles=Array.from({length:16},(_,i)=>{
   const x=(i%4-2)*2000,z=((i>>2)-2)*2000;
   return new Vector4(x,z,x+2000,z+2000);
