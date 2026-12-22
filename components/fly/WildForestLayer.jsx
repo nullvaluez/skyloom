@@ -30,7 +30,7 @@ import { ForestEngine, ringZoom } from '@/lib/fly/wild/forest-engine';
 import { ForestGround } from '@/lib/fly/wild/forest-ground';
 import { createForestUniforms } from '@/lib/fly/wild/forest-material';
 
-const WORLD = 2 * Math.PI * 6378137, COVER = 32;
+const WORLD = 2 * Math.PI * 6378137, COVER = 32, TABLE = 64; // the table: rows 0..31 which z14 tiles have their own trees, from texel 2048 on the tile slot of each texture line
 
 function createForest(runtime) {
   const tier = forestTier(useFlyStore.getState().qualityPreset), uniforms = createForestUniforms();
@@ -40,7 +40,7 @@ function createForest(runtime) {
   });
   const ground = new ForestGround(tier.ground, tier.groundSize, FOREST.groundEaseSec);
   Object.assign(uniforms, ground.uniforms);
-  const cover = new DataTexture(new Uint8Array(COVER * COVER), COVER, COVER, RedFormat, UnsignedByteType); cover.minFilter = cover.magFilter = NearestFilter; cover.unpackAlignment = 1; cover.needsUpdate = true;
+  const cover = new DataTexture(new Uint8Array(TABLE * TABLE), TABLE, TABLE, RedFormat, UnsignedByteType); cover.minFilter = cover.magFilter = NearestFilter; cover.unpackAlignment = 1; cover.needsUpdate = true;
   uniforms.uWfRows.value = engine.rows; uniforms.uWfPhoto.value = engine.photo; uniforms.uWfCover.value = cover;
   uniforms.uWfModel.value.set(...tier.model, ...tier.modelNear); uniforms.uWfThin.value.set(tier.dense, tier.thin, tier.standDense, tier.standThin); uniforms.uWfHand.value.set(...tier.hand, ...tier.edge);
   uniforms.uWfSlope.value.set(...FOREST.slope); uniforms.uWfTone.value.set(...FOREST.tone);
@@ -86,20 +86,22 @@ export function WildForestLayer({ runtime, flight }) {
   useFrame(({ clock, camera }, dt) => {
     const f = forest, terrain = runtime.engine, root = terrain?.object?.parent, anchor = runtime.origin?.anchor; if (!root || !anchor || !terrain.map) return;
     const t = clock.elapsedTime, k = mercatorScale(flight.latDeg ?? 0), U = f.uniforms, store = useFlyStore.getState();
-    if (f.bake && !f.bake.done) f.bake.step(gl, f.engine.version ? 2.5 : 5);
+    // One heavy thing a frame: a slice of the impostor bake, or a model, or an upload.
+    if (f.bake && !f.bake.done) f.bake.step(gl, runtime.worldLoading ? 6 : 2);
+    else if (f.bake && !f.warm) f.warm = f.draw.warm();
     f.engine.upload(gl);
     camera.updateMatrixWorld();
     f.ground.update({ renderer: gl, map: terrain.map, root, eye: camera.position, vel: f.vel, k, now: t, dt: Math.min(.1, dt), epoch: store.warpEpoch });
-    const want = f.bake?.done && f.ground.ready ? wildWeight(cinemaProfile()) : 0; f.weight += Math.sign(want - f.weight) * Math.min(Math.abs(want - f.weight), dt / .6);
+    // A governor step below High thins the forest; it never clears it.
+    const want = f.bake?.done && f.ground.ready ? .4 + .6 * wildWeight(cinemaProfile()) : 0; f.weight += Math.sign(want - f.weight) * Math.min(Math.abs(want - f.weight), dt / .6);
     U.uWfEye.value.copy(camera.position); U.uWfTime.value = t % 3600; U.uWfWeight.value = f.weight;
-    U.uWfTone.value.x = FOREST.tone[0];
     const span = WORLD / 2 ** ringZoom.near, tx = Math.floor((camera.position.x + anchor.x) / span + 2 ** 13) - COVER / 2, tz = Math.floor((camera.position.z + anchor.z) / span + 2 ** 13) - COVER / 2;
     f.x0 = tx; f.z0 = tz; U.uWfCoverAt.value.set((tx - 2 ** 13) * span - anchor.x, (tz - 2 ** 13) * span - anchor.z, 1 / span, 0);
-    const data = f.cover.image.data; let sig = tx * 73 + tz * 7919; data.fill(0);
+    const data = f.cover.image.data; let sig = tx * 73 + tz * 7919 + f.engine.linesVersion * 65537; data.fill(0, 0, 2048); data.set(f.engine.lineSlot, 2048);
     for (const s of U.uWfTile.value) s.w = 0;
     for (const q of f.engine.tiles.values()) {
       const share = q.state === 'empty' && q.known ? 1 : q.slot >= 0 && q.state === 'live' ? q.birth : 0;
-      if (q.ring === 'near' && share > 0) { const x = q.x - tx, y = q.y - tz; if (x >= 0 && y >= 0 && x < COVER && y < COVER) { data[y * COVER + x] = Math.round(share * 255); sig = (Math.imul(sig, 31) + (y * COVER + x) * 256 + data[y * COVER + x]) | 0; } }
+      if (q.ring === 'near' && share > 0) { const x = q.x - tx, y = q.y - tz; if (x >= 0 && y >= 0 && x < COVER && y < COVER) { const at = y * TABLE + x; data[at] = Math.round(share * 255); sig = (Math.imul(sig, 31) + at * 256 + data[at]) | 0; } }
       if (q.slot >= 0 && q.state === 'live') { U.uWfTile.value[q.slot].set(q.cx - q.span / 2 - anchor.x, q.cz - q.span / 2 - anchor.z, q.span, q.birth); U.uWfTileB.value[q.slot].set(q.leaf ?? 1, 0, q.k, 0); }
     }
     if (sig !== f.coverSig) { f.coverSig = sig; f.cover.needsUpdate = true; }
@@ -107,7 +109,8 @@ export function WildForestLayer({ runtime, flight }) {
     f.draw.group.position.set(anchor.x, 0, anchor.z);
     f.draw.update(f.engine, {
       camera, ax: anchor.x, az: anchor.z, eye: camera.position, k, bend: getBend(), tier: f.tier, weight: f.weight,
-      covered: (q, b) => { const B = q.B, per = 4 / B, x = q.x * 4 - tx + Math.floor((b % B) * per), y = q.y * 4 - tz + Math.floor(Math.floor(b / B) * per); return x >= 0 && y >= 0 && x < COVER && y < COVER && data[y * COVER + x] === 255; },
+      covered: (q, b) => { const B = q.B, per = 4 / B, x = q.x * 4 - tx + Math.floor((b % B) * per), y = q.y * 4 - tz + Math.floor(Math.floor(b / B) * per); return x >= 0 && y >= 0 && x < COVER && y < COVER && data[y * TABLE + x] === 255; },
+      nearCell: (q, cell) => f.engine.nearCell(q, cell),
     });
     const far = f.engine.progress().far, there = far[1] ? far[0] / far[1] : 0;
     WILD_UNIFORMS.uWildCanopy.value.set(f.tier.edge[0], f.tier.edge[1], f.weight * there, 0);

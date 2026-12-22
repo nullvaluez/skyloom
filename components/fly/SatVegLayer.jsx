@@ -49,7 +49,7 @@ import { stylizedEarthOn } from '@/lib/fly/stylized-earth';
 import { trueHorizontalK } from '@/lib/fly/true-scale';
 import { WpCanopyLayer } from './WpCanopyLayer';
 import { WildForestLayer } from './WildForestLayer';
-import { WILD_FOREST_ON } from '@/lib/fly/wild-earth';
+import { wildForestActive } from '@/lib/fly/wild/forest-config';
 
 // --- Round 24 — C MOTION's spec, B's call sites -----------------------------
 // settle.js through a NAMESPACE import: `groundElevVis`/`motionSubOn` are C's
@@ -438,7 +438,7 @@ export function SatVegLayer({ runtime, flight }) {
 
   return (
     <>
-      {wpTrees && (WILD_FOREST_ON ? <WildForestLayer runtime={runtime} flight={flight} />
+      {wpTrees && (wildForestActive() ? <WildForestLayer runtime={runtime} flight={flight} />
         : <WpCanopyLayer engine={engine} runtime={runtime} flight={flight} tier={tier} />)}
       {pool > 0 && !wpTrees && (
         <instancedMesh
