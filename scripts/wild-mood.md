@@ -77,14 +77,26 @@ a valley does not count as a city. The first version of that missed cities. The 
 map leaves out cells under roofs and streets, so the denser a city the less of it was seen, and
 a grid is often built before any of the map has loaded, then stands for 30 s: Bergen lay under a
 sheet, Innsbruck, Zurich, Rio, Pittsburgh and Hong Kong had some. `mappedGround`
-(`earth-surface-engine.js`) now counts those cells, and within 12 km of the aircraft (`holdM`)
-no mist forms until the map there is in; the grid is then built again, behind the loading
-curtain in under a second. Share of built-up ground, 43 places from their own map tiles: cities
+(`earth-surface-engine.js`) now counts those cells, and no mist forms where the map is still on its
+way. The grid is built again as soon as the map within 12 km of the aircraft (`holdM`) is in, behind
+the loading curtain in under a second, and once more when all of it is. Share of built-up ground,
+43 places from their own map tiles: cities
 from Bolzano up 13 to 78 %, wild country and mountain towns (Chamonix, Banff, Interlaken) 0.3
 to 6 %, Aspen and Gatlinburg 9 and 10 %. The cut is 5 to 10 %. Fog that a station reports no longer touches the air
 (`wildWeather` in `wild-earth.js`: `wx.fogT` is 0, `wx.fogReportT` keeps the report for the
 contracts); it only feeds the mist on wild valley floors. Wild rivers and lakes have wisps,
 not a sheet. Haze at a low sun is thinner by a quarter to a third.
+
+**Beyond the map**, 10 to 45 km out by latitude and direction, a valley city seen from cruise lay
+under a full sheet until its map began. There only the game's own list of cities speaks
+(`poi/cities.js`): mist keeps some 14 km from each (`listedM`, and the grid's 5 km window). Open: of 90
+valley and waterside cities tried, 24 are not on that list (Trento, Srinagar, Lanzhou), and from
+cruise those can show mist until the map reaches them. The height survey that `WILD_CITY` reads
+would know them all.
+
+A lake or river the map marks as seasonal has no class. It used to count as built-up ground, like
+a road, which took two thirds of the mist from a valley like the Slims in Kluane;
+`earth-surface-mask.js` now marks it apart (254).
 
 ## Tuning
 

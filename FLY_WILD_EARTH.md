@@ -99,8 +99,9 @@ Each stream writes its record in `scripts/wild-<stream>.md`.
 
 ## Record (2026-12-22)
 
-All three ship on. `?flags=-WILD_TERRAIN,-WILD_FOREST,-WILD_AIR` is the previous
-look for one page load; in source, one `enabled: false` per block.
+All three ship on. `?flags=-WILD_TERRAIN,-WILD_FOREST,-WILD_AIR,-WILD_CITY` is the look before
+both rounds for one page load (the second round's air goes with `WILD_AIR`, its city does not);
+in source, one `enabled: false` per block.
 
 **These apply with the flags off too:**
 
@@ -246,7 +247,9 @@ airport came up in 52 s with the fix, 401 s without it and 300 s on `aa276b14`. 
 the beta smoke passes to its end in 885 s; the other two run out of a 300 s wait further on.
 Its photo download is left out of all three: this computer's software renderer never finishes
 it, GitHub's did. The step after it would have failed as well: with Wild Earth on, the ground
-program outlasted the Ultra smoke's 90 s waits. With 300 s it passes in 436 s.
+program outlasted the Ultra smoke's 90 s waits. With 300 s it passes in 436 s. Rehearsed again
+with the three looks on, the photo download left out as before: the beta smoke in 1,056 s, the
+Ultra smoke in 366 s.
 
 **Review.** Three independent reviews, then a skeptic: 15 findings, all confirmed, all dealt
 with. The worst: the forest's mist scraps were dealt again at every floating-origin
@@ -290,6 +293,12 @@ longer touches the air a pilot flies through. Low-sun haze is a quarter to a thi
 Manhattan was clear at once; Bergen, Innsbruck, Zurich, Rio, Pittsburgh and Hong Kong were not,
 found by reading the mist grid at 32 places and fixed the same day (same ledger).
 
+**Before the push**, two more independent reviews of what the first three had not seen. Nothing
+that stopped it; fixed: a valley city 20 km ahead of an arrival stood in full mist for 12 to 45 s,
+and one seen from cruise from 74 km off until its map began; on the title late mist appeared in one
+frame; a seasonal lake counted as a town; and Classic kept the city look after a live switch. The
+gates have a test for each.
+
 **Open**
 
 - GitHub's own check runs from this push on. Its beta smoke leaves out the first round and the
@@ -299,3 +308,7 @@ found by reading the mist grid at 32 places and fixed the same day (same ledger)
 - The Empire State model is the brightest thing in Midtown. It has its own material.
 - Medium and Low have the hour's air and light, Medium the mist, and neither the city's.
 - Not run on a laptop, an integrated GPU or a phone. Phones keep the previous look.
+- From cruise, a valley city that is not on the game's list of cities can show mist until the map
+  reaches it (air ledger, "Beyond the map").
+- The airport lounge's runway lights still dim with the visibility a station reports, in air that
+  is now drawn clear (`airfield-ground.js`).

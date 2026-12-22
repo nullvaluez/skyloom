@@ -81,7 +81,7 @@ let browser;
       const s = await shot(name);
       check(`${name} drives cloud density`, name === 'clear' || name === 'few' ? s.cloud.coverage < bound : s.cloud.coverage > bound, { coverage: s.cloud.coverage, state: s.weather.state });
       check(`${name} keeps depth and finite lighting`, s.review.immersive.shadows && Object.values(s.review.immersive.lighting).every(Number.isFinite), s.review.immersive.lighting);
-      if (name === 'rain') check('Rain and reduced visibility reach the renderer', s.weather.precip === 'rain' && s.weather.precipT > .5 && s.weather.fogT > .5, s.weather);
+      if (name === 'rain') check('Rain and a report of low visibility arrive', s.weather.precip === 'rain' && s.weather.precipT > .5 && s.weather.fogReportT > .5, s.weather);
     }
     await page.evaluate(() => { window.__flyWeatherOverride = 'overcast'; window.__immersionPose.y = 2100; });
     await page.waitForTimeout(16000);

@@ -101,10 +101,10 @@ check('a rebase moves no mist', uses.join('|') === 'xz+uGMDrift.xy|world.xz+uGMD
 // The grid on made-up land. 512 m cells; a river falls 5 % between 700 m walls, a canyon cuts a plateau, a coast has one wall, a plain has none.
 const mid = 24.25 * 1024;
 const block = { map: { cells: 96, aglK: 14, minKm: 36, maxKm: 120, budgetMs: 50, maxAgeSec: 30, blendSec: 5 }, floorM: 1400, reliefK: 0.32, depthM: [55, 380] };
-const grid = (height, water = () => false, town = () => false, coming = () => false) => {
+const grid = (height, water = () => false, town = () => false, unknown = () => 0, cities = []) => {
   const f = new field.GroundField(block), w = { x0: 0, z0: 0, size: 96 * 512, cell: 512, cellM: 512 }, R = 6378137;
   const engine = { getGroundAt: (lon, lat) => ({ elev: height(lon * Math.PI / 180 * R, -Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * R), tileZ: 14 }) };
-  const land = { at: (x, z) => (coming(x, z) ? -1 : water(x, z) ? 8 : town(x, z) ? 7 : 2), x: mid, z: mid, commits: 3 };
+  const land = { at: (x, z) => unknown(x, z) || (water(x, z) ? 8 : town(x, z) ? 7 : 2), x: mid, z: mid, commits: 3, cities: () => cities };
   let n = 0; while (!f.step(engine, w, 0, 100, 50, land) && n++ < 400);
   const half = (v) => { const s = v >> 15 ? -1 : 1, e = v >> 10 & 31, m = v & 1023; return e ? s * 2 ** (e - 15) * (1 + m / 1024) : s * 2 ** -14 * m / 1024; };
   return (x, z) => { const i = Math.floor(z / 512) * 96 + Math.floor(x / 512), o = i * 4, p = o + 96 * 96 * 4; return { live: f.live, floor: half(f.data[o]), depth: half(f.data[o + 2]), water: half(f.data[p]), wood: half(f.data[p + 1]), level: half(f.data[p + 2]), valley: half(f.data[p + 3]) }; };
@@ -122,9 +122,12 @@ check('nor is a plain or a ridge', grid(() => 300)(mid, mid).valley === 0 && gri
 const urban = grid((x) => Math.min(400, Math.max(0, Math.abs(x - mid) - 700) * 0.4), (x) => Math.abs(x - mid) < 650, (x, z) => (z < 14 * 1024 && Math.abs(x - mid) < 5000) || Math.hypot(x - mid - 1400, z - 38 * 1024) < 700);
 const town = urban(mid, 8 * 1024), village = urban(mid, 38 * 1024);
 check('no mist in or beside a city, on water or in a valley; a village keeps it', town.water === 0 && town.valley === 0 && village.water > 0.9 && village.valley > 0.5, `city ${town.water} ${town.valley}, village ${village.water.toFixed(2)} ${village.valley.toFixed(2)}`);
-{ // The same valley before its map has loaded: clear round the aircraft, as before far off, and marked to be built again.
-  const early = grid((x) => Math.min(400, Math.max(0, Math.abs(x - mid) - 700) * 0.4), undefined, undefined, () => true), L = early(mid, mid).live;
-  check('no mist near the aircraft until the map there has loaded', early(mid, mid).valley === 0 && early(mid, mid + 10240).valley === 0 && early(mid, 2048).valley > 0.5 && L.waits > 0 && L.commits === 3 && urban(mid, mid).live.waits === 0, `${early(mid, mid).valley}, 22 km off ${early(mid, 2048).valley.toFixed(2)}`);
+{ // The same valley before its map has loaded: clear near and far, as it may be a city, and marked to be built again. Then with the map in place but for the north, which it does not reach: only the list of cities speaks for that.
+  const walls = (x) => Math.min(400, Math.max(0, Math.abs(x - mid) - 700) * 0.4);
+  const early = grid(walls, undefined, undefined, () => -1), L = early(mid, mid).live, north = (x, z) => (z < 22 * 1024 ? -2 : 0), edge = grid(walls, undefined, undefined, north), city = grid(walls, undefined, undefined, north, [[mid, 0]]);
+  check('no mist anywhere until the map there has loaded', early(mid, mid).valley === 0 && early(mid, mid + 10240).valley === 0 && early(mid, 2048).valley === 0 && L.waits > 0 && L.commits === 3 && urban(mid, mid).live.waits === 0);
+  check('beyond the map a wild valley has its mist and a listed city none', edge(mid, 4 * 1024).valley > 0.5 && city(mid, 1024).valley === 0 && city(mid, 12 * 1024).valley === 0 && city(mid, 18 * 1024).valley > 0.5 && city(mid, 38 * 1024).valley > 0.5, `${edge(mid, 4 * 1024).valley.toFixed(2)}, city ${city(mid, 1024).valley}, 18 km from it ${city(mid, 18 * 1024).valley.toFixed(2)}`);
+  check('that is no reason to build again, a tile on its way is', edge(mid, mid).live.waits === 0 && edge(mid, mid).live.far === 0 && L.far > 0);
   // Two bands of one class a tile. The fine row: a building on land with no class, a forest road, a tile on its way.
   const { mappedGround } = await import('../lib/fly/earth-surface-engine.js'), W = 40075016.68557849;
   const tile = (state, cls = 0, exclusion = 0) => ({ state, mask: state === 'ready' ? { classes: [cls], exclusion: [exclusion] } : null });
@@ -132,11 +135,36 @@ check('no mist in or beside a city, on water or in a valley; a village keeps it'
   const coarse = band(12, [tile('ready', 8), tile('no-data')]), fine = band(14, [tile('ready', 0, 255), tile('ready', 2, 255), tile('loading'), tile('loading')]);
   const under = (x) => mappedGround([coarse, fine], x, 1), F = fine.span;
   const seen = [under(F * 0.5), under(F * 1.5), under(F * 2.5), under(-F * 0.5), under(F * 6), under(F * 60), mappedGround([{ ...coarse, minX: Infinity }], 1, 1)];
-  check('a roof or a street is town, a forest road is forest, a coarser tile answers for one on its way', seen.join() === '7,2,8,-1,0,0,-1', seen.join());
+  check('a roof or a street is town, a forest road is forest, a coarser tile answers for one on its way, and beyond the map nothing is known', seen.join() === '7,2,8,-1,0,-2,-1', seen.join());
+  // One tile: a seasonal lake in the west, a lasting one in the north-east, a road across both and dry land.
+  const { buildEarthSurfaceMask } = await import('../lib/fly/earth-surface-mask.js'), box = (a, b, c, d) => [[a, b], [c, b], [c, d], [a, d], [a, b]].map(([x, y]) => ({ x, y }));
+  const layer = (...rows) => ({ length: rows.length, extent: 4096, feature: (i) => ({ type: rows[i][0], properties: rows[i][1], loadGeometry: () => [rows[i][2]] }) });
+  const mask = buildEarthSurfaceMask({ layers: { water: layer([3, { class: 'lake', intermittent: 1 }, box(0, 0, 2048, 4096)], [3, { class: 'lake' }, box(2048, 0, 4096, 2048)]), transportation: layer([2, { class: 'primary' }, [{ x: 0, y: 1024 }, { x: 4096, y: 1024 }]]) } }, 128);
+  const lakes = { ...band(14, Array.from({ length: 16 }, () => ({ state: 'ready', mask }))), size: 128 }, spots = [[0.25, 0.6], [0.25, 0.25], [0.75, 0.1], [0.75, 0.75]].map(([u, v]) => mappedGround([lakes], u * F, v * F));
+  check('a seasonal lake is no town, a road across it is', spots.join() === '0,7,8,0' && mask.exclusion[80 * 128 + 32] === 254, spots.join());
   // The built-up share round real places, from their own map tiles (.graphics-review/town-survey.mjs, December 22, 2026).
   const [c0, c1] = mist.WILD_MIST.city, left = (share) => { const t = Math.min(1, Math.max(0, (share - c0) / (c1 - c0))); return 1 - t * t * (3 - 2 * t); };
   const cities = { Bolzano: 0.133, Bergen: 0.170, Innsbruck: 0.196, HongKong: 0.270, Rio: 0.294, Zurich: 0.419, Pittsburgh: 0.546, Manhattan: 0.683 }, towns = { Zermatt: 0.011, Banff: 0.042, Chamonix: 0.046, Interlaken: 0.056, Jackson: 0.061 };
   check('the cut lies between real cities and real mountain towns', Object.values(cities).every((s) => left(s) === 0) && Object.values(towns).every((s) => left(s) > 0.85));
+}
+{ // The running game, on a clock of our own: a first grid from before the map, then the one that replaces it. Behind the curtain it is there at once; the title's shade may be up by then, so there it fades in.
+  const LG = await import('../lib/fly/living-ground.js'), { useFlyStore } = await import('../stores/fly-store.js'), real = globalThis.performance; let now = 5e6;
+  Object.defineProperty(globalThis, 'performance', { configurable: true, value: { now: () => now } });
+  useFlyStore.setState({ mapStyle: 'satellite', visuals: 'enhanced', qualityTier: 'high', qualityPreset: 'high', phase: 'flying' });
+  const landed = async (screen, nearIn = false) => {
+    useFlyStore.setState({ screen }); let known = -1;
+    const rt = { flight: { pos: { x: 0, y: 1500, z: 0 }, latDeg: 0, groundElev: 0, agl: 1500 }, origin: { anchor: { x: 0, z: 0 } }, sun: { sinEl: 0.09, hourAngle: -1.3, az: -1.3, frac: 1 }, weather: { wx: { ...calm } }, worldLoading: true,
+      engine: { getGroundAt: (lon) => ({ elev: 400 * (1 - Math.cos(lon * 90)), tileZ: 14 }) }, landAt: (x, z) => (nearIn && Math.hypot(x, z) < 14000 ? 2 : known), earthSurface: { commits: 0, pending: 9 } };
+    const detach = LG.attachLivingGround(rt), until = async (n) => { for (let i = 0; i < 200 && (LG.livingGroundStats().field?.builds ?? 0) < n; i++) { now += 100; LG.updateLivingGround({ camZ: [0, 0, 1], tanHalfFov: 0.5 }, 900); await new Promise((go) => setImmediate(go)); } };
+    await until(1); known = 2; rt.earthSurface.commits = 9; if (nearIn) { const count = () => LG.livingGroundStats().field.builds, t0 = now; await until(2); const early = count(), waited = now - t0; rt.earthSurface.pending = 0; await until(2); const got = { early, waited, then: count(), after: now - t0 - waited }; detach(); return got; }
+    await until(2);
+    const got = { builds: LG.livingGroundStats().field?.builds, blend: field.GROUND_FIELD_UNIFORMS.uGFBlend.value }; detach(); return got;
+  };
+  const flight = await landed('flight'), title = await landed('title');
+  check('a grid that lands behind the curtain is there at once, on the title it fades in', flight.builds === 2 && flight.blend === 1 && title.builds === 2 && title.blend < 0.1, `${flight.blend}, title ${title.blend?.toFixed(2)}`);
+  const far = await landed('flight', true);
+  check('far ground is looked at again when the whole map is in, not at each tile', far.early === 1 && far.waited > 15000 && far.then === 2 && far.after < 1000, `${far.early} grid in ${far.waited / 1000} s with tiles on their way, the next ${far.after / 1000} s after the last`);
+  Object.defineProperty(globalThis, 'performance', { configurable: true, value: real });
 }
 const { computeTargets, createWeatherState, stepWeather } = await import('../lib/fly/weather-model.js'), { WEATHER } = await import('../lib/fly/fly-constants.js'), { wildWeather } = await import('../lib/fly/wild-earth.js');
 const seen = (cfg) => computeTargets({ found: true, cloudCoverPct: 40, visM: 600 }, cfg, {});
