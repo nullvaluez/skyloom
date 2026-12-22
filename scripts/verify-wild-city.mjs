@@ -140,11 +140,15 @@ try {
     // The same places after the floating origin moved 1 km: grid, eye and point move together, one slot over.
     const moved = draw(ground, [[TAN, [900 - 1000, 250, 0, 0], [0, 2000]]], (at) => { gl.uniform4f(at('uWcGrid'), -3000, -2000, 1000, 1); gl.uniform3f(at('cameraPosition'), -1000, 500, 0); });
     const idle = draw(ground, [[TAN, [900, 250, 0, 0], [0, 2000]]], (at) => gl.uniform1f(at('uWildCity'), 0));
-    // a = height above the street, mass, wall, metres a pixel
-    const wall = (far) => `${far ? '#define WC_FAR\n' : ''}struct R{vec3 directDiffuse,indirectDiffuse,directSpecular,indirectSpecular;};\n${C.wallDecl.replace(/varying float vWcMass;/, 'float vWcMass;')}\nvoid main(){int i=int(gl_FragCoord.x);vWcMass=a[i].y;float isWall=a[i].z;vec2 vFacadeMetres=vec2(0.,a[i].x),pitch=vec2(1.),width=vec2(a[i].w);R reflectedLight=R(vec3(1.),vec3(1.),vec3(0.),vec3(1.));${C.wallLight}\noutColor=vec4(reflectedLight.indirectDiffuse.g,reflectedLight.directDiffuse.g,reflectedLight.indirectSpecular.g,wcFoot);}`;
-    const sun = (at) => { gl.uniform4f(at('uWcTime'), 1, 0, 0, 0); gl.uniform3f(at('uWcSun'), .7, .6, .3); };
-    const cases = [[[1, 25, 1, .1]], [[30, 25, 1, .1]], [[90, 25, 1, .1]], [[3, .8, 1, .1]], [[1, 25, 0, .1]], [[1, 25, 1, 90]], [[60, 25, 1, 90]]];
-    return { G, moved, idle, near: draw(wall(false), cases, sun), far: draw(wall(true), cases, sun), none: draw(wall(true), cases, (at) => { sun(at); gl.uniform1f(at('uWildCity'), 0); }) };
+    // a = height above the street, mass, wall, metres a pixel; b = the wall's normal (x, z), brick under a film-blue sky or white under a white one
+    const wall = (far, out = 'vec4(reflectedLight.indirectDiffuse.g,reflectedLight.directDiffuse.g,reflectedLight.indirectSpecular.g,wcFoot)') => `${far ? '#define WC_FAR\n' : ''}struct R{vec3 directDiffuse,indirectDiffuse,directSpecular,indirectSpecular;};struct M{vec3 diffuseColor;};uniform mat4 viewMatrix;\n${C.wallDecl.replace(/varying float vWcMass;/, 'float vWcMass;')}\nvoid main(){int i=int(gl_FragCoord.x);vWcMass=a[i].y;float isWall=a[i].z;vec2 vFacadeMetres=vec2(0.,a[i].x),pitch=vec2(1.),width=vec2(a[i].w);vec3 nonPerturbedNormal=vec3(b[i].x,0.,b[i].y);M material=M(mix(vec3(1.),vec3(.35,.12,.08),b[i].z));R reflectedLight=R(vec3(1.),material.diffuseColor*mix(vec3(1.),vec3(.1,.2,.5),b[i].z),vec3(0.),vec3(1.));${C.wallLight}\noutColor=${out};}`;
+    const sky = (day) => (at) => { gl.uniform4f(at('uWcTime'), day, 0, 0, 0); for (const n of ['uWcSun', 'uWcDisc']) gl.uniform3f(at(n), .7, .6, .3); gl.uniform3f(at('uWcSunColor'), 1, 1, 1); gl.uniform4f(at('uWcAir'), 0, 0, 0, 5); gl.uniformMatrix4fv(at('viewMatrix'), false, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); };
+    const sun = sky(1), lit = [.92, .39, 0, 0], side = [-.39, .92, 0, 0], away = [-.92, -.39, 0, 0], brick = [-.92, -.39, 1, 0];
+    const cases = [[[1, 25, 1, .1], lit], [[30, 25, 1, .1], lit], [[90, 25, 1, .1], lit], [[3, .8, 1, .1], lit], [[1, 25, 0, .1], lit], [[1, 25, 1, 90], lit], [[60, 25, 1, 90], lit],
+      [[90, 25, 1, .1], side], [[1, 25, 1, .1], away], [[90, 25, 1, .1], away]];
+    const shade = 'vec4(reflectedLight.indirectDiffuse,1.)', brickAt = [[[90, 25, 1, .1], brick]];
+    return { G, moved, idle, near: draw(wall(false), cases, sun), far: draw(wall(true), cases, sun), none: draw(wall(true), cases, (at) => { sun(at); gl.uniform1f(at('uWildCity'), 0); }),
+      brick: draw(wall(false, shade), brickAt, sun)[0], brickNight: draw(wall(false, shade), brickAt, sky(0))[0] };
   }, { C: on.chunks, L: on.layout });
 } finally {
   await browser.close();
@@ -165,12 +169,17 @@ near(seamA[1], seamB[1], .004, 'across two height tiles');
 for (let i = 0; i < 3; i++) { near(got.moved[0][i], dense[i], 1e-4, 'after an origin move'); near(got.idle[0][i], tan[i], 1e-6, 'weight 0'); }
 pass('ground: no seam between height tiles, none after an origin move, nothing at weight 0');
 
-const [foot, mid, top, home, roof, tinyA, tinyB] = got.near;
+const [foot, mid, top, home, roof, tinyA, tinyB, side, awayFoot, awayTop] = got.near;
 assert.ok(foot[0] < .62 * top[0] && foot[0] < mid[0] && mid[0] < top[0], `a canyon darkens toward the street: ${foot[0]} ${mid[0]} ${top[0]}`);
 assert.ok(home[0] > .9 * top[0], 'a suburban wall does not');
-near(roof[0], 1, 1e-6, 'roofs keep their sky');
+assert.ok(roof[0] > 1 && roof[0] < 1.3, `roofs keep their sky: ${roof[0]}`);
 near(tinyA[0], tinyB[0], 1e-4, 'a wall under a few pixels takes one value (no crawl)');
 assert.ok(got.far[0][1] < .4 * got.far[2][1] && got.near[0][1] > .8, 'only walls without a shadow map take the street shadow');
 for (const r of got.none) for (let i = 0; i < 3; i++) near(r[i], 1, 1e-6, 'weight 0');
 pass('walls: darker toward the street by the height of the roofs around, filtered, and nothing at weight 0');
+assert.ok(awayTop[0] > 1.5 * side[0], `a wall turned from the sun looks at the lit ones: ${awayTop[0]} against ${side[0]}`);
+assert.ok(awayFoot[0] < .7 * awayTop[0], `and its lowest floors stay in the shade: ${awayFoot[0]}`);
+assert.ok(got.brick[0] > 1.7 * got.brick[2], `brick in the shade under a blue sky is still brick: ${got.brick}`);
+near(got.brickNight[0] / got.brickNight[2], (.35 * .1) / (.08 * .5), .01, 'by night the light keeps its own hue');
+pass('shade: pigment survives it, and the light comes off the sunlit side of the street');
 console.log(`verify-wild-city: ${passed} PASS`);
