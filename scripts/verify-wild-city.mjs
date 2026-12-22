@@ -66,6 +66,9 @@ for (const arm of [off, touch]) {
 }
 pass('flag off, and touch devices: no text, key, uniform or atlas change');
 
+for (const arm of [off, on]) for (const name of ['near', 'far', 'standin']) assert.match(arm.programs[name].fs, /outgoingLight=hdrSafe\(outgoingLight\);[\s\S]{0,4000}#include <opaque_fragment>/, `${name}: an invalid pixel would black out the water's reflection of the city`);
+pass('no building writes an invalid pixel into the city reflection, flag on or off');
+
 const samplers = (t) => [...t.matchAll(/^\s*uniform (?:highp )?(sampler\w+) (\w+)/gm)].map((m) => m[2]).sort();
 const bare = (t) => t.replace(/\/\*wc:\w+\*\/[\s\S]*?\/\*wc:end\*\/\n?/g, '').replace('#define WC_FAR\n', '').replace(/\s+/g, ' ');
 for (const [name, p] of Object.entries(on.programs)) {
