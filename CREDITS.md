@@ -145,6 +145,7 @@
 - Flight data © adsb.lol — https://adsb.lol
 - Flight data © adsb.fi — https://adsb.fi
 - Flight data © airplanes.live — https://airplanes.live
+- ESA WorldCover 10 m 2021 v200 (CC BY 4.0), resampled from the copy on the Registry of Open Data on AWS — https://registry.opendata.aws/esa-worldcover-vito/
 
 ## Live flight data
 

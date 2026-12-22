@@ -92,7 +92,7 @@ export function WildForestLayer({ runtime, flight }) {
     // One heavy thing a frame: a slice of the impostor bake, or a model, or an upload.
     if (f.bake && !f.bake.done) f.bake.step(gl, runtime.worldLoading ? 6 : 2);
     else if (f.bake && !f.warm) f.warm = f.draw.warm();
-    f.engine.upload(gl);
+    f.engine.upload(gl, runtime.worldLoading);
     camera.updateMatrixWorld();
     f.ground.update({ renderer: gl, map: terrain.map, root, eye: camera.position, vel: f.vel, k, now: t, dt: Math.min(.1, dt), epoch: store.warpEpoch });
     // A governor step below High thins the forest; it never clears it.

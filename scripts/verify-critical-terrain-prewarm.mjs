@@ -406,7 +406,7 @@ await check('boot dispatches measured world after terrain submission and fences 
   const start = warmSource.indexOf('export async function runPrewarm(');
   const end = warmSource.indexOf('\n/**', start);
   const deps = {
-    PREWARM: { enabled: true }, _state: state, settleOn: () => false, cinemaOn: () => true,
+    WILD_COVER_ON: false, PREWARM: { enabled: true }, _state: state, settleOn: () => false, cinemaOn: () => true,
     warmMeasuredWorld() { events.push('measured'); return measured.promise; },
     buildWarmScene() { events.push('generic'); return {}; }, _keep: { materials: [] },
     compileUnder: () => Promise.resolve(), dummyRT: () => ({}), shipPassOn: () => false,
@@ -430,6 +430,21 @@ await check('boot dispatches measured world after terrain submission and fences 
   await warm;
   assert.deepEqual(events, ['terrain', 'measured', 'generic']);
   assert.equal(state.done, true);
+});
+await check('WILD_COVER links the generic set beside the ground program and leaves that one to its gate', async () => {
+  const terrain = createCriticalTerrainGate(), driver = deferred(), events = [], state = { worldProfiles: {} };
+  const start = warmSource.indexOf('export async function runPrewarm('), end = warmSource.indexOf('\n/**', start);
+  const deps = {
+    WILD_COVER_ON: true, PREWARM: { enabled: true }, _state: state, settleOn: () => false, cinemaOn: () => true,
+    warmMeasuredWorld: async () => { events.push('measured'); }, buildWarmScene(ground) { events.push(ground ? 'generic with ground' : 'generic'); return {}; }, _keep: { materials: [] },
+    compileUnder: () => Promise.resolve(), dummyRT: () => ({}), shipPassOn: () => false, drain: () => Promise.resolve(), queueAltShadowWarm() {}, publishPrewarmStats() {},
+  };
+  const warm = Function(...Object.keys(deps), warmSource.slice(start, end).replace('export ', '') + '\nreturn runPrewarm;')(...Object.values(deps))({ terrainGate: () => terrain });
+  step(terrain, () => { events.push('terrain'); return driver.promise; });
+  await warm;
+  assert.deepEqual(events, ['terrain', 'measured', 'generic']);
+  assert.equal(state.done, true); assert.notEqual(terrain.state.status, 'ready', 'the curtain still waits for the ground program itself');
+  driver.resolve();
 });
 const dispatchStart = warmSource.indexOf('export async function compileCriticalTerrain(');
 const dispatchEnd = warmSource.indexOf('\n/**', dispatchStart);

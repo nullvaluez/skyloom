@@ -17,6 +17,7 @@ import { NearbyAirports } from './NearbyAirports';
 import { DestinationCard } from './atlas/DestinationCard';
 import { ATLAS_KIND, CARD_THEME } from './atlas/atlas-tokens';
 import { rankAtlasEntries, warpOptsFor } from '@/lib/fly/poi/search';
+import { warmPlace } from '@/lib/fly/wild/cover';
 
 const FILTER_KINDS = ['city', 'airport', 'military', 'hotspot', 'landmark'];
 const DEFAULT_FILTERS = { city: true, airport: true, military: true, hotspot: true, landmark: false };
@@ -76,6 +77,13 @@ function AtlasBody({ runtime, closing, still }) {
   );
 
   const results = useMemo(() => rankAtlasEntries(entries, query, MAX_RESULTS), [entries, query]);
+
+  // WILD_COVER: the place under the cursor is the likeliest next stop. Its land cover can be on its way before the warp.
+  const aim = selected ?? (query.trim() ? results[cursor] : null), aimLat = aim?.lat, aimLon = aim?.lon;
+  useEffect(() => {
+    const id = setTimeout(warmPlace, 250, aimLat, aimLon);
+    return () => clearTimeout(id);
+  }, [aimLat, aimLon]);
 
   // Autofocus is a DESKTOP affordance: the Atlas opens, you type, Enter warps.
   // On a phone the same line summons the software keyboard the instant the

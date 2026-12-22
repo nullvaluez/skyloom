@@ -48,7 +48,7 @@ function scheduler(preset = 'ultra') {
     _pending: pending, _slice: { queued: 0 }, _state: state, _keep: keep,
     PREWARM: { enabled: true, maxMs: 1, warmAtlases: false, warmExtra: true, warmSmaaLuts: true, warmEffectsAltTier: true, warmAltStyle: false },
     performance, settleOn: () => true, sinceRevealMs: () => revealed ? 10 : -1,
-    cinemaOn: () => true, useFlyStore: { getState: () => store },
+    WILD_COVER_ON: false, cinemaOn: () => true, useFlyStore: { getState: () => store },
     cinemaProfile: () => resolveCinemaProfile({ preset: store.qualityPreset, tier: store.qualityTier }),
     reachableCinemaCascades: () => [0, 1, 2, 3], isMobileGraphicsClass: () => false,
     warmMeasuredWorld: async () => calls.push(['world', context.cinemaProfile().cascades]),
