@@ -12,6 +12,9 @@ const cityPreview=process.argv.includes('--city-continuity');
 const sceneryPreview=process.argv.includes('--scenery-color');
 const name=(cityPreview?'ultra-terrain-city':'ultra-terrain')+(sceneryPreview?'-color':'');
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
+const software=process.platform!=='win32'||process.env.BETA_SOFTWARE==='1';
+// Software GL needs minutes to link the ground program. Waits get the room, as in beta-smoke.cjs; no check is relaxed.
+const patience=software?300000:90000;
 (async()=>{
  let server,browser,fixture,page;
  const report={at:new Date().toISOString(),venue:'Production fixture; governor held to exercise each requested profile',stages:[],errors:[],shaderErrors:[]};
@@ -19,7 +22,7 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
  try{
   if(!process.env.BETA_EXTERNAL_SERVER)server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','-H','127.0.0.1','-p',String(port)],{env:{...process.env,FLY_BUILD_DIR:buildDir,NEXT_TELEMETRY_DISABLED:'1'},stdio:'ignore',windowsHide:true});
   for(let i=0;i<120;i++){try{if((await fetch(base)).ok)break;}catch{}await delay(500);if(i===119)throw Error('Preview did not start');}
-  browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||undefined,args:[...(process.platform==='win32'&&process.env.BETA_SOFTWARE!=='1'?['--use-angle=d3d11']:['--use-angle=swiftshader']),'--enable-unsafe-swiftshader']});
+  browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||undefined,args:[...(software?['--use-angle=swiftshader']:['--use-angle=d3d11']),'--enable-unsafe-swiftshader']});
   const context=await browser.newContext({viewport:{width:1280,height:800}});
   fixture=await attachFixture(context);
   await context.addInitScript(pin=>{
@@ -37,19 +40,19 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
   if(sceneryPreview)flags.push('SCENERY_COLOR');
   if(flags.length)url.searchParams.set('flags',flags.join(','));
   await page.goto(url.href,{waitUntil:'domcontentloaded'});
-  await page.waitForFunction(()=>window.__fly?.engine&&window.__flyComposer?.renderer,{},{timeout:90000,polling:1000});
+  await page.waitForFunction(()=>window.__fly?.engine&&window.__flyComposer?.renderer,{},{timeout:patience,polling:1000});
   // Test both a saved-Ultra boot and returning to it after lower presets.
   for(const preset of ['ultra','high','medium','low','ultra']){
    await page.evaluate(value=>window.__flyStore.getState().setQualityPreset(value),preset);
    // Interval polling, not rAF: on software GL a heavy Ultra frame can starve
    // rAF for longer than the old 30 s while the profile is already resolved
    // (measured: the probe read the target profile at once, the rAF poll timed out).
-   await page.waitForFunction(value=>window.__fly.cinemaProfile?.name===value,preset,{timeout:90000,polling:1000});
+   await page.waitForFunction(value=>window.__fly.cinemaProfile?.name===value,preset,{timeout:patience,polling:1000});
    await page.waitForFunction(()=>{
     const renderer=window.__flyComposer.renderer;let ready=0;
     window.__fly.engine.forEachTileMaterial(m=>{if(m.userData.__r25Ground&&renderer.properties.get(m).currentProgram)ready++;});
     return ready>0;
-   },{},{timeout:90000,polling:1000});
+   },{},{timeout:patience,polling:1000});
    await delay(2000);
    const state=await page.evaluate(()=>{
     const r=window.__fly,renderer=window.__flyComposer.renderer,gl=renderer.getContext();
@@ -88,7 +91,6 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
   assert.equal(report.shaderErrors.length,0,'No shader errors, including transient prewarm programs');
   // Every check above has passed. On software GL the live canvas can hold a
   // screenshot past any limit, so there a missing picture is noted, not failed.
-  const software=/SwiftShader|llvmpipe|softpipe/i.test(report.stages[0]?.gpu||'');
   await page.screenshot({path:out+'/'+name+'.png',timeout:60000}).catch(e=>{if(!software)throw e;report.screenshot='not captured on software GL';console.log('NOTE '+report.screenshot);});report.ok=true;
  }catch(e){report.ok=false;report.failure=e.stack;console.error(e.message);process.exitCode=1;}
  finally{await browser?.close();await fixture?.close();server?.kill();fs.writeFileSync(out+'/'+name+'.json',JSON.stringify(report,null,2));}

@@ -213,6 +213,10 @@ the city ledger and "Second pass" in the air ledger.
 
 **These apply with every flag off:**
 
+- `pass-prewarm.mjs`: the one-frame grey flash. When scenery is late the game retries it by
+  itself, and the retry also threw away the sky pass's linked shaders, so for one frame there
+  was no sky and no cloud. Seen at the Smokies in every run, in both looks. The first round's
+  fix covered another cause. Any player on a slow connection could get it.
 - `hdr-guard.js` `hdrGuardSurface`: no building writes an invalid pixel. One spread through
   the river's city reflection as black patches off Midtown.
 - `scenic-flights.mjs`: the steering cue goes by the aircraft's heading, not the course's. A
@@ -222,9 +226,10 @@ the city ledger and "Second pass" in the air ledger.
 - `/api/weather` also answers with relative humidity and the rain of the last six hours.
 - `next.config.mjs`: `/api/land-cover` and `/api/city-height` keep their own caching. A rule
   for all of `/api` had cut a year to three seconds.
-- `scripts/verify-ultra-terrain.cjs`: on a software renderer a missing evidence picture is
-  noted and not failed, once every check has passed. `.github/workflows/explorer-beta.yml`:
-  the beta smoke runs with the three first-round flags off.
+- `scripts/verify-ultra-terrain.cjs`: on a software renderer its waits are 300 s, as in the
+  beta smoke, and a missing evidence picture is noted and not failed, once every check has
+  passed. `.github/workflows/explorer-beta.yml`: the beta smoke runs with the three
+  first-round flags off.
 
 **GitHub's check on `6a19e2d5`.** The 82 checks, the build and the asset check passed; the
 beta smoke ran out of its 300 s waiting for an airport. The runner has no graphics card, and
@@ -232,6 +237,13 @@ its own log shows each step about three times slower than on `aa276b14`, the las
 that smoke passed, with Wild Earth the only change to what is drawn. That check was red on
 `main` before these pushes too: the dependency audit on most runs from December 14 to 19, this
 smoke on the 20th and 21st, a screenshot in the Ultra smoke on `aa276b14`.
+
+Rehearsed here in software, side by side, each run held to four processors' worth of time: the
+airport came up in 52 s with the fix, 401 s without it and 300 s on `aa276b14`. With the fix
+the beta smoke passes to its end in 885 s; the other two run out of a 300 s wait further on.
+Its photo download is left out of all three: this computer's software renderer never finishes
+it, GitHub's did. The step after it would have failed as well: with Wild Earth on, the ground
+program outlasted the Ultra smoke's 90 s waits. With 300 s it passes in 436 s.
 
 **Review.** Three independent reviews, then a skeptic: 15 findings, all confirmed, all dealt
 with. The worst: the forest's mist scraps were dealt again at every floating-origin
@@ -254,10 +266,15 @@ passes, today against new: 1,000 ft at noon 22.0, 21.0 against 25.3, 25.9; at go
 9.4 against 10.7, 11.4; 3,000 ft at golden hour 4.9, 3.8 against 5.2, 4.2; the owner's view over
 Harlem 23.7, 19.7 against 24.1, 21.5. The firmer contrast costs about a fifth at 1,000 ft.
 
+**Mist, a last look.** Two faults no gate had caught, both seen on the final pictures. The
+midday "wisps" were a solid sheet: the noise that tears them never fell to the thresholds.
+And after rain the scraps on forest read as dry scrub in the sun. Both are redone and the
+first has a gate; the air ledger has the numbers. The owner has seen neither.
+
 **Open**
 
 - The owner's verdict on the second pass.
-- GitHub cannot show the smoke fix before a push.
+- GitHub itself has not run any of this: nothing is pushed.
 - The first visit ever still takes about half a minute, nearly all of it one shader program
   (`scripts/wild-cover.md`, "Left alone").
 - The Empire State model is the brightest thing in Midtown. It has its own material.

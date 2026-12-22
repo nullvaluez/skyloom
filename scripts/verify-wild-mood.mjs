@@ -2,6 +2,7 @@
  * Off = the previous text and uniforms. On = every hour joins the next, and mist finds
  * valleys and water and nothing else. Run: node scripts/verify-wild-mood.mjs */
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import { register } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -69,12 +70,23 @@ check('midday mist is torn, dawn mist is a sheet', L(45, true).torn > 0.8 && L(3
 check('wind clears it', L(4, true, { ...calm, windX: 14 }).valley < 0.12);
 check('water: cool mornings only', L(4, true).water > 0.5 && L(45, true).water === 0 && L(4, false).water < 0.1 && L(4, true, { ...calm, airC: 22 }).water === 0);
 check('a fog sheet only for reported fog in still air', L(20, true).sheet === 0 && L(20, true, { ...calm, fogT: 0.6 }).sheet === 0 && L(20, true, { ...calm, fogT: 1 }).sheet > 0.9 && L(20, true, { ...calm, fogT: 1, windX: 14 }).sheet < 0.1);
+{ // The banks as the shader cuts them from the real noise, read as a 128 m step reads it, over 200 valleys of 900 m by 4 km.
+  const raw = fs.readFileSync(new URL('../public/materials/cinema-v1/cloud-density.rg', import.meta.url)), mips = [Float32Array.from({ length: 64 ** 3 }, (_, i) => raw[i * 2] / 255)];
+  for (let n = 32; n >= 4; n /= 2) { const w = 2 * n, m = new Float32Array(n ** 3); mips.at(-1).forEach((v, i) => { m[(i % w >> 1) + n * ((Math.floor(i / w) % w >> 1) + n * (Math.floor(i / w / w) >> 1))] += v / 8; }); mips.push(m); }
+  const tap = (l, ...at) => { const n = 64 >> l, q = at.map((v) => (v - Math.floor(v)) * n - 0.5), i = q.map(Math.floor); let v = 0; for (let k = 0; k < 8; k++) { const c = [k & 1, k >> 1 & 1, k >> 2]; v += mips[l][c.reduceRight((a, o, j) => a * n + (i[j] + o + n) % n, 0)] * c.reduce((a, o, j) => a * (o ? q[j] - i[j] : 1 - q[j] + i[j]), 1); } return v; };
+  const cut = /smoothstep\(mix\(([\d.]+),([\d.]+),torn\),mix\(([\d.]+),([\d.]+),torn\),n\)\*mix\(([\d.]+),([\d.]+),torn\)/.exec(mist.WILD_MIST_GLSL).slice(1).map(Number), at = (i, t) => cut[i] + (cut[i + 1] - cut[i]) * t;
+  const share = (torn) => { let bare = 0, thick = 0; for (let k = 0; k < 200; k++) for (let i = 0; i < 6; i++) for (let j = 0; j < 22; j++) {
+    const x = k * 1265.7 + i * 150, z = k * 3141.6 + j * 180, turn = k * 0.381966, n = tap(2, x / 2048, z / 2048, 950 / 900 + turn) * 0.7 + tap(4, z / 512, x / 512, 950 / 300 - turn * 3) * 0.3;
+    const t = Math.min(1, Math.max(0, (n - at(0, torn)) / (at(2, torn) - at(0, torn)))), v = t * t * (3 - 2 * t) * at(4, torn); if (v < 0.08) bare++; if (v > 0.9) thick++; } return [bare, thick].map((v) => v / 26400); };
+  const [bare, thick] = share(L(45, true).torn), dawn = share(L(4, true).torn);
+  check('midday mist lies in wisps with bare floor between, dawn mist covers it', bare > 0.2 && thick > 0.1 && thick < 0.4 && dawn[0] < 0.01 && dawn[1] > 0.95, `midday ${bare.toFixed(2)} bare, ${thick.toFixed(2)} thick; dawn ${dawn[0].toFixed(2)}, ${dawn[1].toFixed(2)}`);
+}
 check('forest: after rain only', L(20, true).wood === 0 && L(20, true, { ...calm, wetT: 1 }).wood > 0.5);
 
 // Every use of the noise carries the origin's phase at its own scale, so a floating-origin rebase moves nothing.
 const uses = [...mist.WILD_MIST_GLSL.matchAll(/wmNoise\((?!vec2 q)([^,]+),/g)].map((m) => m[1]);
-const phase = (k, x, a) => (((x + ((a % 16384) + 16384) % 16384) * k / 2048) % 1 + 1) % 1, drift = Math.max(...[1, 4].flatMap((k) => [704, 9856, -30272].map((d) => Math.abs(phase(k, 1234 - d, 50000 + d) - phase(k, 1234, 50000)))));
-check('a rebase moves no mist', uses.join('|') === 'xz+uGMDrift.xy|(world.xz+uGMDrift.xy)*4.' && drift < 1e-9, uses.join(' | '));
+const phase = (k, x, a) => (((x + ((a % 16384) + 16384) % 16384) * k / 2048) % 1 + 1) % 1, drift = Math.max(...[704, 9856, -30272].map((d) => Math.abs(phase(1, 1234 - d, 50000 + d) - phase(1, 1234, 50000))));
+check('a rebase moves no mist', uses.join('|') === 'xz+uGMDrift.xy|world.xz+uGMDrift.xy' && drift < 1e-9, uses.join(' | '));
 {
   let now = 1000, tries = 0; const real = globalThis.performance, turnOf = mist.WILD_MIST_UNIFORMS.uWMTurn.value, lv = L(4, true), rest = async () => { for (let i = 0; i < 20; i++) await 0; await new Promise((go) => setImmediate(go)); };
   Object.defineProperty(globalThis, 'performance', { configurable: true, value: { now: () => now } });

@@ -47,7 +47,7 @@ a mountain (the old layer's fault at Rainier).
 |---|---|---|
 | Valley | Between two walls: for each of four axes, the lower of the rises on its two sides. A canyon and a fjord have one; a plain, a ridge and a coast do not | A sea at dawn, torn wisps by midday, back in the evening |
 | Water | Over mapped water | Cool mornings only |
-| Forest | Scraps in the hollows of mapped forest, off the ridges | After rain (the feed's last six hours) |
+| Forest | White scraps low on the sides of a forested valley, within 9 km | After rain (the feed's last six hours) |
 | Fog sheet | All low ground, hills and towers standing out | When the feed reports real fog in still air |
 
 Wind clears it, damp air feeds it, a lid of cloud keeps it. `/api/weather` now also
@@ -56,11 +56,18 @@ gives relative humidity and the rain of the last six hours; both ease in.
 - The land data lives in a second half of the grid's texture, so it fades with the
   grid and takes no texture unit. The pass binds 10 of 16.
 - The banks are cut from the clouds' own noise. It drifts with the wind, turns over
-  in seven minutes and never re-seeds.
+  in seven minutes and never re-seeds. Nine tenths of that noise lies between .53 and .70,
+  so the cut has to fall there: the first thresholds (.44 to .73 at midday) never tore
+  anything, and a midday valley was two thirds solid. Now a third of it is bare and a
+  quarter thick. The gate measures this on the noise itself.
 - A valley's floor used to be the lowest ground within 1,400 m. On a river that falls
   that is far downstream, so mist lay under the ground at Rainier. The floor now
   follows the river, and keeps low under canyon walls.
 - Half of the march's steps walk the last 420 m of descent, where a floor's mist is.
+- The first forest scraps lay thin over whole hillsides and took the sun's hue: in
+  sunlight they read as dry scrub. They now keep within 260 m of the valley floor and are
+  whiter than the mist around them. Cut hard, or built up at a flat angle, they read as
+  snow, so the cut is gradual and a flat view goes through two depths at most.
 
 ## Tuning
 
