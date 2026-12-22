@@ -44,7 +44,7 @@ function createForest(runtime) {
   const cover = new DataTexture(new Uint8Array(TABLE * TABLE), TABLE, TABLE, RedFormat, UnsignedByteType); cover.minFilter = cover.magFilter = NearestFilter; cover.unpackAlignment = 1; cover.needsUpdate = true;
   uniforms.uWfRows.value = engine.rows; uniforms.uWfPhoto.value = engine.photo; uniforms.uWfCover.value = cover;
   uniforms.uWfModel.value.set(...tier.model, ...tier.modelNear); uniforms.uWfThin.value.set(tier.dense, tier.thin, tier.standDense, tier.standThin); uniforms.uWfHand.value.set(...tier.hand, ...tier.edge);
-  uniforms.uWfSlope.value.set(...FOREST.slope); uniforms.uWfTone.value.set(...FOREST.tone);
+  uniforms.uWfSlope.value.set(...FOREST.slope); uniforms.uWfCast.value.set(...tier.cast); uniforms.uWfTone.value.set(...FOREST.tone);
   const shadows = SAT_SHADOWS.enabled && globalThis.window?.__flySatShadowOverride !== 0;
   const draw = new ForestDraw(uniforms, shadows);
   return { tier, uniforms, engine, ground, cover, draw, bake: null, textures: null, weight: 0, x0: 0, z0: 0, coverSig: null, vel: new Vector3(), last: null };
