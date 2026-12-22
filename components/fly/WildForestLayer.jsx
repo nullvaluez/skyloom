@@ -35,11 +35,10 @@ const WORLD = 2 * Math.PI * 6378137, COVER = 32, TABLE = 64; // the table: rows 
 
 function createForest(runtime) {
   const tier = forestTier(useFlyStore.getState().qualityPreset), uniforms = Object.assign(createForestUniforms(), FOLIAGE);
-  const engine = new ForestEngine({
-    cfg: FOREST, tier, lines: tier.lines, groundAt: (lon, lat) => runtime.engine?.getGroundAt(lon, lat),
+  const ground = new ForestGround(tier.ground, tier.groundSize, FOREST.groundEaseSec), engine = new ForestEngine({
+    cfg: FOREST, tier, lines: tier.lines, ground,
     photoSource: () => runtime.engine?.imagerySource, reference: canopyColorReference,
   });
-  const ground = new ForestGround(tier.ground, tier.groundSize, FOREST.groundEaseSec);
   Object.assign(uniforms, ground.uniforms);
   const cover = new DataTexture(new Uint8Array(TABLE * TABLE), TABLE, TABLE, RedFormat, UnsignedByteType); cover.minFilter = cover.magFilter = NearestFilter; cover.unpackAlignment = 1; cover.needsUpdate = true;
   uniforms.uWfRows.value = engine.rows; uniforms.uWfPhoto.value = engine.photo; uniforms.uWfCover.value = cover;
