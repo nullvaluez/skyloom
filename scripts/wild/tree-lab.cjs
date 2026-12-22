@@ -1,0 +1,37 @@
+/** Look at the tree models and their baked impostors outside the game (headless Chrome, a few seconds).
+ *    node scripts/wild/tree-lab.cjs --out=<dir> [--forms=0,1,4] [--el=12] [--az=40] [--mode=both|model|impostor|atlas] [--lod=0] [--name=lab] */
+const http = require('node:http'), fs = require('node:fs'), path = require('node:path'), { chromium } = require('playwright');
+const args = Object.fromEntries(process.argv.slice(2).map(s => { const [k, ...v] = s.replace(/^--/, '').split('='); return [k, v.join('=') || true]; }));
+const ROOT = path.resolve(__dirname, '../..'), out = path.resolve(args.out || '.graphics-review/wild/lab'); fs.mkdirSync(out, { recursive: true });
+const TYPES = { '.js': 'text/javascript', '.html': 'text/html', '.webp': 'image/webp' };
+const HTML = `<!doctype html><script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script><body style="margin:0;background:#000"><script type="module">
+import * as T from 'three'; import {buildTreeModel} from '/lib/fly/wild/forest-models.js'; import {ForestBake,OCT_GLSL,VIEW_GLSL,FRAMES} from '/lib/fly/wild/forest-bake.js'; import {FORMS} from '/lib/fly/wild/forest-species.js';
+const q=new URLSearchParams(location.search), W=1600,H=900, r=new T.WebGLRenderer({antialias:false}); r.setSize(W,H); document.body.append(r.domElement); r.setClearColor(0x86a2bd,1);
+const load=(u,s)=>new Promise(k=>new T.TextureLoader().load(u,t=>{t.colorSpace=s;t.anisotropy=8;k(t);}));
+const color=await load('/public/materials/wild-forest-v1/leaves-color.webp',T.SRGBColorSpace), mask=await load('/public/materials/wild-forest-v1/leaves-mask.webp',T.NoColorSpace);
+const bake=new ForestBake({color,mask}); const t0=performance.now(); let frames=0; while(!bake.step(r,8)) frames++; window.bakeMs=[performance.now()-t0,frames];
+const forms=q.get('forms')?q.get('forms').split(',').map(Number):FORMS.map((_,i)=>i), mode=q.get('mode')||'both', lod=+(q.get('lod')||0), el=+(q.get('el')||12)*Math.PI/180, az=+(q.get('az')||40)*Math.PI/180;
+const scene=new T.Scene(), sun=new T.Vector3(.55,.62,.4).normalize(), light='vec3 lit(vec3 n,float s,vec3 tint){float d=max(0.,dot(n,uSun));return tint*s*(vec3(1.9,1.8,1.6)*d+vec3(.34,.42,.52)*(.65+.35*n.y));}';
+const tintOf=f=>f>=4&&f<=7||f===17?new T.Vector3(.045,.085,.045):f===12||f===13||f===19?new T.Vector3(.16,.13,.10):new T.Vector3(.075,.125,.035);
+const cols=Math.ceil(Math.sqrt(forms.length*(mode==='both'?2:1)*1.7)); let n=0; const span=q.get('span')?+q.get('span'):30;
+const put=(mesh)=>{const c=n%cols,row=Math.floor(n/cols);n++;return [c,row];};
+const cam=new T.OrthographicCamera(-1,1,1,-1,1,2000); const dir=new T.Vector3(Math.cos(el)*Math.sin(az),Math.sin(el),Math.cos(el)*Math.cos(az)), right=new T.Vector3().crossVectors(new T.Vector3(0,1,0),dir).normalize(), up=new T.Vector3().crossVectors(dir,right);
+const items=[]; for(const f of forms) for(const k of (mode==='both'?['m','i']:mode==='model'?['m']:['i'])) items.push([f,k]);
+const rows=Math.ceil(items.length/cols), cw=span*1.0, ch=span*1.05; cam.left=-cols*cw/2;cam.right=cols*cw/2; const vh=cols*cw*H/W; cam.top=vh/2;cam.bottom=-vh/2;cam.updateProjectionMatrix(); cam.position.copy(dir).multiplyScalar(1000); cam.up.copy(up); cam.lookAt(0,0,0);
+items.forEach(([f,k],i)=>{ const F=FORMS[f], c=i%cols, w=Math.floor(i/cols), pos=right.clone().multiplyScalar((c+.5-cols/2)*cw).addScaledVector(up,(rows/2-w-.5)*ch).add(new T.Vector3(0,-F.h/2,0));
+ const u={uSun:{value:sun},uTint:{value:tintOf(f)},uSize:{value:new T.Vector2(F.r,F.h)},uDir:{value:dir},uAtlas:{value:bake.target.texture},uForm:{value:f},uColor:{value:color},uMask:{value:mask}}; let m;
+ if(k==='m') m=new T.Mesh(buildTreeModel(f,lod),new T.ShaderMaterial({side:T.DoubleSide,uniforms:u,vertexShader:'attribute vec3 aCard;varying vec2 vU;varying vec3 vN,vC;uniform vec2 uSize;void main(){vU=uv;vN=normal;vC=aCard;gl_Position=projectionMatrix*modelViewMatrix*vec4(position*uSize.xyx,1.);}',
+  fragmentShader:'uniform vec3 uSun,uTint;uniform sampler2D uColor,uMask;varying vec2 vU;varying vec3 vN,vC;'+light+'void main(){float a=texture2D(uMask,vU).r;if(vC.x>.5&&a<.42)discard;vec3 c=texture2D(uColor,vU).rgb*2.;gl_FragColor=vec4(lit(normalize(vN),vC.y,(vC.x>.5?uTint:vec3(.11,.09,.07))*c),1.);gl_FragColor.rgb=pow(gl_FragColor.rgb*2.2,vec3(1./2.2));}'}));
+ else m=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({side:T.DoubleSide,glslVersion:T.GLSL3,uniforms:u,vertexShader:VIEW_GLSL+'uniform vec2 uSize;uniform vec3 uDir;uniform float uForm;out vec2 a,b,c;flat out vec3 L,W;void main(){vec3 d=normalize(vec3(uDir.x,max(uDir.y,0.),uDir.z)),r,u;wfBasis(uDir,r,u);vec2 hf=wfViewHalf(uDir,uSize.x,uSize.y);vec3 p=r*position.x*hf.x+u*position.y*hf.y;vec2 g=wfViewGrid(d),f=floor(min(g,vec2(WF_FRAMES-1.001))),t=g-f;vec2 g1=f+(t.x>t.y?vec2(1.,0.):vec2(0.,1.)),g2=f+1.;W=t.x>t.y?vec3(1.-t.x,t.x-t.y,t.y):vec3(1.-t.y,t.y-t.x,t.x);W=W*W*W;W/=W.x+W.y+W.z;L=vec3(f.x+f.y*WF_FRAMES,g1.x+g1.y*WF_FRAMES,g2.x+g2.y*WF_FRAMES)+uForm*WF_FRAMES*WF_FRAMES;vec2 o[3];vec2 gs[3];gs[0]=f;gs[1]=g1;gs[2]=g2;for(int i=0;i<3;i++){vec3 n=wfViewDir(gs[i]),x,y;wfBasis(n,x,y);vec3 q=wfSurface(p,uDir,uSize.x,uSize.y);o[i]=vec2(dot(q,x),dot(q,y))/wfViewHalf(n,uSize.x,uSize.y)*.5+.5;}a=o[0];b=o[1];c=o[2];gl_Position=projectionMatrix*modelViewMatrix*vec4(p+vec3(0.,uSize.y*.5,0.),1.);}',
+  fragmentShader:'precision highp sampler2DArray;uniform sampler2DArray uAtlas;uniform vec3 uSun,uTint;in vec2 a,b,c;flat in vec3 L,W;out vec4 o;'+OCT_GLSL+light+'vec4 s(vec2 u,float l){vec2 k=step(vec2(0.),u)*step(u,vec2(1.));return texture(uAtlas,vec3(u,l))*vec4(1.,1.,1.,k.x*k.y);}void main(){vec4 A=s(a,L.x),B=s(b,L.y),C=s(c,L.z);vec3 w=W*vec3(A.a,B.a,C.a);float al=w.x+w.y+w.z;if(al<.45)discard;w/=al;vec3 n=normalize(wfOctDecode(A.rg)*w.x+wfOctDecode(B.rg)*w.y+wfOctDecode(C.rg)*w.z);float sh=(A.b*w.x+B.b*w.y+C.b*w.z)*2.;o=vec4(pow(lit(n,sh,uTint)*2.2,vec3(1./2.2)),1.);}'}));
+ m.position.copy(pos); m.frustumCulled=false; scene.add(m); });
+r.setRenderTarget(null); r.render(scene,cam); r.render(scene,cam); window.ready=true; window.gpuErr=r.getContext().getError();
+</script>`;
+const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.split('?')[0]); if (u === '/') { s.writeHead(200, { 'content-type': 'text/html' }); return s.end(HTML); } const f = path.join(ROOT, u); fs.readFile(f, (e, d) => { if (e) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); s.end(d); }); });
+srv.listen(0, async () => {
+  const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1600, height: 900 } });
+  p.on('console', m => /error|warn/i.test(m.type()) && console.log(m.type(), m.text().slice(0, 1500))); p.on('pageerror', e => console.log('PAGE', e.message));
+  const qs = new URLSearchParams(Object.fromEntries(Object.entries(args).filter(([k]) => ['forms', 'el', 'az', 'mode', 'lod', 'span'].includes(k))));
+  await p.goto(`http://127.0.0.1:${srv.address().port}/?${qs}`); await p.waitForFunction(() => window.ready, undefined, { timeout: 60000 }).catch(e => console.log(e.message));
+  console.log('bake', await p.evaluate(() => [window.bakeMs, window.gpuErr])); await p.screenshot({ path: path.join(out, (args.name || 'lab') + '.png') }); await b.close(); srv.close();
+});
