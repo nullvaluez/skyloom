@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const arm = process.argv[2], self = fileURLToPath(import.meta.url);
 if (!arm) {
   let bad = 0; const out = {};
-  for (const a of ['off', 'on', 'touch']) {
+  for (const a of ['off', 'on', 'touch', 'plain']) {
     const r = spawnSync(process.execPath, [self, a], { encoding: 'utf8', maxBuffer: 1 << 26, env: { ...process.env, NODE_NO_WARNINGS: '1' } });
     const [text, json] = r.stdout.split('@@');
     process.stdout.write(text); if (r.status) { bad++; process.stdout.write(r.stderr.slice(0, 1500)); }
@@ -23,13 +23,18 @@ if (arm === 'touch') Object.defineProperty(globalThis, 'navigator', { configurab
 globalThis.matchMedia = () => ({ matches: arm === 'touch', addEventListener() {}, removeEventListener() {} });
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 if (arm === 'off') { globalThis.__flyWildMoodOverride = { enabled: false }; globalThis.__flyWildMistOverride = { enabled: false }; }
-if (arm === 'on' || arm === 'touch') { globalThis.__flyWildMoodOverride = { enabled: true }; globalThis.__flyWildMistOverride = { enabled: true }; }
+if (arm === 'plain') globalThis.__flyLookAtmosOverride = { enabled: false };
+if (arm !== 'off') { globalThis.__flyWildMoodOverride = { enabled: true }; globalThis.__flyWildMistOverride = { enabled: true }; }
 globalThis.__flyWildAirOverride = { enabled: true };
 register('./_node-resolve.mjs', pathToFileURL(self));
 let fail = 0;
 const check = (name, ok, detail = '') => { if (!ok) fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  [${arm}] ${name}${detail ? '  ' + detail : ''}`); };
 const flags = await import('../lib/fly/wild-earth.js');
 const sky = await import('../lib/fly/cinema-sky.js'), air = await import('../lib/fly/wild/air.js'), field = await import('../lib/fly/ground-mist.js');
+if (arm === 'plain') {
+  check('with LOOK_ATMOS rolled back the mist reads nothing that is not declared', flags.WILD_MIST_ON && !/uGMLook/.test(field.GROUND_MIST_GLSL));
+  process.exit(fail ? 1 : 0);
+}
 if (arm !== 'on') {
   check('neither flag resolves', !flags.WILD_MOOD_ON && !flags.WILD_MIST_ON);
   check('no trace of either in the text', !/uMood|uWM/.test(sky.CINEMA_GLSL + field.GROUND_FIELD_GLSL + field.GROUND_MIST_GLSL));
@@ -51,6 +56,9 @@ for (const top of [4, 26, 60]) for (let m = -720; m < 720; m++) {
 check('nothing jumps at noon or at midnight, where morning becomes evening', turn < 0.05, `worst in one minute ${turn.toFixed(4)}`);
 const l = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 check('a hue never changes how bright the air is', [-10, -3, 2, 7, 20, 60].every((el) => ['air', 'sun', 'away', 'base', 'top'].every((h) => Math.abs(l(mood.moodAt(el, 0.4)[h]) - 1) < 1e-6)));
+// Medium and Low take the lean haze, which must thin at night or a lit city 10 km off drowns in it.
+const lean = (el) => { const A = { x: 0 }, s = Math.sin(el * Math.PI / 180); mood.updateWildMood({ sunDir: [0, s, 0] }, { hourAngle: 1 }, 600, 'medium', 0); mood.applyMoodAir(A, { set() {} }, 1, 0, { betaKm: 0.11, clearM: 1200 }); return A.x * 1000; };
+check('the thick haze of Medium thins at night', Math.abs(lean(30) - 0.11) < 1e-6 && Math.abs(lean(-20) - 0.0385) < 1e-6);
 const haze = mood.MOOD_AIR_GLSL.slice(mood.MOOD_AIR_GLSL.indexOf('vec3 wildAir('));
 check('haze takes no view angle: no line can follow the horizon', !/dir\.y|asin|acos/.test(haze));
 check('every shader that shows the sky has the band', sky.CINEMA_GLSL.split('vec3 cinemaSky(vec3 ray){').length === 2 && sky.CINEMA_GLSL.includes('cinemaSkyPlain'));
@@ -62,6 +70,20 @@ check('wind clears it', L(4, true, { ...calm, windX: 14 }).valley < 0.12);
 check('water: cool mornings only', L(4, true).water > 0.5 && L(45, true).water === 0 && L(4, false).water < 0.1 && L(4, true, { ...calm, airC: 22 }).water === 0);
 check('a fog sheet only for reported fog in still air', L(20, true).sheet === 0 && L(20, true, { ...calm, fogT: 0.6 }).sheet === 0 && L(20, true, { ...calm, fogT: 1 }).sheet > 0.9 && L(20, true, { ...calm, fogT: 1, windX: 14 }).sheet < 0.1);
 check('forest: after rain only', L(20, true).wood === 0 && L(20, true, { ...calm, wetT: 1 }).wood > 0.5);
+
+// Every use of the noise carries the origin's phase at its own scale, so a floating-origin rebase moves nothing.
+const uses = [...mist.WILD_MIST_GLSL.matchAll(/wmNoise\((?!vec2 q)([^,]+),/g)].map((m) => m[1]);
+const phase = (k, x, a) => (((x + ((a % 16384) + 16384) % 16384) * k / 2048) % 1 + 1) % 1, drift = Math.max(...[1, 4].flatMap((k) => [704, 9856, -30272].map((d) => Math.abs(phase(k, 1234 - d, 50000 + d) - phase(k, 1234, 50000)))));
+check('a rebase moves no mist', uses.join('|') === 'xz+uGMDrift.xy|(world.xz+uGMDrift.xy)*4.' && drift < 1e-9, uses.join(' | '));
+{
+  let now = 1000, tries = 0; const real = globalThis.performance, turnOf = mist.WILD_MIST_UNIFORMS.uWMTurn.value, lv = L(4, true), rest = async () => { for (let i = 0; i < 20; i++) await 0; await new Promise((go) => setImmediate(go)); };
+  Object.defineProperty(globalThis, 'performance', { configurable: true, value: { now: () => now } });
+  globalThis.fetch = async () => { if (++tries === 1) throw Error('offline'); return { ok: true, arrayBuffer: async () => new ArrayBuffer(64 ** 3 * 2) }; };
+  mist.mistNoise(); await rest(); mist.mistNoise(); await rest(); const early = tries; now += 21000; mist.mistNoise(); await rest();
+  const first = [mist.updateMist(lv, 1 / 60, 14), turnOf.w]; for (let i = 0; i < 120; i++) mist.updateMist(lv, 1 / 60, 14);
+  check('the mist asks again for noise that failed, and fades in when it lands', early === 1 && tries === 2 && first[0] === 14 && first[1] < 0.02 && turnOf.w === 1, `${tries} tries, first frame ${first[1].toFixed(3)}`);
+  Object.defineProperty(globalThis, 'performance', { configurable: true, value: real }); mist.disposeMistNoise();
+}
 
 // The grid on made-up land. 512 m cells; a river falls 5 % between 700 m walls, a canyon cuts a plateau, a coast has one wall, a plain has none.
 const block = { map: { cells: 96, aglK: 14, minKm: 36, maxKm: 120, budgetMs: 50, maxAgeSec: 30, blendSec: 5 }, floorM: 1400, reliefK: 0.32, depthM: [55, 380] };

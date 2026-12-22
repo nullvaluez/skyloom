@@ -16,13 +16,22 @@ still binds 16. Buildings read it once per vertex.
   roofs of that height. Parks, woods, fields, beaches, grass, running tracks,
   water and runways keep the photo. Past the last drawn roofs it keeps more of
   its light, so the horizon is grey city and not a dark band.
+- **Light in the shade.** The largest change, made after the owner's first flight ("we're
+  losing almost all building colors and the immersive shadowing"). The drawn sky is a deep
+  film blue, and as a lamp it turned brick, stone and cream alike to navy. Shaded surfaces
+  now keep the sky's strength and a third of its hue, and get the light a real street gives:
+  sun off the pavements and the walls opposite. A side turned from the sun looks at the lit
+  ones and takes the most, a side along it takes little, the lowest floors least. So colour
+  comes back without filling the shadows in.
+- **Contact shade.** `occlusion` 0.3 in the flag's block, over `LOOK_SHADOW`'s 0.1.
 - **Walls.** A wall sees the sky above the roofs opposite, so it darkens toward the
   street and lightens where a tower clears its neighbours. Walls past the
   shadow maps also lose the sun below that roof line. Walls a few pixels tall take one
-  middle value, so the gradient cannot crawl. Sunlit stone is warmer, shade is bluer.
+  middle value, so the gradient cannot crawl. Sunlit stone is warmer.
 - **Glass.** Curtain walls and window panes reflect the frame's own sky colours by
   the angle to the eye: pale low sky, deep high sky, broad cloud banks, the lit
-  town below going to haze, and the block opposite on the lower floors. One lean
+  town below going to haze, and the block opposite on the lower floors. A window in a brick wall is a
+  weaker mirror than a curtain wall and covers less of the brick. One lean
   per building. No environment lookup. Lit rooms keep their light at night.
 - **Materials.** Value spread per building, creams a step nearer stone, brick left red.
 - **Streets by day.** The pale additive road band is cut to 15 percent. At golden hour it
@@ -39,9 +48,6 @@ still binds 16. Buildings read it once per vertex.
 | `SCENIC_LIGHT` | Only its roof shadow lookup. Its glass read pastel and is replaced |
 | `SCENIC_ROOFS` | Dropped. Scattered dark dashes on a round tower at 1,000 ft, nothing seen at 3,000 ft |
 
-`LOOK_SHADOW.occlusion` stays at 0.1. At 0.4, on top of the new terms, it
-darkened Lower Manhattan further and changed almost nothing at 1,000 ft.
-
 ## Tunables
 
 Constants in the GLSL of `wild/city.js`; the lab can swap the text between the
@@ -53,7 +59,11 @@ Constants in the GLSL of `wild/city.js`; the lab can swap the text between the
 | `GROUND` | `.285 * pow(v / .40, 1.18)` | street value | .24 to .34 |
 | `GROUND` | `mix(.54, 1., sky)` | shade between blocks | .5 to .7 |
 | `GROUND` | `smoothstep(9000., 19000.)` | where the photo keeps its light | start 7 to 12 km |
-| `WALL_LIGHT` | `mix(.34, 1., sky)` | fill left at the foot of a wall | .25 to .6 |
+| `WALL_LIGHT` | `mix(.34, 1., wcSky)` | sky left at the foot of a wall | .25 to .6 |
+| `WALL_LIGHT` | `.34` in `lamp` | share of the sky's hue kept in the shade | .2 to .6; 1 is navy again |
+| `WALL_LIGHT` | `mix(1.1, 1.75, ..)` | gain on the sky's light, sides along the sun to sides turned from it | |
+| `WALL_LIGHT` | `mix(.25, 14., ..)` | light off the street, the same two ends | end 7 to 16 |
+| `WALL_LIGHT` | `mix(.40, 1., ..)` | how much of it reaches the lowest floors | .2 to .5 |
 | `WALL_LIGHT` | `441.` | street width squared, m | 200 to 900 |
 | `WALL_ALBEDO` | `mix(.74, 1.26, ..)` | wall value spread | |
 | `WALL_FINISH` | `f0` .20 to .52 | how much of a mirror each building is | |
@@ -63,7 +73,11 @@ Constants in the GLSL of `wild/city.js`; the lab can swap the text between the
 RTX 5080 shared with other work, 1600 x 900.
 
 - **Flag off:** near, far, stand-in, fill and ground programs, their keys and
-  uniforms, and the worker request are identical to `4e6b3af2` (SHA-256, both trees).
+  uniforms, and the worker request were identical to `4e6b3af2` (SHA-256, both trees).
+  Since then every building program also carries `hdrGuardSurface`, flag on or off: one
+  invalid pixel from a building was spreading through the river's reflection as a black
+  patch. It changes only negative, infinite and undefined values.
+- The cost, shimmer and pop figures below are from before the light in the shade.
 - **Frame cost:** no difference larger than the noise. GPU timer, weight and field
   toggled every 8 frames in one page, 300 frames an arm, median ms off / on, Ultra:
   nycown 14.37 / 14.02 and 16.88 / 16.81, nyclow 18.08 / 18.64 and 23.09 / 22.83,
@@ -93,10 +107,7 @@ RTX 5080 shared with other work, 1600 x 900.
 
 ## Still wrong
 
-- **Golden hour, dusk and night change little at 3,000 ft.** Noon and a 25 degree sun gain most.
-- **A black patch flashes at the right edge for a few frames**, with the flag off as well as on:
-  nycown, noon, 180 m/s, 8.3 to 9 s in. Not looked into.
-
+- **Night changes little at 3,000 ft.** Noon and a 25 degree sun gain most.
 - **Do not use `applyBayRoofShadows(shader, true)` here.** The all-planes version, which
   would clear the walls too, lost the WebGL context at High on two fresh pages out of
   two. The same build with the flag off, and the roof-only version, did not. Why is not known.

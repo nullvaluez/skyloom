@@ -1,12 +1,14 @@
 # Wild Earth, second round: the air (`WILD_MOOD`, `WILD_MIST`)
 
 Plan and record: FLY_WILD_EARTH.md, "Second round". Both off by default:
-`?flags=WILD_MOOD,WILD_MIST`. Both need `WILD_AIR`. Desktop only.
+`?flags=WILD_MOOD,WILD_MIST`. Both need `WILD_AIR`. Desktop only. The hour's light
+is on every desktop preset, Low too, like the exposure and horizon it extends
+(`lookLightingAllowed`); mist stops at Medium.
 
 ## WILD_MOOD: what hour it is, told by the air
 
 `lib/fly/wild/mood.js`. One table by true sun elevation, one column for the
-rising sun and one for the setting sun. It drives three things together:
+rising sun and one for the setting sun. It drives these together:
 
 - **Haze.** Thicker than `WILD_AIR`'s (0.05 to 0.06 per km against 0.026) and it
   begins sooner, so ridges and boroughs step back in blue. Deepest on the ground,
@@ -15,8 +17,19 @@ rising sun and one for the setting sun. It drives three things together:
 - **Horizon.** The last degrees of sky glow toward the sun and take the hour's hue
   away from it, with a rose band opposite a low sun. The haze takes its colour from
   that same sky, so land melts into what is drawn behind it.
-- **Clouds.** The sky's light on their bases and tops: rose under them at sunset,
-  violet at dusk.
+- **Clouds.** The sky's light on their bases and tops: rose under them at sunset, blue
+  at dusk. Half-lit cloud goes to blue-grey; the neutral grey it was read as brown.
+- **Sunlight and shade.** The sun's own hue and gain, how much sky light the shade keeps
+  (less when shadows are long), and the exposure, up while most of the frame is in shade.
+- **Finish.** After the display curve, which leaves the middle flat and colour shy: a
+  little contrast about a grey that sits lower at low sun, and colour given back most to
+  what has least. Dark browns take half.
+
+Second pass, after the owner flew it over Manhattan and called it grey and washed out.
+The horizon there had 2 percent saturation. The scatter toward the sun was added in white
+on top of the haze's colour and bleached the far city, so it now has half the hour's hue
+and fades with depth. Against the light, haze is gold sooner than it is blue, and past the
+ceiling the land goes over into the sky whole.
 
 **The flat pale strip.** The planet ends below eye level (1 degree at 975 m, 3 at
 9,500 m) and the sky's colour was frozen for everything under eye level. So the
@@ -53,7 +66,8 @@ gives relative humidity and the rain of the last six hours; both ease in.
 
 With `?graphicsReview=1`: `window.__wildMood.K` (the table) and `window.__wildMist`
 change live (after a change to `K`, set `window.__wildMood.state.el = 99`). In the table: `beta` thickness, `clear` where it begins, `air` the hue
-of distance, `sun` / `away` the horizon's hue and gain, `band` its height, weight and
+of distance, `key` and `shade` the sun and the sky's light in the shade, `lift` exposure,
+`rich` the finish and its grey, `sun` / `away` the horizon's hue and gain, `band` its height, weight and
 the blue above it. In the mist: `valley`, `water`, `wood` curves by sun elevation,
 `extinction`, `walls`, `steps`.
 

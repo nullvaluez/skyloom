@@ -166,9 +166,10 @@ unmodified game: `verify-ship-sky`, `verify-ship-frame` flags (b),
 # Second round: air, mist, a deep city, faster land cover
 
 December 22, 2026, owner-requested after flying the first round. Four flags at
-the end of `fly-constants.js`, read only through `lib/fly/wild-earth.js`, all
-off until the owner has flown them:
-`?flags=WILD_MOOD,WILD_MIST,WILD_CITY,WILD_COVER`.
+the end of `fly-constants.js`, read only through `lib/fly/wild-earth.js`. The three
+looks are off until the owner has flown them: `?flags=WILD_MOOD,WILD_MIST,WILD_CITY`.
+`WILD_COVER` changes no picture, only how soon it is there, and is on;
+`?flags=-WILD_COVER` is the way back.
 
 ## Manhattan, one change at a time
 
@@ -194,3 +195,57 @@ off until the owner has flown them:
 The nine rules above still hold. Budget for the whole round: 1 ms a frame at
 Ultra, 1600 x 900, on the RTX 5080 (AIR 0.4, CITY 0.5, COVER 0.1), and High and
 Medium measured too.
+
+## Record of the second round (2026-12-22)
+
+Ledgers with tunables and measurements: `scripts/wild-mood.md` (air and mist),
+`scripts/wild-city.md`, `scripts/wild-cover.md`.
+
+**What the owner said after the first flight of it, and what it was.** "Awfully grey
+and washed out", "losing almost all building colors and the immersive shadowing"
+(Harlem at 1,000 ft, looking south into a 25 degree sun). The buildings' own colours were
+there all along: red brick, cream, teal. The light removed them. The drawn sky is a deep
+film blue, and as the only light in the shade it turned every pigment to navy (the near
+city there had a median brightness of 21 of 255). The horizon had 2 percent saturation, the haze added white sunlight
+over its own colour, and the display curve flattened the rest. All of it was in the game
+before this round too. Fixed in the light, not with a filter: see "Light in the shade" in
+the city ledger and "Second pass" in the air ledger.
+
+**These apply with every flag off:**
+
+- `hdr-guard.js` `hdrGuardSurface`: no building writes an invalid pixel. One spread through
+  the river's city reflection as black patches off Midtown.
+- `scenic-flights.mjs`: the steering cue goes by the aircraft's heading, not the course's. A
+  jet pointed at the next ring was told to steer left.
+- `showcase-elevation.worker.js` no longer loads three.js, which needs a window: Yosemite's
+  fine terrain had been falling back to the plain one in production.
+- `/api/weather` also answers with relative humidity and the rain of the last six hours.
+- `next.config.mjs`: `/api/land-cover` and `/api/city-height` keep their own caching. A rule
+  for all of `/api` had cut a year to three seconds.
+- `scripts/verify-ultra-terrain.cjs`: on a software renderer a missing evidence picture is
+  noted and not failed, once every check has passed. `.github/workflows/explorer-beta.yml`:
+  the beta smoke runs with the three first-round flags off.
+
+**GitHub's check on `6a19e2d5`.** The 82 checks, the build and the asset check passed; the
+beta smoke ran out of its 300 s waiting for an airport. The runner has no graphics card, and
+its own log shows each step about three times slower than on `aa276b14`, the last run where
+that smoke passed, with Wild Earth the only change to what is drawn. That check was red on
+`main` before these pushes too: the dependency audit on most runs from December 14 to 19, this
+smoke on the 20th and 21st, a screenshot in the Ultra smoke on `aa276b14`.
+
+**Review.** Three independent reviews, then a skeptic: 15 findings, all confirmed, all dealt
+with. The worst: the forest's mist scraps were dealt again at every floating-origin
+rebase, one land cover file could refuse a tile for good after a failed read, and the glass
+took its light from the key, which turns from the sun to the moon in one frame.
+
+@@COST@@
+
+**Open**
+
+- The owner's verdict on the second pass.
+- GitHub cannot show the smoke fix before a push.
+- The first visit ever still takes about half a minute, nearly all of it one shader program
+  (`scripts/wild-cover.md`, "Left alone").
+- The Empire State model is the brightest thing in Midtown. It has its own material.
+- Medium and Low have the hour's air and light, Medium the mist, and neither the city's.
+- Not run on a laptop, an integrated GPU or a phone. Phones keep the previous look.

@@ -79,6 +79,7 @@ route = 'hang'; w = await worker(); let t0 = performance.now(), c = await w.load
 ok('a route that hangs is overtaken by the map service', c?.[0] === 30 && first > 55 && first < 200, `${first.toFixed(0)} ms, then ${second.toFixed(0)}`);
 route = 'late'; wmts = false; w = await worker(); c = await w.loadWorldCover(14, 6200, 6200, { route: true }); ok('with the map service down a late route still delivers', c?.[0] === 10);
 route = 'limited'; w = await worker(); c = await w.loadWorldCover(14, 6300, 6200, { route: true }); ok('with both down there is no cover, as before', c === null); wmts = true; route = 'ok';
+route = 'limited'; w = await worker(); await w.loadWorldCover(14, 6400, 6200, { route: true, ahead: true }); ok('a tile readied early never takes a place at the map service', asked.route.length === 1 && asked.wmts === 0); route = 'ok';
 store.clear(); w = await worker(); w.LAND_COVER_ROUTE.cacheBlocks = 3; for (const x of [0, 4, 8]) { await w.loadWorldCover(14, x, 6200, { route: true }); await wait(5); }
 w = await worker(); w.LAND_COVER_ROUTE.cacheBlocks = 3; await w.loadWorldCover(14, 0, 6200, { route: true }); await wait(5); await w.loadWorldCover(14, 12, 6200, { route: true }); await wait(5);
 ok('the store forgets the place visited longest ago', [...store.keys()].join() === [2, 0, 3].map((b) => T.landCoverURL(14, b, 1550)).join(), [...store.keys()].map((u) => u.match(/x=(\d+)/)[1]).join());
@@ -109,6 +110,7 @@ const gl = { info: { programs: [program('quick', 20), program('ground', 120)] },
 const stopKeeper = startShaderKeeper(gl); await wait(700); stopKeeper();
 ok('only the slow one is sent, with its own text', shaderKeeper.sent === 1 && mail[0]?.[0].fragment === 'text of ground.f', shaderKeeper.names.join());
 ok('the worker is never told to use the extension that loses programs', mail[0]?.[0].extensions.join() === 'EXT_color_buffer_float' && !/getExtension\(['"]KHR/.test(src('lib/fly/wild/shader-keeper.worker.js')));
+{ const lost = { ...gl, info: { programs: [program('late', 1e9)] } }, before = alive, stop = startShaderKeeper(lost); await wait(120); const open = alive - before; lost.info.programs = []; await wait(60); ok('a program that is gone does not keep the worker', open === 1 && alive === before, `${open}, then ${alive - before}`); stop(); }
 ok('it is asked for well after the page had it, and then let go', shaderKeeper.kept === 1 && mail[1]?.[1] - start > 120 + 100 && alive === 0, `${Math.round(mail[1]?.[1] - start)} ms`);
 
 // 8. What the curtain waits for: the nearest city photo first, nothing nobody draws, no fade nobody sees.
@@ -119,7 +121,8 @@ pumpRevealPhotos(engine, 1, 'reveal'); ok('behind the curtain the group under th
 pumpRevealPhotos(engine, 2, true); ok('in flight they still come one at a time', photos[1][1] === 1);
 const { skyPrewarmObject, provideSkyPrewarm } = await import(L + 'sky-prewarm.js'); let cloned = 0; provideSkyPrewarm('cloud-r25', () => [{ clone: () => { cloned++; return {}; } }]);
 ok('no second set of cloud programs, no opaque or Classic ground program', skyPrewarmObject('cloud-r25').children.length === 0 && cloned === 0 && src('lib/fly/prewarm.js').includes('WILD_COVER_ON ? [true] : [false, true]') && src('lib/fly/r25-ground.js').includes('if (WILD_COVER_ON || _st.warm') && src('lib/fly/light-prewarm.js').includes('if (WILD_COVER_ON) return new Group()'));
-const { birthK, makeBirth } = await import(L + 'settle.js'), { setRevealCovered } = await import(L + 'one-reveal-state.js');
+const { birthK, makeBirth } = await import(L + 'settle.js'), { setRevealCovered, behindCurtain } = await import(L + 'one-reveal-state.js'), { arrivalDisplay } = await import(L + 'cloud-arrival.js');
+setRevealCovered(true); const veils = [0, 1, .98, .35].map((v) => { arrivalDisplay.veil = v; return behindCurtain(); }); arrivalDisplay.veil = 0; setRevealCovered(false); ok('nothing lands at once while the arrival cloud is thinning', veils.join() === 'true,true,false,false');
 setRevealCovered(true); const born = birthK(makeBirth(), 10, true, 1, 2.5); setRevealCovered(false); const seen2 = birthK(makeBirth(), 10, true, 1, 2.5); ok('a layer is simply there behind the curtain and grows in when it is up', born === 1 && seen2 === 0, `${born}, ${seen2}`);
 
 // 9. The forest builder's shortcuts are the long way round, bit for bit.
