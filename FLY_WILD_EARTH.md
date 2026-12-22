@@ -1,6 +1,7 @@
 # Wild Earth: the land between the cities
 
-December 21, 2026, owner-requested. Plan now, record when the pass closes.
+December 21 to 22, 2026, owner-requested. Built on `phresh/gallant-khayyam-17ba8a`; all
+three flags off until the owner has flown it. The record is at the end.
 
 ## Why this pass
 
@@ -93,3 +94,60 @@ labelled contact sheet.
 ## Ledger
 
 Each stream writes its record in `scripts/wild-<stream>.md`.
+
+## Record (2026-12-22)
+
+Fly it: `?flags=WILD_TERRAIN,WILD_FOREST,WILD_AIR`. Without them the look is the
+previous one.
+
+**These apply with the flags off too:**
+
+- `LADDER_GAIN.sceneryFps` / `sceneryHoldSec`: on a desktop the governor keeps
+  shadows, facades and scenery until 6 s below 28 fps. An Ultra flight over
+  Manhattan on a shared RTX 5080 had been taken to Low in 54 s, with the last
+  cuts at 54 to 57 fps, and looked washed out. `?flags=-LADDER_GAIN` reverts it.
+- `gpu-benchmark.js`: a slow batch must repeat itself, and a verdict below High
+  is measured once more on the next boot, then final.
+- `immersive-cloud-pass.js` / `pass-prewarm.mjs`: a gap in the sky model no longer
+  blanks the sky for a frame. Seen twice before the change, not reproduced on
+  demand; a 50 s flight after it had none.
+- `imagery-gap.js`: Esri's "Map data not yet available" tiles are drawn from
+  their ancestor.
+
+**Cost**, final builds, RTX 5080, Ultra, 1600 x 900, vsync off, nothing else on
+the GPU, median ms a frame, two runs each:
+
+| | Before | Wild Earth |
+|---|---|---|
+| Smokies, 220 m/s | 8.4 / 8.4 | 8.0 / 8.5 |
+| Powell, 220 m/s | 8.2 / 9.1 | 9.2 / 9.9 |
+| Manhattan, 180 m/s | 9.3 / 9.2 | 10.6 / 10.2 |
+
+95th percentile 14 to 16 ms in both. Manhattan is over its 0.7 ms budget by
+about half a millisecond. No tree or patch changed in one frame in the
+frames the pop meter kept from Powell.
+
+**Review.** Two independent reviews, each checked by a skeptic, found ten defects
+in the merged branch. All were confirmed and fixed. The worst: Medium lost every cloud
+when flown at cloud height, forests at a new destination could be the wrong
+species, and the High tree texture was too small for tropical forest.
+
+**Checks.** `beta-checks.mjs`: 82 of 82, four of them new. Failing the same on the
+unmodified game: `verify-ship-sky`, `verify-ship-frame` flags (b),
+`verify-cinema-art`, `verify-r25-sky` (4h, 4i), `verify-r25-ground`,
+`verify-r25-flagoff`, `verify-sea-seams`.
+
+**Open**
+
+- Chrome's page process crashed now and then after several long warps
+  (`0xC0000005`), on the unmodified game as well. All on 2026-12-21, while another game shared the
+  GPU. On 2026-12-22 more than 60 warps, 20 of them with a stand-in load
+  filling the GPU, had none, so the cause is unknown.
+  `wild-review.cjs --dumps=<dir>` now saves a dump if it returns.
+- The owner's motion check. Never run on a laptop, an integrated GPU or a phone
+  (phones keep the previous look).
+- Relief normals change in one frame when a tile refines, and the ground
+  switches in one frame on a step down to Medium effects.
+- Farmland gains least. A leaf-off photo gives a bare forest (Powell, Central
+  Park). Sprays read as cards under about 15 m.
+- Medium and Low keep a plainer look.

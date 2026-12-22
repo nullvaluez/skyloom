@@ -31,7 +31,7 @@ Nothing is re-picked, so nothing can swap. A tree is drawn at a scale that is a 
 - Draws: 1 multi-draw plus 8 to 18 instanced draws, and one capture of 5 to 110 tile draws in the frames that take one.
 - In view: Smokies 290,000 trees and stands, 0.85 M triangles. The old layer drew 34,000.
 - Contact, height map against the terrain query at 600 points: inside 300 m p99 0.13 m; 300 to 1,200 m p90 0.18 m; 1,200 to 3,000 m p90 below 1 m, and up to 60 m at a cliff edge, where the 21 m map cannot follow the wall.
-- GPU memory, Ultra / High: rows 56 / 34 MB, height maps 25 / 14, impostors 47, foliage 21, photo 5.
+- GPU memory, Ultra / High: rows 61 / 47 MB, height maps 25 / 14, impostors 47, foliage 21, photo 5.
 - Flag off: `world-pass-worker-proof.mjs` identical to 9626bc31 in 1062 of 1062 cases.
 
 ## Tools

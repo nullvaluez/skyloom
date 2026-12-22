@@ -1,5 +1,7 @@
 # SkyTracker ADSB Application - Comprehensive Analysis & Action Plan
 
+> **December 22, 2026 · Wild Earth (owner-requested, on a branch, three flags OFF).** Real forests, cliffs, far relief, clearer air and better clouds for the land between the cities, on desktop High and Ultra. `?flags=WILD_TERRAIN,WILD_FOREST,WILD_AIR` flies it; read the flags only through `lib/fly/wild-earth.js`. [FLY_WILD_EARTH.md](FLY_WILD_EARTH.md) has the rules, the record, what changes with the flags off, and what is open.
+
 > **December 18, 2026 · Launch Pass defaults.** At the owner's request, Fast Start, Cloud Arrival, First Flight, Aviation Motion, Low Sun Balance, Scenic Flights and Distant City now default on. Read [the integration record](FLY_LAUNCH_PASS.md) for per-load overrides, measurements and open release checks.
 
 > **November 29 fidelity rollout.** The six lounge, cockpit, cadence and world switches default on at the owner's request. The RTX 5080 missed the 1440p High release target on a physical 59.951 Hz display. The review record contains the capture protocol, per-route results, three benchmark decks and rollback switches. [Lounge, cockpits and 60 FPS](FLY_LOUNGE_COCKPITS_60FPS.md#evidence)
