@@ -2,10 +2,31 @@
 //   node scripts/verify-wild-terrain.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { register } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
 register('./_node-resolve.mjs', import.meta.url);
 register('./_alias-loader.mjs', import.meta.url);
+
+// Child mode: the live terrain chain's text, key and mesh error table for one
+// arm. The flag is fixed when the modules load, so each arm is its own process.
+if (process.argv[2] === '--arm') {
+  globalThis.window = { location: { search: '', href: 'http://localhost/' }, addEventListener() {} };
+  if (process.argv[3] === 'on') window.__flyWildTerrainOverride = { enabled: true };
+  const { ShaderLib, UniformsUtils } = await import('three');
+  const { useFlyStore } = await import('../stores/fly-store.js');
+  useFlyStore.setState({ mapStyle: 'satellite', visuals: 'enhanced', qualityTier: 'high', qualityPreset: 'high' });
+  const { buildR25TerrainTwin } = await import('../lib/fly/r25-ground.js');
+  const material = buildR25TerrainTwin();
+  const shader = { ...ShaderLib.standard, uniforms: UniformsUtils.clone(ShaderLib.standard.uniforms), defines: {} };
+  material.onBeforeCompile(shader, { capabilities: { isWebGL2: true } });
+  const { TerrainEngine } = await import('../lib/fly/terrain-engine.js');
+  const { flyGetPatch } = await import('../lib/fly/vendor/three-tile/index.js');
+  const table = (wild) => { TerrainEngine.prototype._armPatches.call({ _r25Mesh: true, _wildMesh: wild }); return { ...flyGetPatch().demErrorTable }; };
+  console.log('@@' + JSON.stringify({ fs: shader.fragmentShader, key: material.customProgramCacheKey(), uniforms: Object.keys(shader.uniforms), far: table(true), near: table(false) }));
+  process.exit(0);
+}
 let passed = 0;
 const pass = (name) => { passed++; console.log('PASS ' + name); };
 
@@ -69,6 +90,48 @@ const pass = (name) => { passed++; console.log('PASS ' + name); };
   assert.equal(store.size, 1, 'an ordinary tile that happens to be the same length is imagery');
   pass('missing imagery: recognised by content, not by length');
   delete globalThis.window;
+}
+
+// 2. The ground shader and the mesh error table, flag off and on.
+{
+  const arm = (name) => {
+    const run = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--arm', name], { encoding: 'utf8', maxBuffer: 1 << 26 });
+    const line = run.stdout.split('\n').find((l) => l.startsWith('@@'));
+    assert.ok(line, `arm ${name}: ${run.stderr.slice(-800)}`);
+    return JSON.parse(line.slice(2));
+  };
+  const off = arm('off'), on = arm('on');
+  assert.doesNotMatch(off.fs, /\bwt[A-Z]|uWild/);
+  assert.doesNotMatch(off.key, /wild/);
+  assert.ok(!off.uniforms.some((u) => /Wild/.test(u)));
+  assert.deepEqual(Object.values(off.near), [15, 6, 5, 2], 'flag off: the shipped error table');
+  pass('flag off: no wild text, key token, uniform or mesh change');
+
+  const samplers = (t) => [...t.matchAll(/^\s*uniform (?:highp )?(sampler\w+) (\w+)/gm)].map((m) => m[2]).sort();
+  assert.deepEqual(samplers(on.fs), samplers(off.fs), 'no new sampler: the Ultra program already binds 16');
+  assert.notEqual(on.key, off.key);
+  assert.equal(on.fs.split('/*wt:land*/').length, 2);
+  assert.equal(on.fs.split('/*wt:normal*/').length, 2);
+  assert.doesNotMatch(on.fs, /WT_[A-Z]+/, 'every placeholder is filled');
+  assert.match(on.fs, /const float uCinema = 1\.;/);
+  assert.doesNotMatch(on.fs, /uniform float uCinema;/);
+  pass('flag on: same samplers, new key, both chunks present once');
+
+  // Only loops bounded by a uniform, or the compiler unrolls them into seconds.
+  const land = on.fs.slice(on.fs.indexOf('/*wt:decl*/'), on.fs.indexOf('/*wt:end*/', on.fs.indexOf('/*wt:land*/')));
+  for (const [loop] of on.fs.slice(on.fs.indexOf('/*wt:land*/'), on.fs.indexOf('/*wt:end*/', on.fs.indexOf('/*wt:land*/'))).matchAll(/for \([^)]*\)[^)]*\)/g)) assert.match(loop, /uWildTerrain/);
+  // Every horizontal cell size closes over the 4096 m phase period.
+  for (const [, per] of land.matchAll(/4096\. \/ (\d+)\./g)) assert.equal(4096 % Number(per), 0);
+  pass('pattern loops stay loops and every cell divides the phase period');
+
+  const e = Object.entries(on.far).map(([z, m]) => [Number(z), m]);
+  for (let i = 1; i < e.length; i++) assert.ok(e[i][1] < e[i - 1][1], 'finer levels hold a tighter error');
+  // A level is first drawn at 1.05 of its tile diagonal; 0.0011 rad is a pixel at 900 px.
+  for (const [z, m] of e.filter(([z]) => z <= 12)) {
+    const nearest = 1.05 * Math.SQRT2 * 40075016.7 / 2 ** z * Math.cos(45 * Math.PI / 180);
+    assert.ok(m / nearest / 0.0011 < 2.2, `z${z} ridge error under about two pixels`);
+  }
+  pass('far relief: ridge error bounded in pixels at every level');
 }
 
 console.log(`verify-wild-terrain: ${passed} PASS`);
