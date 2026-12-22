@@ -72,3 +72,53 @@ wanted: rock slope thresholds (`wtRock`), relief strength (`mix(.52, .30, at)`),
 stone value (`.26 * pow`), crown spacing (`wtCell`), canopy depth (`tall`),
 crown contrast (`mix(.20, 1.62, ...)`), leaf value (`leafY`), open ground
 contrast (`fine`). `/*wt:name*/` markers let a harness swap the chunks live.
+
+## Measured (RTX 5080, Ultra, 1600 x 900, production build, 2026-12-21)
+
+The GPU was shared with two other sessions throughout, so absolute times are
+high and noisy. The interleaved row is the one to trust.
+
+| | Flag off | Flag on |
+|---|---|---|
+| Interleaved in one page, wild path against the older path, median ms: Smokies | 11.5 | 11.6 |
+| Na Pali near | 7.6 | 6.5 |
+| Yosemite | 6.1 | 5.9 |
+| Manhattan | 15.6 | 15.8 |
+| Whole frame, separate runs, uncapped, median ms (two runs each): Smokies | 8.8 / 6.8 | 8.1 / 8.8 |
+| Zion | 9.7 / 7.7 | 7.6 / 6.9 |
+| Manhattan | 14.3 / 10.7 | 10.0 / 10.4 |
+| Terrain program, cold compile and link | 16 to 20 s | 12 to 13 s |
+| Fragment samplers in the linked program | 16 | 16 |
+
+Triangles added: Zion 372,000, Alps 371,000, Grand Canyon 370,000, Rainier
+312,000, Smokies 282,000, Yosemite 217,000, Sahara 121,000, Fjord 113,000,
+Manhattan about 14,000 to 111,000 (streaming state varies more than the mesh),
+Powell 11,000, Iowa 2,000. Draw calls unchanged.
+
+Flights of 14 to 16 s at 200 to 240 m/s: pop frames off to on: Yosemite 4 to
+10, Zion 228 to 189, Sahara 58 to 38. In the two cliff legs these are near walls
+sweeping past the edge of the frame; the saved pairs show no swap. No long task
+in a CPU profile came from the terrain.
+
+Sparkle (share of pixels that jump more than 12 levels and back between 0.6 m
+steps): Smokies 0.015 % off, 0.004 % on; Rainier 0.026, 0.033; Zion 0.16, 0.39;
+Alpine meadow 0.68, 1.36, before the finest grain was cut by a sixth.
+
+Flag off was compared with commit 9626bc31: vertex and fragment text, program
+key and uniform set hash the same.
+
+## Still wrong, worst first
+
+1. `canyon@golden`: the broken stone is there, but faces in shadow are nearly
+   black, so it hardly reads. That is the low-sun sky fill, not the ground.
+2. Iowa gains least: better colour and some texture, no crop structure.
+3. Off-photo seams between two captures at low height (Sahara, near the frame's
+   middle) remain: the tile balance runs at 35 % below 2.5 km.
+4. Relief normals still change in the frame a tile refines. The photo fades and
+   the detail eases, the normal map does not (no sampler left for the parent).
+5. Crowns are painted on the terrain, so ridgelines stay smooth where no tree is
+   drawn, and slopes past 45 degrees stretch crowns downhill.
+6. Players without the Cache API (plain http) use the stock image loader and
+   would still see Esri's picture.
+7. Medium and Low keep the older response. If the governor drops the effect rung
+   in flight the look changes in one frame.
