@@ -178,6 +178,28 @@ check('hidden tabs, the title and the hangar cannot drive an automatic quality c
   env.cleanups.forEach(fn => fn());
 });
 
+function scenery(fpsAt, seconds) {
+  const env = environment(), events = [];
+  let clock = 0;
+  const g = env.ctx.createGovernor({ dpr0: 1, tier0: 'high', gain: constants.LADDER_GAIN,
+    applyDpr: () => {}, applyTier: value => events.push({ value, clock }) });
+  while (clock < seconds) { const dt = 1 / fpsAt(clock, g); clock += dt; g.tick(dt, clock, { bootPct: 100 }); }
+  return { g, events };
+}
+check('scenery stays at 45-50 fps, however long: every cheaper rung is spent first', () => {
+  // each step pays, so nothing is given back: the walk that emptied Manhattan
+  const { g, events } = scenery((clock, gov) => Math.min(50, 34 * 1.09 ** gov.idx), 240);
+  assert.deepEqual(events, []);
+  assert.equal(g.state().tier, 'high');
+  assert.ok(g.idx > 0, 'render scale and effects still step');
+});
+check('scenery goes when a desktop is really slow, after the hold and not before', () => {
+  const { events } = scenery((clock, gov) => 14 * 1.09 ** gov.idx, 180);
+  assert.equal(events[0]?.value, 'medium');
+  const dip = scenery((clock, gov) => (clock > 100 && clock < 104 ? 22 : Math.min(50, 34 * 1.09 ** gov.idx)), 200);
+  assert.deepEqual(dip.events, [], 'a four second dip is not enough');
+});
+
 check('LADDER_GAIN: steps that buy no frames are given back and the rung is held', () => {
   const env = environment();
   const document = new EventTarget();
