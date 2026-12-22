@@ -82,25 +82,22 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   float ramp = smoothstep(uRadius.x, uRadius.y, r);
   float amt = uStrength * uSmearUv * (1.0 + uRush) * ramp;
 
-  // Boost heat wobble — two orthogonal sines, no texture. Multiplied by uHaze,
-  // which is exactly 0 off boost, so the taps land on the same texels the
-  // un-wobbled path would have sampled.
-  vec2 wob = vec2(
-    sin(uv.y * 91.0 + uTime * 8.7),
-    sin(uv.x * 73.0 - uTime * 6.3)
-  ) * (uHaze * 0.0035);
-
-  // Radial smear. Taps march BACK toward the centre — the trail behind a
-  // fragment is where it came from — and the offsets are un-aspect-corrected
-  // on x before they are used as UVs.
-  vec3 sum = inputColor.rgb;
-  for (int i = 1; i <= 4; i++) {
-    float f = float(i) * 0.25;
-    vec2 off = dir * (amt * f) + wob * f;
-    off.x /= aspect;
-    sum += texture2D(inputBuffer, clamp(uv - off, vec2(0.0), vec2(1.0))).rgb;
+  // Leave the graded centre sample intact when only the dashes are active.
+  vec3 col = inputColor.rgb;
+  if (uSmearUv > 0.0 || uHaze > 0.0) {
+    vec2 wob = vec2(
+      sin(uv.y * 91.0 + uTime * 8.7),
+      sin(uv.x * 73.0 - uTime * 6.3)
+    ) * (uHaze * 0.0035);
+    vec3 sum = inputColor.rgb;
+    for (int i = 1; i <= 4; i++) {
+      float f = float(i) * 0.25;
+      vec2 off = dir * (amt * f) + wob * f;
+      off.x /= aspect;
+      sum += texture2D(inputBuffer, clamp(uv - off, vec2(0.0), vec2(1.0))).rgb;
+    }
+    col = sum * 0.2;
   }
-  vec3 col = sum * 0.2;
 
   // Wind streaks: angular wedges, each with an outward-scrolling dash.
   float t = atan(p.y, p.x) * uLines * 0.15915494; // /(2*pi)

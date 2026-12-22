@@ -6,7 +6,7 @@ import {isMobileGraphicsClass} from '@/lib/fly/device-class';
 import { resolveSatelliteAtmosphere } from '@/lib/fly/satellite-atmosphere';
 import { airflow } from '@/lib/fly/scenic-motion';
 import { reheatLevel } from '@/lib/fly/flight-character';
-import { FLIGHT_IMMERSION_ON } from '@/lib/fly/scenic-flags';
+import { FLIGHT_FOCUS_ON, FLIGHT_IMMERSION_ON } from '@/lib/fly/scenic-flags';
 import { WILD_AIR_ON } from '@/lib/fly/wild-earth';
 import { immersiveOn, readReducedMotion } from '@/lib/fly/immersive';
 import { ImmersiveCloudPass } from '@/lib/fly/immersive-cloud-pass';
@@ -732,6 +732,8 @@ export const Effects = memo(function Effects({ runtime }) {
     const F = flight.cfg ?? FLIGHT;
     const speedFrac = Math.min(1, flight.speed / F.speeds.boost);
     const air = airflow(flight.speed, F.speeds);
+    const focus = FLIGHT_FOCUS_ON && FLIGHT_IMMERSION_ON && cinemaOn(store);
+    const reheat = reheatLevel(flight.engineSpool, flight.boosting);
     const strength = FLIGHT_IMMERSION_ON && sat && (!flight.operations?.profile || flight.dynamics?.active)
       ? air * (.15 + .34 * air * air) : speedFeelStrength(speedFrac, SPEED_FEEL);
     const agl = Number.isFinite(flight.agl) ? Math.max(0, flight.agl) : Infinity;
@@ -741,17 +743,18 @@ export const Effects = memo(function Effects({ runtime }) {
     const rush =
       agl < band ? SPEED_FEEL.groundRush.boost * (1 - agl / band) * (strength > 0 ? 1 : 0) : 0;
     speedLines.setFeel({
-      strength,
+      // On Enhanced, use peripheral dashes only while the burner is lit.
+      strength: focus ? strength * reheat : strength,
       time: speedTimeRef.current,
-      rush,
-      haze: strength > 0 ? SPEED_FEEL.heatHaze.strength * reheatLevel(flight.engineSpool, flight.boosting) : 0,
-      smearUv: SPEED_FEEL.smear.maxUv,
+      rush: focus ? 0 : rush,
+      haze: !focus && strength > 0 ? SPEED_FEEL.heatHaze.strength * reheat : 0,
+      smearUv: focus ? 0 : SPEED_FEEL.smear.maxUv,
       lines: SPEED_FEEL.streaks.lines,
       // WILD EARTH (AIR): dashes belong to the afterburner. In level flight they read as scratches on the sky.
-      streakGain: SPEED_FEEL.streaks.gain * (WILD_AIR_ON ? .45 * reheatLevel(flight.engineSpool, flight.boosting) : 1),
+      streakGain: SPEED_FEEL.streaks.gain * (focus ? .45 : WILD_AIR_ON ? .45 * reheat : 1),
       scroll: SPEED_FEEL.streaks.scrollHz * (FLIGHT_IMMERSION_ON ? .5 + air : 1),
-      r0: SPEED_FEEL.radius.r0,
-      r1: SPEED_FEEL.radius.r1,
+      r0: focus ? .55 : SPEED_FEEL.radius.r0,
+      r1: focus ? .95 : SPEED_FEEL.radius.r1,
       speedFrac,
       aglM: agl,
     });
