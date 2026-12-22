@@ -140,8 +140,8 @@ unmodified game: `verify-ship-sky`, `verify-ship-frame` flags (b),
 **Open**
 
 - Chrome's page process crashed now and then after several long warps
-  (`0xC0000005`), on the unmodified game as well. All on 2026-12-21, while another game shared the
-  GPU. On 2026-12-22 more than 60 warps, 20 of them with a stand-in load
+  (`0xC0000005`), on the unmodified game as well. All seen on the evening of 2026-12-21, when another game was running on the
+  same machine. On 2026-12-22 more than 60 warps, 20 of them with a stand-in load
   filling the GPU, had none, so the cause is unknown.
   `wild-review.cjs --dumps=<dir>` now saves a dump if it returns.
 - The owner's motion check. Never run on a laptop, an integrated GPU or a phone
