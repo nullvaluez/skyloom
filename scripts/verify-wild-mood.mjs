@@ -81,6 +81,7 @@ check('a fog sheet only for reported fog in still air', L(20, true).sheet === 0 
   const [bare, thick] = share(L(45, true).torn), dawn = share(L(4, true).torn);
   check('midday mist lies in wisps with bare floor between, dawn mist covers it', bare > 0.2 && thick > 0.1 && thick < 0.4 && dawn[0] < 0.01 && dawn[1] > 0.95, `midday ${bare.toFixed(2)} bare, ${thick.toFixed(2)} thick; dawn ${dawn[0].toFixed(2)}, ${dawn[1].toFixed(2)}`);
 }
+check('forest scraps go by the height of the pixel, so ridges stay clear', /float wood=[^;]*smoothstep\([\d.]+,[\d.]+,trueY-f\.x\)/.test(mist.WILD_MIST_GLSL));
 check('forest: after rain only', L(20, true).wood === 0 && L(20, true, { ...calm, wetT: 1 }).wood > 0.5);
 
 // Every use of the noise carries the origin's phase at its own scale, so a floating-origin rebase moves nothing.

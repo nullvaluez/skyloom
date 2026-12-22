@@ -67,7 +67,9 @@ gives relative humidity and the rain of the last six hours; both ease in.
 - The first forest scraps lay thin over whole hillsides and took the sun's hue: in
   sunlight they read as dry scrub. They now keep within 260 m of the valley floor and are
   whiter than the mist around them. Cut hard, or built up at a flat angle, they read as
-  snow, so the cut is gradual and a flat view goes through two depths at most.
+  snow, so the cut is gradual and a flat view goes through two depths at most. Height is
+  the pixel's own: measured on the grid's smoothed terrain they sat on the spurs at Rainier
+  and left the valleys bare.
 
 ## Tuning
 
