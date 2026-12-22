@@ -29,11 +29,12 @@ import { ForestDraw } from '@/lib/fly/wild/forest-draw';
 import { ForestEngine, ringZoom } from '@/lib/fly/wild/forest-engine';
 import { ForestGround } from '@/lib/fly/wild/forest-ground';
 import { createForestUniforms } from '@/lib/fly/wild/forest-material';
+import { FOLIAGE } from '@/lib/fly/wild/forest-scrub';
 
 const WORLD = 2 * Math.PI * 6378137, COVER = 32, TABLE = 64; // the table: rows 0..31 which z14 tiles have their own trees, from texel 2048 on the tile slot of each texture line
 
 function createForest(runtime) {
-  const tier = forestTier(useFlyStore.getState().qualityPreset), uniforms = createForestUniforms();
+  const tier = forestTier(useFlyStore.getState().qualityPreset), uniforms = Object.assign(createForestUniforms(), FOLIAGE);
   const engine = new ForestEngine({
     cfg: FOREST, tier, lines: tier.lines, groundAt: (lon, lat) => runtime.engine?.getGroundAt(lon, lat),
     photoSource: () => runtime.engine?.imagerySource, reference: canopyColorReference,
@@ -60,14 +61,14 @@ export function WildForestLayer({ runtime, flight }) {
     const load = (name, space) => loader.loadAsync(`/materials/wild-forest-v1/${name}.webp`).then((t) => { t.colorSpace = space; t.anisotropy = 4; return t; });
     Promise.all([load('leaves-color', SRGBColorSpace), load('leaves-mask', NoColorSpace)]).then(([color, mask]) => {
       if (!live) { color.dispose(); mask.dispose(); return; }
-      forest.textures = { color, mask }; forest.uniforms.uWfColor.value = color; forest.uniforms.uWfMask.value = mask;
+      forest.textures = { color, mask }; FOLIAGE.uWfColor.value = color; FOLIAGE.uWfMask.value = mask;
       forest.bake = new ForestBake(forest.textures); forest.uniforms.uWfAtlas.value = forest.bake.target.texture;
     }).catch((error) => { forest.error = String(error?.message ?? error); });
     const restored = () => { forest.engine.reset(); forest.bake?.dispose(); if (forest.textures) { forest.bake = new ForestBake(forest.textures); forest.uniforms.uWfAtlas.value = forest.bake.target.texture; } };
     gl.domElement.addEventListener('webglcontextrestored', restored);
     if (globalThis.window) window.__wildForest = forest;
     return () => {
-      live = false; gl.domElement.removeEventListener('webglcontextrestored', restored); for (const w of workers) w.terminate();
+      live = false; FOLIAGE.uWfColor.value = FOLIAGE.uWfMask.value = null; gl.domElement.removeEventListener('webglcontextrestored', restored); for (const w of workers) w.terminate();
       forest.engine.dispose(); forest.ground.dispose(); forest.bake?.dispose(); forest.textures?.color.dispose(); forest.textures?.mask.dispose(); forest.cover.dispose(); forest.draw.dispose();
       WILD_UNIFORMS.uWildCanopy.value.set(0, 1, 0, 0); if (window.__wildForest === forest) delete window.__wildForest;
     };
