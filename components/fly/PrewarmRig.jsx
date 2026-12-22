@@ -18,6 +18,7 @@ import { registryWarmState, resetRegistryWarm } from '@/lib/fly/registry-warm';
 import { shipPassOn } from '@/lib/fly/ship-pass';
 import { sliceBarSec } from '@/lib/fly/pace-adapt';
 import { cadenceState } from '@/lib/fly/frame-api';
+import { startShaderKeeper } from '@/lib/fly/wild/shader-keeper';
 // Flag off: the identity (today's 24 ms bar).
 const SLICE_BAR = (base) => sliceBarSec(base, cadenceState().targetFps);
 
@@ -80,6 +81,8 @@ export function PrewarmRig({ runtime }) {
       bumpArrival(prev);
     });
   }, [runtime]);
+
+  useEffect(() => startShaderKeeper(gl), [gl]); // WILD_COVER: slow programs survive to the next visit
 
   // The long-frame census + the post-reveal compile slice, both on the RAW
   // inter-frame delta at priority -99 (behind the governor at -100, ahead of

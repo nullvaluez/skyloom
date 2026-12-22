@@ -77,7 +77,7 @@ const visit = async ({ p, limit }) => {
     if (g.near[1] && g.near[0] === g.near[1]) mark('near');
     if (e.stood() > .85) mark('stands');
     if (!r.worldLoading) mark('revealed');
-    const full = g.far[1] && g.near[1] && g.far[0] === g.far[1] && g.near[0] === g.near[1] && !e.uploads.length && tiles.every((t) => t.state !== 'live' || t.birth >= 1) && !tiles.some((t) => t.sketch);
+    const full = g.far[1] && g.near[1] && g.far[0] === g.far[1] && g.near[0] === g.near[1] && !e.uploads.length && tiles.every((t) => t.state !== 'live' || t.birth >= 1) && !tiles.some((t) => t.sketch && t.state !== 'empty');
     if (!full) still = 0; else { still ||= performance.now(); if (performance.now() - still > 1500) { at.full = Math.round(still - t0); break; } }
   }
   const s = e.stats(), sum = (list, k) => { const v = list.map(k).filter(Number.isFinite).sort((a, b) => a - b); return v.length ? { n: v.length, med: Math.round(v[v.length >> 1]), max: Math.round(v.at(-1)) } : null; };
