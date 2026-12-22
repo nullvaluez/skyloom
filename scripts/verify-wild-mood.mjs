@@ -1,0 +1,85 @@
+/** WILD EARTH, second round: WILD_MOOD (the hour's air) and WILD_MIST (mist where mist lies).
+ * Off = the previous text and uniforms. On = every hour joins the next, and mist finds
+ * valleys and water and nothing else. Run: node scripts/verify-wild-mood.mjs */
+import { spawnSync } from 'node:child_process';
+import { register } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const arm = process.argv[2], self = fileURLToPath(import.meta.url);
+if (!arm) {
+  let bad = 0; const out = {};
+  for (const a of ['off', 'on', 'touch']) {
+    const r = spawnSync(process.execPath, [self, a], { encoding: 'utf8', maxBuffer: 1 << 26, env: { ...process.env, NODE_NO_WARNINGS: '1' } });
+    const [text, json] = r.stdout.split('@@');
+    process.stdout.write(text); if (r.status) { bad++; process.stdout.write(r.stderr.slice(0, 1500)); }
+    out[a] = json ? JSON.parse(json) : null;
+  }
+  const same = !!out.touch && JSON.stringify(out.touch) === JSON.stringify(out.off);
+  if (!same) bad++; console.log(`${same ? 'PASS' : 'FAIL'}  [touch] with both flags asked for, a touch device gets the text and uniforms of flags off`);
+  process.exit(bad ? 1 : 0);
+}
+globalThis.window = globalThis; globalThis.self = globalThis; globalThis.location = { search: '', href: 'http://localhost/' };
+if (arm === 'touch') Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: 'iPhone', maxTouchPoints: 5, platform: 'iPhone' } });
+globalThis.matchMedia = () => ({ matches: arm === 'touch', addEventListener() {}, removeEventListener() {} });
+globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+if (arm === 'off') { globalThis.__flyWildMoodOverride = { enabled: false }; globalThis.__flyWildMistOverride = { enabled: false }; }
+if (arm === 'on' || arm === 'touch') { globalThis.__flyWildMoodOverride = { enabled: true }; globalThis.__flyWildMistOverride = { enabled: true }; }
+globalThis.__flyWildAirOverride = { enabled: true };
+register('./_node-resolve.mjs', pathToFileURL(self));
+let fail = 0;
+const check = (name, ok, detail = '') => { if (!ok) fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  [${arm}] ${name}${detail ? '  ' + detail : ''}`); };
+const flags = await import('../lib/fly/wild-earth.js');
+const sky = await import('../lib/fly/cinema-sky.js'), air = await import('../lib/fly/wild/air.js'), field = await import('../lib/fly/ground-mist.js');
+if (arm !== 'on') {
+  check('neither flag resolves', !flags.WILD_MOOD_ON && !flags.WILD_MIST_ON);
+  check('no trace of either in the text', !/uMood|uWM/.test(sky.CINEMA_GLSL + field.GROUND_FIELD_GLSL + field.GROUND_MIST_GLSL));
+  console.log('@@' + JSON.stringify([sky.CINEMA_GLSL, field.GROUND_FIELD_GLSL, field.GROUND_MIST_GLSL, Object.keys(field.GROUND_MIST_UNIFORMS).sort(), Object.keys(air.WILD_AIR_UNIFORMS).sort()]));
+  process.exit(fail ? 1 : 0);
+}
+check('both flags resolve', flags.WILD_MOOD_ON && flags.WILD_MIST_ON);
+const mood = await import('../lib/fly/wild/mood.js'), mist = await import('../lib/fly/wild/mist.js');
+const flat = (r) => Object.values(r).flat(), far = (a, b) => Math.max(...flat(a).map((v, i) => Math.abs(v - flat(b)[i]) / Math.max(1, Math.abs(v))));
+let jump = 0;
+for (const am of [true, false]) for (let el = -30; el < 80; el += 0.05) { const a = mood.moodAt(el, am), b = mood.moodAt(el + 0.05, am); a.el = b.el = 0; a.clear = b.clear = 0; jump = Math.max(jump, far(a, b)); }
+check('the hours run into each other: no step in any term over 0.05 degrees of sun', jump < 0.03, `worst ${jump.toFixed(4)}`);
+check('rising and setting sun agree at midday and at midnight, where one becomes the other', far(mood.moodAt(60, true), mood.moodAt(60, false)) < 1e-9 && far(mood.moodAt(-30, true), mood.moodAt(-30, false)) < 1e-9);
+const l = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+check('a hue never changes how bright the air is', [-10, -3, 2, 7, 20, 60].every((el) => ['air', 'sun', 'away', 'base', 'top'].every((h) => Math.abs(l(mood.moodAt(el, false)[h]) - 1) < 1e-6)));
+const haze = mood.MOOD_AIR_GLSL.slice(mood.MOOD_AIR_GLSL.indexOf('vec3 wildAir('));
+check('haze takes no view angle: no line can follow the horizon', !/dir\.y|asin|acos/.test(haze));
+check('every shader that shows the sky has the band', sky.CINEMA_GLSL.split('vec3 cinemaSky(vec3 ray){').length === 2 && sky.CINEMA_GLSL.includes('cinemaSkyPlain'));
+
+const calm = { windX: 1, windZ: 0, humidT: 0.6, wetT: 0, airC: 8 }, L = (el, am, wx = calm) => mist.wildMistLevels(el, am, wx);
+check('valleys: a sea at dawn, wisps at midday, more in the evening', L(4, true).valley > 0.9 && L(50, true).valley < 0.45 && L(50, true).valley > 0.12 && L(2, false).valley > L(45, false).valley);
+check('midday mist is torn, dawn mist is a sheet', L(45, true).torn > 0.8 && L(3, true).torn < 0.05);
+check('wind clears it', L(4, true, { ...calm, windX: 14 }).valley < 0.12);
+check('water: cool mornings only', L(4, true).water > 0.5 && L(45, true).water === 0 && L(4, false).water < 0.1 && L(4, true, { ...calm, airC: 22 }).water === 0);
+check('forest: after rain only', L(20, true).wood === 0 && L(20, true, { ...calm, wetT: 1 }).wood > 0.5);
+
+// The grid on made-up land. 512 m cells; a river falls 5 % between 700 m walls, a canyon cuts a plateau, a coast has one wall, a plain has none.
+const block = { map: { cells: 96, aglK: 14, minKm: 36, maxKm: 120, budgetMs: 50, maxAgeSec: 30, blendSec: 5 }, floorM: 1400, reliefK: 0.32, depthM: [55, 380] };
+const grid = (height, water = () => false) => {
+  const f = new field.GroundField(block), w = { x0: 0, z0: 0, size: 96 * 512, cell: 512, cellM: 512 }, R = 6378137;
+  const engine = { getGroundAt: (lon, lat) => ({ elev: height(lon * Math.PI / 180 * R, -Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * R), tileZ: 14 }) };
+  const size = 128, span = 96 * 512 / 4, data = new Uint8Array((size * 4) ** 2);
+  for (let j = 0; j < size * 4; j++) for (let i = 0; i < size * 4; i++) data[j * size * 4 + i] = water((i + 0.5) / size * span, (j + 0.5) / size * span) ? 8 : 2;
+  const uniforms = { uEarthOn: { value: 1 } };
+  for (let i = 0; i < 3; i++) { uniforms[`uEarthBounds${i}`] = { value: { x: 0, y: 0, z: i ? 1e-6 : span } }; uniforms[`uEarthSlots${i}`] = { value: { x: 0, y: 0 } }; uniforms[`uEarthClass${i}`] = { value: i ? null : { image: { data, width: size * 4 } } }; }
+  let n = 0; while (!f.step(engine, w, 0, 100, 50, { anchor: { x: 0, z: 0 }, uniforms }) && n++ < 400);
+  const half = (v) => { const s = v >> 15 ? -1 : 1, e = v >> 10 & 31, m = v & 1023; return e ? s * 2 ** (e - 15) * (1 + m / 1024) : s * 2 ** -14 * m / 1024; };
+  return (x, z) => { const i = Math.floor(z / 512) * 96 + Math.floor(x / 512), o = i * 4, p = o + 96 * 96 * 4; return { floor: half(f.data[o]), depth: half(f.data[o + 2]), water: half(f.data[p]), wood: half(f.data[p + 1]), level: half(f.data[p + 2]), valley: half(f.data[p + 3]) }; };
+};
+const mid = 24.25 * 1024, bed = (z) => 2600 - 0.05 * z;
+const river = grid((x, z) => bed(z) + Math.min(700, Math.max(0, Math.abs(x - mid) - 500) * 0.5));
+const at = [10, 24, 38].map((k) => k * 1024), off = Math.max(...at.map((z) => Math.abs(river(mid, z).floor - bed(z))));
+check('a falling river is its own floor', off < 60 && river(mid, at[1]).valley > 0.8, `floor within ${off.toFixed(0)} m of the bed`);
+const canyon = grid((x) => (Math.abs(x - mid) < 700 ? 800 : 1700));
+check('a canyon fills from its floor, not from its rim', canyon(mid, mid).floor < 820 && canyon(mid, mid).valley > 0.8 && canyon(mid + 6000, mid).valley < 0.05);
+const coast = grid((x) => (x < mid ? 0 : Math.min(900, (x - mid) * 0.8)), (x) => x < mid);
+check('a coast is no valley, and its water is known', coast(mid - 1500, mid).valley < 0.05 && coast(mid - 3000, mid).water === 1 && coast(mid + 4000, mid).water === 0 && Math.abs(coast(mid - 3000, mid).level) < 1);
+check('nor is a plain or a ridge', grid(() => 300)(mid, mid).valley === 0 && grid((x) => Math.max(0, 900 - Math.abs(x - mid) * 0.4))(mid, mid).valley < 0.05);
+const { computeTargets, createWeatherState, stepWeather } = await import('../lib/fly/weather-model.js'), { WEATHER } = await import('../lib/fly/fly-constants.js');
+const wx = createWeatherState(WEATHER), wet = computeTargets({ found: true, cloudCoverPct: 50, humidityPct: 98, wetMm: 9, tempC: 2 }, WEATHER, {}), was = { ...wx };
+stepWeather(wx, wet, 1 / 60);
+check('a new weather cell eases in', Math.abs(wx.humidT - was.humidT) < 0.01 && wx.wetT < 0.01 && Math.abs(wx.airC - was.airC) < 0.05 && wet.wetT === 1);
+process.exit(fail ? 1 : 0);
