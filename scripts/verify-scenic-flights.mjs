@@ -84,6 +84,13 @@ const {scenicCue}=await import('../lib/fly/scenic-flights.mjs');
 assert.match(scenicCue(course,0,course.approach,course.speed),/Bank right in 2\d s/);
 assert.match(scenicCue(course,0,offsetPoint(course.approach,direction+90,500),course.speed),/Steer left/);
 assert.match(scenicCue(course,0,{...course.approach,altM:entry.altM+500},course.speed),/Descend/);
+// On an arc, a jet that has just passed one gate and points at the next is never told to steer off it.
+for(let i=1;i<course.points.length;i++){
+  const from=course.points[i-1],to=bearingDeg(from,course.points[i]);
+  assert.match(scenicCue(course,i,from,course.speed,to),/Next gate|Final gate/);
+  assert.match(scenicCue(course,i,from,course.speed,to-50),/Bank right|Steer right/);
+  assert.match(scenicCue(course,i,from,course.speed,to+50),/Steer left to center/);
+}
 const epoch=run.epoch;
 useFlyStore.getState().setHangarOpen(true);
 assert.ok(runtime.scenicRun===run,'opening the hangar confirmation preserves the run');

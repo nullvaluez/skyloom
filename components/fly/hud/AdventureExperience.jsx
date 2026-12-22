@@ -86,7 +86,7 @@ function ScenicHUD({runtime,scenic}){
       const gate=course.points[passed];
       if(!runtime.geo||!gate)return;
       const {x:lon,y:lat,z:altM}=runtime.geo;
-      setHint(scenicCue(course,passed,{lat,lon,altM},runtime.flight?.speed));
+      setHint(scenicCue(course,passed,{lat,lon,altM},runtime.flight?.speed,Number.isFinite(runtime.flight?.heading)?runtime.flight.heading*180/Math.PI:undefined));
     };
     read();
     const timer=setInterval(read,250);
