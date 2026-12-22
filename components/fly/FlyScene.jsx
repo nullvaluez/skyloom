@@ -1,6 +1,8 @@
 'use client';
 import { CameraTransition } from '@/lib/fly/camera-transition';
 import { earthHorizonOn, earthBend, earthFade } from '@/lib/fly/earth-horizon';
+import { WILD_AIR_ON } from '@/lib/fly/wild-earth';
+import { wildWorldFade } from '@/lib/fly/wild/air';
 import { connectFlightOperations } from '@/lib/fly/operations-runtime';
 import { reviewSurfaceOn } from '@/lib/fly/player-surface';
 import { getTrueScaleK, setTrueScaleK, toSceneDir } from '@/lib/fly/true-scale';
@@ -2754,7 +2756,8 @@ export function FlyScene({ runtime }) {
     // write into the LIVE uEdgeFade uniform — every consumer (sky dip below,
     // ultra ring, VoidFloor, TownGlow, clouds) reads it via getEdgeFade().
     // Static styles never enter here; their style effect stays the writer.
-    const skyFade = earth ? earthFade(flyState.qualityPreset, mercatorScale(flight.latDeg))
+    const earthBand = earth && earthFade(flyState.qualityPreset, mercatorScale(flight.latDeg));
+    const skyFade = earth ? WILD_AIR_ON ? wildWorldFade(earthBand, camera.position.y, mercatorScale(flight.latDeg)) : earthBand
       : WORLD_EDGE.fade[flyState.mapStyle] ?? WORLD_EDGE.fade.satellite;
     const ah = WORLD_EDGE.altHorizon;
     const ahOn = ah?.enabled && ah.byStyle[flyState.mapStyle];

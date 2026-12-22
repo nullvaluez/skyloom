@@ -6,6 +6,7 @@ import { resolveSatelliteAtmosphere } from '@/lib/fly/satellite-atmosphere';
 import { airflow } from '@/lib/fly/scenic-motion';
 import { reheatLevel } from '@/lib/fly/flight-character';
 import { FLIGHT_IMMERSION_ON } from '@/lib/fly/scenic-flags';
+import { WILD_AIR_ON } from '@/lib/fly/wild-earth';
 import { immersiveOn, readReducedMotion } from '@/lib/fly/immersive';
 import { ImmersiveCloudPass } from '@/lib/fly/immersive-cloud-pass';
 // LIVING WORLD (FILM_GRADE): display-space grain, merged into the grade pass.
@@ -745,7 +746,8 @@ export const Effects = memo(function Effects({ runtime }) {
       haze: strength > 0 ? SPEED_FEEL.heatHaze.strength * reheatLevel(flight.engineSpool, flight.boosting) : 0,
       smearUv: SPEED_FEEL.smear.maxUv,
       lines: SPEED_FEEL.streaks.lines,
-      streakGain: SPEED_FEEL.streaks.gain,
+      // WILD EARTH (AIR): dashes belong to the afterburner. In level flight they read as scratches on the sky.
+      streakGain: SPEED_FEEL.streaks.gain * (WILD_AIR_ON ? .45 * reheatLevel(flight.engineSpool, flight.boosting) : 1),
       scroll: SPEED_FEEL.streaks.scrollHz * (FLIGHT_IMMERSION_ON ? .5 + air : 1),
       r0: SPEED_FEEL.radius.r0,
       r1: SPEED_FEEL.radius.r1,
