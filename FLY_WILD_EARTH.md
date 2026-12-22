@@ -238,7 +238,21 @@ with. The worst: the forest's mist scraps were dealt again at every floating-ori
 rebase, one land cover file could refuse a tile for good after a failed read, and the glass
 took its light from the key, which turns from the sun to the moon in one frame.
 
-@@COST@@
+**Cost**, RTX 5080, 1600 x 900, vsync off, nothing else on the GPU, median ms a frame in
+flight, two runs each. Budget: 1 ms.
+
+| | Today | New |
+|---|---|---|
+| Ultra: Manhattan 180 m/s, Rainier 220, Smokies 220 | 12.4 / 11.1, 7.6 / 7.0, 9.6 / 7.9 | 10.8 / 10.8, 7.1 / 7.6, 8.5 / 8.5 |
+| High | 8.7 / 9.2, 6.3 / 6.6, 7.6 / 8.4 | 9.8 / 9.8, 6.6 / 6.2, 8.0 / 7.7 |
+| Medium | 8.0 / 7.9, 6.4 / 5.8, 6.2 / 6.1 | 8.1 / 7.7, 6.5 / 6.7, 6.1 / 6.0 |
+
+Only Manhattan at High is dearer by more than the runs differ, by about 0.9 ms.
+
+**Shimmer**, pixels that jump over 12 levels and back between steps of 0.6 m, per 10,000, two
+passes, today against new: 1,000 ft at noon 22.0, 21.0 against 25.3, 25.9; at golden hour 8.7,
+9.4 against 10.7, 11.4; 3,000 ft at golden hour 4.9, 3.8 against 5.2, 4.2; the owner's view over
+Harlem 23.7, 19.7 against 24.1, 21.5. The firmer contrast costs about a fifth at 1,000 ft.
 
 **Open**
 

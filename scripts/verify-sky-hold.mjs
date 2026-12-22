@@ -1,6 +1,6 @@
 /** The sky must not blank for a frame. (1) A program batch that has linked is
  * ready at once when the pass returns to it. (2) A short gap in the sky model
- * keeps the last sky. Run: node scripts/verify-sky-hold.mjs */
+ * keeps the last sky. (3) Retrying late scenery leaves a finished sky alone. Run: node scripts/verify-sky-hold.mjs */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
@@ -19,6 +19,9 @@ w.prepare(gl, pass, B, null); assert.equal(w.state.status, 'compiling', 'a new b
 w.prepare(gl, pass, A, null); assert.equal(w.state.status, 'ready', 'a linked batch is ready at once');
 w.prepare(gl, pass, B, null); assert.equal(w.state.status, 'ready');
 console.log('PASS a linked batch never waits twice');
+w.retry(); w.prepare(gl, pass, B, null); assert.equal(w.state.status, 'ready', 'nothing to retry');
+const stuck = createPassPrewarm(); stuck.prepare(gl, pass, A, null); stuck.retry(); assert.equal(stuck.state.status, 'invalidated'); stuck.prepare(gl, pass, A, null); await settle(); assert.equal(stuck.state.status, 'ready');
+console.log('PASS retrying late scenery leaves a finished sky alone, and restarts a stuck one');
 listeners.webglcontextlost.forEach(f => f()); w.prepare(gl, pass, A, null); assert.equal(w.state.status, 'compiling');
 console.log('PASS a lost context forgets every batch');
 const src = readFileSync(new URL('../lib/fly/immersive-cloud-pass.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
