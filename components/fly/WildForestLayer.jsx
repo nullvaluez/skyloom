@@ -101,7 +101,7 @@ export function WildForestLayer({ runtime, flight }) {
     for (const s of U.uWfTile.value) s.w = 0;
     for (const q of f.engine.tiles.values()) {
       const share = q.state === 'empty' && q.known ? 1 : q.slot >= 0 && q.state === 'live' ? q.birth : 0;
-      if (q.ring === 'near' && share > 0) { const x = q.x - tx, y = q.y - tz; if (x >= 0 && y >= 0 && x < COVER && y < COVER) { const at = y * TABLE + x; data[at] = Math.round(share * 255); sig = (Math.imul(sig, 31) + at * 256 + data[at]) | 0; } }
+      if (q.ring === 'near' && share > 0) { const x = q.x - tx, y = q.y - tz; if (x >= 0 && y >= 0 && x < COVER && y < COVER) { const at = y * TABLE + x; data[at] = Math.max(data[at], Math.round(share * 255)); sig = (Math.imul(sig, 31) + at * 256 + data[at]) | 0; } }
       if (q.slot >= 0 && q.state === 'live') { U.uWfTile.value[q.slot].set(q.cx - q.span / 2 - anchor.x, q.cz - q.span / 2 - anchor.z, q.span, q.birth); U.uWfTileB.value[q.slot].set(q.leaf ?? 1, 0, q.k, 0); }
     }
     if (sig !== f.coverSig) { f.coverSig = sig; f.cover.needsUpdate = true; }
