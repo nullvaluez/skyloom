@@ -52,7 +52,7 @@ gives relative humidity and the rain of the last six hours; both ease in.
 ## Tuning
 
 With `?graphicsReview=1`: `window.__wildMood.K` (the table) and `window.__wildMist`
-change live. In the table: `beta` thickness, `clear` where it begins, `air` the hue
+change live (after a change to `K`, set `window.__wildMood.state.el = 99`). In the table: `beta` thickness, `clear` where it begins, `air` the hue
 of distance, `sun` / `away` the horizon's hue and gain, `band` its height, weight and
 the blue above it. In the mist: `valley`, `water`, `wood` curves by sun elevation,
 `extinction`, `walls`, `steps`.
