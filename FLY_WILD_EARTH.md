@@ -162,3 +162,35 @@ unmodified game: `verify-ship-sky`, `verify-ship-frame` flags (b),
 - Farmland gains least. A leaf-off photo gives a bare forest (Powell, Central
   Park). Sprays read as cards under about 15 m.
 - Medium and Low keep a plainer look.
+
+# Second round: air, mist, a deep city, faster land cover
+
+December 22, 2026, owner-requested after flying the first round. Four flags at
+the end of `fly-constants.js`, read only through `lib/fly/wild-earth.js`, all
+off until the owner has flown them:
+`?flags=WILD_MOOD,WILD_MIST,WILD_CITY,WILD_COVER`.
+
+## Manhattan, one change at a time
+
+40.7205, -74.0225, 975 m, heading 39, Ultra, 1600 x 900.
+
+| Change | What it does |
+|---|---|
+| `SCENIC_LIGHT,SCENIC_ROOFS,NEIGHBORHOODS` | Dark slabs turn to glass, a little more city in Queens and New Jersey. Good at 1,000 ft, barely seen at 3,000 ft |
+| Haze (`betaKm` 0.075, `clearM` 500, `clearPerEye` 0.35) | Midtown and the boroughs step back. The largest gain in depth |
+| Ground tone (built land cooler and darker) | The tan sheet goes, and every block stands out from its street. The second largest |
+| `LOOK_SHADOW.occlusion` 0.1 to 1 | Streets become canyons. Too dark at 1, right somewhere near 0.4 |
+| Sun at 25 degrees | One lit side and one shaded side per tower. At the usual noon the sun is behind this view, so every face is lit alike |
+| Wall tones spread per building | Small on its own |
+
+## Streams
+
+| Stream | Flag | Owns |
+|---|---|---|
+| AIR | `WILD_MOOD`, `WILD_MIST` | `wild/air.js`, `wild/mist.js`, `look-atmos.js`, `ground-mist.js`, `living-ground.js`, `AerialPerspective.jsx`, `cinema-frame.js`, `weather-*.js`, `api/weather` |
+| CITY | `WILD_CITY` | `wild/city.js`, `satellite-architecture-material.js`, `sat-stand-in-material.js`, `scenic-light.js`, `scenic-flags.js`, `look-shadow.js`, `look-facade.js`, `N8AO.jsx`, `CinemaShadowRig.jsx`, the building workers, and the built-land lines of `earth-surface-material.js` |
+| COVER | `WILD_COVER` | `world-cover.js`, `api/land-cover`, `forest-engine.js` (what it asks for and when), `forest-ground.js`, `pass-prewarm.mjs`, the compile path of `immersive-cloud-pass.js` |
+
+The nine rules above still hold. Budget for the whole round: 1 ms a frame at
+Ultra, 1600 x 900, on the RTX 5080 (AIR 0.4, CITY 0.5, COVER 0.1), and High and
+Medium measured too.

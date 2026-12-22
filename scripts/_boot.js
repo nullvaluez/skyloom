@@ -200,6 +200,10 @@ async function bootFly(
     window.__flyWildTerrainOverride = { enabled: false };
     window.__flyWildForestOverride = { enabled: false };
     window.__flyWildAirOverride = { enabled: false };
+    window.__flyWildMoodOverride = { enabled: false };
+    window.__flyWildMistOverride = { enabled: false };
+    window.__flyWildCityOverride = { enabled: false };
+    window.__flyWildCoverOverride = { enabled: false };
     // Launch Pass gates opt in explicitly. A legacy pin wins over the URL.
     window.__flyFastStartOverride = { enabled: false };
     window.__flyCloudArrivalOverride = { enabled: false };

@@ -3,7 +3,8 @@
  *   node scripts/wild-review.cjs --url=http://127.0.0.1:3410 --out=<dir> --shots=yosemite@noon,rio@golden
  *        [--fly=yosemite:20:220]   fly a pose for N seconds at V m/s after its still and meter pops
  *        [--flags=NAME,-NAME] [--quality=ultra|high] [--view=outside|cockpit] [--hide-plane] [--settle=3500]
- *        [--size=1600x900] [--dpr=1] [--uncapped] (no vsync: frame cost) [--slots=2] (GPU lock shared by every worktree)
+ *        [--init=file.js] (runs before the game: window.__fly*Override pins) [--weather=baseline|live] [--wx='{"found":true,...}'] (the /api/weather answer)
+ *        [--size=1600x900] [--dpr=1] [--uncapped] (no vsync: frame cost) [--slots=2] (GPU lock shared by every worktree) [--exclusive] (take every slot: use it for frame cost)
  *
  * The pop meter copies every presented frame to a 192x108 canvas and compares 16x9 blocks with the
  * previous frame after removing the frame's global change. A block that jumps by more than --pop luma
@@ -21,10 +22,12 @@ const POSES = {
   amazon: [-3.3, -60.55, 420, 60], farm: [41.95, -93.6, 560, 45], powell: [40.199, -83.0811, 520, 339], smokies: [35.61, -83.48, 1900, 140],
   rainier: [46.80, -121.90, 2300, 80], fjord: [62.08, 7.03, 900, 100], zion: [37.23, -112.96, 1900, 10], tokyo: [35.67, 139.73, 650, 20],
   nyc: [40.7311, -73.9892, 543, 6], centralpark: [40.760, -73.985, 420, 30], paris: [48.853, 2.286, 420, 57], blackforest: [48.05, 8.05, 1000, 160],
-  bigsur: [36.24, -121.82, 450, 330], cruiseocean: [38.0, -124.5, 9500, 80], cruisefarm: [41.0, -98.0, 9500, 80], patagonia: [-50.95, -73.10, 1500, 320],
+  bigsur: [36.24, -121.82, 450, 330], cruiseocean: [38.0, -124.5, 9500, 80], cruisefarm: [41.0, -98.0, 9500, 80], nycown: [40.7205, -74.0225, 975, 39], nycbay: [40.697, -74.024, 975, 39], nyclow: [40.698, -74.020, 305, 32], geiranger: [62.115, 7.10, 1100, 135], patagonia: [-50.95, -73.10, 1500, 320],
 };
 if (typeof args.posefile === 'string') Object.assign(POSES, JSON.parse(fs.readFileSync(args.posefile, 'utf8')));
-const TIMES = { noon: null, morning: 25, golden: 7, dusk: -3, night: -20 };
+// Degrees of sun. `morning`, golden, dusk and night are the falling sun of the afternoon; the AM list is the rising one.
+const TIMES = { noon: null, morning: 25, golden: 7, dusk: -3, night: -20, predawn: -5, dawn: 2, sunrise: 6, early: 14, forenoon: 30 };
+const AM = new Set(['predawn', 'dawn', 'sunrise', 'early', 'forenoon']);
 const url = args.url || 'http://127.0.0.1:3410', out = path.resolve(args.out || '.graphics-review/wild/run');
 fs.mkdirSync(out, { recursive: true });
 const [width, height] = String(args.size || '1600x900').split('x').map(Number);
@@ -32,19 +35,20 @@ const shots = String(args.shots || 'yosemite@noon').split(',').map(s => s.split(
 const fly = Object.fromEntries(String(args.fly || '').split(',').filter(Boolean).map(s => { const [p, sec, v] = s.split(':'); return [p, { sec: +sec || 15, v: +v || 220 }]; }));
 // GPU lock: at most --slots captures at once across all worktrees of this repository.
 const lockRoot = path.join(path.resolve(require('node:child_process').execSync('git rev-parse --path-format=absolute --git-common-dir', { encoding: 'utf8' }).trim(), '..'), '.graphics-review', 'wild-locks');
-let slot = null;
+const slot = [];
 async function lock() {
   fs.mkdirSync(lockRoot, { recursive: true });
   for (const t0 = Date.now(); Date.now() - t0 < 20 * 60000;) {
     for (let i = 0; i < Number(args.slots || 2); i++) {
       const p = path.join(lockRoot, 'slot-' + i);
-      try { fs.mkdirSync(p); slot = p; return; } catch { try { if (Date.now() - fs.statSync(p).mtimeMs > 10 * 60000) fs.rmdirSync(p); } catch {} }
+      if (slot.includes(p)) continue;
+      try { fs.mkdirSync(p); slot.push(p); if (slot.length >= (args.exclusive ? Number(args.slots || 2) : 1)) return; } catch { try { if (Date.now() - fs.statSync(p).mtimeMs > 10 * 60000) fs.rmdirSync(p); } catch {} }
     }
     await new Promise(r => setTimeout(r, 1500));
   }
   throw Error('no GPU slot');
 }
-process.on('exit', () => { if (slot) try { fs.rmdirSync(slot); } catch {} });
+process.on('exit', () => { for (const p of slot) try { fs.rmdirSync(p); } catch {} });
 process.on('SIGINT', () => process.exit(130));
 const HIDE = 'body *{visibility:hidden!important}canvas[data-look-canvas]{visibility:visible!important}';
 const report = { url, flags: args.flags || '', shots: [], flights: [], errors: [] };
@@ -57,9 +61,9 @@ const save = () => fs.writeFileSync(path.join(out, 'report.json'), JSON.stringif
   const utcFor = ([lat, lon], t) => {
     const noon = day + (12 - lon / 15) * 3600000;
     if (TIMES[t] == null) return noon + 2 * 3600000;
-    let lo = noon, hi = noon + 12 * 3600000;
-    for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (Math.asin(computeSun(lon, lat, m).sinEl) * 180 / Math.PI > TIMES[t]) lo = m; else hi = m; }
-    return Math.round(lo);
+    const side = AM.has(t) ? -1 : 1; let lo = 0, hi = 12 * 3600000;
+    for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (Math.asin(computeSun(lon, lat, noon + side * m).sinEl) * 180 / Math.PI > TIMES[t]) lo = m; else hi = m; }
+    return Math.round(noon + side * lo);
   };
   await lock();
   const browser = await chromium.launch({ channel: 'chrome', headless: !args.headed, ...(args.dumps ? { ignoreDefaultArgs: ['--disable-breakpad'] } : {}), args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--enable-gpu-benchmarking', ...(args.dumps ? ['--enable-crash-reporter', '--crash-dumps-dir=' + path.resolve(args.dumps)] : []), ...(args.uncapped ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [])] });
@@ -76,18 +80,19 @@ const save = () => fs.writeFileSync(path.join(out, 'report.json'), JSON.stringif
       for (const f of fs.readdirSync(dir, { recursive: true })) if (String(f).endsWith('.dmp')) fs.copyFileSync(path.join(dir, String(f)), path.join(args.dumps, Date.now() + '-' + path.basename(String(f))));
     }).catch(x => console.log('no dump: ' + x.message)); });
   const first = shots[0];
-  await page.addInitScript(({ quality, sun, view }) => {
+  await page.addInitScript(({ quality, sun, view, weather }) => {
     Object.defineProperty(navigator, 'webdriver', { configurable: true, get: () => false });
     window.__flyGovPin = 'hold'; window.__flyVisualsOverride = 'enhanced'; window.__flyTitleBypass = true; window.__flyBoostInfinite = true;
-    window.__flySunOverride = sun; window.__flyWeatherOverride = 'baseline';
+    window.__flySunOverride = sun; if (weather !== 'live') window.__flyWeatherOverride = weather;
     try {
       localStorage.setItem('fly-map-style-2', 'satellite'); localStorage.setItem('fly-quality-tier', quality); localStorage.setItem('fly-controls-seen', '1');
       localStorage.setItem('fly-sound-on', '0'); localStorage.setItem('fly-visuals', 'enhanced'); localStorage.setItem('fly-f35-view', view);
       localStorage.setItem('fly-explorer-preferences-v1', JSON.stringify({ version: 1, settings: { tutorial: 'done' } }));
     } catch {}
-  }, { quality: args.quality || 'ultra', sun: utcFor(POSES[first[0]], first[1]), view: args.view || 'outside' });
+  }, { quality: args.quality || 'ultra', sun: utcFor(POSES[first[0]], first[1]), view: args.view || 'outside', weather: args.weather || 'baseline' });
+  if (typeof args.init === 'string') await page.addInitScript({ content: fs.readFileSync(args.init, 'utf8') });
   await page.route('**/api/aircraft?**', r => r.fulfill({ json: { ac: [], now: Date.now(), total: 0, source: 'review' } }));
-  await page.route('**/api/weather**', r => r.fulfill({ json: { found: false } }));
+  await page.route('**/api/weather**', r => r.fulfill({ json: typeof args.wx === 'string' ? JSON.parse(args.wx) : { found: false } }));
   const u = new URL(url); u.searchParams.set('graphicsReview', '1'); if (args.flags) u.searchParams.set('flags', args.flags);
   await page.goto(u.href, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction(() => !!window.__fly?.operations && !!window.__flyStore, undefined, { timeout: 180000 });
