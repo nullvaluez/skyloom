@@ -11,6 +11,7 @@ import * as constants from '../lib/fly/fly-constants.js';
 register('./_node-resolve.mjs', import.meta.url);
 const { resolveCinemaProfile } = await import('../lib/fly/cinema-profile.js');
 const { ladderOrderOn } = await import('../lib/fly/device-tiers.js');
+const { lookTierAllowed } = await import('../lib/fly/look-tier.js');
 const paceAdapt = await import('../lib/fly/pace-adapt.js');
 const frameApi = await import('../lib/fly/frame-api.js');
 const cadenceTruth = await import('../lib/fly/cadence-truth.js');
@@ -35,7 +36,7 @@ function environment({ cinematic = true, style = 'satellite' } = {}) {
     autoTierCeiling: () => 'high', settleOn: () => true,
     // Imports added since the gate was written (stubs read no browser).
     cinemaOn: () => cinematic && state.mapStyle === 'satellite', cinemaProfile: () => ({ targetFps: 60 }),
-    setCinemaEffectLevel: () => {}, resolveCinemaProfile, ladderOrderOn, isMobileGraphicsClass: () => false,
+    setCinemaEffectLevel: () => {}, resolveCinemaProfile, ladderOrderOn, lookTierAllowed, isMobileGraphicsClass: () => false,
     initialRenderDpr: () => 1, ultraSupersampleScale: () => null,
     menuOpen: s => !!s.hangarOpen || s.screen === 'title',
     shipPassOn: () => false, shipPassBlock: () => null, deviceFeature: () => ({ allowed: false, budget: {} }),
@@ -192,6 +193,9 @@ check('scenery stays at 45-50 fps, however long: every cheaper rung is spent fir
   assert.deepEqual(events, []);
   assert.equal(g.state().tier, 'high');
   assert.ok(g.idx > 0, 'render scale and effects still step');
+  const at = g.state();
+  const profile = resolveCinemaProfile({ preset: undefined, tier: 'high', scale: at.dpr, phone: false, scaleDemotes: !ladderOrderOn(), effectLevel: at.effects });
+  assert.ok(lookTierAllowed(profile, false), `shadows and facades stay (${profile.name})`);
 });
 check('scenery goes when a desktop is really slow, after the hold and not before', () => {
   const { events } = scenery((clock, gov) => 14 * 1.09 ** gov.idx, 180);
