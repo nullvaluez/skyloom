@@ -1,7 +1,7 @@
 # Wild Earth: the land between the cities
 
-December 21 to 22, 2026, owner-requested. Built on `phresh/gallant-khayyam-17ba8a`; all
-three flags off until the owner has flown it. The record is at the end.
+December 21 to 22, 2026, owner-requested. On `main` with all three
+flags on at the owner's request (2026-12-22). The record is at the end.
 
 ## Why this pass
 
@@ -97,8 +97,8 @@ Each stream writes its record in `scripts/wild-<stream>.md`.
 
 ## Record (2026-12-22)
 
-Fly it: `?flags=WILD_TERRAIN,WILD_FOREST,WILD_AIR`. Without them the look is the
-previous one.
+All three ship on. `?flags=-WILD_TERRAIN,-WILD_FOREST,-WILD_AIR` is the previous
+look for one page load; in source, one `enabled: false` per block.
 
 **These apply with the flags off too:**
 
@@ -144,7 +144,18 @@ unmodified game: `verify-ship-sky`, `verify-ship-frame` flags (b),
   same machine. On 2026-12-22 more than 60 warps, 20 of them with a stand-in load
   filling the GPU, had none, so the cause is unknown.
   `wild-review.cjs --dumps=<dir>` now saves a dump if it returns.
-- The owner's motion check. Never run on a laptop, an integrated GPU or a phone
+- **Next, from the owner's first flight (2026-12-22):** Manhattan still feels flat
+  and the air has lost its cinematic feel. Measured at 40.697, -74.024, 975 m,
+  heading 39, noon: the haze is the cause, not the fill light. `WILD_AIR` haze is
+  0.026 per km past about 3.4 km there, where the layer it replaced had 0.2, so
+  Midtown no longer steps back. Setting `fillDay` and `envDay` to 0 changes almost
+  nothing; `betaKm` 0.075 with `clearM` 500 and `clearPerEye` 0.35 brings the
+  layers back at noon and is too thick at golden hour. A 25 degree sun does more
+  for the towers than any setting.
+- Daytime valley mist is off (`mist.day` 0 in `look-atmos.js`); it should lie in
+  low ground and over cold water, not everywhere.
+- The land cover service took 8 to 40 s a tile that day. It needs a cache of ours.
+- Never run on a laptop, an integrated GPU or a phone
   (phones keep the previous look).
 - Relief normals change in one frame when a tile refines, and the ground
   switches in one frame on a step down to Medium effects.

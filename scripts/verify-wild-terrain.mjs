@@ -13,7 +13,7 @@ register('./_alias-loader.mjs', import.meta.url);
 // arm. The flag is fixed when the modules load, so each arm is its own process.
 if (process.argv[2] === '--arm') {
   globalThis.window = { location: { search: '', href: 'http://localhost/' }, addEventListener() {} };
-  if (process.argv[3] === 'on') window.__flyWildTerrainOverride = { enabled: true };
+  window.__flyWildTerrainOverride = { enabled: process.argv[3] === 'on' };
   const { ShaderLib, UniformsUtils } = await import('three');
   const { useFlyStore } = await import('../stores/fly-store.js');
   useFlyStore.setState({ mapStyle: 'satellite', visuals: 'enhanced', qualityTier: 'high', qualityPreset: 'high' });

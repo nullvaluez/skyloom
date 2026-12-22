@@ -196,6 +196,10 @@ async function bootFly(
     window.__flyOneRevealOverride = { enabled: false };
     window.__flyFrameLeanOverride = { enabled: false };
     window.__flyStreamPaceOverride = { enabled: false };
+    // Wild Earth (FLY_WILD_EARTH.md): the fleet measures the world before it.
+    window.__flyWildTerrainOverride = { enabled: false };
+    window.__flyWildForestOverride = { enabled: false };
+    window.__flyWildAirOverride = { enabled: false };
     // Launch Pass gates opt in explicitly. A legacy pin wins over the URL.
     window.__flyFastStartOverride = { enabled: false };
     window.__flyCloudArrivalOverride = { enabled: false };

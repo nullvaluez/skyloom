@@ -13,7 +13,7 @@ const { WILD_FOREST_ON, WILD_UNIFORMS } = await import('../lib/fly/wild-earth.js
 let fail = 0; const ok = (name, pass, note = '') => { console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${note ? '  ' + note : ''}`); if (!pass) fail++; };
 
 // 1. Off is off.
-ok('the shipped flag is off and nothing runs without a window', C.WILD_FOREST.enabled === false && WILD_FOREST_ON === false);
+ok('it ships on, and nothing runs without a window', C.WILD_FOREST.enabled === true && WILD_FOREST_ON === false);
 ok('with no forest the seam asks for canopy relief everywhere', WILD_UNIFORMS.uWildCanopy.value.toArray().join() === '0,1,0,0');
 const src = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 ok('the old placer still mounts with the flag off', /wildForestActive\(\) \? <WildForestLayer[^:]*: <WpCanopyLayer/.test(src('components/fly/SatVegLayer.jsx')));
