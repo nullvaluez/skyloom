@@ -78,7 +78,9 @@ const nextConfig = {
         ],
       },
       {
-        source: '/api/:path*',
+        // These two answer with map data that never changes and say so
+        // themselves; a rule here would replace their year with 3 seconds.
+        source: '/api/:path((?!land-cover|city-height).*)',
         headers: [
           {
             key: 'Cache-Control',
