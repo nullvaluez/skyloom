@@ -180,6 +180,17 @@ check('elapsed time budget and reset stop in-flight source work without partial 
   assert(first.pending);assert(first.work<=7);assert.equal(first.result.sources.length,0);
   collector.reset();assert.equal(collector.pending,false);assert.equal(collector.step().result.sources.length,0);
 });
+check('a building tile can unload between choosing a run and reading its columns',()=>{
+  const f=buildingFixture(),collector=createNightSourceCollector(),sc=new Scene();
+  collector.start(f.runtime,sc,0,0,512,768);
+  assert(collector.step({budgetMs:Infinity,maxWork:2}).pending);
+  f.runtime.satBuildings.chunks.delete('b');
+  f.chunk.mesh=null;
+  f.chunk.columns=null;
+  assert.equal(finishSources(collector).counts.buildings,0);
+  collector.start(buildingFixture().runtime,sc,0,0,512,768);
+  assert.equal(finishSources(collector).counts.buildings,1);
+});
 check('continuous chunk arrivals cannot extend an active scan indefinitely',()=>{
   const f=buildingFixture(),collector=createNightSourceCollector();collector.start(f.runtime,new Scene(),0,0,512,768);
   let step,n=0;

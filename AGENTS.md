@@ -27,7 +27,13 @@ Skyloom is a browser flight game with satellite terrain, live air traffic, free 
 
 ## Orca Game Development mode
 
-When explicitly selected, use the installed `orca-skyloom` skill. Astra 6.3 Max owns the main implementation, shared interfaces, integration and **all Blender work**. For each new substantive task, Astra supervises four Opus 5.5 Extra High workers on small gameplay, graphics, art-reference and QA checks. Workers stay within their assignment, never delegate or operate Blender, and report their evidence. Respect explicit solo and read-only requests. Ordinary questions and launch greetings do not start a team.
+When explicitly selected, use the installed `orca-skyloom` skill. Astra 6.3 Max owns the main implementation, shared interfaces, integration and **all Blender work**. For each new substantive task, Astra supervises exactly four Opus 5.6 Extra High workers covering physics and gameplay, visual direction, art references and QA. Workers stay within their assignment, never delegate or operate Blender, and report their evidence. Respect explicit solo and read-only requests. Ordinary questions and launch greetings do not start a team.
+
+The Opus 5.6 Extra High gameplay worker leads physics direction. Before implementation, propose the handling model, priorities and measurable targets for controls, aerodynamics, energy, recovery and ground transitions. Challenge assumptions against the current simulation. Astra Max and this lead agree on physics changes and check the result against those targets.
+
+The Opus 5.6 Extra High graphics worker leads Skyloom's overall visual direction, including world scale, city and terrain detail, atmosphere, lighting, aircraft, camera motion and UI. Propose the look and review criteria first. Astra Max and this single graphics lead decide every graphics and design change together, including how flight feels on screen. The graphics lead must push back on each proposal with a concrete risk, counterexample or alternative. Judge moving scenes as well as stills, with matched frame times and device budgets.
+
+Use the same two leads for follow-ups within the task. For changes spanning both areas, have the physics lead define the aircraft response and the graphics lead define how the player sees it. Resolve objections with evidence before implementing the affected decision. Report any disagreement that remains open. Keep these assignments lightweight and read-only unless explicitly authorized otherwise. Astra retains primary implementation, integration and all Blender work.
 
 Astra checks the local `skyloom-blender` MCP connection with `inspect_scene` on the first task. For modeling, stage editable sources and exports separately, check units, axes, origins, UVs, materials, animation and triangle budgets, then re-import and inspect the result in-game. Never replace source art by default. Report missing tools and avoid claiming modeling when only a health check ran.
 

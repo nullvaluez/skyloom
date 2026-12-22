@@ -51,7 +51,8 @@ import { revealArea } from '@/lib/fly/one-reveal-state';
 import { REVEAL_DEPS } from '@/lib/fly/one-reveal-deps';
 import { cinemaAssetStats } from '@/lib/fly/cinema-material-assets';
 import { resolveInitialMapStyle } from '@/lib/fly/map-style';
-import { resolveInitialSettings } from '@/lib/fly/fly-settings';
+import { defaultQualityTier, resolveInitialSettings } from '@/lib/fly/fly-settings';
+import { JET_DEMO } from '@/lib/fly/jet-demo';
 import { resolveAircraft, resolveInitialAircraft } from '@/lib/fly/player-aircraft';
 import { aircraftPresentation } from '@/lib/fly/cinematic-earth';
 import { isPhoneClass } from '@/lib/fly/device-class';
@@ -185,7 +186,7 @@ export function FlyMode({ onClose }) {
 
   // Live ADS-B traffic: poll every 2s around the player, project in the
   // worker, dead-reckon in runtime.traffic (rendered by TrafficLayer).
-  useFlyTraffic(runtime, true);
+  useFlyTraffic(runtime, !JET_DEMO);
 
   // Real weather at the player's cell (satellite only; toy never fetches).
   // Owns runtime.weather; no data / override 'baseline' = today's exact look.
@@ -214,7 +215,7 @@ export function FlyMode({ onClose }) {
     // mounts once spawn is set, so the once-built TerrainEngine sees the
     // final style. Kills the round-10 boot hot-swap where an unsaved player
     // built the toy vector world and then swapped to satellite post-mount.
-    resolveInitialMapStyle();
+    if (!JET_DEMO) resolveInitialMapStyle();
     // Round 17: the saved AIRCRAFT resolves on that same pre-mount beat and for
     // the same round-11 reason — FlyScene builds its FlightModel from
     // aircraftId once, so the pick must be in the store before the canvas
@@ -222,13 +223,19 @@ export function FlyMode({ onClose }) {
     // saved Leviathan would mount, Suspense-fall back to the primitive plane,
     // and pop in a second later (the fighter is preloaded at import time by
     // PlayerPlane, so only NON-default picks need this).
-    resolveInitialAircraft();
+    if (!JET_DEMO) resolveInitialAircraft();
     // Restore the view for the initial airframe along with quality and sound.
     resolveInitialSettings();
     // R25 W0: the Visuals profile resolves on the same pre-mount beat (C/D
     // build their materials from it), then the opening screen and the spawn.
     // W0 stubs = today (mandatory hangar, KOSU, SPAWN_ALT_M).
-    resolveInitialVisuals();
+    if (JET_DEMO) {
+      const tier = defaultQualityTier();
+      useFlyStore.setState({
+        mapStyle: 'satellite', visuals: 'enhanced', qualityPreset: tier, qualityTier: tier,
+        chaseFraming: 'world', f35PilotSeat: false,
+      });
+    } else resolveInitialVisuals();
     Promise.resolve(resolveInitialSpawn()).then((spawn) => {
       if (cancelled) return;
       // The accepted free-flight link already staged its terrain. Stage the
@@ -253,6 +260,7 @@ export function FlyMode({ onClose }) {
   // the NEXT boot spawns where this flight left off — cadence save plus
   // pagehide (the reliable tab-close/refresh signal) plus unmount.
   useEffect(() => {
+    if (JET_DEMO) return;
     const save = () => {
       const g = runtime.geo; // Vector3(lon, lat, altM)
       if (!g || !Number.isFinite(g.x) || !Number.isFinite(g.y)) return;
@@ -458,7 +466,7 @@ export function FlyMode({ onClose }) {
       </BootScreen>
       {diagRequested() && <DiagnosticsPanel runtime={runtime} />}
 
-      <ExplorerGuide runtime={runtime} />
+      {!JET_DEMO && <ExplorerGuide runtime={runtime} />}
       <RecoveryNotice runtime={runtime}/>
       <OnDemand when={journey}><AdventureExperience runtime={runtime} /></OnDemand>
       <OnDemand when={airport}><AirportExperience runtime={runtime} /></OnDemand>

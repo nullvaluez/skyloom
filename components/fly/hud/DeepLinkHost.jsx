@@ -4,6 +4,9 @@ import { useEffect, useState } from 'react';
 import { useFlyStore } from '@/stores/fly-store';
 import { pendingDeepLink, settleDeepLink } from '@/lib/fly/deep-link.mjs';
 import { isAircraftId } from '@/lib/fly/player-aircraft';
+import { launchJetDemo } from '@/lib/fly/jet-demo';
+import { holdGovernor } from '@/lib/fly/frame-api';
+import { isMobileGraphicsClass } from '@/lib/fly/device-class';
 import { livingAirportsOn } from '@/lib/fly/airport-feature-policy';
 import { track } from '@/lib/fly/analytics';
 import { useAdventureStore } from '@/stores/adventure-store';
@@ -40,6 +43,31 @@ function savedAircraft() {
 
 export function DeepLinkHost({ runtime }) {
   const [notice, setNotice] = useState('');
+  const [holding, setHolding] = useState(false);
+
+  useEffect(() => {
+    if (!holding) return;
+    // Match the capture during the initial tile load only. A tab left
+    // waiting for input must still be able to reduce rendering cost.
+    const release = !isMobileGraphicsClass() && useFlyStore.getState().qualityTier === 'high'
+      ? holdGovernor('jet-demo') : null;
+    const timeout = release ? setTimeout(release, 20000) : null;
+    const takeControl = (event) => {
+      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (/^(Enter|Arrow(Up|Down|Left|Right)|[wasdqe])$/i.test(event.key)) setHolding(false);
+    };
+    window.addEventListener('keydown', takeControl);
+    const unsubscribe = useFlyStore.subscribe(state => {
+      if (state.screen !== 'flight') setHolding(false);
+    });
+    return () => {
+      clearTimeout(timeout);
+      release?.();
+      runtime.simHold?.remove('jet-demo');
+      unsubscribe();
+      window.removeEventListener('keydown', takeControl);
+    };
+  }, [holding, runtime]);
 
   // Pause's "Copy link" (current place) reads where the flight is through the
   // runtime bus, since PauseMenu holds no runtime. Re-registered on every
@@ -118,6 +146,18 @@ export function DeepLinkHost({ runtime }) {
         if (late) finish("The world took too long to load, so that link didn't open.");
         return;
       }
+      if (link.jetDemo) {
+        if (!runtime.launchFreeFlight || !runtime.chaseRig || !runtime.simHold) {
+          if (late) finish("The Manhattan demo couldn't load.");
+          return;
+        }
+        if (!launchJetDemo(runtime, link)) return finish("The Manhattan demo couldn't start.");
+        s.setFlightMode('free');
+        s.setHangarDismissible(false);
+        s.setHangarOpen(false);
+        setHolding(true);
+        return finish('');
+      }
       if (link.kind === 'fly' || link.kind === 'at') {
         if (typeof runtime.launchSetup !== 'function') return late ? finish("That link couldn't open. You're on the title.") : undefined;
         const ok = runtime.launchSetup({ flightMode: 'free', aircraftId: link.aircraftId ?? savedAircraft(), dest: link.kind === 'fly' ? link.destinationId : link.dest });
@@ -175,6 +215,16 @@ export function DeepLinkHost({ runtime }) {
     return () => clearTimeout(t);
   }, [notice]);
 
+  if (holding) return (
+    <button
+      type="button"
+      onClick={() => setHolding(false)}
+      aria-keyshortcuts="Enter"
+      className="pointer-events-auto absolute left-1/2 top-[72px] z-[60] min-h-11 -translate-x-1/2 whitespace-nowrap rounded-xl border border-white/30 bg-slate-950/85 px-5 text-sm font-semibold text-white shadow-lg hover:bg-slate-900 focus-visible:outline-2 focus-visible:outline-white pointer-coarse:top-[calc(120px+env(safe-area-inset-top))]"
+    >
+      Take control <kbd aria-hidden="true" className="ml-2 rounded border border-white/40 px-1.5 text-xs pointer-coarse:hidden">Enter</kbd>
+    </button>
+  );
   if (!notice) return null;
   return (
     <div

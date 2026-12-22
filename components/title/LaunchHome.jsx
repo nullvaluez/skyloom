@@ -9,10 +9,11 @@ import { TitleShell } from '@/components/title/TitleShell';
 import { prepareSceneryWorkers } from '@/lib/fly/worker-cache-guard';
 import { prepareGpuInfo } from '@/lib/fly/gpu-info-prewarm';
 import { LaunchScreen } from '@/components/LaunchScreen';
+import { JET_DEMO, installJetWeather } from '@/lib/fly/jet-demo';
 
 // Deep links already have a destination and must not wait at a menu.
 function showShell() {
-  if (!FAST_START_ON || window.__flyTitleBypass) return false;
+  if (JET_DEMO || !FAST_START_ON || window.__flyTitleBypass) return false;
   const query = new URLSearchParams(location.search);
   return !['fly', 'at', 'watch', 'journey', 'captureTitle'].some(key => query.has(key));
 }
@@ -44,6 +45,7 @@ const FlyMode = dynamic(
     // Keep driver context initialization off the UI thread, and prime the
     // GPU identity before any flight import/render can latch its tier.
     await prepareGpuInfo();
+    if (JET_DEMO) installJetWeather(window);
     // Download in parallel where supported. Evaluation still waits for both
     // the worker guard and the device policy input.
     return import(/* webpackPreload: true */ '@/components/fly/FlyMode').then((mod) => mod.FlyMode);
