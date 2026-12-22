@@ -184,12 +184,13 @@ def cell_bare(b):
         for s in range(segs):
             q = p + d.normalized() * (L / segs); b.tube(p, q, r * (1 - .5 * s / segs), r * (1 - .5 * (s + 1) / segs), tone(C, .22, .06), 4)
             if depth < 4 and s >= 1:
-                for _ in range(2 if depth < 3 else 1):
+                for _ in range(1):
+                    if random.random() < (.10 if depth < 2 else .22): continue
                     a = random.choice((-1, 1)) * rnd(.35, .85)
                     dd = Vector((d.x * math.cos(a) + d.y * math.sin(a), -d.x * math.sin(a) + d.y * math.cos(a), d.z + rnd(-.35, .35)))
-                    twig(q, dd, L * rnd(.42, .62), r * .52, depth + 1)
+                    twig(q, dd, L * rnd(.40, .66), r * .58, depth + 1)
             p = q; d = d + Vector((rnd(-.16, .16), rnd(-.02, .14), rnd(-.1, .1)))
-    for a in (-.46, -.14, .18, .50): twig(Vector((0, 0, 0)), Vector((math.sin(a), math.cos(a), 0)), 1.06, .019, 0)
+    for a in (-.62, -.25, .08, .36, .70): twig(Vector((0, 0, 0)), Vector((math.sin(a), math.cos(a), 0)), 1.12 * rnd(.8, 1.05), .017, 0)
 
 def cell_bark_fern(b):
     """Left half: bark plates (opaque, tiles vertically). Right half: a fern / grass tuft."""
