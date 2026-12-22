@@ -10,8 +10,8 @@ is on every desktop preset, Low too, like the exposure and horizon it extends
 `lib/fly/wild/mood.js`. One table by true sun elevation, one column for the
 rising sun and one for the setting sun. It drives these together:
 
-- **Haze.** Thicker than `WILD_AIR`'s (0.05 to 0.06 per km against 0.026) and it
-  begins sooner, so ridges and boroughs step back in blue. Deepest on the ground,
+- **Haze.** Thicker than `WILD_AIR`'s (0.06 per km at noon, 0.04 with a low sun, against
+  0.026) and it begins sooner, so ridges and boroughs step back in blue. Deepest on the ground,
   so towers and ridges stand out of it. Red light carries further through it than
   blue. From 1,800 m up it thins to 45 percent, or cruise would be a white sheet.
 - **Horizon.** The last degrees of sky glow toward the sun and take the hour's hue
@@ -46,9 +46,9 @@ a mountain (the old layer's fault at Rainier).
 | Kind | Where | When |
 |---|---|---|
 | Valley | Between two walls: for each of four axes, the lower of the rises on its two sides. A canyon and a fjord have one; a plain, a ridge and a coast do not | A sea at dawn, torn wisps by midday, back in the evening |
-| Water | Over mapped water | Cool mornings only |
+| Water | Wisps over open water, not on the quays beside it | Cool mornings only |
 | Forest | White scraps low on the sides of a forested valley, within 9 km | After rain (the feed's last six hours) |
-| Fog sheet | All low ground, hills and towers standing out | When the feed reports real fog in still air |
+| Fog banks | Low ground, half as thick on land as on water, hills and towers standing out | When the feed reports real fog in still air |
 
 Wind clears it, damp air feeds it, a lid of cloud keeps it. `/api/weather` now also
 gives relative humidity and the rain of the last six hours; both ease in.
@@ -70,6 +70,13 @@ gives relative humidity and the rain of the last six hours; both ease in.
   snow, so the cut is gradual and a flat view goes through two depths at most. Height is
   the pixel's own: measured on the grid's smoothed terrain they sat on the spurs at Rainier
   and left the valleys bare.
+
+**Third pass, after the owner's "way too much fog in Manhattan".** The mist over the rivers
+at sunrise was a solid sheet that ran into the streets, and reported fog laid a sheet under
+a haze that was plenty by itself: Manhattan went white. The river now has wisps, the sheet
+is a third as thick and torn into banks, and under `WILD_MIST` the weather's own haze in
+reported fog is two fifths of what it was (`weather-visibility.js`). Haze at a low sun is
+thinner by a quarter to a third. In any fog the city must still read as a city.
 
 ## Tuning
 

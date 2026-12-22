@@ -68,7 +68,7 @@ const calm = { windX: 1, windZ: 0, humidT: 0.6, wetT: 0, airC: 8 }, L = (el, am,
 check('valleys: a sea at dawn, wisps at midday, more in the evening', L(4, true).valley > 0.9 && L(50, true).valley < 0.45 && L(50, true).valley > 0.12 && L(2, false).valley > L(45, false).valley);
 check('midday mist is torn, dawn mist is a sheet', L(45, true).torn > 0.8 && L(3, true).torn < 0.05);
 check('wind clears it', L(4, true, { ...calm, windX: 14 }).valley < 0.12);
-check('water: cool mornings only', L(4, true).water > 0.5 && L(45, true).water === 0 && L(4, false).water < 0.1 && L(4, true, { ...calm, airC: 22 }).water === 0);
+check('water: wisps on cool mornings only', L(4, true).water > 0.2 && L(4, true).water < 0.5 && L(45, true).water === 0 && L(4, false).water < 0.1 && L(4, true, { ...calm, airC: 22 }).water === 0);
 check('a fog sheet only for reported fog in still air', L(20, true).sheet === 0 && L(20, true, { ...calm, fogT: 0.6 }).sheet === 0 && L(20, true, { ...calm, fogT: 1 }).sheet > 0.9 && L(20, true, { ...calm, fogT: 1, windX: 14 }).sheet < 0.1);
 { // The banks as the shader cuts them from the real noise, read as a 128 m step reads it, over 200 valleys of 900 m by 4 km.
   const raw = fs.readFileSync(new URL('../public/materials/cinema-v1/cloud-density.rg', import.meta.url)), mips = [Float32Array.from({ length: 64 ** 3 }, (_, i) => raw[i * 2] / 255)];

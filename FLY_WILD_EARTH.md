@@ -269,11 +269,15 @@ Harlem 23.7, 19.7 against 24.1, 21.5. The firmer contrast costs about a fifth at
 **Mist, a last look.** Two faults no gate had caught, both seen on the final pictures. The
 midday "wisps" were a solid sheet: the noise that tears them never fell to the thresholds.
 And after rain the scraps on forest read as dry scrub in the sun. Both are redone and the
-first has a gate; the air ledger has the numbers. The owner has seen neither.
+first has a gate; the air ledger has the numbers.
+
+**Third pass, December 22.** "WAY too much fog in Manhattan": the sunrise mist over its
+rivers and the sheet in reported fog. Both cut to wisps and low banks, reported fog's haze to
+two fifths, and low-sun haze by a quarter to a third (air ledger, "Third pass").
 
 **Open**
 
-- The owner's verdict on the second pass.
+- The owner's verdict on the third pass.
 - GitHub itself has not run any of this: nothing is pushed.
 - The first visit ever still takes about half a minute, nearly all of it one shader program
   (`scripts/wild-cover.md`, "Left alone").
