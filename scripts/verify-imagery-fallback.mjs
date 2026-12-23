@@ -50,7 +50,7 @@ assert.equal(missing._rasterRetryAttempts,0);
 for (const t of [good,hidden,busy]) assert.equal(t._rasterRetryAt,5000);
 console.log('PASS retry only re-arms visible failed tiles without active work');
 
-const { mappedWater } = await import('../lib/fly/earth-surface-engine.js');
+const { mappedWater, EarthSurfaceEngine } = await import('../lib/fly/earth-surface-engine.js');
 const { EARTH_SURFACE } = await import('../lib/fly/stylized-earth.js');
 const band = { size:2, span:40075016.68557849/8, slots:[] };
 const sample = (x,z) => mappedWater(band,x*band.span,z*band.span);
@@ -62,3 +62,22 @@ assert.equal(sample(-3.8,-3.8),null);
 band.slots[0].state='no-data';
 assert.equal(sample(.2,.2),null);
 console.log('PASS mapped water, dry control, stale slot and missing shoreline');
+
+const { seaExposure }=await import('../lib/fly/ocean-swell.js');
+const layers=[11,12,14].map((z,i)=>({
+  z,i,span:40075016.68557849/2**z,size:2,minX:2**(z-1)-1,minY:2**(z-1)-1,
+  slots:Array.from({length:16},()=>({generation:0})),born:new Float32Array(16),
+}));
+const mock={bands:layers,_clearSlot(){}};
+EarthSurfaceEngine.prototype._select.call(mock,0);
+assert.equal(mock.queue.length,48);
+for (const job of mock.queue) {
+  const slot=job.b.slots[job.index];
+  slot.state='ready';
+  slot.mask={classes:Array(4).fill(EARTH_SURFACE.water)};
+}
+const lookup=(x,z)=>mappedWater(layers[2],x,z)??mappedWater(layers[1],x,z)??mappedWater(layers[0],x,z);
+assert.equal(mappedWater(layers[2],-12000,0),null);
+assert.equal(lookup(-12000,0),true);
+assert.equal(seaExposure(0,0,1.08,lookup,0),1);
+console.log('PASS wide ocean exposure across three resident map layers');

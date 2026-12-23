@@ -6,7 +6,7 @@ import {isMobileGraphicsClass} from '@/lib/fly/device-class';
 import { resolveSatelliteAtmosphere } from '@/lib/fly/satellite-atmosphere';
 import { airflow } from '@/lib/fly/scenic-motion';
 import { reheatLevel } from '@/lib/fly/flight-character';
-import { FLIGHT_FOCUS_ON, FLIGHT_IMMERSION_ON } from '@/lib/fly/scenic-flags';
+import { FLIGHT_FOCUS_ON, FLIGHT_IMMERSION_ON, WATER_DYNAMICS_ON } from '@/lib/fly/scenic-flags';
 import { WILD_AIR_ON } from '@/lib/fly/wild-earth';
 import { immersiveOn, readReducedMotion } from '@/lib/fly/immersive';
 import { ImmersiveCloudPass } from '@/lib/fly/immersive-cloud-pass';
@@ -751,7 +751,7 @@ export const Effects = memo(function Effects({ runtime }) {
       smearUv: focus ? 0 : SPEED_FEEL.smear.maxUv,
       lines: SPEED_FEEL.streaks.lines,
       // WILD EARTH (AIR): dashes belong to the afterburner. In level flight they read as scratches on the sky.
-      streakGain: SPEED_FEEL.streaks.gain * (focus ? .45 : WILD_AIR_ON ? .45 * reheat : 1),
+      streakGain: SPEED_FEEL.streaks.gain * (WATER_DYNAMICS_ON && sat && runtime.waterAt?.(flight.pos.x,flight.pos.z) ? 0 : focus ? .45 : WILD_AIR_ON ? .45 * reheat : 1),
       scroll: SPEED_FEEL.streaks.scrollHz * (FLIGHT_IMMERSION_ON ? .5 + air : 1),
       r0: focus ? .55 : SPEED_FEEL.radius.r0,
       r1: focus ? .95 : SPEED_FEEL.radius.r1,

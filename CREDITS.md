@@ -159,3 +159,7 @@
 ## Techniques from other projects
 
 - **FableFlight** — Copyright (c) 2026 Rolandjg · [MIT](https://github.com/Rolandjg/fableflight) · techniques from its Rust source re-implemented here for the World Pass, all behind flags that ship off: roof colour as a trimmed mean of the photo under the footprint with canopy and shadow rejected (`src/buildings.rs` `roof_colour()`; WORLD_LOOK); a per-frame upload byte budget (`src/world.rs`; WORLD_ARRIVAL); seating a building on the lowest ground under its outline (`src/buildings.rs` `site` and `base = gmin - 2`; WORLD_ARRIVAL footings); far buildings drawn tallest first with a distance-scaled draw prefix (`src/buildings.rs` HCLASS distance scale; WORLD_REACH); far buildings as fitted rectangles (`src/buildings.rs` `far_version`; WORLD_REACH stand-ins).
+
+## Water
+
+The wave fields in `public/materials/water/wave-fields-v1.rgba` are original Skyloom assets made in Blender 5.0.1 with `scripts/bake-ocean.py`. They may be redistributed under the project MIT license. No external image or simulation data was used.

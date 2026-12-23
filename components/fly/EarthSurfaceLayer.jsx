@@ -15,6 +15,7 @@ import { useFlyStore } from '@/stores/fly-store';
 import { beginGroundBatch, endGroundBatch } from '@/lib/fly/terrain-ground-query';
 import { frameLeanOn, FRAME_LEAN_ACTIVE } from '@/lib/fly/frame-lean';
 import { leanEmptyInstances } from '@/lib/fly/frame-loop-lean';
+import { WATER_DYNAMICS_ON } from '@/lib/fly/scenic-flags';
 
 // Third round (FLY_HORIZON_FILL.md "Third round", stream G):
 // - FRAME_LEAN.idle.batch: the scenery's and the forest's ground queries in
@@ -62,17 +63,24 @@ export function EarthSurfaceLayer({ runtime }) {
     ref.current=engine;
     runtime.waterAt = (x,z) => mappedWater(engine.bands[2],x,z);
     runtime.landAt = (x,z) => mappedGround(engine.bands,x,z);
+    if (WATER_DYNAMICS_ON) {
+      runtime.waterSurfaceAt = (x,z,out) => engine.sampleWater(x,z,out);
+      runtime.waterWake = engine.wake;
+    }
     runtime.retryEarthSurface=()=>{for(const band of engine.bands)for(const slot of band.slots)if(['error','no-data'].includes(slot.state)){slot.state='error';slot.retryAt=0;}engine.lastUpdate=-Infinity;};
     api.init().catch(()=>{engine.stats.failed++;});
     return()=>{ref.current=null;delete runtime.waterAt;delete runtime.landAt;delete runtime.retryEarthSurface;removeEarthSurface(runtime,engine.stats);
+      delete runtime.waterSurfaceAt;
+      delete runtime.waterWake;
       engine.cityContinuity?.dispose();
       if(runtime.cityContinuity===engine.cityContinuity?.stats) delete runtime.cityContinuity;
       engine.airports.dispose();engine.forest.dispose();engine.scenery.dispose();engine.dispose();worker.terminate();};
   },[runtime]);
-  useFrame(({gl})=>{
+  useFrame(({gl},delta)=>{
     const engine=ref.current;
     if(!engine)return;
-    engine.update(runtime,performance.now()/1000,useFlyStore.getState().screen==='flight');
+    const state=useFlyStore.getState();
+    engine.update(runtime,performance.now()/1000,state.screen==='flight',state,delta);
     engine.flushAtlases(gl);
     // FlyScene's cleanup nulls runtime.flight while this layer can still tick
     // (a remount, a dev hot reload); scenery, forest and airports read it unguarded.

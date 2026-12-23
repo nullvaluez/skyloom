@@ -65,8 +65,11 @@ if (process.argv[2] === '--arm') {
   process.env.NODE_ENV = 'development';
   globalThis.window = { location: { search: '', href: 'http://localhost/' } };
   if (arm === 'off') globalThis.window.__flySeaStateOverride = { enabled: false };
+  if (arm.startsWith('wash')) globalThis.window.__flyWaterDynamicsOverride = { enabled:true };
+  if (arm === 'wash-off') globalThis.window.__flySeaStateOverride = { enabled:false };
+  if (arm === 'wash-wind') globalThis.window.__flyFlightImmersionOverride = { enabled:false };
   // isMobileGraphicsClass(): a coarse pointer AND touch.
-  if (arm === 'phone') Object.assign(globalThis.window, { matchMedia: () => ({ matches: true }), ontouchstart: null });
+  if (arm === 'phone' || arm === 'wash-phone') Object.assign(globalThis.window, { matchMedia: () => ({ matches: true }), ontouchstart: null });
   const imp = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
   const THREE = await import('three');
   const { COASTAL_WATER_GLSL, COASTAL_WATER_VARIANTS } = await imp('lib/fly/coastal-water.js');
@@ -99,6 +102,9 @@ if (process.argv[2] === '--arm') {
     water: sha(COASTAL_WATER_GLSL), legacy: sha(COASTAL_WATER_VARIANTS.legacy),
     call: (fs.match(/water=coastalWater\(vec3\(vEarthFlat\.x,vEarthHeight,vEarthFlat\.y\),[^;]*;/) || [''])[0],
     refSampler: fs.includes('uniform sampler2D uR25Ref;'),
+    samplers: (fs.match(/uniform\s+sampler/g) || []).length,
+    wake: fs.includes('disturbWater(s,world.xz,pixelM,shore)'),
+    skim: fs.includes('uSkim.w'),
   }));
   process.exit(0);
 }
@@ -141,9 +147,19 @@ console.log('\n[2] flag on: desktop samples the regional layer, phones keep the 
 const twinOn = arm('on', 'twin'), phone = arm('phone', 'twin');
 gate('(2a) desktop: the water reads the R25 reference sampler (declared once, no new unit)',
   twinOn.refSampler && twinOn.call.includes('seaRegional(uR25Ref,vEarthFlat)'), twinOn.call.slice(-70));
-gate('(2b) desktop: new text under a new key', twinOn.fs !== BEFORE.twinOnFs && twinOn.key.includes('-earth-surface-v14-sea-region') && twinOn.fs !== twinOff.fs);
+gate('(2b) desktop: new text under a new key', twinOn.fs !== BEFORE.twinOnFs && twinOn.key.includes('-earth-surface-skim1-v14-sea-region') && twinOn.fs !== twinOff.fs);
 gate('(2c) phone/tablet: uniform albedo, no regional read, its own key',
-  phone.call.includes('earthWater,vec4(0.))') && !phone.call.includes('seaRegional') && phone.key.includes('-earth-surface-v14-sea-uniform'), phone.call.slice(-50));
+  phone.call.includes('earthWater,vec4(0.))') && !phone.call.includes('seaRegional') && phone.key.includes('-earth-surface-skim1-v14-sea-uniform'), phone.call.slice(-50));
+
+for (const [mode,base,n] of [['wash',twinOn,8],['wash-phone',phone,4]]) {
+  const result=arm(mode,'twin');
+  gate(mode+' replaces skim, retains sampler count and has a distinct program key',
+    result.wake && !result.skim && result.samplers===base.samplers && result.key.includes('ocean3-'+n+'-'));
+}
+const wind=arm('wash-wind','twin');
+gate('disabling immersion keeps wind with no aircraft wake',!wind.wake && !wind.skim && wind.key.includes('wind3-'));
+const rollback=arm('wash-off','twin');
+gate('disabling SEA_STATE takes precedence over the preview',rollback.fs===twinOff.fs && rollback.key===twinOff.key);
 
 // --- [6] the atlas ------------------------------------------------------------
 console.log('\n[6] the atlas: the sea layer, its rejection and its reach');

@@ -218,7 +218,7 @@ import { satelliteVisualsOn, SATELLITE_VISUALS, graphicsReviewOn, satelliteEffec
 import { setSatelliteWaterFrame } from '@/lib/fly/satellite-water';
 import { applySatelliteNightRim } from '@/lib/fly/satellite-atmosphere';
 import { MonumentModels } from './MonumentModels';
-import { FLIGHT_IMMERSION_ON } from '@/lib/fly/scenic-flags';
+import { FLIGHT_IMMERSION_ON, WATER_DYNAMICS_ON, WATER_WAKE_ON } from '@/lib/fly/scenic-flags';
 import { WaterStrike } from './WaterStrike';
 import { Contrail } from './Contrail';
 import { PlayerGroundShadow } from './PlayerGroundShadow';
@@ -2191,6 +2191,8 @@ export function FlyScene({ runtime }) {
     const worldHeld = flyState.mapStyle === 'satellite' && (runtime.worldLoading === true || (typeof window !== 'undefined' && window.__flyBoot && window.__flyBoot.pct < 100));
     if (CLOUD_ARRIVAL_ON) runtime.arrival?.advance?.(performance.now());
     const paused = flyState.phase === 'paused' || flyState.cameraMode === 'photo' || !!flyState.airportWatch || flyState.airportBrowserOpen || worldHeld || menuOpen(flyState) || !!flyState.inspectHex || flyState.atlasOpen || flyState.logbookOpen || document.hidden || simHold.any();
+    if (WATER_DYNAMICS_ON) runtime.waterDelta = paused ? 0 : dt;
+    if (WATER_WAKE_ON) runtime.waterLevel = undefined;
     // Inspect modal / Atlas count as a soft pause for the stick: the world
     // (and your plane) keep flying, but the cursor belongs to the overlay.
     // Explorer: photo mode holds the simulation while the orbit rig stays live.
@@ -2254,19 +2256,26 @@ export function FlyScene({ runtime }) {
     if (spawnPlacedRef.current && frameCount.current++ % 3 === 0) {
       const geo = engine.worldToGeo(flight.pos);
       flight.latDeg = geo.y;
+      let sampled;
       if (motionSubOn('elevGate')) {
         // Same raycast, one extra returned field. (`getGroundAt` also
         // self-calibrates the engine's `_sizeZ0` — idempotent, and the terra
         // stats tick already does it on its own 2 Hz beat.)
         const s = engine.getGroundAt(geo.x, geo.y);
         if (s && s.elev != null) {
+          sampled = s.elev;
           flight.groundElev = s.elev; // RAW, exactly as below — safety's input
           if ((s.tileZ ?? 0) >= MOTION_R24.elevGate.minTileZ) elevVisSrcRef.current = s.elev;
         }
       } else {
         const elev = engine.getElevationAt(geo.x, geo.y);
+        sampled = elev;
         if (elev != null) flight.groundElev = elev;
       }
+      // Only the exact location of this raycast can certify a water level.
+      // Between samples the aircraft may already have crossed a bluff.
+      if (WATER_WAKE_ON && Number.isFinite(sampled) && flight.pos.y-sampled<100 &&
+          runtime.waterAt?.(flight.pos.x,flight.pos.z) === true) runtime.waterLevel = sampled;
       runtime.geo = geo; // Vector3(lon, lat, altM) — HUD/polling read this
     }
     // R24 B (GROUND_VIS): the damped twin, stepped EVERY frame (the raw sample
