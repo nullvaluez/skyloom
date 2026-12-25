@@ -17,6 +17,7 @@ try {
   let result=await (await traffic.GET(request('aircraft'))).json();
   assert.equal(result.ac.length,1);assert.equal(result.source,'adsb.lol');assert.equal(result.availability,'live');
   assert.equal(result.retrievedAt,now);
+  now+=3000; // an answer is shared for 2.5 s
   globalThis.fetch=async()=>{calls++;return new Response(null,{status:429});};
   result=await (await traffic.GET(request('aircraft'))).json();
   assert.equal(result.availability,'delayed');assert.equal(result.error,'serving_stale');assert.equal(result.ac.length,1);

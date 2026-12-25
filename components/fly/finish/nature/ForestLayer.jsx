@@ -7,7 +7,8 @@
  *   wild/forest-ground.js   height maps of the drawn terrain
  *   nature/plant.js         where trees stand and which (vector worker)
  *   nature/trees.js         the models; tree-bake.js their impostors
- *   nature/tree-material.js the shaders; tree-draw.js the draw lists
+ *   nature/tree-table.js    what each tree knows of its place; canopy-map.js what the ground knows of them
+ *   nature/tree-material.js the shaders, bare-crowns.js those of winter; tree-draw.js the draw lists
  *   nature/season.js        what the calendar makes of them
  */
 import { useEffect, useMemo, useRef } from 'react';
@@ -29,8 +30,9 @@ import { FINISH_LAND_ON } from '@/lib/fly/finish-line';
 import { frameData } from '@/lib/fly/finish/image/frame-block';
 import { openTexturePack } from '@/lib/fly/finish/texture-pack';
 import { FOREST_CFG, forestTier } from '@/lib/fly/finish/nature/forest-config';
+import { CanopyMap } from '@/lib/fly/finish/nature/canopy-map';
 import { FORM, encodeTrees } from '@/lib/fly/finish/nature/guests';
-import { seasonAt } from '@/lib/fly/finish/nature/season';
+import { SEASON_UNIFORMS, leafyShare, seasonAt } from '@/lib/fly/finish/nature/season';
 import { BARE_BOOK, TreeBake } from '@/lib/fly/finish/nature/tree-bake';
 import { TreeDraw } from '@/lib/fly/finish/nature/tree-draw';
 import { TreeTable } from '@/lib/fly/finish/nature/tree-table';
@@ -52,7 +54,7 @@ function createForest(runtime) {
   uniforms.uWfRows.value = engine.rows; uniforms.uWfPhoto.value = engine.photo; uniforms.uWfCover.value = cover;
   uniforms.uWfThin.value.set(tier.dense, tier.thin, tier.standDense, tier.standThin); uniforms.uWfHand.value.set(...tier.hand, ...tier.edge);
   uniforms.uWfSlope.value.set(...FOREST_CFG.slope); uniforms.uWfCast.value.set(...tier.cast); tier.lod.forEach((b, i) => uniforms.uNatLod.value[i].set(...b)); uniforms.uNatCast.value.set(...tier.castLod); uniforms.uNatBare.value.set(...tier.bare);
-  return { tier, uniforms, engine, ground, cover, table: new TreeTable(uniforms, tier.lines), draw: null, bake: null, trees: null, turf: null, weight: 0, there: 0, coverSig: null, vel: new Vector3(), last: null, bare: new Float32Array(2) };
+  return { tier, uniforms, engine, ground, cover, table: new TreeTable(uniforms, tier.lines), canopy: new CanopyMap(uniforms), epoch: null, draw: null, bake: null, trees: null, turf: null, weight: 0, there: 0, coverSig: null, vel: new Vector3(), last: null, bare: new Float32Array(2) };
 }
 
 /** The two books of pictures, drawn one after the other. */
@@ -89,7 +91,7 @@ export function ForestLayer({ runtime, flight }) {
     return () => {
       delete runtime.forest; arrived?.();
       live = false; clearTimeout(retry); gl.domElement.removeEventListener('webglcontextrestored', restored); for (const w of workers) w.terminate();
-      forest.engine.dispose(); forest.ground.dispose(); forest.table.dispose(); forest.bake?.dispose(); forest.trees?.dispose(); forest.cover.dispose(); forest.draw?.dispose(); forest.turf?.dispose(); forest.draw = forest.turf = null;
+      forest.engine.dispose(); forest.ground.dispose(); forest.table.dispose(); forest.canopy.dispose(); forest.bake?.dispose(); forest.trees?.dispose(); forest.cover.dispose(); forest.draw?.dispose(); forest.turf?.dispose(); forest.draw = forest.turf = null;
       WILD_UNIFORMS.uWildCanopy.value.set(0, 1, 0, 0); if (window.__wildForest === forest) delete window.__wildForest; if (runtime.groundMaps === forest.ground) delete runtime.groundMaps;
     };
   }, [forest, gl, runtime]);
@@ -127,9 +129,12 @@ export function ForestLayer({ runtime, flight }) {
       if (q.ring === 'near' && !q.guest && share > 0) { const x = q.x - tx, y = q.y - tz; if (x >= 0 && y >= 0 && x < COVER && y < COVER) { const at = y * TABLE + x; data[at] = Math.max(data[at], Math.round(share * 255)); sig = (Math.imul(sig, 31) + at * 256 + data[at]) | 0; } }
       if (q.slot >= 0 && q.state === 'live') { U.uWfTile.value[q.slot].set(q.cx - q.span / 2 - anchor.x, q.cz - q.span / 2 - anchor.z, q.span, q.birth); U.uWfTileB.value[q.slot].set(1, 0, q.k, q.guest ? 1 : 0); }
     }
+    const leafy = leafyShare(f.engine.tiles.values()), woods = SEASON_UNIFORMS.uNatLeafy; if (leafy !== null) woods.value += (leafy - woods.value) * (runtime.worldLoading ? 1 : 1 - Math.exp(-dt / 2));
     if (sig !== f.coverSig) { f.coverSig = sig; f.cover.needsUpdate = true; }
     let used = 0; for (const q of f.engine.tiles.values()) if (q.slot >= 0) used = Math.max(used, q.line + q.nLines);
-    f.table.render(gl, used, f.ground.settled);
+    const known = f.table.render(gl, used, f.ground.settled);
+    if (store.warpEpoch !== f.epoch) { f.epoch = store.warpEpoch; f.canopy.reset(); }
+    if (known) f.canopy.update(gl, f.engine.tiles, camera.position, anchor.x, anchor.z, k, t, dt, f.weight);
     if (f.draw) {
       const season = runtime.season?.of; f.leafKey = season ? Math.round((season.now + season.turn + season.drop * 7 + season.fall * 100) * 5) : null;
       // The rows are relative to the floating origin, so the group cancels its parent's shift.

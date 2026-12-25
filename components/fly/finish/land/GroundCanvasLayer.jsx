@@ -49,7 +49,7 @@ export function GroundCanvasLayer({ runtime, flight }) {
     let left = runtime.worldLoading ? PAGES_HELD : PAGES, owed = 0, near = 0; // near: what the curtain waits for
     for (const page of wanted) {
       const first = held && canvas.needed(page), kit = kits.need(page, now, first); // null: on its way. false: it failed and is asked for again soon. undefined: the map has nothing here
-      if (kit && left > 0 && canvas.ready && canvas.feed(gl, kit, runtime.worldLoading)) { const t0 = performance.now(); canvas.paint(gl, page, kit, now); left = runtime.worldLoading || performance.now() - t0 < PAGE_MS ? left - 1 : 0; } else if (kit !== undefined) { if (kit?.unsent.length) left = 0; owed++; if (first && kit !== false && page.born < 0) near++; } // a page that HOMES has painted again stands already
+      if (kit && left > 0 && canvas.ready && canvas.feed(gl, kit, runtime.worldLoading)) { const t0 = performance.now(); canvas.paint(gl, page, kit, now); left = runtime.worldLoading || performance.now() - t0 < PAGE_MS ? left - 1 : 0; } else if (kit !== undefined) { if (kit && kit.unsent.length) left = 0; owed++; if (first && kit !== false && page.born < 0) near++; } // a page that HOMES has painted again stands already
     }
     kits.update(now);
     canvas.filter(gl);

@@ -17,7 +17,7 @@ const CONTROLS = [
   ['Full power', ['Shift'], ['RT']], ['Brake', ['Space'], ['LT']], ['Level the wings', ['X'], ['L3']],
   ['Look around', ['Right mouse'], ['Right stick']], ['Cockpit or outside', ['4']], ['See through the aircraft', ['5']], ['Read the panel', ['Z'], ['R3']],
   ['Wheels', ['G']], ['Parking brake', ['B']],
-  ['The other cameras', ['V'], ['Y']], ['A film crew', ['C'], ['B']], ['Watch it again', ['R'], ['View']],
+  ['The other cameras', ['V'], ['Y']], ['A film crew', ['C'], ['B']], ['Watch it again', ['R'], ['View']], ['Show smoke', ['O']],
   ['Fly alongside', ['F']], ['Read about an aircraft', ['T'], ['Right']], ['Aircraft nearby', ['N'], ['Down']],
   ['Map', ['M'], ['Up']], ['Photo', ['P'], ['Left']], ['Journal', ['L']], ['More or fewer instruments', ['H']], ['Pause', ['Esc'], ['Start']],
   ...(sleighDay() ? [['Jump to Santa', ['J']]] : []), // AIRCRAFT

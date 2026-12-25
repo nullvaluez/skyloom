@@ -5,12 +5,12 @@
 import { useEffect, useState } from 'react';
 import { useThree } from '@react-three/fiber';
 import { CinemaTitle } from '@/components/fly/hud/CinemaTitle';
-import { CinemaBars, EscortHud } from '@/components/fly/hud/EscortHud';
 import { RunSummary } from '@/components/fly/hud/RunSummary';
 import { useAdventureStore } from '@/stores/adventure-store';
 import { useEncounterStore } from '@/stores/encounter-store';
 import { inFlight, useFlyStore } from '@/stores/fly-store';
 import { Boot } from './Boot';
+import { Chase } from './Chase';
 import { Credits } from './Credits';
 import { Dossier } from './Dossier';
 import { EarthMap } from './EarthMap';
@@ -95,8 +95,7 @@ export function Shell({ runtime, onExit }) {
       {flight && <>
         <HudMirror runtime={runtime} />
         <JourneyMarks runtime={runtime} />
-        <CinemaBars />
-        <EscortHud runtime={runtime} />
+        <Chase runtime={runtime} />
         {FINISH_SCREENS_CFG.run && <Result runtime={runtime} />}
       </>}
       {!watching && <Guide runtime={runtime} />}

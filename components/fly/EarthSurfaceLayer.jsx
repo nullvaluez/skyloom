@@ -65,6 +65,7 @@ export function EarthSurfaceLayer({ runtime }) {
     ref.current=engine;
     runtime.waterAt = (x,z) => mappedWater(engine.bands[2],x,z);
     runtime.landAt = (x,z) => mappedGround(engine.bands,x,z);
+    runtime.waterBands = () => engine.bands; // finish/city/far-water.js
     runtime.waterWithin = (x0,z0,x1,z1) => mappedWaterWithin(engine.bands,x0,z0,x1,z1);
     if (WATER_DYNAMICS_ON) {
       runtime.waterSurfaceAt = (x,z,out) => engine.sampleWater(x,z,out);
@@ -72,7 +73,7 @@ export function EarthSurfaceLayer({ runtime }) {
     }
     runtime.retryEarthSurface=()=>{for(const band of engine.bands)for(const slot of band.slots)if(['error','no-data'].includes(slot.state)){slot.state='error';slot.retryAt=0;}engine.lastUpdate=-Infinity;};
     api.init().catch(()=>{engine.stats.failed++;});
-    return()=>{ref.current=null;delete runtime.waterAt;delete runtime.landAt;delete runtime.waterWithin;delete runtime.retryEarthSurface;removeEarthSurface(runtime,engine.stats);
+    return()=>{ref.current=null;delete runtime.waterAt;delete runtime.landAt;delete runtime.waterBands;delete runtime.waterWithin;delete runtime.retryEarthSurface;removeEarthSurface(runtime,engine.stats);
       delete runtime.waterSurfaceAt;
       delete runtime.waterWake;
       engine.cityContinuity?.dispose();

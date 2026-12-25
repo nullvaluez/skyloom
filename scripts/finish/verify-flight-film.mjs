@@ -138,6 +138,7 @@ const about = (t) => ({ turn: t < 3 ? 0 : t < 7 ? 1 : t < 11 ? -1 : t < 14 ? 0 :
     if (replay.clip.state === 'filming' && made.stamps.length > seen.length) seen.push(replay.t);
     if (i % 20 === 0) await new Promise((q) => setTimeout(q));
   }
+  for (let i = 0; i < 2000 && !made.blob; i++) await new Promise((q) => setTimeout(q, 5)); // a slow machine is still writing the file
   const even = made.stamps.every((t, i) => Math.abs(t - (i * 1e6) / 60) < 1);
   let gap = 0;
   for (let i = 2; i < seen.length; i++) gap = Math.max(gap, seen[i] - seen[i - 1]);
@@ -510,6 +511,15 @@ for (const [where, y, base, top] of [['inside a rain cloud', 1500, 700, 4000], [
   hints = createHints();
   for (let i = 0; i < 5; i++) fly(hints, 100, {});
   check('who has used a key, or was told often enough, is not told again', !said.some((p) => p.key === 'R') && HINTS.every((h) => said.filter((p) => p.text === h.text).length <= h.times), said.map((p) => p.key).join(' '));
+  // Somebody flies his first loop: he is told of the smoke once, and a hard level turn all the way round does not count as one.
+  said.length = 0;
+  hints = createHints();
+  const moves = (axis, up) => { const q = { x: 0, y: 0, z: 0, w: 1 }; let a = 0; return (sec) => { for (let t = 0; t < sec; t += 1 / 60) { a += 0.5 / 60; const lie = up ? a / 2 : 0; q.x = Math.sin(lie); q.w = Math.cos(lie); hints.update({ ...r.runtime.flightState, q, p: 0, qr: 0, [axis]: 0.5, grounded: false }, 1 / 60, { prompts, seat: null, film: false, crew: false, free: true }); } }; };
+  moves('qr', false)(16);
+  const level = said.filter((p) => p.key === 'O').length;
+  moves('qr', true)(16);
+  moves('qr', true)(16);
+  check('the first loop tells of the smoke, once; a level turn does not', level === 0 && said.filter((p) => p.key === 'O').length === 1, said.map((p) => p.key).join(' '));
   // What stands on the horizon beside a leaning picture is a turn, whether the cursor follows the horizon or the screen; straight up stays a pull.
   const lean = (x, y, tilt) => { const o = cursorStick({ mouse: { x: x / (16 / 9), y: -y }, grip: 1, tilt }, 16 / 9); return [o.turn, o.pitch]; };
   const beside = lean(0.5 * Math.cos(0.55), 0.5 * Math.sin(0.55), 0.55);

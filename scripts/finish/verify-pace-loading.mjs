@@ -124,5 +124,15 @@ register('../_node-resolve.mjs', import.meta.url);
   assert.ok(Math.abs(clock.elapsedTime - real) < 0.005, 'and the two times stay together');
   real += 0.001; assert.ok(Math.abs(clock.getDelta() - 0.001) < 1e-9, 'a second frame in one refresh'); real += 20; screen += 8; assert.ok(clock.getDelta() > 19, 'and a page that was away');
 }
-console.log('PASS  loading: the registry, files that come, the ground and its twin, programs that are compiled once, time from refresh to refresh');
+// Plain http has six lines for the page and its workers: the routes that wait for a far source share three of them, whoever asks.
+{
+  const held = new Map(), locks = { request: (name, task) => { const run = (held.get(name) ?? Promise.resolve()).then(task); held.set(name, run.catch(() => {})); return run; } };
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { locks } }); globalThis.origin = 'http://localhost:3600';
+  const page = await import('../../lib/fly/slow-lane.js'), worker = await import('../../lib/fly/slow-lane.js?worker'); let open = 0, most = 0;
+  const call = (i) => async () => { most = Math.max(most, ++open); await new Promise((go) => { setTimeout(go, 3); }); open--; if (i === 5) throw new Error('no answer'); return i; };
+  const ask = () => Promise.allSettled(Array.from({ length: 24 }, (_, i) => (i % 2 ? page : worker).slowLane(call(i)))), said = await ask();
+  assert.ok(most > 1 && most <= page.SLOW_LINES && page.SLOW_LINES < 6, `${most} at once`); assert.deepEqual([said[5].status, said[23].value], ['rejected', 23], 'a failure is told and frees its line');
+  most = 0; globalThis.origin = 'https://example.org'; await ask(); assert.equal(most, 24, 'over https nobody waits');
+}
+console.log('PASS  loading: the registry, files that come, slow routes that leave lines free, the ground and its twin, programs that are compiled once, time from refresh to refresh');
 process.exit(0);

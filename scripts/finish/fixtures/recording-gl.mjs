@@ -10,7 +10,8 @@ const TYPES = { float: 0x1406, vec2: 0x8b50, vec3: 0x8b51, vec4: 0x8b52, int: 0x
   mat2: 0x8b5a, mat3: 0x8b5b, mat4: 0x8b5c, sampler2D: 0x8b5e, sampler3D: 0x8b5f, samplerCube: 0x8b60, sampler2DShadow: 0x8b62, sampler2DArray: 0x8dc1, sampler2DArrayShadow: 0x8dc4, samplerCubeShadow: 0x8dc5, uvec2: 0x8dc6, uvec3: 0x8dc7, uvec4: 0x8dc8, isampler2D: 0x8dca, usampler2D: 0x8dd2 };
 const TARGET = { 0x8b5e: 0x0de1, 0x8b62: 0x0de1, 0x8dca: 0x0de1, 0x8dd2: 0x0de1, 0x8b5f: 0x806f, 0x8b60: 0x8513, 0x8dc5: 0x8513, 0x8dc1: 0x8c1a, 0x8dc4: 0x8c1a };
 const NAMED = { TEXTURE0: 0x84c0, TEXTURE_2D: 0x0de1, TEXTURE_3D: 0x806f, TEXTURE_CUBE_MAP: 0x8513, TEXTURE_2D_ARRAY: 0x8c1a, LINES: 1, TRIANGLES: 4, FLOAT: 0x1406, UNSIGNED_SHORT: 0x1403, UNSIGNED_INT: 0x1405, INT: 0x1404, UNSIGNED_BYTE: 0x1401,
-  ARRAY_BUFFER: 0x8892, ELEMENT_ARRAY_BUFFER: 0x8893, UNIFORM_BUFFER: 0x8a11, SAMPLER_2D: 0x8b5e, SAMPLER_2D_ARRAY: 0x8dc1, SAMPLER_CUBE: 0x8b60, SAMPLER_2D_SHADOW: 0x8b62, SAMPLER_CUBE_SHADOW: 0x8dc5, SAMPLER_2D_ARRAY_SHADOW: 0x8dc4, NO_ERROR: 0, NONE: 0, TEXTURE_CUBE_MAP_POSITIVE_X: 0x8515 };
+  ARRAY_BUFFER: 0x8892, ELEMENT_ARRAY_BUFFER: 0x8893, UNIFORM_BUFFER: 0x8a11, SAMPLER_2D: 0x8b5e, SAMPLER_2D_ARRAY: 0x8dc1, SAMPLER_CUBE: 0x8b60, SAMPLER_2D_SHADOW: 0x8b62, SAMPLER_CUBE_SHADOW: 0x8dc5, SAMPLER_2D_ARRAY_SHADOW: 0x8dc4, NO_ERROR: 0, NONE: 0, TEXTURE_CUBE_MAP_POSITIVE_X: 0x8515,
+  BLEND: 0x0be2, CULL_FACE: 0x0b44, DEPTH_TEST: 0x0b71, STENCIL_TEST: 0x0b90, SCISSOR_TEST: 0x0c11, POLYGON_OFFSET_FILL: 0x8037, SAMPLE_ALPHA_TO_COVERAGE: 0x809e, CURRENT_PROGRAM: 0x8b8d, VERTEX_ARRAY_BINDING: 0x85b5, DRAW_FRAMEBUFFER_BINDING: 0x8ca6 };
 
 /** The lines of a shader that its own #if decisions leave standing, with macros that are plain names replaced in uniform declarations. */
 function preprocess(text) {
@@ -48,6 +49,14 @@ const known = new WeakMap();
 let arrays = 0;
 const tag = (o) => { if (o === null || typeof o !== 'object') return o; if (o.byteLength === 4) return 'blank'; /* each renderer's own 1x1 stand-in */ if (!known.has(o)) known.set(o, `${o.constructor.name}#${++arrays}`); return known.get(o); };
 
+/** What a buffer holds, in a word: whose array it came from, and a number made of all that stands in it now. A change that never reached the card shows. */
+function holds(b) {
+  if (!b) return undefined;
+  if (b.sum === undefined && b.bytes) { let h = 0; for (let i = 0; i < b.bytes.length; i++) h = (Math.imul(h, 31) + b.bytes[i]) | 0; b.sum = h; }
+  return b.bytes ? `${b.source}=${b.sum}` : b.source;
+}
+const bytesOf = (d, from = 0, n = d.length - from) => new Uint8Array(d.buffer, d.byteOffset + from * d.BYTES_PER_ELEMENT, n * d.BYTES_PER_ELEMENT);
+
 export function recordingContext(canvas) {
   const S = { program: null, vao: null, unit: 0, units: [], array: null, framebuffer: null, fixed: new Map() }, draws = [], faults = [];
   let made = 0, constants = 0x100000;
@@ -64,14 +73,17 @@ export function recordingContext(canvas) {
       const v = p.values.get(x.name);
       if (TARGET[x.type]) { const list = Array.isArray(v) ? v : [v ?? 0]; u[x.name] = list.map((n) => texture(S.units[n]?.[TARGET[x.type]])).join(); } else u[x.name] = v === undefined ? 0 : v;
     }
-    draws.push({ call, args: [...args], program: p.text, uniforms: u, buffers: [...S.vao.attribs].sort((a, b) => a[0] - b[0]).map(([loc, a]) => [p.attributes[loc]?.name, a.on, a.buffer?.source, a.spec, a.divisor]), index: args.length > 3 && call.includes('Elements') ? S.vao.index?.source : null,
+    draws.push({ call, args: [...args], program: p.text, uniforms: u, buffers: [...S.vao.attribs].sort((a, b) => a[0] - b[0]).map(([loc, a]) => [p.attributes[loc]?.name, a.on, holds(a.buffer), a.spec, a.divisor]), index: args.length > 3 && call.includes('Elements') ? holds(S.vao.index) : null,
       state: state(), target: S.framebuffer?.order ?? 'canvas' });
   };
+  // Many pieces in one call: which ones, in their order.
+  const pieces = { multiDrawArraysWEBGL: (mode, starts, _s, counts, _c, n) => record('multiDrawArrays', [mode, 0, n, Array.from(starts.subarray(0, n)).join(), Array.from(counts.subarray(0, n)).join()]),
+    multiDrawElementsWEBGL: (mode, counts, _c, type, starts, _s, n) => record('multiDrawElements', [mode, n, type, Array.from(starts.subarray(0, n)).join(), Array.from(counts.subarray(0, n)).join()]) };
   const gl = {
     canvas, drawingBufferWidth: canvas.width, drawingBufferHeight: canvas.height, draws, faults,
     getContextAttributes: () => ({ alpha: false, depth: true, stencil: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: false }),
     isContextLost: () => false, getError: () => 0, checkFramebufferStatus: () => gl.FRAMEBUFFER_COMPLETE,
-    getExtension: (n) => ({ KHR_parallel_shader_compile: { COMPLETION_STATUS_KHR: 0x91b1 }, EXT_clip_control: { clipControlEXT() {}, LOWER_LEFT_EXT: 1, ZERO_TO_ONE_EXT: 2 }, EXT_color_buffer_float: {}, EXT_color_buffer_half_float: {}, OES_texture_float_linear: {} }[n] ?? null),
+    getExtension: (n) => ({ KHR_parallel_shader_compile: { COMPLETION_STATUS_KHR: 0x91b1 }, EXT_clip_control: { clipControlEXT() {}, LOWER_LEFT_EXT: 1, ZERO_TO_ONE_EXT: 2 }, EXT_color_buffer_float: {}, EXT_color_buffer_half_float: {}, OES_texture_float_linear: {}, WEBGL_multi_draw: pieces }[n] ?? null),
     getSupportedExtensions: () => [], getShaderPrecisionFormat: () => ({ rangeMin: 127, rangeMax: 127, precision: 23 }),
     // Reading the state back, for pace-audit.cjs.
     getUniform: (p, l) => p.values.get(l.n) ?? 0, isEnabled: (c) => S.fixed.get(`on${c}`) === 1, getActiveUniformBlockParameter: () => 0, getIndexedParameter: () => null,
@@ -88,8 +100,8 @@ export function recordingContext(canvas) {
     createBuffer: () => thing('buffer'), createFramebuffer: () => ({ ...thing('framebuffer'), order: `f${++blank}` }), createRenderbuffer: () => thing('renderbuffer'), createSampler: () => thing('sampler'), createQuery: () => thing('query'),
     createVertexArray: () => ({ ...thing('vao'), attribs: new Map(), index: null }), bindVertexArray: (v) => { if (v?.dead) faults.push('bindVertexArray: attempt to use a deleted object'); else S.vao = v ?? defaultVAO; }, deleteVertexArray: (v) => { v.dead = true; if (S.vao === v) S.vao = defaultVAO; },
     bindBuffer: (t, b) => { if (t === 0x8893) S.vao.index = b; else if (t === 0x8892) S.array = b; },
-    bufferData: (t, d) => { const b = t === 0x8893 ? S.vao.index : S.array; if (b && typeof d === 'object') b.source = tag(d); },
-    bufferSubData: (t, _o, d) => { const b = t === 0x8893 ? S.vao.index : S.array; if (b) b.source = tag(d); },
+    bufferData: (t, d) => { const b = t === 0x8893 ? S.vao.index : S.array; if (b && typeof d === 'object') { b.source = tag(d); b.bytes = Uint8Array.from(bytesOf(d)); b.sum = undefined; } },
+    bufferSubData: (t, at, d, from, n) => { const b = t === 0x8893 ? S.vao.index : S.array; if (b) { b.source = tag(d); b.bytes?.set(bytesOf(d, from, n || undefined), at); b.sum = undefined; } },
     enableVertexAttribArray: (i) => { gl._at(i).on = true; }, disableVertexAttribArray: (i) => { gl._at(i).on = false; }, vertexAttribDivisor: (i, d) => { gl._at(i).divisor = d; },
     vertexAttribPointer: (i, ...spec) => { Object.assign(gl._at(i), { buffer: S.array, spec: spec.join() }); }, vertexAttribIPointer: (i, ...spec) => { Object.assign(gl._at(i), { buffer: S.array, spec: spec.join() }); },
     _at: (i) => { if (!S.vao.attribs.has(i)) S.vao.attribs.set(i, { on: false, buffer: null, spec: '', divisor: 0 }); return S.vao.attribs.get(i); },

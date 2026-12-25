@@ -15,6 +15,9 @@ function auditDraws({ renderer = window.__gl, lane = renderer.__flyPace, every =
   const CALLS = ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced'], real = {}, own = {};
   let calls = null, held = false, busy = false;
   for (const k of CALLS) { own[k] = Object.hasOwn(gl, k); real[k] = gl[k]; gl[k] = (...a) => { calls?.push([k, ...a]); if (!held) real[k].apply(gl, a); }; }
+  // Many pieces in one call: which ones, in their order.
+  const multi = gl.getExtension('WEBGL_multi_draw'), pieces = { multiDrawArraysWEBGL: (m, s, _s, c, _c, n) => [m, 0, n, s.subarray(0, n).join(), c.subarray(0, n).join()], multiDrawElementsWEBGL: (m, c, _c, t, s, _s, n) => [m, n, t, s.subarray(0, n).join(), c.subarray(0, n).join()] };
+  if (multi) for (const [k, told] of Object.entries(pieces)) { const call = multi[k]; multi[k] = (...a) => { calls?.push([k, ...told(...a)]); if (!held) call.apply(multi, a); }; }
 
   const BINDING = { [gl.TEXTURE_2D]: gl.TEXTURE_BINDING_2D, [gl.TEXTURE_CUBE_MAP]: gl.TEXTURE_BINDING_CUBE_MAP, [gl.TEXTURE_3D]: gl.TEXTURE_BINDING_3D, [gl.TEXTURE_2D_ARRAY]: gl.TEXTURE_BINDING_2D_ARRAY };
   const SAMPLER = new Map(Object.entries({ SAMPLER_2D: 'TEXTURE_2D', SAMPLER_2D_SHADOW: 'TEXTURE_2D', INT_SAMPLER_2D: 'TEXTURE_2D', UNSIGNED_INT_SAMPLER_2D: 'TEXTURE_2D', SAMPLER_3D: 'TEXTURE_3D', INT_SAMPLER_3D: 'TEXTURE_3D', UNSIGNED_INT_SAMPLER_3D: 'TEXTURE_3D',
@@ -49,7 +52,7 @@ function auditDraws({ renderer = window.__gl, lane = renderer.__flyPace, every =
   const equal = (a, b) => Object.is(a, b) || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => Object.is(x, b[i])));
   const short = (v) => (v === null ? 'none' : typeof v === 'object' && !Array.isArray(v) ? 'another one' : JSON.stringify(v).slice(0, 90));
   const fault = (who, what, a, b) => { stats.faults++; const k = `${who}: ${what}`, e = faults.get(k); if (e) e.n++; else if (faults.size < 60) faults.set(k, { n: 1, lane: short(a), three: short(b) }); };
-  const nothing = (c) => (c[0] === 'drawArrays' ? c[3] <= 0 : c[0] === 'drawElements' ? c[2] <= 0 : c[0] === 'drawArraysInstanced' ? c[3] <= 0 || c[4] <= 0 : c[2] <= 0 || c[5] <= 0);
+  const nothing = (c) => (c[0] === 'drawArrays' || c[0] === 'multiDrawArraysWEBGL' ? c[3] <= 0 : c[0] === 'drawElements' || c[0] === 'multiDrawElementsWEBGL' ? c[2] <= 0 : c[0] === 'drawArraysInstanced' ? c[3] <= 0 || c[4] <= 0 : c[2] <= 0 || c[5] <= 0);
 
   R.renderBufferDirect = function audited(camera, scene, geometry, material, object, group) {
     if (busy) return pace.call(R, camera, scene, geometry, material, object, group);
@@ -71,7 +74,7 @@ function auditDraws({ renderer = window.__gl, lane = renderer.__flyPace, every =
     for (const [k, v] of b) if (!equal(a.get(k), v)) fault(who, k, a.get(k) ?? null, v);
     return undefined;
   };
-  return (R.__paceAudit = { stats, faults, stop() { R.renderBufferDirect = pace; for (const k of CALLS) if (own[k]) gl[k] = real[k]; else delete gl[k]; } });
+  return (R.__paceAudit = { stats, faults, stop() { R.renderBufferDirect = pace; for (const k of CALLS) if (own[k]) gl[k] = real[k]; else delete gl[k]; if (multi) for (const k of Object.keys(pieces)) delete multi[k]; } });
 }
 
 /** One render of the scene in `every`, by whichever camera: the matrices must be what three would have made, the objects drawn those three's own walk finds. */

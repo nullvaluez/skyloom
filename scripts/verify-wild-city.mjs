@@ -48,8 +48,9 @@ if (process.argv[2] === '--arm') {
   window.__flyHorizonFillOverride = { enabled: false };
   const { attributionsFor } = await import('../lib/fly/tile-sources.js');
   out.credits = attributionsFor('satellite', null).filter((a) => a.label.includes('GHS-BUILT-H')).length;
-  console.log('@@' + JSON.stringify(out));
-  process.exit(0);
+  // Leave only when all of it is written: on Linux a pipe takes 64 kB at a time, and an early exit cut the answer off.
+  process.stdout.write('@@' + JSON.stringify(out) + '\n', () => process.exit(0));
+  await new Promise(() => {});
 }
 
 let passed = 0;

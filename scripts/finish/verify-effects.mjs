@@ -131,6 +131,7 @@ check('more expansion, more water', condense(warm, 0.8) > condense(warm, 0.9) &&
 
 // --- The clock of the flight: a rewind, a film, and home again
 const { SceneFx } = await import('../../lib/fly/finish/effects/scene-fx.js');
+const { PLAYER_ROWS } = await import('../../lib/fly/finish/effects/player-fx.js');
 const { Recording } = await import('../../lib/fly/finish/flight/recording.js');
 const { createFlightState } = await import('../../lib/fly/finish/flight/state.js');
 const { Matrix4, Vector3 } = await import('three');
@@ -192,6 +193,32 @@ const { Matrix4, Vector3 } = await import('three');
   const on = row(0);
   check('the flight goes on from there and forgets what came after', on.last <= ropes.time + 1e-4 && on.long < 40 && on.n > 60, JSON.stringify(on));
 
+  // The smoke of a show: a loop is one unbroken ring that lies for a minute, a rewind takes it back, and whoever flies through it tears it.
+  {
+    const SMOKE = PLAYER_ROWS.length - 1;
+    const smoke = (runtime.smoke = { on: true });
+    const from = ropes.time;
+    const turn = core.step;
+    core.step = (dt) => turn.call(core, dt, { pitch: 1, preset: 'cruise' });
+    for (let i = 0; i < 26 * 60; i++) fly(1 / 60);
+    const ring = row(SMOKE);
+    check('a loop with smoke leaves one unbroken ring', ring.n > 100 && ring.long < 40 && ring.first - from < 0.1 && ropes.time - ring.last < 0.2, JSON.stringify(ring));
+    const strengths = () => { const q = ropes.slots[SMOKE]; return Array.from({ length: q.size }, (_, i) => Math.abs(ropes.data[(q.at + i) * 14 + 7])).filter((v) => v > 0); };
+    const whole = strengths().filter((v) => v > 0.9).length;
+    const old = ropes.slots[SMOKE].at * 14; // its first point, 26 s old
+    for (let i = 0; i < 6; i++) { ropes.begin(s.t + i / 60); ropes.tear(SMOKE, ropes.data[old] + ropes.origin.x, ropes.data[old + 1], ropes.data[old + 2] + ropes.origin.z, 0, 0, -200, 1, 11, ropes.time - 4); }
+    ropes.begin(s.t);
+    const torn = strengths().filter((v) => v < 0.5).length;
+    check('whoever flies through it tears a hole of a few metres and leaves the rest', torn > 0 && torn < 12 && strengths().filter((v) => v > 0.9).length > whole - 14, `${torn} of ${whole}`);
+    smoke.on = false;
+    for (let i = 0; i < 30; i++) fly(1 / 60);
+    const off = row(SMOKE);
+    for (let i = 0; i < 30; i++) fly(1 / 60);
+    check('switched off it writes nothing more', row(SMOKE).n === off.n && off.n - ring.n <= 2, `${ring.n} ${off.n} ${row(SMOKE).n}`);
+    for (const v of [90, 200, 420]) check(`its row holds a minute at ${v} m/s`, PLAYER_ROWS[SMOKE] * Math.max(6, (v * 70) / 860) / v > 60);
+    core.step = turn;
+  }
+
   // --- Traffic: straight trails that cost nothing while nobody is near
   const jet = { hex: 'abc123', meta: { t: 'B77W' }, archetype: 0, rx: s.pos.x + 40000, ryd: 11000, rz: s.pos.z, yaw: 1, distM: 40000, flags: 0, stale: 0, fix0: null, fix1: { vE: 205, vN: 130, vUp: 0, latRad: 0, t: 0 } };
   const cessna = { ...jet, hex: 'c172', meta: { t: 'C172' }, archetype: 2, ryd: 1200 };
@@ -205,7 +232,7 @@ const { Matrix4, Vector3 } = await import('three');
     if (i === 60) writes = 0;
     fx.update({ s, runtime, matrix: null, eye: s.pos, wall, gain: 1, px: 700 });
   }
-  const ice = row(11);
+  const ice = row(PLAYER_ROWS.length);
   check('a jet in cruise has a trail from the first moment, a light aircraft none', ice.n === 104 && fx.traffic.byHex.size === 1, JSON.stringify(ice));
   check('it is written once a second and not once a frame', writes < 25, String(writes));
   check('it is straight', ice.long < 1.3 * 243 * 1.25);

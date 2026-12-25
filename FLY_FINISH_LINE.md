@@ -2,7 +2,7 @@
 
 The plan and the record of the largest pass on Skyloom so far. Started on 24 December 2026 from the published game (`885b066b`). Seventeen leads, one area each, from design to finished build: eight from the start, six more after the owner had flown a preview on the evening of 24 December, three more that night. All seventeen designs are in [docs/finish-line](docs/finish-line).
 
-**Status (25 December, 09:30):** on `main` at the owner's word, as one commit made from build n48. Every switch is ON for desktop High and Ultra. The working history and the pieces of the last hours that nobody has seen in the game stay in the local branch `finish/int`. **[Section 11](#11-where-to-pick-up) says where to pick up.**
+**Status (25 December, afternoon):** on `main` at the owner's word, as one commit made from build n64. Every switch is ON for desktop High and Ultra. The working history stays in the local branch `finish/int`. **[Section 11](#11-where-to-pick-up) says where to pick up.**
 
 ## 1. What is asked, and when it is done
 
@@ -364,42 +364,49 @@ These are deliberate, and the owner should know them before release:
 | 25 Dec 09:12 | The walk of build n48 (2560x720, an empty browser, cold graphics driver) | No page error. The curtain was down 20.4 s at the title, 10.8 s for Midtown and 7.3 s for Powell (n47 on a busier PC: 29.5, 16.8, 15.0). In flight 8.3 ms a picture over the Alps, 16.6 over Powell, 16.7 to 25 over Midtown. One stop of 5.7 s behind the title's curtain, while it was down |
 | 25 Dec 09:17 | Santa in the game (5120x1440) | The hint, J, a rush of golden snow for 4.7 s, and he flies 200 m ahead and waves. Two stops of .11 and .22 s inside the rush |
 | 25 Dec 09:30 | To `main` | One commit with the tree of build n48 and this record. CI on `main` was red before this pass and has not been looked at since |
+| 25 Dec 09:38 | Builds n49 to n51 | n49 had a dead land worker, n50 no ground; `verify-workers.mjs` and `verify-pace-compile.mjs` hold both faults since. n51 (`3e8ae51b`) was walked and then judged in ten cities, on both squares by night, at Columbus Zoo and on the green in Powell: right. To the owner on localhost:3600 at 10:51. Las Vegas is not judged |
+| 25 Dec 10:33 | Round three | At most three leads at once from here on. Sky, City and Pace work; the seven others have committed and wait |
+| 25 Dec 10:35 | FLIGHT `edea22d1` | Hands off, a heavy aircraft looks ahead with what it can really do; whoever has no way out is given height in the rewind. In node only |
+| 25 Dec 10:56 | From an hour of the owner's own flights: `bd88094c`, `4749b09a` | Bare winter woods stay brown from high up (they were violet and teal), the shadow of a cloud leaves a sixth of the light instead of a thirtieth, no cruise ship on a reservoir but small boats, the old card of the chase is a sentence. Woods, shadows and boats seen in the game (n53), the sentence not yet |
+| 25 Dec 10:59 | CITY `0f151c4b` | A wall in the shade is one surface: no white panes by day, its glass takes the quiet sky opposite, the first lamps come with the last hour of the sun. Seen on n53, Midtown at golden hour |
+| 25 Dec 11:01 | SKY `9cdd4dbe` | Whoever arrives on the level of the cloud bases no longer sees one ruled line through the Alps; the bases stand over the eye and sink back when it has left |
+| 25 Dec 11:03 | Contrails `b6392a6e` | They last only where there is cirrus |
+| 25 Dec 11:11 | Far houses `99fabd07` | They begin where the true ones end (2.2 km): no belt of empty streets round a town. Build n54, judged right: the Alps have no ruled lid any more |
+| 25 Dec 11:24 | CITY `8fb229ac`, wings `3bf31a70` | Glass throws the low sun on shaded walls; Times Square with its real tower and the ball of New Year's Eve, which counts down by the real clock; ten colours of tall stone; dark roofs far away. A hard pull lays a veil on the wings, not a hide. Build n55, 147 checks green, to the owner on localhost:3600 at 11:37 |
+| 25 Dec 11:52 | Live traffic `41cdaa7f` | **The published game has this fault.** Next's fetch cache handed out the last answer of a place first, however old, so every place flown over a second time threw all aircraft back by minutes (seen: 392 s, 40 nm), and the first weather of a place was that of the last visit. No such cache any more, one clock for all feeds; while no feed answers, everybody flies on for up to five minutes. Held by `verify-aircraft-feed.mjs`. Of the three feeds one wants a key now (403) and one limits this PC (429) |
+| 25 Dec 11:52 | The way to a live aircraft `83c57b37` | From every side at 5 g or less, never on its back, never nearer than 80 m, the slot held to 4 m. Before: 28 s upside down, 10 g, and once past an airliner at 4 m. Flown with the live feed on n56. Held by `verify-flight-join.mjs` |
+| 25 Dec 11:56 | PACE `b68d1afa` | Its new draw path. Checks green; not measured on a quiet PC against n51 |
+| 25 Dec 11:59 | SUBURBS `fe4faa20`, `2dbbc0d3` | From 2 to 8 km every house of a suburb stands, in rows along the real streets, in true size, with two roof planes; since the second hand-in bare trees stand between them, roofs are a third darker, far houses throw shadows, dense old quarters show their houses. Seen in the game over Columbus and Bexley at 5120x1440 |
+| 25 Dec 12:00 | SKY `b5aa5114`, `eb55f528` | New clouds: heads of every size on a body, webs of wisps where they dissolve, summits that stand in them. Clear far land from above. Seen over New York, Rio, the Alps and Ohio |
+| 25 Dec 12:02 | The film of two aircraft `db3277e8` | C beside a live aircraft: four shots with a lens as long as the two leave room for, so that at 32:9 they fill the picture. Held by `verify-flight-pair.mjs` |
+| 25 Dec 12:17 | The airliner beside us stands still `5a0d2236` | It was drawn one picture older than the camera that filmed it and by another clock, so it jumped by 5 to 30 px from one picture to the next and looked smeared. All traffic is moved once a picture now, by the clock the own aircraft flies by, before the camera is set. Largest jump measured afterwards: .4 px |
+| 25 Dec 12:28 | Build n60 (`2dbbc0d3`) to the owner | They asked to test. Stills judged in New York, Rio, the Alps and Ohio; 117 checks green, some 30 of the group `finish` cut off for the test. Not looked at: a cold start, night, the title, the frame rate |
+| 25 Dec 12:57 | Build n61 (`12ed5271`): the aircraft that is largest in the picture has its own number in the picture's memory and light in its shade | One airliner beside the player read as a black shape with a dirty edge. Its shaded flank can be read now, its outline is clean (`image/star.js`). The job queue has an easy mode for hours in which the PC is needed for something else |
+| 25 Dec 13:03 | New Year, first part (`a21d95bd`) | On the last night of the year every town on Earth fires at its own midnight, by its own clock; small shells from every street to the horizon, their light on roofs and in the smoke. On other days one small file is loaded and nothing runs. `?eve=60` is a rehearsal. Sydney's show and the sound are written and switched off until seen and heard |
+| 25 Dec 13:09 | Suburbs, third part (`cc874d7c`) | Far houses have single windows and strings of light by night to 8 km, car parks are painted from the outlines the photograph shows, ruled lots are as wide as the mapped ones beside them |
+| 25 Dec 13:12 | Build n62 (`8c4ac76e`): black dots with white rings on the night horizon | One lamp in 256 has the dice 0; over dark land, where the satellite saw no light, its shader wrote 0 / 0, and the lens spread that. 78 such pixels in the frame over Columbus before, none now. New Year's light had the same fault at the picture's edge. The check of the lamps holds it |
+| 25 Dec 13:33 | Build n63 (`dab173f7`): bare suburbs after a cold start | Over plain http a browser has six lines to a server. A slow land cover source held all six, and the trees' own files waited behind it. Slow data routes now share three (`slow-lane.js`). With the source slowed to 9 s an answer: no tree after 76 s before, all of them at 70 s now |
+| 25 Dec 13:51 | Build n64 (`646b2724`): the airliner beside you | The A320 family and the 737 get a finer model, a coat painted for that one aircraft, windows with depth, doors, two pilots (`aircraft/near/`, switch `FINISH_AIRCRAFT.near`). Seen in the game by day. Not seen: the 737 in the game, sunset, night, the moment it comes in; its cost is not measured. Published at the owner's word |
 
 ## 11. Where to pick up
 
-**State on 25 December, 09:30.** `main` holds build n48. The local branch `finish/int` holds the same plus the last hand-in of every area: built by nobody yet, seen by nobody in the game. All seventeen leads have committed and stopped. Their notes are in `.graphics-review/finish/<key>/PROGRESS.md` on the owner's PC, the orders of this round in `.graphics-review/finish/audit/_handover/` (`m8-*.md`, `m9-*.md`), the working rules in [docs/finish-line/working-rules.md](docs/finish-line/working-rules.md).
+**State on 25 December, afternoon.** `main` holds build n64. Every switch is ON for desktop High and Ultra. New since the morning: clouds with summits standing in them, houses along the real streets to 8 km with lit windows by night, New Year's Eve, a film of two aircraft (C beside a live one), a chase that arrives, the detailed airliner.
 
-### First: build `finish/int` and look
+**Off on purpose, because nobody has seen or heard them in the game:** New Year's great shows and sound (`FINISH_NEWYEAR.shows`, `.sound`), hoarfrost (`FINISH_NATURE.frost`), Las Vegas (`off` in `landmarks/sites.js`).
 
-`npx next build` takes 40 seconds; then `scripts/finish/tour.cjs --cold --why --steps=title,fly,turn,midtown,powell`. What to look at, and how to get rid of it if it is wrong:
+### Known faults
 
-| Area | New on `finish/int` | Look at |
-|---|---|---|
-| Light | The shadow maps know how high the land lies; they were 4 times too coarse in Ohio, 20 times in Denver | Powell, Midtown and Rio at golden hour, before and after: city colours and deep shadows must stay |
-| City | Suburbs along bending streets, no block in the water, San Francisco painted, snow on parapets. Times Square and Shibuya screens are off, `?lights=1` shows them | Sydney's shore, San Francisco at golden hour, both squares by night. Its near program compiles in 6.9 s, the limit is 6 |
-| Homes | Columbus Zoo in Christmas lights, garlands over Powell's main street, lit homes as points beyond 2 km, snow on roofs | The zoo first: its lead would hold it back until somebody has seen it. Denver's roofs |
-| Nature | Litter only under trees, closed forests on mountains. Hoarfrost is off (`frost`) and has not been compiled | Powell's lawns, Central Park's paths, Napali, Rio, Yosemite's firs |
-| Land | Less blue in very blue bays, no yachts at lone piers. Ships at quays and crane shadows are off outside review pages | Rio's bay, Newark |
-| Effects | Show smoke on key O, off until pressed | A loop with smoke, from behind and from the ground; its cost on the card is not measured |
-| Screens | One ink for a column of words, the photograph as a larger print | The title over a bright sky, the white margin of the print |
-| Cockpit | A sound for key 5 | Nobody has heard it |
-| Airports, Pace, Flight | Nothing one sees: a cure for the brown apron and `ranges.js`, both off; a longer check for hands off | |
+- Frame rate has not been measured since build n51. New since then: the clouds, the far houses and their trees, the detailed airliner.
+- The winglets of the detailed airliner break into dashes when seen edge-on; sunlit white is close to blown out.
+- Near fireworks look like soft balls of light, far ones drown in the street lamps.
+- Clouds over a lit city by night are blue-grey and look embossed; a great flat base seen from the side ends in a knife edge.
+- Mountains are too smooth: the height data is finer than what is drawn. Snowed firs look like popcorn.
+- Every church on Earth is the same American one, cattle are the only herd, trains and ships look alike everywhere.
+- New land costs about 3.6 ms a picture while it streams; a first visit takes 20 to 30 seconds to open.
 
-Not merged on purpose, never seen in the game: `finish/screens-nearby` (the new Nearby), `finish/image-next` (clean edges for cars and boats, light that flows), `finish/landmarks` (Las Vegas, off).
+### Next: four teams
 
-### Known faults of what is on `main`
-
-- The Swiss Alps on a cloudy day: the title stands 90 m under the cloud base, so the deck cuts every summit along one level line. The cure is planned in the Sky notes, not written.
-- Hands off, the airliner and the C-17 can still hit a mountain (Alps, Yosemite); fighters turn away or climb.
-- Shores in cloud shadow turn black; cause not found. The apron before the lounge at KCMH looks like brown rock in early light.
-- Cars and boats lost their clean edge with the cure for hard turns.
-- A first visit still takes 20 to 30 seconds to open, a first jump 7 to 15.
-- Ragged roof shadows inland (cured on `finish/int`).
-- Not done on this build: a 20 minute memory run, the table of six places on a quiet PC, the title's photographs again.
-
-### Then, one thing an area
-
-Sky: mountains that stand in the cloud. Pace: buffers that go to the card in one piece in every picture (5 to 55 MB). Aircraft: an airliner a hundred metres off the wing with its real registration. Cockpit: the Whisper's cabin (its bake crashed once), key 5 by night. Homes: Powell by day at 200 ft, suburbs of other countries. Flight: hands off over ten places, the first two seconds after "Fly now". Landmarks: Las Vegas, Chicago. Physics and Game have had no second round yet.
+Alive (what moves and lives, by region, season and hour), Places (buildings that say which country this is, and the next great cities), Earth and Sky (rock, snow, weather, light), Flight (aircraft, sound, the first twenty seconds, steady frames).
 
 ### How to work on it
 

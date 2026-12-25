@@ -106,7 +106,7 @@ export function HudRig({ runtime }) {
     if (cut !== r.cut) { r.cut = cut; r.cutAt = now; r.luma.last = -Infinity; }
     if (r.cutAt && r.luma.of >= r.cutAt) { r.cutAt = 0; forgetInks(); r.batch.inks.clear(); }
     r.luma.sample(now);
-    r.labels.live = up;
+    r.labels.live = up && store.cameraMode !== 'cinema';
     r.fade = toward(r.fade, up ? 1 : 0, dt / (up ? 0.4 : 0.15));
     r.up = up ? r.up + dt : told ? r.up : 0;
     const { batch: h } = r;
@@ -178,7 +178,8 @@ export function HudRig({ runtime }) {
     if (place.alpha === 1) place.left -= dt;
     const scale = set.hudScale;
     const inside = state.view.inside;
-    const clean = store.hudMode === 'clean';
+    const film = store.cameraMode === 'cinema' && !preview; // two aircraft seen from beside them: a picture without instruments, only what is said
+    const clean = store.hudMode === 'clean' || film;
     const full = store.hudMode === 'instruments';
 
     const { k } = state;
@@ -193,8 +194,8 @@ export function HudRig({ runtime }) {
     const ay = v.cy - (box.y * v.h) / 2;
     const reach = (box.halfW * v.h) / 2;
     const clear = (x, y) => !inside && (Math.hypot(x - ax, y - ay) < reach || (Math.abs(Math.abs(x - v.cx) - sides[x < v.cx ? 0 : 1] - 60 * v.u) < 110 * v.u && Math.abs(y - v.cy + 40 * v.u) < 90 * v.u));
-    if (!preview) r.labels.draw(h, v, camera, { clear, scale, dt, quiet: line || !!said || alarm || place.alpha > 0 });
-    if (!preview && !line) runtime.sleigh?.marks(h, v, { camera, headingDeg: m.hdgDeg, scale, tape: !inside && !clean, project: (x, y, z) => projectPoint(x, y, z, camera, v.w, v.h, {}) }); // AIRCRAFT: one golden star
+    if (!preview && !film) r.labels.draw(h, v, camera, { clear, scale, dt, quiet: line || !!said || alarm || place.alpha > 0 });
+    if (!preview && !film && !line) runtime.sleigh?.marks(h, v, { camera, headingDeg: m.hdgDeg, scale, tape: !inside && !clean, project: (x, y, z) => projectPoint(x, y, z, camera, v.w, v.h, {}) }); // AIRCRAFT: one golden star
 
     if ((!inside && !clean) || preview) {
       if (Math.abs(m.throttle - r.throttle) > 0.02 || m.burner > 0.05) r.thrust = 1.6;
@@ -216,7 +217,7 @@ export function HudRig({ runtime }) {
         drawPitch(h, v, m, (az, el) => project(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)), { horizon: r.horizon, ladder: r.ladder, scale });
       }
     }
-    const p = preview ? null : project(m.fpv[0], m.fpv[1], m.fpv[2]);
+    const p = preview || film ? null : project(m.fpv[0], m.fpv[1], m.fpv[2]);
     if (p && !inside) {
       h.group('path', p.x - 14 * v.u, p.y - 14 * v.u, p.x + 14 * v.u, p.y + 14 * v.u, true);
       drawPath(h, p.x, p.y, v.u * scale);

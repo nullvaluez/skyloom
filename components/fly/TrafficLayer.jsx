@@ -300,7 +300,7 @@ export function TrafficLayer({ runtime, flight, origin }) {
     // Nav-light strobe/beacon clock — ONE uniform write for the whole fleet
     setNavTime(runtime.explorerVisualTime??performance.now()/1000);
 
-    const items = useFlyStore.getState().cameraMode==='photo'?traffic.items:traffic.update(performance.now() / 1000, flight.pos);
+    const items = useFlyStore.getState().cameraMode==='photo'||traffic.frameSec?traffic.items:traffic.update(performance.now() / 1000, flight.pos); // frameSec: FlyScene has them where they are in this picture
     const mapStyleNow = useFlyStore.getState().mapStyle;
     // Geometry builds one mesh per frame (far silhouettes, family mids, the
     // common heroes, then any hero a contact asks for).
@@ -345,7 +345,7 @@ export function TrafficLayer({ runtime, flight, origin }) {
     };
     detailed.update(runtime.others?.stand(items,camera,Math.min(delta||0,.1))??items,flight,origin,liveState.qualityTier, // FINISH LINE (SCREENS): who is looked at stands nearer
       liveState.inspectHex??runtime.targeting?.lockedHex,mapStyleNow==='satellite',runtime.explorerVisualTime??performance.now()/1000,{
-      camera, heightPx: _bufferSize.y || 1080, observing, selectedSet: _selected, modelRangeM,
+      runtime, renderer, scene, camera, heightPx: _bufferSize.y || 1080, observing, selectedSet: _selected, modelRangeM,
       groundAt: runtime.engine ? groundUnder : null,
       airportY: observing ? watch.site?.groundY ?? null : null,
       dt: Math.min(delta || 0, 0.25), now: frameNow, lights: mapStyleNow === 'satellite' ? lights : null,
@@ -353,7 +353,7 @@ export function TrafficLayer({ runtime, flight, origin }) {
       // Parked scenery (observation/ParkedFleet.jsx) shares the fleet budget.
       reserve: observing ? runtime.parkedFleet ?? null : null,
     });
-    runtime.liveFleet=detailed.stats;runtime.liveCasters=detailed.shadows;
+    runtime.liveFleet=detailed.stats;runtime.liveCasters=detailed.shadows;runtime.liveNear=detailed.near;
     runtime.retryLiveFleet=()=>{if(detailed.stats.compileFailed){detailed.stats.compileFailed=false;detailed.compiling=false;}};
     setTrafficSurface(meshes, mapStyleNow === 'satellite' && satelliteVisualsOn('models'));
     _fog.set(FOG_BY_STYLE[mapStyleNow] ?? SKY.fogColor);

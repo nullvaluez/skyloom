@@ -87,7 +87,7 @@ export function CockpitView({ aircraftId, runtime, pilot }) {
     if (!through) return undefined;
     const onKey = (e) => {
       const s = useFlyStore.getState();
-      if (e.key === '5' && !e.repeat && !reservedKeyEvent(e) && !editableTarget(e.target) && runtime.cockpit?.active && s.phase === 'flying' && !anyOverlayOpen(s)) through.toggle();
+      if (e.key === '5' && !e.repeat && !reservedKeyEvent(e) && !editableTarget(e.target) && runtime.cockpit?.active && s.phase === 'flying' && !anyOverlayOpen(s)) through.toggle(runtime.audio);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

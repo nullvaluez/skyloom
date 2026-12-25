@@ -15,6 +15,17 @@ const COOLDOWN_FAIL_MS = 15_000;
 // Serve last-good payload when every upstream is cooling / down.
 const STALE_MAX_MS = 90_000;
 
+// Everybody in one cell shares an answer this long. Next's own fetch cache may not do it: it hands out what it has
+// first, however old, and asks afterwards, so a cell last visited ten minutes ago threw every aircraft ten minutes back.
+const SHARE_MS = 2_500;
+// A feed whose own clock is this far behind is asked only when no other answers.
+const LAG_MAX_MS = 60_000;
+// A feed that wants a key now (401, 403) is left alone for a while.
+const COOLDOWN_KEY_MS = 10 * 60_000;
+
+/** For the browser: ask again every time. For a cache in front of us: three seconds. */
+const FRESH = { 'Cache-Control': 'no-cache', 'CDN-Cache-Control': 'public, s-maxage=3, stale-while-revalidate=10' };
+
 const cooldownUntil = new Map();
 /** @type {string | null} */
 let preferredSource = null;
@@ -99,7 +110,7 @@ function softUnavailable(lastStatus, stale) {
       {
         status: 200,
         headers: {
-          'Cache-Control': 'public, s-maxage=3, stale-while-revalidate=30',
+          ...FRESH,
           'x-adsb-source': stale.source,
           'x-adsb-stale': '1',
         },
@@ -142,7 +153,7 @@ export async function GET(request) {
       !Number.isInteger(+dist) || +dist < 1 || +dist > 250) {
     return NextResponse.json({ error: 'Invalid coordinates or radius' }, { status: 400 });
   }
-  // Round to ~5km (0.05°) so fly-mode motion reuses Next's fetch cache and
+  // Round to ~5km (0.05°) so fly-mode motion reuses
   // our last-good map. At 100–250nm radius this offset is noise; 0.01° was
   // still minting a fresh upstream URL every couple seconds in flight.
   const qLat = (Math.round(Number(lat) * 20) / 20).toFixed(2);
@@ -155,6 +166,8 @@ export async function GET(request) {
 async function loadTraffic(qLat, qLon, dist, key) {
 
   const now = Date.now();
+  const shared = lastGood.get(key);
+  if (shared && now - shared.ts < SHARE_MS) return NextResponse.json(shared.payload, { headers: { ...FRESH, 'x-adsb-source': shared.source } });
   let lastStatus = 0;
   let attempted = 0;
   // First source that answered 200 with a valid but EMPTY aircraft list. Held
@@ -162,21 +175,21 @@ async function loadTraffic(qLat, qLon, dist, key) {
   // — see the ac.length === 0 branch below.
   /** @type {{ payload: object, source: string } | null} */
   let emptyCandidate = null;
+  /** The least late of the feeds that lag. @type {{ payload: object, source: string, lag: number } | null} */
+  let late = null;
 
   for (const source of orderedSources()) {
     if ((cooldownUntil.get(source.name) ?? 0) > now) continue;
     attempted += 1;
     try {
       const upstreamUrl = source.url(qLat, qLon, dist);
-      const response = await fetchWithTimeout(upstreamUrl, {
-        next: { revalidate: 3 },
-      });
+      const response = await fetchWithTimeout(upstreamUrl, { cache: 'no-store' });
 
       if (!response.ok) {
         lastStatus = response.status;
         cooldownUntil.set(
           source.name,
-          Date.now() + (isRateLimited(response.status) ? COOLDOWN_RATE_MS : COOLDOWN_FAIL_MS)
+          Date.now() + (isRateLimited(response.status) ? COOLDOWN_RATE_MS : response.status === 401 || response.status === 403 ? COOLDOWN_KEY_MS : COOLDOWN_FAIL_MS)
         );
         console.warn(`ADS-B source ${source.name} ${response.status} — failing over`);
         continue;
@@ -225,6 +238,13 @@ async function loadTraffic(qLat, qLon, dist, key) {
         continue;
       }
 
+      const stamp = data.now < 1e11 ? data.now * 1000 : data.now, lag = Date.now() - stamp;
+      if (lag > LAG_MAX_MS) {
+        if (!late || lag < late.lag) late = { payload: { ...payload, availability: 'delayed' }, source: source.name, lag };
+        console.warn(`ADS-B source ${source.name} is ${Math.round(lag / 1000)} s behind — trying next source`);
+        continue;
+      }
+
       preferredSource = source.name;
       // Only NON-EMPTY payloads become last-good. Caching an empty one would
       // poison the stale path, which exists to hold the last real frame
@@ -239,7 +259,7 @@ async function loadTraffic(qLat, qLon, dist, key) {
 
       return NextResponse.json(payload, {
         headers: {
-          'Cache-Control': 'public, s-maxage=3, stale-while-revalidate=10',
+          ...FRESH,
           'x-adsb-source': source.name,
         },
       });
@@ -250,6 +270,8 @@ async function loadTraffic(qLat, qLon, dist, key) {
     }
   }
 
+  if (late) return NextResponse.json(late.payload, { headers: { ...FRESH, 'x-adsb-source': late.source } });
+
   // Every reachable source agreed the cell is empty. That is a real answer —
   // return it, but do NOT pin `preferredSource` to whoever said it first: if
   // one aggregator is empty because it is broken rather than because the sky
@@ -259,7 +281,7 @@ async function loadTraffic(qLat, qLon, dist, key) {
   if (emptyCandidate) {
     return NextResponse.json(emptyCandidate.payload, {
       headers: {
-        'Cache-Control': 'public, s-maxage=3, stale-while-revalidate=10',
+        ...FRESH,
         'x-adsb-source': emptyCandidate.source,
         'x-adsb-empty': 'all-sources',
       },

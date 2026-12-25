@@ -68,18 +68,28 @@ function world(rnd) {
   for (let i = 0; i < 3; i++) { const g = new T.InstancedBufferGeometry().copy(new T.BoxGeometry(1, 1, 1)); g.setAttribute('aBase', new T.InstancedBufferAttribute(new Float32Array(20), 2)); g.instanceCount = i * 4; others.push(place(Object.assign(new T.Mesh(g, others[0].userData.fill ??= new T.ShaderMaterial({ uniforms: { uA: { value: 1 }, uT: { value: tex() }, ...shared }, vertexShader: 'attribute vec2 aBase;void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position+aBase.xyx,1.);}', fragmentShader: decl.replace(/uniform vec4 uTileXf.*$/m, '') + 'uniform float uA;uniform sampler2D uT;void main(){gl_FragColor=vec4(uA);}' })), { frustumCulled: false }))); }
   for (let i = 0; i < 4; i++) others.push(place(new T.Mesh(box(), new T.MeshBasicMaterial({ color: 0xff8800, transparent: true, opacity: 0.4 + i * 0.1, side: i === 1 ? T.DoubleSide : T.FrontSide, depthWrite: i > 1, blending: i === 2 ? T.AdditiveBlending : T.NormalBlending, map: i === 3 ? tex() : null }))));
   others.push(place(new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3(1, 1, 1)]), new T.LineBasicMaterial())), place(new T.Points(box(), new T.PointsMaterial())));
+  // Many pieces of one mesh in one call, as the trees and LANDMARKS' towers have it: three's way to its multi-draw, with a program that knows nothing of it. One shares its material with an ordinary mesh.
+  for (let i = 0; i < 2; i++) {
+    const m = new T.MeshStandardMaterial({ map: tex() }), o = place(new T.Mesh(i ? new T.BoxGeometry(1, 1, 1).toNonIndexed() : new T.BoxGeometry(1, 1, 1), m));
+    m.onBeforeCompile = (s) => { Object.assign(s.uniforms, shared); s.vertexShader = `#undef USE_BATCHING\n${s.vertexShader}`; s.fragmentShader = decl + s.fragmentShader; }; m.customProgramCacheKey = () => 'pieces';
+    Object.assign(o, { isBatchedMesh: true, _matricesTexture: null, _indirectTexture: null, _colorsTexture: null, colorTexture: null, _multiDrawStarts: new Int32Array([0, 12, 24, 6]), _multiDrawCounts: new Int32Array([6, 3, 6, 3]), _multiDrawCount: 2 + i }); o.userData.pieces = true; others.push(o);
+    if (i) others.push(place(new T.Mesh(box(), m)));
+  }
   // Geometry without a position, addressed by the draw range alone, as LAND's painter has it; one with an index, one that says nothing about its length.
   const list = new T.InterleavedBuffer(new Float32Array(240), 4), paint = new T.RawShaderMaterial({ glslVersion: T.GLSL3, uniforms: { uA: { value: 0 } }, vertexShader: 'in vec4 aPoint;uniform float uA;void main(){gl_Position=aPoint+uA;}', fragmentShader: 'precision highp float;out vec4 c;void main(){c=vec4(1.);}' });
   for (const [from, n, index] of [[0, 12], [12, 30], [0, 9, [0, 1, 2, 2, 1, 3]], [0, Infinity]]) { const g = new T.BufferGeometry().setAttribute('aPoint', new T.InterleavedBufferAttribute(list, 4, 0)); g.setDrawRange(from, n); if (index) g.setIndex(index); const m = place(new T.Mesh(g, paint)); m.frustumCulled = m.castShadow = false; others.push(m); }
   const wire = place(new T.Mesh(box(), new T.MeshBasicMaterial({ wireframe: true }))); wire.geometry.setDrawRange(0, 12); others.push(wire);
   const multi = place(new T.Mesh(new T.BoxGeometry(2, 2, 2), Array.from({ length: 6 }, (_, i) => (i % 2 ? facade.clone() : new T.MeshPhysicalMaterial({ clearcoat: 0.5, color: i * 1000 }))))); multi.geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(72).fill(1), 3)); others.push(multi);
+  // Two that share a buffer, one of which goes away again and again (homes and their guests).
+  const host = place(new T.Mesh(new T.BoxGeometry(2, 1, 1), new T.MeshStandardMaterial({ color: 0x88aa22 }))), guest = place(new T.Mesh(new T.BoxGeometry(1, 2, 1), new T.MeshStandardMaterial({ color: 0x22aa88 })));
+  guest.geometry.setAttribute('uv', host.geometry.attributes.uv); guest.frustumCulled = host.frustumCulled = guest.castShadow = host.castShadow = false; others.push(host, guest); // no shadow: three's one depth material takes a picture along or not, whoever came first
   const nested = place(new T.Mesh(box(), new T.MeshStandardMaterial({ color: 0x2244ff })));
-  return { scene, group, sun, shared, tiles, chunks, facade, others, nested, tex, tileMaterial, box, place };
+  return { scene, group, sun, shared, tiles, chunks, facade, others, nested, tex, tileMaterial, box, place, host, guest };
 }
 
 /** One thing the game does between two frames. */
 function change(w, rnd) {
-  const pick = (a) => a[Math.floor(rnd() * a.length)], n = Math.floor(rnd() * 23);
+  const pick = (a) => a[Math.floor(rnd() * a.length)], n = Math.floor(rnd() * 28);
   if (n === 0) w.shared.uTime.value += 0.016;
   else if (n === 1) w.shared.uSun.value.set(rnd(), rnd(), rnd());
   else if (n === 2) { w.shared.uBorn.value[3] = rnd(); w.shared.uCliffs.value[1].x = rnd(); }
@@ -102,10 +112,16 @@ function change(w, rnd) {
   else if (n === 19) { const o = pick([...w.chunks, ...w.tiles]); o.position.x += rnd() - 0.5; o.receiveShadow = rnd() < 0.5; o.scale.x = rnd() < 0.2 ? -1 : 1; }
   else if (n === 20) pick(w.others).geometry?.setDrawRange?.(0, rnd() < 0.5 ? 0 : Infinity);
   else if (n === 21) pick(w.others.filter((o) => o.isInstancedMesh)).dispose(); // gives its buffers back and is drawn on
+  else if (n === 23) { const a = pick(w.chunks).geometry.attributes.position, i = Math.floor(rnd() * a.count); a.setX(i, rnd()); if (rnd() < 0.5) a.addUpdateRange(3 * i, 3); a.needsUpdate = true; }
+  else if (n === 24) { const i = pick(w.others.filter((o) => o.isInstancedMesh)); i.setMatrixAt(0, new T.Matrix4().makeTranslation(rnd(), rnd(), rnd())); i.instanceMatrix.needsUpdate = true; if (i.instanceColor) { i.instanceColor.setX(0, rnd()); i.instanceColor.needsUpdate = true; } }
+  else if (n === 25) { const { uv } = w.guest.geometry.attributes; w.guest.geometry.dispose(); if (rnd() < 0.5) { w.guest.geometry = new T.BoxGeometry(1, 2, 1 + rnd()); w.guest.geometry.setAttribute('uv', uv); } }
+  else if (n === 26) { const { uv } = w.host.geometry.attributes; uv.setX(1, rnd()); uv.needsUpdate = true; if (rnd() < 0.4) w.host.material = new T.MeshLambertMaterial({ map: w.tex(), color: 0x112233 }); }
+  else if (n === 27) { const o = pick([...w.chunks, ...w.tiles]); o.renderOrder = Math.floor(rnd() * 3) - 1; }
+  else if (n === 22) { const o = pick(w.others.filter((x) => x.userData.pieces)); o._multiDrawCount = Math.floor(rnd() * 5); o._multiDrawStarts[1] = 3 * Math.floor(rnd() * 8); }
   else { const o = pick(w.others.filter((x) => x.material?.isMaterial)); o.material.opacity = rnd(); if (o.material.uniforms?.uA) o.material.uniforms.uA.value = rnd(); }
 }
 
-const empty = (d) => (d.call.includes('Elements') ? d.args[1] : d.args[2]) === 0;
+const empty = (d) => (d.call.includes('Elements') ? d.args[1] : d.args[2]) === 0; // three asks for no pieces only by itself
 // three leaves the normal matrix of the last main pass in place for the shadows. With two renderers on one scene that is the other one's.
 function compare(a, b, label, shadowNormals = true) {
   const A = a.filter((d) => !empty(d)), B = b.filter((d) => !empty(d));
@@ -225,6 +241,23 @@ function forest(w, rnd) {
   console.log(`  ${((100 * moved) / nodes).toFixed(0)} % of the matrices were made again`);
 }
 
+/** A hook that writes into the buffer of its own mesh, just before it is drawn: three sends that with the next picture, and so do we. And a buffer that is changed while its mesh is out of the picture. */
+{
+  const run = (lane) => {
+    const r = make(lane), scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, 0.1, 100), out = []; camera._reversedDepth = true; camera.updateProjectionMatrix();
+    const late = new T.Mesh(new T.PlaneGeometry(), new T.MeshBasicMaterial()), away = new T.Mesh(new T.PlaneGeometry(), new T.MeshBasicMaterial({ color: 0xff0000 })); late.position.z = away.position.z = -5; scene.add(late, away);
+    if (lane) installScene(r.renderer, scene);
+    let frame = 0; late.onBeforeRender = () => { late.geometry.attributes.uv.setX(0, frame); late.geometry.attributes.uv.needsUpdate = true; };
+    for (; frame < 24; frame++) {
+      away.position.x = frame % 6 < 3 ? 0 : 500; if (frame % 6 === 4) { away.geometry.attributes.uv.setY(1, frame); away.geometry.attributes.uv.needsUpdate = true; }
+      r.draws.length = 0; r.renderer.render(scene, camera); out.push(r.draws.map((d) => d.buffers.map((b) => String(b[2]).split('=')[1]).join()).sort().join(' '));
+    }
+    return { out, own: r.lane?.stats.short ?? 0 };
+  };
+  const three = run(false), ours = run(true), i = three.out.findIndex((x, k) => x !== ours.out[k]);
+  check(`what a hook or a change out of sight writes reaches the card in the same picture, ${ours.own} the short way`, i < 0 && ours.own > 20, i < 0 ? '' : `picture ${i}: ${three.out[i]} | ${ours.out[i]}`);
+}
+
 /** LAND's ground canvas paints its pages once and keeps them: a draw left out there is missing for good. */
 {
   const { GroundCanvas, KitGeometry } = await import('../../lib/fly/finish/land/canvas.js'), { CELLS, LAMP, POLY, SHARE, STRIP, WALL } = await import('../../lib/fly/finish/land/kit-format.js');
@@ -258,7 +291,7 @@ function audited(seed, plant = null, frames = 10) {
     ['a value that changes behind everybody\'s back', /uOn/, (w) => { let n = 0; Object.defineProperty(w.shared.uOn, 'value', { get: () => ++n }); }],
     ['a texture that changes likewise', /texture uAtlas/, (w) => { const two = [w.tex(8), w.tex(8)]; let n = 0; w.shared.uClasses.value = two[1]; Object.defineProperty(w.shared.uAtlas, 'value', { get: () => two[(++n >> 3) & 1] }); }],
     ['a draw taken for empty', /left out/, (w, b) => { const direct = b.renderer.renderBufferDirect; b.renderer.renderBufferDirect = function (c, s, g, m, o, group) { if (o === w.tiles[0] && b.lane.on) { b.lane.stats.empty++; return; } direct.call(this, c, s, g, m, o, group); }; }],
-    ['an object forgotten', /not drawn/, (w) => { const index = sceneIndex(w.scene), list = index.drawablesIn; index.drawablesIn = function (f, out) { list.call(this, f, out); out.splice(out.findIndex((o) => w.tiles.includes(o)), 1); return out; }; }],
+    ['an object forgotten', /not drawn/, (w) => { const index = sceneIndex(w.scene), list = index.listIn; index.listIn = function (f, e, m, own, rest) { list.call(this, f, e, m, own, rest); const i = own.findIndex((it) => w.tiles.includes(it.object)); if (i >= 0) own.splice(i, 1); }; }],
     ['a matrix that is stale', /matrix of/, (w) => { const index = sceneIndex(w.scene), update = index.updateMatrices; w.group.name = 'group'; index.updateMatrices = function (force) { update.call(this, force); w.group.position.x += 0.1; }; }],
   ];
   for (const [name, pattern, plant] of planted) { const { found } = audited(5, plant); check(`it names ${name}`, found.some((f) => pattern.test(f)), found[0] ?? 'nothing found'); }

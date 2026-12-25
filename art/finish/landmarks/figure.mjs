@@ -68,6 +68,28 @@ export const limb = (x, y, z, a, b, ra, rb, flat = 1) => {
   const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], t = Math.min(1, Math.max(0, ((x - a[0]) * d[0] + (y - a[1]) * d[1] + (z - a[2]) * d[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2)));
   return Math.hypot(x - a[0] - d[0] * t, y - a[1] - d[1] * t, (z - a[2] - d[2] * t) / flat) - (ra + (rb - ra) * t);
 };
+/** A face of the classical canon looking at +z, about 5 m from chin to crown, its middle at 0: a level brow, a straight nose, a full closed mouth. */
+export function face(hx, hy, hz) {
+  const ax = Math.abs(hx);
+  // skull and jaw
+  let h = melt(ball(hx, hy - 0.55, hz - 0.0, 1.40, 1.92, 1.72), ball(hx, hy + 0.86, hz - 0.42, 1.18, 1.50, 1.22), 0.7);
+  h = melt(h, ball(hx, hy + 1.98, hz - 1.22, 0.58, 0.40, 0.46), 0.5); // chin
+  h = melt(h, ball(ax - 0.74, hy + 0.42, hz - 1.06, 0.50, 0.60, 0.44), 0.5); // cheeks
+  // the eyes lie deep under a level brow
+  h = carve(h, ball(ax - 0.60, hy - 0.10, hz - 1.86, 0.48, 0.30, 0.50), 0.24);
+  h = melt(h, limb(ax, hy, hz, [0.10, 0.57, 1.68], [1.04, 0.60, 1.18], 0.20, 0.16), 0.16);
+  h = melt(h, ball(ax - 0.60, hy - 0.10, hz - 1.30, 0.34, 0.20, 0.26), 0.04);
+  h = melt(h, limb(ax, hy, hz, [0.30, 0.20, 1.52], [0.90, 0.18, 1.32], 0.075, 0.06), 0.05); // upper lid
+  h = melt(h, limb(ax, hy, hz, [0.32, -0.08, 1.50], [0.86, -0.04, 1.33], 0.05, 0.04), 0.05); // lower lid
+  // the nose
+  h = melt(h, limb(hx, hy, hz, [0, 0.66, 1.62], [0, -0.66, 2.02], 0.17, 0.20), 0.14);
+  h = melt(h, ball(ax - 0.17, hy + 0.70, hz - 1.80, 0.17, 0.15, 0.22), 0.09);
+  // the mouth, closed and full, its corners a little down
+  h = carve(h, limb(ax, hy, hz, [0, -1.24, 1.80], [0.46, -1.29, 1.58], 0.045, 0.03), 0.07);
+  h = melt(h, limb(ax, hy, hz, [0, -1.13, 1.71], [0.45, -1.23, 1.52], 0.12, 0.055), 0.06);
+  h = melt(h, limb(ax, hy, hz, [0, -1.41, 1.68], [0.32, -1.36, 1.54], 0.135, 0.06), 0.08);
+  return h;
+}
 /** Values at heights, eased between: rows of [height, ...values], rising. */
 export const along = (rows) => (y) => { let i = 0; while (i < rows.length - 2 && y > rows[i + 1][0]) i++; const [a, b] = [rows[i], rows[i + 1]], u = Math.min(1, Math.max(0, (y - a[0]) / (b[0] - a[0]))), t = u * u * (3 - 2 * u); return a.slice(1).map((v, c) => v + (b[c + 1] - v) * t); };
 /** Cloth: rounded ridges with sharp valleys, period 1, 0 to 1. */

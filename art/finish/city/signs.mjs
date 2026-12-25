@@ -13,6 +13,7 @@
  *   board        2 x 8  long boards over a shop
  *   neon         8 x 4  tubes on black
  *   mural        4 x 4  painted on brick, transparent where the wall shows
+ *   ticker       1 x 16 running letters, one line cut into rows: 0 to 9 the news, 10 and 11 prices, 12 and 13 a street in Tokyo, 14 and 15 the year (lib/fly/finish/city/show.js)
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -138,8 +139,19 @@ const MURAL = [
   () => T('110', 128, 178, 128, '#e8dfc8', { extra: 'opacity=".74"' }),
 ];
 
-const SHEETS = { wide0: [2, 4, WIDE.slice(0, 8)], wide1: [2, 4, WIDE.slice(8)], tall0: [4, 2, TALL.slice(0, 8)], tall1: [4, 2, TALL.slice(8)], blade: [8, 4, BLADE], board: [2, 8, BOARDS], neon: [8, 4, NEON], mural: [4, 4, MURAL] };
-const CELL = { wide: [512, 256], tall: [256, 512], blade: [128, 256], board: [512, 128], neon: [128, 256], mural: [256, 256] };
+// ---- letters that run round a corner tower
+const NEWS = ['SKYLOOM TIMES', 'LOW FLYER OVER BROADWAY, CROWD WAVES BACK', 'CLEAR SKIES TONIGHT, A LIGHT WIND FROM THE RIVER', 'CITY OF KITES BREAKS EVERY RECORD IN ITS FIRST WEEK', 'NOODLES AFTER MIDNIGHT: THE QUEUE IS ROUND THE BLOCK AGAIN', 'LANTERN SEASON OPENS ON THE PIERS', 'PIGEON RIDES EXPRESS TRAIN TO THE SEA, COMES HOME BY FERRY', 'SNOW IN THE HILLS BY MORNING', 'THE ELEVENTH WIND ADDS TWENTY SHOWS', 'PILOT ASKED TO WAVE, DIPS WING'];
+const PRICES = [['SKYL', '214.30', 1], ['FIZZ', '48.12', 1], ['NOOD', '19.05', 0], ['KITE', '102.66', 1], ['SOFT', '7.88', 0], ['HOTL', '63.40', 1], ['WIND', '311.02', 1], ['BOOK', '25.17', 0]];
+const line = (row, step, inner) => (w, h) => `<rect width="${w}" height="${h}" fill="#000"/><g transform="translate(${-row * step} 0)">${inner}</g>`;
+const running = (text, x, size, fill, extra = '') => `<text data-max="99999" x="${x}" y="51" font-family="Barlow" font-size="${size}" fill="${fill}" xml:space="preserve" ${extra}>${text}</text>`;
+const news = running(`${NEWS.join('   \u2605   ')}   \u2605   `, 0, 56, '#fff', 'textLength="10240" lengthAdjust="spacing"');
+const prices = PRICES.map(([n, v, up], i) => `${running(`${n} ${v}`, i * 256 + 8, 48, '#fff')}<path d="M${i * 256 + 216} ${up ? '46 h24 l-12 -24z' : '24 h24 l-12 24z'}" fill="${up ? '#19f06a' : '#ff3427'}"/>`).join('');
+const tokyo = ['ラーメン', 'カラオケ', 'ホテル', 'カフェ', 'ゲーム', 'サウナ', 'バー'].map((word, i) => row(word, 20 + i * 292, 8, 48, 6, '#fff')).join('');
+const YEAR = [(w, h) => `<rect width="${w}" height="${h}" fill="#000"/>${many(4, (i) => `<text data-max="250" x="${128 + i * 256}" y="60" font-family="Archivo" font-size="80" fill="#fff" text-anchor="middle">2027</text>`)}`, (w, h) => `<rect width="${w}" height="${h}" fill="#000"/>${many(2, (i) => `<text data-max="500" x="${256 + i * 512}" y="52" font-family="Archivo" font-size="54" fill="#fff" text-anchor="middle">HAPPY NEW YEAR</text>`)}`];
+const TICKER = [...Array.from({ length: 10 }, (_, i) => line(i, 1024, news)), line(0, 1024, prices), line(1, 1024, prices), line(0, 1024, tokyo), line(1, 1024, tokyo), ...YEAR];
+
+const SHEETS = { wide0: [2, 4, WIDE.slice(0, 8)], wide1: [2, 4, WIDE.slice(8)], tall0: [4, 2, TALL.slice(0, 8)], tall1: [4, 2, TALL.slice(8)], blade: [8, 4, BLADE], board: [2, 8, BOARDS], neon: [8, 4, NEON], mural: [4, 4, MURAL], ticker: [1, 16, TICKER] };
+const CELL = { wide: [512, 256], tall: [256, 512], blade: [128, 256], board: [512, 128], neon: [128, 256], mural: [256, 256], ticker: [1024, 64] };
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 try {

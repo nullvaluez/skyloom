@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useLayoutEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { installPaceScene } from '@/lib/fly/finish/pace/install';
+import { installPaceScene, paceRoom } from '@/lib/fly/finish/pace/install';
+import { cadenceState } from '@/lib/fly/frame-api';
 import { FINISH_PACE_CFG } from '@/lib/fly/finish-line';
 import { packBudget } from '@/lib/fly/finish/texture-pack';
 import { behindCurtain } from '@/lib/fly/one-reveal-state';
@@ -25,8 +26,8 @@ function PaceRig({ runtime }) {
     return () => offs.forEach((off) => off());
   }, [gl, runtime]);
   // Whoever has to wait for the graphics process waits least before the frame's first call.
-  useFrame(() => { gl.__flyLinks?.startFrame(behindCurtain()); }, -1000);
-  useFrame(() => { gl.__flyLinks?.endFrame(); }, 1001);
+  useFrame(() => { const covered = behindCurtain(); paceRoom?.begin(1000 / (cadenceState().targetFps || 60), covered); gl.__flyLinks?.startFrame(covered); }, -1000);
+  useFrame(() => { gl.__flyLinks?.endFrame(); paceRoom?.end(); }, 1001);
   // Nobody sees a long frame behind the curtain, so what has been decoded goes to the card at once.
   useFrame(() => { packBudget.ms = behindCurtain() ? 12 : 2; if (FINISH_PACE_CFG.jump !== false) runtime.arrivals?.after(useFlyStore.getState().warpEpoch); });
   return null;

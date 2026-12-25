@@ -116,6 +116,8 @@ export function useFlyTraffic(runtime, enabled) {
       .then((batch) => {
         if (stale || useFlyStore.getState().cameraMode==='photo' || !runtime.traffic) return;
         lastServerNow.current = data.now;
+        const feedMs = data.now < 1e11 ? data.now * 1000 : data.now;
+        if (Number.isFinite(data.retrievedAt)) batch.lagSec = Math.min(120, Math.max(0, (data.retrievedAt - feedMs) / 1000));
         runtime.traffic.ingest(batch, performance.now() / 1000);
         useFlyStore.getState().setTrafficStats(runtime.traffic.size, Date.now());
       })

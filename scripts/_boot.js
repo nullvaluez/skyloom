@@ -222,6 +222,7 @@ async function bootFly(
     window.__flyFinishLightOverride = { enabled: false };
     window.__flyFinishHomesOverride = { enabled: false };
     window.__flyFinishAirportsOverride = { enabled: false };
+    window.__flyFinishNewyearOverride = { enabled: false };
     // Launch Pass gates opt in explicitly. A legacy pin wins over the URL.
     window.__flyFastStartOverride = { enabled: false };
     window.__flyCloudArrivalOverride = { enabled: false };

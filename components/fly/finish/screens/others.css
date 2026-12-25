@@ -3,7 +3,7 @@
 .sk-near[data-over] { cursor: pointer; }
 :is(.sk-near, .sk-page)[data-held] { cursor: grabbing; }
 :is(.sk-near, .sk-page)[data-leaving] { opacity: 0; pointer-events: none; }
-.sk-near-words, .sk-page-words { position: absolute; left: var(--edge); width: calc(700 * var(--u)); pointer-events: none; animation: sk-name-in .5s .35s var(--go) both; }
+.sk-near-words, .sk-page-words { position: absolute; left: var(--edge); width: calc(740 * var(--u)); pointer-events: none; animation: sk-name-in .5s .35s var(--go) both; }
 :is(.sk-near-words, .sk-page-words) :is(button, a) { pointer-events: auto; }
 .sk-near-words { top: calc(150 * var(--u)); }
 .sk-near-count { margin: 0 0 calc(64 * var(--u)); font-size: calc(26 * var(--u)); }
@@ -34,11 +34,17 @@
 .sk-from-here { color: var(--soft); }
 .sk-trend { width: calc(52 * var(--u)); height: calc(18 * var(--u)); margin-left: calc(9 * var(--u)); fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; vertical-align: -.1em; filter: drop-shadow(0 0 calc(1.5 * var(--u)) rgb(9 12 14 / .7)); }
 .sk-page-words .sk-choices { margin-top: calc(30 * var(--u)); --row: 52; }
-.sk-page-print { position: absolute; right: var(--edge); bottom: calc(112 * var(--u)); width: calc(394 * var(--u)); margin: 0; opacity: 0; transition: opacity .5s; }
+/* The photograph is a print on white paper; who took it stands on its lower margin. The amber line runs behind it. */
+.sk-page-print { position: absolute; z-index: 1; right: var(--edge); bottom: calc(112 * var(--u)); width: calc(452 * var(--u)); box-sizing: border-box; margin: 0; padding: calc(8 * var(--u)) calc(8 * var(--u)) 0; background: #f6f7f3; box-shadow: 0 calc(8 * var(--u)) calc(26 * var(--u)) rgb(9 12 14 / .42); opacity: 0; transition: opacity .5s; }
 .sk-page-print[data-seen] { opacity: 1; }
-.sk-page-print img { display: block; box-sizing: border-box; width: 100%; height: auto; border: calc(7 * var(--u)) solid #f6f7f3; box-shadow: 0 calc(6 * var(--u)) calc(22 * var(--u)) rgb(9 12 14 / .4); }
-.sk-page-print figcaption { margin-top: calc(9 * var(--u)); font-size: calc(20 * var(--u)); line-height: 1.2; text-align: right; }
+.sk-page-print img { display: block; width: 100%; height: auto; }
+.sk-page-print figcaption { padding: calc(6 * var(--u)) 0 calc(8 * var(--u)); font-size: calc(19 * var(--u)); line-height: 1.2; color: #24282b; text-shadow: none; }
 .sk-page-print a:hover { text-decoration: underline; text-underline-offset: .2em; }
+/* A wide screen has room for a large one: photograph, words, aircraft. */
+@media (min-aspect-ratio: 5/2) {
+  .sk-page-print { right: calc(100vw - var(--edge) + 76 * var(--u)); top: calc(124 * var(--u)); bottom: auto; width: min(calc(640 * var(--u)), calc(var(--edge) - 130 * var(--u))); padding: calc(11 * var(--u)) calc(11 * var(--u)) 0; }
+  .sk-page-print figcaption { padding: calc(8 * var(--u)) 0 calc(10 * var(--u)); font-size: calc(21 * var(--u)); }
+}
 .sk-page-small { position: absolute; left: var(--edge); bottom: calc(50 * var(--u)); display: flex; flex-wrap: wrap; gap: calc(2 * var(--u)) calc(26 * var(--u)); width: calc(1180 * var(--u)); margin: 0; font-size: calc(20 * var(--u)); }
 .sk-page-small div { display: flex; gap: calc(7 * var(--u)); }
 .sk-page-small dt { color: var(--concrete); }

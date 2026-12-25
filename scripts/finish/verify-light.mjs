@@ -186,11 +186,51 @@ check('what is paved says that it is wet, in every text the ground has', async (
   assert.equal(ends, 2); assert.equal(said, ends); assert.equal(text.split('LAND_WET').length - 2, ends);
 });
 
-check('the streaks in a wet street are made of LAND\'s own lamps, two to a strip, and come on with the windows', async () => {
-  const { Traffic } = await import('../../lib/fly/finish/land/traffic.js'), { stripVertex } = await import('../../lib/fly/finish/light/wet-lamps.js'), { lampsLit } = await import('../../lib/fly/finish/land/night-palette.js');
-  const text = stripVertex(new Traffic().lights.material.vertexShader); // throws when LAND has changed the lines it takes
+check('the streaks in a wet street are made of the lamps LAND and HOMES have, two to a strip, and come on with the windows', async () => {
+  const { Traffic } = await import('../../lib/fly/finish/land/traffic.js'), { streetVertex, suburbVertex } = await import('../../lib/fly/finish/light/wet-lamps.js'), { createLampPoints } = await import('../../lib/fly/finish/homes/lamp-points.js'), { lampsLit } = await import('../../lib/fly/finish/land/night-palette.js');
+  const text = streetVertex(new Traffic().lights.material.vertexShader); // throws when LAND has changed the lines it takes
+  assert.ok(suburbVertex(createLampPoints({}).material.vertexShader).includes('wetStrip(at')); // and HOMES
   assert.ok(text.includes('carRead(gl_InstanceID)') && !text.includes('gl_VertexID >> 1') && !text.includes('sqrt(flyPointGain'));
   assert.deepEqual([[0.12, 0], [-0.052, 0.028], [-0.34, 1]].map(([y, night]) => Math.round(lampsLit({ sunDir: [0, y, 0], night }))), [0, 1, 1]);
+});
+
+check('a tile above the sea knows how deep its land goes, though three-tile says 0 and its skirt hangs below', async () => {
+  const { createCasters } = await import('../../lib/fly/finish/light/casters.js'), { BufferAttribute, BufferGeometry, Mesh, Scene } = await import('three');
+  const scene = new Scene(), tile = (z, heights) => {
+    const g = new BufferGeometry(), drop = 2e5 / z ** 2, at = heights.flatMap((h, i) => [i / heights.length - 0.5, 0, h, i / heights.length - 0.5, 0, h - drop]); // a surface and its skirt
+    g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3)); g.userData.surfaceMinZ = Math.min(0, ...heights);
+    const t = Object.assign(new Mesh(), { isTile: true, isLeaf: true, z, loadState: 'loaded' }), m = new Mesh(g); m.rotation.x = -Math.PI / 2; m.scale.set(1000, 1000, 1); t.model = m; t.add(m); scene.add(t); scene.updateMatrixWorld(true);
+    return t;
+  };
+  const low = (z, heights) => { scene.clear(); const casters = createCasters({ engine: { map: { rootTile: tile(z, heights) } } }); casters.refresh(scene, { x: 0, z: 0 }, true); return casters.heights(0, 0, 400, 0)[0]; };
+  assert.equal(low(15, [270, 281, 300]), 270 - 10); // Ohio; ten metres of air below
+  assert.equal(low(15, [1600, 1640]), 1600 - 10); // Denver
+  assert.equal(low(14, [-20, 4]), -20 - 10); // what three-tile does know
+  assert.equal(low(12, [300, 900, 1500, 2100, 2700, 3300]), 0 - 10); // as deep as its skirt: nobody can tell
+});
+
+check('a pane beside the aircraft finds in its picture what a mirror would show there, on both sides', async () => {
+  const { createMirrorJet } = await import('../../lib/fly/finish/light/mirror-jet.js'), { runStages } = await import('../../lib/fly/finish/image/stages.js'), { Object3D, Scene } = await import('three');
+  const rig = new Object3D(), heading = 0.7, X = new Vector3(Math.cos(heading), 0, Math.sin(heading)), back = new Vector3(-Math.sin(heading), 0, Math.cos(heading)); let lens = null;
+  rig.position.set(120, 300, -80); rig.updateMatrixWorld(true);
+  const flight = { playerRig: rig, pos: rig.position, heading }, gl = { capabilities: {}, state: { activeTexture() {} }, properties: { get: () => ({}) }, getContext: () => ({ bindTexture() {} }), getClearColor() {}, getClearAlpha: () => 0, setClearColor() {}, setRenderTarget() {}, clear() {}, render(_, c) { lens = c; } };
+  const wall = (side) => ({ x: rig.position.x + X.x * 40 * side, z: rig.position.z + X.z * 40 * side, topY: 400, r: 10 }); // its face is 30 m away
+  frameData.fieldUp[2] = 1;
+  for (const side of [1, -1]) {
+    const jet = createMirrorJet(gl, { flight, satBuildings: { queryColumns: () => [wall(side)] } }, () => {}), camera = new PerspectiveCamera();
+    camera.position.copy(rig.position).addScaledVector(back, 22).addScaledVector(X, 3).setY(306); camera.updateMatrixWorld(true);
+    for (let i = 0; i < 40; i++) runStages(330, 331, { scene: new Scene(), camera, view: { dt: 0.05 } });
+    const j = frameData.jet, R = new Vector3(j[4], j[5], j[6]), U = new Vector3(j[8], j[9], j[10]), F = U.clone().cross(R), eye = camera.position.clone().sub(rig.position); assert.equal(j[7], 1);
+    for (const [wallAt, u, v] of [[side, 0.2, 0.1], [side, -0.3, -0.15], [-side, 0.25, 0.05]]) { // the last: a wall as far away on the other side, which shows the other half
+      const Q = R.clone().multiplyScalar(u * j[3]).addScaledVector(U, v * j[3]); if (wallAt !== side) Q.addScaledVector(X, -2 * Q.dot(X));
+      const seen = Q.clone().addScaledVector(X, 2 * (30 * wallAt - Q.dot(X))), way = seen.clone().sub(eye), pane = eye.clone().addScaledVector(way, (30 * wallAt - eye.dot(X)) / way.dot(X)), d = way.normalize(); d.addScaledVector(X, -2 * d.dot(X));
+      const o = pane.clone(); if (d.dot(X) * F.dot(X) < 0) for (const w of [o, d]) w.addScaledVector(X, -2 * w.dot(X)); // as flyJetSeen (town-glass.js)
+      const e = o.addScaledVector(d, -o.dot(F) / d.dot(F)); assert.ok(Math.abs(e.dot(R) / j[3] - u) < 0.01 && Math.abs(e.dot(U) / j[3] - v) < 0.01, `${e.dot(R) / j[3]} ${e.dot(U) / j[3]}`);
+      if (wallAt === side) { const n = Q.clone().add(rig.position).project(lens); assert.ok(Math.abs(n.x / 2 - u) < 1e-4 && Math.abs(n.y / 2 - v) < 1e-4, `${n.x / 2} ${n.y / 2}`); }
+    }
+    jet.dispose();
+  }
+  frameData.fieldUp[2] = 0;
 });
 
 check('high above everything the fine maps rest, and without a sun nothing is asked', () => {

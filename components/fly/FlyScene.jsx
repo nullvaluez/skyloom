@@ -136,7 +136,8 @@ import { InputController } from '@/lib/fly/input-controller';
 import { ChaseCamera } from '@/lib/fly/chase-camera';
 import { CinemaCamera, canEngageCinema } from '@/lib/fly/cinema-camera';
 import { PhotoCamera } from '@/lib/fly/photo-camera';
-import { TrafficEngine, mercatorWorldXZ } from '@/lib/fly/traffic-engine';
+import { TrafficEngine, mercatorWorldXZ, pictureSec } from '@/lib/fly/traffic-engine';
+import { FINISH_FLIGHT_ON } from '@/lib/fly/finish-line';
 import { registerRuntimeActions, clearRuntimeActions } from '@/lib/fly/runtime-bus';
 import { Targeting } from '@/lib/fly/targeting';
 import { Autopilot } from '@/lib/fly/autopilot';
@@ -2183,7 +2184,7 @@ export function FlyScene({ runtime }) {
   // spawn longitude on its first run. (Pre-R13 the same latch existed but only
   // dimmed intensity through the 0.35 floor — satellite's new real night made
   // it visible.)
-  useFrame((_, delta) => {
+  useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.05);
     // R24 A (FINALIZE_PACE): stamp the frame ONCE, before any layer's useFrame
     // reaches its engine, so the four chunk engines plus veg share one
@@ -2515,6 +2516,10 @@ export function FlyScene({ runtime }) {
     // GATE TO GATE: flight.presentation and the one operations event fan-out.
     runtime.presentation?.update(dt, flight, operations);
     runtime.finishFlight?.frame(dt, { paused, worldHeld, opsOwnMotion, apCmd, flyState }); // FINISH LINE
+    // FINISH LINE: the others stand where they are in this very picture, by the clock the own aircraft flies by. From the place
+    // of the last one an airliner beside us trembled by metres, and a long lens drew it smeared.
+    traffic.frameSec = FINISH_FLIGHT_ON && !photoMode && !runtime.airportWatch?.active ? pictureSec(clock) : null;
+    if (traffic.frameSec) traffic.update(traffic.frameSec, flight.pos);
 
     if(runtime.scenicRun || runtime.adventures?.controller.progress.active)runtime.adventures.tick(dt, engine.worldToGeo(flight.pos), {
       epoch: flyState.warpEpoch, held: paused || photoMode || flyState.screen !== 'flight' || flyState.atlasOpen || flyState.logbookOpen || flyState.adventureOpen || flyState.inspectHex || (typeof document !== 'undefined' && document.hidden),

@@ -34,7 +34,15 @@ export function World({ runtime, flight, origin, aircraftId }) {
     undo.push(addStage({ name: 'effects-volumes', order: 750, run: ({ gl, camera, target }) => { if (fx.player) { gl.setRenderTarget(target); fx.player.before(gl, camera); } } }));
     undo.push(runtime.arrivals?.expect('effects', () => fx.rehearsed, { waitMs: 15000 }) ?? (() => {}));
     if (graphicsReviewOn()) window.__flyEffects = fx;
-    return () => { undo.forEach((off) => off()); fx.dispose(); runtime.aircraftFx = null; };
+    // The smoke of a show: on until somebody turns it off, or leaves the flight.
+    const smoke = (runtime.smoke = {
+      on: false,
+      toggle() {
+        smoke.on = !smoke.on;
+        runtime.prompts?.push({ id: 'smoke', text: smoke.on ? 'Smoke on' : 'Smoke off', priority: 5, ttlMs: 1500 });
+      },
+    });
+    return () => { undo.forEach((off) => off()); fx.dispose(); runtime.aircraftFx = runtime.smoke = null; };
   }, [fx, runtime]);
   // The traffic draws every lamp in one go (TrafficLayer). Ours join them there.
   useEffect(() => {
@@ -55,7 +63,8 @@ export function World({ runtime, flight, origin, aircraftId }) {
     const rig = flight.playerRig;
     const parts = flight.aircraftVisual;
     if (!s) return;
-    const { warpEpoch } = useFlyStore.getState();
+    const { warpEpoch, screen } = useFlyStore.getState();
+    if (screen !== 'flight' && runtime.smoke) runtime.smoke.on = false;
     if (made.current.epoch !== warpEpoch) { made.current.epoch = warpEpoch; fx.clear(); }
     if (rig && parts?.id === aircraftId && made.current.parts !== parts) { made.current.parts = parts; setOwn(fx.board(aircraftId, parts.engines ?? [])); }
     const e = runtime.cinemaEnvironment;

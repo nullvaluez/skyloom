@@ -18,7 +18,7 @@ check('the pack carries nothing else', pack.names.every((n) => layers.includes(n
 const files = Object.values(pack.maps).flatMap((m) => [...m.files, ...(m.alpha ?? [])]).filter(Boolean);
 check('every file of the pack is there', files.every((f) => existsSync(path.join(dir, f))));
 
-const REGIONS = ['manhattan', 'brooklyn', 'paris', 'parisSuburb', 'london', 'europe', 'mediterranean', 'japan', 'hongkong', 'east-asia', 'latam', 'arid', 'tropical', 'africa', 'oceania', 'temperate', 'southwest', 'pacific'];
+const REGIONS = ['manhattan', 'brooklyn', 'paris', 'parisSuburb', 'london', 'europe', 'mediterranean', 'japan', 'hongkong', 'east-asia', 'latam', 'arid', 'tropical', 'africa', 'oceania', 'temperate', 'southwest', 'pacific', 'sanfrancisco'];
 check('every region answers with real families for every kind and height', REGIONS.every((r) => [0, 1, 2].every((b) => Array.from({ length: 8 }, (_, k) => familiesOf(r, k, b)).every((l) => l.length && l.every((f) => FAMILIES[f])))));
 check('height bands', heightBand(21) === 0 && heightBand(22) === 1 && heightBand(62) === 2);
 
@@ -75,6 +75,14 @@ function wetAt(mesh, z, x, y) {
 }
 const parts = build([box(1000, 1000, 1060, 1040), box(1002.4, 1000, 1060, 1040)], 'deco', [20, 32], true), alley = build([box(1000, 1000, 1040, 1040), box(1043, 1000, 1083, 1040)], 'tenement', [16, 30]), stepped = build([box(1000, 1000, 1060, 1060), box(1060, 1000, 1120, 1060)], 'deco', [46, 90]);
 check('every house is closed: a part that stands out by a metre, two houses with an alley between them, a tower over a neighbour that steps back', ![wetAt(parts, 10, 515, 510), wetAt(parts, 26, 515, 510), wetAt(alley, 8, 510, 510), wetAt(alley, 8, 530, 510), wetAt(stepped, 25, 545, 515), wetAt(stepped, 38, 545, 515), wetAt(stepped, 44, 545, 515)].includes(true) && wetAt(alley, 8, 520.7, 510));
+// The surveyed horizon, loose: streets turn and bend, a third of the blocks is missing, none stands in a river.
+const { generateFillChunk, normaliseFillConfig, PAD, TILE_SPAN } = await import('../../lib/fly/horizon-fill/fill-gen.js'), codes = new Uint8Array(PAD * PAD).fill(16), river = new Uint8Array(256 * 256);
+for (let y = 0; y < 256; y++) river.fill(1, y * 256 + 100, y * 256 + 112);
+for (const level of [0, 1, 2]) {
+  const req = { tx: 603, ty: 769, level, qx: 0, qy: 0 }, was = generateFillChunk(codes, req, normaliseFillConfig({})), now = generateFillChunk(codes, { ...req, wet: river }, normaliseFillConfig({ loose: true }));
+  const wet = Array.from({ length: now.n }, (_, o) => ((now.ax[o] + now.span / 2) / TILE_SPAN) * 256).filter((x) => x > 100 && x < 112).length, rows = new Set(Array.from({ length: now.n }, (_, o) => Math.round(now.az[o] / 4)));
+  check(`far blocks of level ${level} keep out of the river and stand in no grid`, wet === 0 && now.n > was.n * 0.4 && now.n < was.n * 0.8 && rows.size > (level ? 3 : 1) * 128, `${was.n} ${now.n} ${wet} ${rows.size}`);
+}
 
 const stout = build([box(1000, 1000, 1030, 1030), box(1030, 1000, 1060, 1040)], 'tenement', [12, 45]), climb = new Set(stout.idx.filter((v) => stout.style[v * 3] === FAMILY.service));
 check('a tall wall over a low neighbour carries a stair or a duct, a low one nothing', climb.size === 4 && [...climb].every((v) => (stout.city[v * 4 + 1] & KIND.blank) === 0) && !build([box(1000, 1000, 1012, 1030), box(1012, 1000, 1024, 1030)], 'tenement', [12, 20]).style.some((f, i) => i % 3 === 0 && f === FAMILY.service), `${climb.size}`);
@@ -168,5 +176,17 @@ check('three finds it there: nothing is sent twice but what has changed since, a
   [dense.index, ...Object.values(dense.attributes)].every((a) => Buffer.compare(Buffer.from(three.get(a).buffer.bytes), Buffer.from(a.array.buffer)) === 0), `${sent} ${torn}`);
 const plainOne = big(Float32Array, 10, 3); three.update(plainOne, 1);
 check('and every other buffer goes the way it always went', three.get(plainOne).buffer.bytes.length === 120 && made.filter((b) => b.gone).length === 1);
+// New Year's Eve over Times Square: the ball burns from the 26th, comes down in the last minute, stands below at midnight, and goes back up.
+const { DROP_M, newYear, zoneOf } = await import('../../lib/fly/finish/city/new-year.js'), eve = (iso, zone = -5) => newYear(Date.parse(iso), zone), ny = zoneOf(-73.98);
+check('the ball burns from 26 December', ny === -5 && eve('2026-12-25T23:59:00-05:00').light < 0.2 && eve('2026-12-26T00:01:00-05:00').light === 1 && eve('2026-12-26T00:01:00-05:00').down === 0 && eve('2027-07-04T12:00:00-05:00').light < 0.2);
+const half = eve('2026-12-31T23:59:30-05:00'), after = eve('2027-01-01T00:10:00-05:00');
+check('it comes down in the last minute of the year, by the clock of the place', half.to === 30 && half.year === 2027 && half.down === DROP_M / 2 && after.down === DROP_M && after.year === 2027 && eve('2027-01-01T02:00:00-05:00').down === 0 && eve('2027-01-01T00:00:10+09:00', zoneOf(139.7)).to === -10);
+
+// From high up one sees roofs: the box of a small house knows that it is one, whatever its walls wear.
+const vertexOf = (await import('../../lib/fly/finish/city/material.js')).createCityMaterial({ distant: true, instanceCoverage: true });
+{ const { ShaderLib } = await import('three'), t = { vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader, uniforms: {} }; vertexOf.onBeforeCompile(t, {});
+  const stands = readFileSync(path.join(ROOT, 'lib/fly/toy-world/worker/sat-skyline-stand-ins.js'), 'utf8');
+  check('a far small house has the roof of its country, not the colour of its walls', t.vertexShader.includes('vCityTint = cityShingle(') && t.vertexShader.includes('cityRoof(cOf,') && stands.includes('gnd[m*4+1] = style.family')); }
+
 console.log(bad ? `${bad} FAILED` : 'city: all checks pass');
 process.exit(bad ? 1 : 0);

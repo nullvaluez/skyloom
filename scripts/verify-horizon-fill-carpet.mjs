@@ -63,6 +63,7 @@ const { CarpetEngine, buildCarpetPrewarm } = await import('../lib/fly/horizon-fi
 const G = await import('../lib/fly/horizon-fill/carpet-grid.js');
 const { worldPassConfig } = await import('../lib/fly/world-pass.js');
 const { createStandInMaterial, createStandInUniforms, STAND_IN_HOLE_KEY } = await import('../lib/fly/sat-stand-in-material.js');
+const { HALL_COVER_GLSL } = await import('../lib/fly/finish/homes/hall-cover.js');
 const { satelliteVisualsOn } = await import('../lib/fly/satellite-visuals.js');
 const { STAND_IN_TRIANGLES } = await import('../lib/fly/toy-world/sat-stand-ins.js');
 const { resetWpFrameSlice } = await import('../lib/fly/toy-world/wp-frame-slice.js');
@@ -284,12 +285,17 @@ const dt = 1 / 30;
   const b = compile(sky);
   const HOLE_DECL = '\nuniform vec2 uStandInHole;';
   const HOLE_TERM = '  if (uStandInHole.x > 0.0) vStandInFade *= smoothstep(uStandInHole.x, uStandInHole.x + uStandInHole.y, distance(sCentre.xz, uBendCenter));\n';
-  check('same GLSL as the skyline stand-ins but for the near-hole term', a.vertexShader.replace(HOLE_DECL, '').replace(HOLE_TERM, '') === b.vertexShader && a.fragmentShader === b.fragmentShader && !b.vertexShader.includes('uStandInHole'));
+  // The skyline's boxes of shops and schools give way where HOMES draws them itself (finish/homes/hall-cover.js): each piece once, and nothing else differs.
+  const HALLS = [`${HALL_COVER_GLSL}\n`, '  bool sHall = isHall(aStandInGround.r);\n  if (sHall) vStandInFade *= 1.0 - hallCover(sCentre.xz);\n', '  if (sHall) vArchitectureCovered = 0.0;\n'], plain = HALLS.reduce((v, piece) => { const parts = v.split(piece); return parts.length === 2 ? parts.join('') : 'missing'; }, b.vertexShader);
+  check('same GLSL as the skyline stand-ins but for the near-hole term', a.vertexShader.replace(HOLE_DECL, '').replace(HOLE_TERM, '') === plain && a.fragmentShader === b.fragmentShader && !b.vertexShader.includes('uStandInHole'));
   // The distant material swaps the bend's uSkyHole test for the coverage discard,
   // so the hole must live in the carpet's own (vertex) path, before the collapse.
   const holeAt = a.vertexShader.indexOf(HOLE_TERM);
   const collapseAt = a.vertexShader.indexOf('if (vStandInFade <= 0.0) { gl_Position', holeAt);
   const fadeAt = a.vertexShader.indexOf('vStandInFade = smoothstep(uStandInView.y');
+  // Houses HOMES draws itself begin where it leaves off (fill-gen.js emitHomes marks them).
+  const homed = compile(createStandInMaterial({ lighting: satelliteVisualsOn('lighting'), uniforms: createStandInUniforms({ ...reachCfg, distantCity: true }), footprintK: 0.5, distantCity: true, nearHole: { value: { x: 0, y: 1 } } }));
+  check('a surveyed box of a homed cell keeps out of HOMES reach', homed.vertexShader.includes('aStandInGround.r > 0.5 ? uStandInHomes : uStandInHole') && !!homed.uniforms.uStandInHomes);
   check('near hole is in the compiled vertex text, after the size fade, before the collapse', a.vertexShader.includes(HOLE_DECL) && holeAt > fadeAt && fadeAt > 0 && collapseAt > holeAt);
   check('the fragment has no uSkyHole reader (why the hole cannot ride uSkyHole)', !/uSkyHole\.[xy]/.test(a.fragmentShader.replace(/uniform vec2 uSkyHole;/g, '')));
   check('own near hole, outer taper and altitude fade uniforms', a.uniforms.uStandInHole === engine._hole && a.uniforms.uSkyFade === engine._fadeU && (!a.uniforms.uCityHorizonBand || a.uniforms.uCityHorizonBand === engine._band) && !b.uniforms.uStandInHole);

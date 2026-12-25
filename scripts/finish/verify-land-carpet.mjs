@@ -7,12 +7,12 @@ import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 
 register('../_node-resolve.mjs', import.meta.url);
-const { CAP, CAR, FIRST, FLOW, LAST, SEEN, SPAN, buildLights } = await import('../../lib/fly/finish/land/carpet-build.js'), { ROWS, SLOTS, TILES, WIDTH } = await import('../../lib/fly/finish/land/carpet-shader.js');
+const { CAP, CAR, FIRST, FLOW, LAST, SEEN, SPAN, buildLights } = await import('../../lib/fly/finish/land/carpet-build.js'), { CARPET_VERTEX, ROWS, SLOTS, TILES, WIDTH } = await import('../../lib/fly/finish/land/carpet-shader.js');
 
 const y = 1548, m = (40075016.7 / 4096 / 4096) * Math.cos(Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + 0.5)) / 4096)))), unit = (4096 * m) / SPAN;
 const vt = () => new VectorTile(new PbfReader(gunzipSync(fs.readFileSync(new URL('./fixtures/columbus-12-1102-1548.pbf.gz', import.meta.url)))));
 const town = buildLights(vt(), { m, led: false, seed: [1102, y] }), again = buildLights(vt(), { m, led: false, seed: [1102, y] });
-const point = (b, i) => ({ x: b.at[i * 4], z: b.at[i * 4 + 1], dx: b.at[i * 4 + 2], dz: b.at[i * 4 + 3], early: b.look[i * 4], light: b.look[i * 4 + 1], what: b.look[i * 4 + 2] });
+const point = (b, i) => ({ x: b.at[i * 4], z: b.at[i * 4 + 1], dx: b.at[i * 4 + 2], dz: b.at[i * 4 + 3], early: b.look[i * 4], light: b.look[i * 4 + 1], what: b.look[i * 4 + 2], dice: b.look[i * 4 + 3] });
 
 // The same tile gives the same lights: a town seen again is the same town.
 assert.deepEqual(town, again);
@@ -47,4 +47,8 @@ assert.ok(all.length > 40 && all.every((p) => z(p) < 1312), 'nothing shines on t
 const country = buildLights(made([]), { m: 14, led: true, seed: [7, 7], far: true });
 const seen = Array.from({ length: country.count }, (_, i) => point(country, i)).filter((p) => p.what & SEEN);
 assert.ok(seen.length > 100 && seen.every((p) => z(p) < 1312), `${seen.length} places for a light on the land, none at sea`);
+// One light in 256 has the dice 0, and over dark land the satellite saw nothing: such a light is out. It must not become 0 / 0, which the lens spreads over the horizon as black dots.
+assert.ok(seen.some((p) => p.dice === 0), 'some places have the dice 0');
+const rules = [...CARPET_VERTEX.matchAll(/if \(([^()]*)\) return; own \/= much;/g)];
+assert.ok(rules.length === 2 && rules.every(([, rule]) => new Function('own', 'much', `return ${rule}`)(0, 0)), 'a light with the dice 0 where nothing is seen is out');
 console.log(`PASS  land carpet: ${town.lamps} lamps and ${cars} cars in ${rows} rows of a suburb, none on water`);

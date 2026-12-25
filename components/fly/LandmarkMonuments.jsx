@@ -1,5 +1,5 @@
 'use client';
-import { FINISH_LAND_ON } from '@/lib/fly/finish-line';
+import { FINISH_CITY_ON, FINISH_LAND_ON } from '@/lib/fly/finish-line';
 import { createCinematicLandmarkMaterial } from '@/lib/fly/world-material-factories';
 import { satelliteVisualsOn } from '@/lib/fly/satellite-visuals';
 import { MONUMENT_MANIFEST } from '@/lib/fly/monument-models';
@@ -269,6 +269,7 @@ export function LandmarkMonuments({ flight, origin, engine, qualityTier, mapStyl
         // A mapped architectural footprint is a better representation than a generic
         // marker tower. Real model fallbacks keep their existing suppression contract.
         if (cinematic && ['spire','crownTower','tower'].includes(poi.lm) && !MONUMENT_MANIFEST.some(m => m.poi === poi.name)) {
+          if (FINISH_CITY_ON) continue; // the town itself stands there at its true height; in the open middle of Times Square stood a dark slab
           if (runtime?.satSkyline?.hasMappedTower?.(poi,d)) continue;
           const mapped = runtime?.satBuildings?.queryColumns(poi.wx, poi.wz, 30) ?? [];
           if (mapped.some(c => Math.hypot(c.x-poi.wx,c.z-poi.wz) < Math.min(c.r,45))) continue;

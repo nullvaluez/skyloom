@@ -40,6 +40,12 @@ for (const waves of LATTICE) for (const w of waves) for (const side of [1, -1]) 
   let sailed = 0; for (let t = 0; t < 900; t += 0.1) { fleet.update({ x: 0, z: 0, k: 1, dt: 0.1, night: 0, room }); for (const b of fleet.boats) if (b.on && b.fade > 0.5) { sailed++; assert.ok(room(b.x, b.z) > 15, `aground at ${b.x | 0} ${b.z | 0}, kind ${b.kind}`); assert.ok(b.trail.length <= TRAIL); } }
   assert.ok(sailed / 9000 > 5, `only ${(sailed / 9000).toFixed(1)} boats under way`);
 }
+// A reservoir a kilometre wide: sails and small motor boats, never a ship. The same water by the sea has them.
+for (const lake of [true, false]) {
+  const room = (x, z) => Math.max(0, 500 - Math.abs(z)), fleet = new Fleet(3), seen = new Set();
+  for (let t = 0; t < 600; t += 0.1) { fleet.update({ x: 0, z: 0, k: 1, dt: 0.1, night: 0, room, fresh: () => lake }); for (const b of fleet.boats) if (b.on) seen.add(VESSELS[b.kind].long * b.size); }
+  if (lake) assert.ok(seen.size > 0 && [...seen].every((m) => m < 15), `on a lake: ${[...seen]} m long`); else assert.ok([...seen].some((m) => m > 60), 'no ship on the sea');
+}
 // Ferries on a line of two pieces, as two tiles cut it: they stay on it, lie at both slips and come back.
 {
   const lanes = [[-2600, 0, -1400, 60, -300, 40], [-300, 40, 900, -80, 2100, 0]], fleet = new Fleet(11), far = (x, z) => Math.min(...lanes.flatMap((l) => l.slice(0, -2).flatMap((_, i) => { if (i % 2) return []; const [ax, az, bx, bz] = l.slice(i, i + 4), t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2))); return [Math.hypot(ax + (bx - ax) * t - x, az + (bz - az) * t - z)]; }))), slips = new Set(); let off = 0, plied = 0;
@@ -47,4 +53,4 @@ for (const waves of LATTICE) for (const w of waves) for (const side of [1, -1]) 
   assert.ok(plied > 15000 && off < 60, `ferries under way ${plied}, ${off.toFixed(0)} m off their line`); assert.ok([...slips].some((s) => s.endsWith(' 1')) && [...slips].some((s) => s.endsWith('-1')), `lay at ${[...slips]}`);
 }
 { const g = vesselGeometry(), part = g.attributes.aPart; assert.ok(g.attributes.position.count / 3 < 3000); const long = VESSELS.map(() => 0); for (let i = 0; i < part.count; i++) long[part.getX(i)] = Math.max(long[part.getX(i)], Math.abs(g.attributes.position.getZ(i))); VESSELS.forEach((v, k) => assert.ok(Math.abs(long[k] * 2 - v.long) < v.long * 0.12 + 4, `length of kind ${k}: ${long[k] * 2}`)); }
-console.log('PASS  land water: waves, slopes, foam, fetch, fourteen vessels in a strait, ferries from slip to slip');
+console.log('PASS  land water: waves, slopes, foam, fetch, fourteen vessels in a strait, small boats alone on a lake, ferries from slip to slip');

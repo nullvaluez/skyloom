@@ -50,6 +50,7 @@ function HorizonFillCarpet({ runtime, flight }) {
       groundAt: (lon, lat) => runtime.engine?.getGroundAt(lon, lat),
       coverage: () => (horizonFillOn('coverage') ? runtime.satSkyline?.fillCoverage ?? null : null),
       houses: horizonFillOn('houses'),
+      water: () => runtime.waterBands?.() ?? null,
       preload: horizonFillOn('preload'),
       reachCfg,
       lighting: satelliteVisualsOn('lighting'),

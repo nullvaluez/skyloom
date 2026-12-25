@@ -3,9 +3,10 @@
 import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { adventureSunTime } from '@/lib/fly/adventure-environment.mjs';
+import { FINISH_NATURE_CFG } from '@/lib/fly/finish-line';
 import { GROUND_MATERIAL_UNIFORMS } from '@/lib/fly/finish/nature/ground-materials';
 import { rockAt, rowsAt } from '@/lib/fly/finish/nature/rock-regions';
-import { iceAt, seasonAt, seasonOf, snowLine, writeSeason } from '@/lib/fly/finish/nature/season';
+import { FROST_UNIFORMS, frostAt, iceAt, seasonAt, seasonOf, snowLine, writeSeason } from '@/lib/fly/finish/nature/season';
 import { useFlyStore } from '@/stores/fly-store';
 
 /** Keeps the season of the place and the game's date, and the kind of rock it has: for the shaders, and as runtime.season for everybody else. */
@@ -18,10 +19,11 @@ export function SeasonRig({ runtime, flight }) {
     if (now - last.current.at < 1 && epoch === last.current.epoch) return;
     last.current = { at: now, epoch };
     const lat = flight.latDeg ?? 0, lon = (flight.pos.x / (Math.PI * 6378137)) * 180, ground = flight.groundElev ?? 0;
-    const of = seasonOf(lat, lon, adventureSunTime(runtime.adventureEnvironment, Date.now(), window.__flySunOverride)), here = seasonAt(of, ground);
+    const ms = adventureSunTime(runtime.adventureEnvironment, Date.now(), window.__flySunOverride), of = seasonOf(lat, lon, ms), here = seasonAt(of, ground), wx = runtime.weather?.wx;
+    const frost = (FROST_UNIFORMS.uNatFrost.value = !FINISH_NATURE_CFG.frost ? 0 : frostAt(here.tempC, (((ms / 3600000 + lon / 15) % 24) + 24) % 24, { overcast: wx?.overcastT, windMps: Math.hypot(wx?.windX ?? 3, wx?.windZ ?? 0), wet: wx?.precipT }));
     writeSeason(of);
     const rock = rockAt(lat, lon), u = GROUND_MATERIAL_UNIFORMS.uNatRock.value; u[0] = rock.beds; u[1] = rock.hue; u[2] = rowsAt(lat, lon);
-    runtime.season = { ...here, snowLineM: snowLine(of), ice: iceAt(of, ground), of };
+    runtime.season = { ...here, frost, snowLineM: snowLine(of), ice: iceAt(of, ground), of };
   }, -46);
   return null;
 }

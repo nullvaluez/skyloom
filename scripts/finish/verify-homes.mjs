@@ -125,10 +125,38 @@ assert.equal(buildHomes(site, rgba, { lat: 26, lon: 50 }).homes.filter((h) => h.
   for (const [w, q] of asked) w.onmessage({ data: { id: q.id, step: 'photo' } }); behind(1.07); assert.ok(asked.length > ahead.length || ahead.length >= c.workers.length, 'then the ring');
   let first = answer(40); behind(1.1); const rule = c.tiles.get(own); assert.ok(first.some((q) => q.id === own && q.first && !q.patient) && rule.state === 'live' && rule.draft && arrived(), 'the curtain does not wait for the true homes');
   first = asked.map(([, q]) => q); assert.ok(first[0].id === own && first[0].first && first[0].patient, 'which come before the ring'); answer(0); behind(1.2); assert.ok(c.tiles.get(own) !== rule && c.tiles.get(own).state === 'live' && !c.tiles.get(own).draft && c.slots.filter(Boolean).length === 1 && arrived(), 'and take their place at once');
+  asked = []; const d = new HomesEngine(); d.update({ x, z, vx: 0, vz: 0, heading: 0, k, agl: 60, now: 1, dt: 0.016, photo: 'p', curtain: true }); assert.ok(!d.arrived(x, z, 0, k)); const ahead1 = d._ahead(x, z, 0, k);
+  for (const [w, q] of asked) w.onmessage({ data: { id: q.id, step: 'city' } }); if ((ahead1[2] - ahead1[0] + 1) * (ahead1[3] - ahead1[1] + 1) <= asked.length) assert.ok(d.arrived(x, z, 0, k), 'nobody waits for homes among towers');
 }
 // A page of the photograph that has not come counts as lawn for the ground, but no roof takes its green.
 {
   const { roofLook } = await import('../../lib/fly/finish/homes/roof-look.js'), n = 64, R = { x: 32, y: 32, w: 30, d: 20, turn: 0 }, look = (alpha) => { const rgb = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) rgb.set([80, 100, 60, alpha], i * 4); return roofLook({ n, cell: 1 }, { rgb, stride: 4, luma: new Float32Array(n * n).fill(88), rough: new Float32Array(n * n) }, () => true, null, R); };
   assert.equal(look(0), null); assert.equal(look(255).rgb[1], 100);
+}
+// A car park the photograph shows is paved in the canvas, straight to its edge, and nothing else is: neither lawns nor the street beside it.
+{
+  const { paveTile } = await import('../../lib/fly/finish/homes/build.js'), { EDGE_STEPS, PAVE, TAR } = await import('../../lib/fly/finish/homes/paving-kinds.js'), lot = readSite(open(), m), { n, solid, T } = lot, W = 64, D = 44, free = (x, y) => { for (let v = -D / 2 - 14; v <= D / 2 + 14; v += 4) for (let u = -W / 2 - 14; u <= W / 2 + 14; u += 4) { const i = Math.floor((x + u) / cell), j = Math.floor((y + v) / cell); if (i < 0 || j < 0 || i >= n || j >= n || solid[j * n + i]) return false; } return true; };
+  let at = null; for (let y = 60; !at && y < T - 60; y += 12) for (let x = 60; !at && x < T - 60; x += 12) if (free(x, y)) at = [x, y]; assert.ok(at, 'a free field for a car park');
+  const picture = rgba.slice(); for (let v = -D / 2; v < D / 2; v += cell / 2) for (let u = -W / 2; u < W / 2; u += cell / 2) { const i = (Math.floor((at[1] + v) / cell) * n + Math.floor((at[0] + u) / cell)) * 4, q = (hash(i, 8) - 0.5) * 10; picture.set([118 + q, 118 + q, 117 + q], i); }
+  const made = paveTile(lot, open(), buildHomes(lot, picture, spot)); assert.ok(made && made.edge.length === PAVE * PAVE && made.tar.length === TAR * TAR); const inside = (x, y) => (made.edge[Math.floor((y / T) * PAVE) * PAVE + Math.floor((x / T) * PAVE)] - 128) / EDGE_STEPS;
+  assert.ok(inside(...at) > 7, `the middle of the lot ${inside(...at)}`); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = at[0] + (dx * W) / 2, y = at[1] + (dy * D) / 2; assert.ok(Math.abs(inside(x, y)) < 2.6, `its edge lies ${inside(x, y)} m off`); assert.ok(inside(x + dx * 8, y + dy * 8) < -4, 'grass beside it'); }
+  const tar = made.tar[Math.floor((at[1] / T) * TAR) * TAR + Math.floor((at[0] / T) * TAR)]; assert.ok(Math.abs(tar - 118) < 12, `as light as the picture: ${tar}`);
+  const paved_ = made.edge.reduce((q, v) => q + (v > 128 ? 1 : 0), 0) * (T / PAVE) ** 2; assert.ok(paved_ < 2.5 * W * D, `${Math.round(paved_)} m2 paved, ${W * D} painted`);
+}
+
+// From two kilometres on: the map alone gives a suburb its houses, beside the streets and never on them, the same each time; those of the photograph are packed where they stand and take their place.
+{
+  const { FAR_WORDS, PAGE, farTile, packFar } = await import('../../lib/fly/finish/homes/far-rows.js'), { FarHomes, FAR } = await import('../../lib/fly/finish/homes/far-homes.js'), { homedMask, isHomed } = await import('../../lib/fly/horizon-fill/district-mask.js'), { PerspectiveCamera } = await import('three');
+  const rule = farTile(open(), 4411, Y), T = 4096 * m, there = (rows) => { const out = []; for (let i = 0; i < rows.length; i += FAR_WORDS) if (rows[i + 1] >>> 30 & 1) out.push([(rows[i] & 65535) / 65536 * T, (rows[i] >>> 16) / 65536 * T]); return out; }, stand = there(rule.rows);
+  assert.ok(rule.n > 500 && rule.n < 1.4 * homes.length, `${rule.n} homes by the map alone`); assert.equal(stand.length, rule.n); assert.equal(rule.rows.length % (PAGE * FAR_WORDS), 0); assert.deepEqual(farTile(open(), 4411, Y).rows, rule.rows);
+  assert.equal(rule.cells.reduce((a, b) => a + b, 0), rule.n); assert.equal(stand.filter(([x, y]) => site.solid[Math.floor(y / cell) * site.n + Math.floor(x / cell)] === 1).length <= 0.002 * rule.n, true, 'none on a street, but for one the map itself puts there');
+  const mask = homedMask(new Uint8Array(256), rule.cells); assert.ok(mask.every((v, i) => (rule.cells[i] > 1) === isHomed(v)));
+  const real = packFar(homes, site.T), place_ = there(real.rows); assert.equal(real.n, homes.length); assert.ok(homes.every((h) => place_.some(([x, y]) => Math.hypot(x - h.x, y - h.y) < 0.1)));
+  const S = (2 * Math.PI * 6378137) / 2 ** 14, k = S / T, x = (4411.5 - 8192) * S, z = (Y + 0.5 - 8192) * S, far = new FarHomes([2150, 2550]), renderer = { properties: { get: () => ({ __webglTexture: 1 }) }, copyTextureToTexture() {} }, camera = new PerspectiveCamera(60, 3.5, 1, 60000);
+  const look = (south, turn, near = () => 0, curtain = true) => { camera.position.set(0, 900, south * k); camera.rotation.set(-0.2, turn, 0, 'YXZ'); camera.updateMatrixWorld(); far.update(renderer, camera, { x, z }, k, { dt: 1, curtain, near, ground: 0 }); return far.stats.pages; };
+  far.setTile(4411, Y, rule); const all = rule.rows.length / FAR_WORDS / PAGE; assert.equal(look(5000, 0), all, 'five kilometres off all of it stands'); assert.equal(look(5000, Math.PI), 0, 'nothing behind the eye'); assert.equal(look(FAR.gone + 1000, 0), 0, 'nor beyond its reach');
+  assert.equal(look(900, 0, () => 1), 0, 'where HOMES shows its own none of these stand'); assert.ok(look(900, 0) > 0.7 * all, 'until then they do');
+  far.setTile(4411, Y, real, true); assert.equal(look(5000, 0, undefined, false), all + real.rows.length / FAR_WORDS / PAGE, 'the true ones come while the others go'); assert.equal(look(5000, 0, undefined, false), real.rows.length / FAR_WORDS / PAGE);
+  far.setTile(4411, Y, rule); far.setTile(4411, Y, null); assert.equal(look(5000, 0), real.rows.length / FAR_WORDS / PAGE, 'what the photograph has shown stays'); far.setTile(4411, Y, { n: 0, rows: new Uint32Array(0) }, true); assert.equal(look(5000, 0), 0);
 }
 console.log(`PASS  homes: ${found.length} of ${truth.length} painted homes found, ${woods.filter((t) => near(t, 9).length).length} of ${woods.length} hidden ones filled in, ${homes.length} in all`);

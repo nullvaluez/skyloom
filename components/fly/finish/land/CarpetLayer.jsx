@@ -1,7 +1,7 @@
 'use client';
 /* eslint-disable react-hooks/immutability -- runtime and the shared uniforms are the scene's imperative bus. */
 import { useEffect, useMemo, useState } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { MathUtils, Vector3 } from 'three';
 import { cinemaEnvironment } from '@/lib/fly/cinema-frame';
 import { graphicsReviewOn } from '@/lib/fly/satellite-visuals';
@@ -28,12 +28,14 @@ export function CarpetLayer({ runtime, flight }) {
 }
 
 function Lights({ runtime, flight }) {
+  const canvas = useThree((s) => s.gl.domElement);
   const own = useMemo(() => ({ carpet: new Carpet(), bend: shareBendUniforms({}), look: new Vector3(), place: '', next: 0, busy: 0.8 }), []);
   useEffect(() => {
     const { carpet } = own, off = toNative(carpet.points), arrived = runtime.arrivals?.expect('lights', () => !(cinemaEnvironment.night > 0.02) || carpet.near);
+    const restored = () => carpet.reset(); canvas.addEventListener('webglcontextrestored', restored);
     if (graphicsReviewOn()) window.__flyCarpet = carpet;
-    return () => { off(); arrived?.(); carpet.dispose(); LAND_UNIFORMS.uLandMix.value.w = 0; if (runtime.land) delete runtime.land.lights; };
-  }, [own, runtime]);
+    return () => { off(); canvas.removeEventListener('webglcontextrestored', restored); arrived?.(); carpet.dispose(); LAND_UNIFORMS.uLandMix.value.w = 0; if (runtime.land) delete runtime.land.lights; };
+  }, [canvas, own, runtime]);
   // After the camera rigs, with the street life: it takes over where that ends.
   useFrame(({ gl, camera, clock }, delta) => {
     const { carpet } = own, anchor = runtime.origin?.anchor, maps = runtime.groundMaps?.uniforms, agl = camera.position.y - (flight.groundElev ?? 0), now = clock.elapsedTime, high = 1 - MathUtils.smoothstep(agl, HIGH[0], HIGH[1]);

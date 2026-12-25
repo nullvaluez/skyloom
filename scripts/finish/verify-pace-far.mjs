@@ -30,6 +30,7 @@ const same = (a, b, name = '') => {
 }
 // The ring: behind a curtain what one looks at, the nearest first, by more hands; in flight as ever.
 {
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { hardwareConcurrency: 24 } }); // a machine with four threads hires nobody
   const { FarRing, WAIT } = await import('../../lib/fly/finish/pace/far-ring.js'), span = (40075016.68557849 / 2 ** 14) * 4, half = 40075016.68557849 / 2, at = (gx, gy) => ({ x: (gx + 0.5) * span - half, z: (gy + 0.5) * span - half });
   let ended = 0; const engine = { _horizon: { groupN: 4 }, _pool: [{ n: 0, api: {} }], queue: [], pendingFinalize: [] }, far = new FarRing(engine), here = at(1205, 1540), all = []; for (let gy = -3; gy <= 3; gy++) for (let gx = -3; gx <= 3; gx++) all.push({ z: 14, gx: 1205 + gx, gy: 1540 + gy });
   far.hire = () => ({ api: {}, end: () => { ended++; } }); engine.queue = [...all];

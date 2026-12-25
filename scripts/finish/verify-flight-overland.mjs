@@ -21,17 +21,17 @@ let clock = 1000;
 performance.now = () => clock;
 const at = { x: -1.25e7, z: -4.3e6 };
 
-/** land(n, e): height of the land n metres north and e east of the start; towers: [n, e, r, top]. The aircraft flies north, level, y m up. */
-export function over(id, { land = () => 0, towers = [], y, speed }) {
+/** land(n, e): height of the land n metres north and e east of the start; towers: [n, e, r, top]. The aircraft flies level, y m up, from the scene position `from`, north unless told otherwise. */
+export function over(id, { land = () => 0, towers = [], y, speed, from = at, heading = 0 }) {
   const sim = world(id, { wind: [0, 0] });
   const { flight, runtime, operations } = sim;
-  flight.pos.set(at.x, y, at.z);
-  const lat = (2 * Math.atan(Math.exp(-at.z / 6378137)) - Math.PI / 2) * D;
+  flight.pos.set(from.x, y, from.z);
+  const lat = (2 * Math.atan(Math.exp(-from.z / 6378137)) - Math.PI / 2) * D;
   const k = mercatorScale(lat);
-  sim.terrain = (x, z) => land((at.z - z) / k, (x - at.x) / k);
-  const columns = towers.map(([n, e, r, topY]) => ({ x: at.x + e * k, z: at.z - n * k, r: r * k, topY, baseY: 0 }));
+  sim.terrain = (x, z) => land((from.z - z) / k, (x - from.x) / k);
+  const columns = towers.map(([n, e, r, topY]) => ({ x: from.x + e * k, z: from.z - n * k, r: r * k, topY, baseY: 0 }));
   runtime.satBuildings = { queryColumns: (x, z, r, limit, surfaces, bottom = -Infinity) => columns.filter((c) => c.topY >= bottom && Math.hypot(c.x - x, c.z - z) < r + c.r) };
-  Object.assign(flight, { heading: 0, pitch: 0, bank: 0, speed: speed ?? flight.cfg.speeds.cruise, latDeg: lat, renderPos: { x: 0, y: 0, z: 0 }, renderAtt: { heading: 0, pitch: 0, bank: 0 }, groundElev: land(0, 0) });
+  Object.assign(flight, { heading, pitch: 0, bank: 0, speed: speed ?? flight.cfg.speeds.cruise, latDeg: lat, renderPos: { x: 0, y: 0, z: 0 }, renderAtt: { heading, pitch: 0, bank: 0 }, groundElev: land(0, 0) });
   const { spanM: width, heightM: height, lengthM: length } = aircraftFacts(id);
   const size = { width, height, length };
   registerCameraModel(flight, size);
@@ -46,7 +46,7 @@ export function over(id, { land = () => 0, towers = [], y, speed }) {
   const engine = { worldToGeo: (p) => ({ x: p.x, y: p.z }), getElevationAt: (x, z) => sim.terrain(x, z) };
   const service = (runtime.finishFlight = createFlightService({ runtime, flight, input, operations, autopilot: { mode: 'off', disengage() {} }, chase, engine }));
   const store = { screen: 'flight', phase: 'flying', cameraMode: 'chase', warpEpoch: 0, f35PilotSeat: false, aircraftId: id };
-  const anchor = new Vector3(at.x, 0, at.z);
+  const anchor = new Vector3(from.x, 0, from.z);
   const seen = { hits: [], least: Infinity, steps: 0, n: [9, -9], spin: 0, k };
   const was = camera.quaternion.clone();
   const r = {
@@ -79,7 +79,7 @@ export function over(id, { land = () => 0, towers = [], y, speed }) {
         seen.cut = s.view.cut;
         was.copy(camera.quaternion);
       }
-      if (log && seen.steps++ % 30 === 0) console.log(`${s.t.toFixed(1)} ${s.mode} north ${((at.z - flight.pos.z) / k).toFixed(0)} east ${((flight.pos.x - at.x) / k).toFixed(0)} y ${flight.pos.y.toFixed(0)} agl ${(flight.pos.y - sim.terrain(flight.pos.x, flight.pos.z)).toFixed(0)} ${(s.tas * 1.944).toFixed(0)} kt path ${(s.gamma * D).toFixed(1)} bank ${(s.bank * D).toFixed(0)} n ${s.n.toFixed(1)} danger ${s.danger.toFixed(2)} stick ${s.stick.x.toFixed(1)}`);
+      if (log && seen.steps++ % 30 === 0) console.log(`${s.t.toFixed(1)} ${s.mode} north ${((from.z - flight.pos.z) / k).toFixed(0)} east ${((flight.pos.x - from.x) / k).toFixed(0)} y ${flight.pos.y.toFixed(0)} agl ${(flight.pos.y - sim.terrain(flight.pos.x, flight.pos.z)).toFixed(0)} ${(s.tas * 1.944).toFixed(0)} kt path ${(s.gamma * D).toFixed(1)} bank ${(s.bank * D).toFixed(0)} n ${s.n.toFixed(1)} danger ${s.danger.toFixed(2)} stick ${s.stick.x.toFixed(1)}`);
       return r;
     },
     run(sec, cmd) {
@@ -154,5 +154,19 @@ part('wall', () => {
   const r = over('fighter', { land: rim, y: 2200 });
   r.run(60, () => (r.seen.hits.length ? {} : { turn: 0.06 }));
   check('one impact with the canyon wall is one: the aircraft gets itself out', r.seen.hits.length === 1 && r.seen.n[1] < 11, `${r.seen.hits.length} impacts, ${r.seen.n[1].toFixed(1)} g at the most, ${r.flight.pos.y.toFixed(0)} m`);
+});
+part('height', () => {
+  // A valley floor, and a kilometre ahead a mountain. An airliner needs six seconds to bend its path: it had never a way out, and five seconds back are none.
+  const mountain = (n) => ramp(n, 700, 3200, 900, 2600);
+  for (const id of ['airliner', 'c17']) {
+    const r = over(id, { land: mountain, y: 1060 }).run(60, {});
+    const { least, hits } = r.seen;
+    check(`who has no room behind him is given height: the ${id} below a mountain`, hits.length === 1 && r.flight.pos.y > 2600 && Math.abs(r.s.gamma) < 0.1, `${hits.length} impacts, ${least.toFixed(0)} m at the least, now at ${r.flight.pos.y.toFixed(0)} m`);
+  }
+  // A fighter that flies at the wall itself has a way out five seconds before it, and is given no more than those.
+  const r = over('fighter', { land: rim, y: 2200 });
+  let after = null;
+  r.run(34, () => { if (r.seen.hits.length && r.s.mode === 'free') after ??= r.flight.pos.y; return { turn: 0.06 }; });
+  check('and nobody who can climb out by himself is', Math.abs(after - 2200) < 5, `given back at ${after?.toFixed(0)} m`);
 });
 if (!only) process.exit();

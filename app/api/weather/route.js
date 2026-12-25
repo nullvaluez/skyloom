@@ -369,7 +369,7 @@ async function loadWeather(cLat, cLon, key) {
     try {
       const response = await fetchWithTimeout(source.url(cLat, cLon), {
         headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
-        next: { revalidate: 600 },
+        cache: 'no-store', // the memo above keeps ten minutes; Next's own cache would show the last visit's sky first
       });
 
       if (!response.ok) {

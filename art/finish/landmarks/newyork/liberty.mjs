@@ -1,4 +1,4 @@
-import { along, ball, carve, ease, limb, melt, place, pleat, shape } from '../figure.mjs';
+import { along, ball, carve, ease, face, limb, melt, place, pleat, shape } from '../figure.mjs';
 import { ccw, circle, inset, rect, unit } from '../kit.mjs';
 
 /**
@@ -58,23 +58,7 @@ function figure(x, y, z) {
  */
 function head(x, y, z) {
   const a = 0.06, hx = (x - HEAD[0]) * Math.cos(a) - (z - HEAD[2]) * Math.sin(a), hy = y - HEAD[1], hz = (x - HEAD[0]) * Math.sin(a) + (z - HEAD[2]) * Math.cos(a), ax = Math.abs(hx);
-  // skull and jaw
-  let h = melt(ball(hx, hy - 0.55, hz - 0.0, 1.40, 1.92, 1.72), ball(hx, hy + 0.86, hz - 0.42, 1.18, 1.50, 1.22), 0.7);
-  h = melt(h, ball(hx, hy + 1.98, hz - 1.22, 0.58, 0.40, 0.46), 0.5); // chin
-  h = melt(h, ball(ax - 0.74, hy + 0.42, hz - 1.06, 0.50, 0.60, 0.44), 0.5); // cheeks
-  // the eyes lie deep under a level brow
-  h = carve(h, ball(ax - 0.60, hy - 0.10, hz - 1.86, 0.48, 0.30, 0.50), 0.24);
-  h = melt(h, limb(ax, hy, hz, [0.10, 0.57, 1.68], [1.04, 0.60, 1.18], 0.20, 0.16), 0.16);
-  h = melt(h, ball(ax - 0.60, hy - 0.10, hz - 1.30, 0.34, 0.20, 0.26), 0.04);
-  h = melt(h, limb(ax, hy, hz, [0.30, 0.20, 1.52], [0.90, 0.18, 1.32], 0.075, 0.06), 0.05); // upper lid
-  h = melt(h, limb(ax, hy, hz, [0.32, -0.08, 1.50], [0.86, -0.04, 1.33], 0.05, 0.04), 0.05); // lower lid
-  // the nose
-  h = melt(h, limb(hx, hy, hz, [0, 0.66, 1.62], [0, -0.66, 2.02], 0.17, 0.20), 0.14);
-  h = melt(h, ball(ax - 0.17, hy + 0.70, hz - 1.80, 0.17, 0.15, 0.22), 0.09);
-  // the mouth, closed and full, its corners a little down
-  h = carve(h, limb(ax, hy, hz, [0, -1.24, 1.80], [0.46, -1.29, 1.58], 0.045, 0.03), 0.07);
-  h = melt(h, limb(ax, hy, hz, [0, -1.13, 1.71], [0.45, -1.23, 1.52], 0.12, 0.055), 0.06);
-  h = melt(h, limb(ax, hy, hz, [0, -1.41, 1.68], [0.32, -1.36, 1.54], 0.135, 0.06), 0.08);
+  let h = face(hx, hy, hz);
   h = melt(h, limb(x, y, z, [0.18, 26.6, -0.1], [0.24, 29.7, 0.15], 1.26, 1.02), 0.4); // neck
   // hair: everything outside an arch over the forehead, in waves that run beside its edge
   const arch = 1.30 * Math.sqrt(Math.max(0, 1 - Math.max(0, (hy + 0.2) / 2.0) ** 1.7)), off = ax - arch, wave = 0.15 * pleat((off + 0.10 * Math.sin(hy * 4 + hz * 2)) / 0.44) + 0.05 * pleat((off + 0.2 * hz) / 0.17);

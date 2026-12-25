@@ -15,6 +15,7 @@ DRIVER = dict(gear=1, flap=2, spoiler=3, fan=4, prop=4, rotor=4, slat=5)
 PID = {'gear-nose': 1, 'gear-main-left': 2, 'gear-main-right': 3, 'gear-body-left': 4, 'gear-body-right': 5, 'gear-center': 6, 'flap-in-left': 7, 'flap-out-left': 8, 'flap-in-right': 9, 'flap-out-right': 10, 'slat-left': 11, 'slat-right': 12, 'spoiler-left': 13, 'spoiler-right': 14, 'flap-right': 9, 'flap-left': 7, 'gear-fore-left': 2, 'gear-fore-right': 3, 'gear-aft-left': 4, 'gear-aft-right': 5, 'prop': 15, 'rotor': 23, 'tail-rotor': 24}
 SMOOTH = ('a350', 'b787', 'a220')                                     # one line from the nose to the roof; the others break at the windscreen
 SLOTS = 26
+NEAR = None                                                          # near.py sets itself here: the model for sixty metres takes the same way through this file
 
 
 class Air:
@@ -28,8 +29,10 @@ class Air:
     def add(s, part, mat, kind, t, island=None, mir=False, share=False):
         if mat == 'whirl': return                                  # the blur of a hero's fan
         t = tri(t) if isinstance(t, Patch) else t; k = kind.split('-')[0]; end = mat == 'primer' and kind.endswith('-tip'); zone = BY_KIND.get(k, 'BODY') if mat == 'skin' or end else BY_MAT.get(mat, 'DARK')
+        if NEAR and k in ('crown', 'antenna', 'hump'): zone = 'FAIRING'
+        if NEAR and not end and mat in NEAR.INKS: zone = NEAR.INK; t.LOC = np.full((len(t.V), 3), NEAR.INKS.index(mat) / 63.)      # what stands behind the panes has colours of its own
         if end: t.LOC = np.full((len(t.V), 3), .65)                 # the cap of a wing is painted as the wing behind its tanks
-        for p, q in ((part, t),) + (((part.replace('-right', '-left'), mirror(t)),) if mir else ()): s.out.append((p, ZONE[zone], k, s.bit, q))
+        for p, q in ((part, t),) + (((part.replace('-right', '-left'), mirror(t)),) if mir else ()): s.out.append((p, ZONE.get(zone, zone), k, s.bit, q))
 
     def slot(s, name):
         """the number of the moving part a rig part rides on"""
@@ -112,7 +115,7 @@ def tip(M, f, OUT, e):
         left = max(.2, (h - (P[-1][1] - y)) / math.sin(up)); P.append(P[-1] + [left * math.cos(up), left * math.sin(up), left * .80]); ch = c * np.concatenate([np.linspace(1, .80, n), [.34]])
         for i in range(n):
             a = ang[i] if i < n - 1 else up; a = (ang[i] + ang[i + 1]) / 2 if i < n - 1 else up; fo = Foil(P[i], P[i + 1], ch[i], ch[i + 1], .10, .10 if i < n - 1 else .085, (-math.sin(a), math.cos(a), 0), half=SECTION, crop=(.88, .5) if i == n - 1 else None)
-            if i < n - 1: surface(M, fo, 'winglet', 'airframe', 0, 1, 0, 1, 2, 18, cap=False)
+            if i < n - 1: surface(M, fo, 'winglet', 'airframe', -.08, 1.08, 0, 1, 2, 18, cap=False)      # a little over the next one: outside the bow they would gape
             else: put(fo)
         if kind == 'scimitar': put(Foil((x, y, z + .05 * c), (x + .55 * h * .45, y - .45 * h, z + .75 * c), .75 * c, .25 * c, .09, .08, (.9, .3, 0), crop=(.86, .5)))
         M.bit = 0
@@ -248,12 +251,13 @@ def hauler(M, f):
 
 
 def jet(M, f):
-    body = fuselage(M, f); IN, OUT = lifting(M, f, body); engines(M, f, body, IN, OUT); props(M, f); gear(M, f); lamps(M, f)
+    body = (NEAR.fuselage if NEAR else fuselage)(M, f); IN, OUT = lifting(M, f, body); engines(M, f, body, IN, OUT); props(M, f); gear(M, f); lamps(M, f)
+    if NEAR: NEAR.extras(M, f, body, IN, OUT)
 
 
 def build(f):
     M = Air(f); (helicopter if f.get('helicopter') else single if 'piston' in f['id'] else hauler if f['id'] == 'c17' else jet)(M, f); La = f['layout']; zc = M.info['zc']; plug = f.get('plug') or dict(fwd=-1e6, aft=1e6)
-    A, B, C = (np.zeros((SLOTS, 4)) for _ in range(3)); fans = {}
+    A, B, C = (np.zeros((NEAR.SLOTS if NEAR else SLOTS, 4)) for _ in range(3)); fans = {}
     for r in M.rig:
         if r['name'].startswith('fan'): p = fans.setdefault(r['name'], 15 + len(fans) % 8); PID[r['name']] = p
         elif r['name'] not in PID or r['drive'] not in DRIVER: continue
@@ -261,6 +265,7 @@ def build(f):
     amp = f.get('wing', {}).get('flex', .5 * f['span'] / 35) * (not f.get('helicopter')); bend = lambda x: amp * np.clip((np.abs(x) - La['rootX']) / (La['semi'] - La['rootX']), 0, 1) ** 2; V, N, PART, FLEX, UV, F, at = [], [], [], [], [], [], 0
     for part, zone, kind, bit, t in M.out:
         if not len(t.F): continue
+        at_ = NEAR and NEAR.place(f, M, zone, kind, t)
         n, pid = len(t.V), M.slot(part); x, z = t.V[:, 0], t.V[:, 2] + zc; on = kind in ('wing', 'wingtip', 'winglet', 'track') or part.startswith(('flap', 'slat', 'spoiler'))
         fl = bend(x) if on else np.zeros(n); sec = np.zeros(n)
         if kind == 'body': sec = np.where(z < plug['fwd'], -1, np.where(z > plug['aft'], 1, 0))
@@ -268,7 +273,8 @@ def build(f):
         if kind in ('nacelle', 'pylon', 'duct', 'lip', 'fan', 'core', 'nozzle', 'hot', 'prop', 'spinner', 'intake', 'exhaust') and str(f['eng'].get('mount')).startswith('wing') and abs(x.mean()) > .5: ex = min((abs(e['x']) for e in La['engines']), key=lambda q: abs(q - abs(x.mean()))); fl = np.full(n, float(bend(np.array(ex)))); sec[:] = 0
         if part.startswith('gear-main') or part.startswith('wheel-main'): fl = np.full(n, float(bend(np.array(abs(M_x(M, part))))))
         if kind == 'lamp' and not f.get('helicopter'): fl = bend(x) * (np.abs(x) > .4 * La['semi'])
-        V.append(t.V); N.append(t.N); PART.append(np.stack([np.full(n, zone), np.full(n, pid), np.full(n, bit), sec], 1)); FLEX.append(fl); UV.append(t.LOC[:, :2] if zone in (1, 2, 16) else np.stack([np.clip((z - z.min()) / max(np.ptp(z), .01), 0, 1), np.zeros(n)], 1)); F.append(t.F + at); at += n
+        V.append(t.V); N.append(t.N); PART.append(np.stack([np.full(n, zone), np.full(n, pid), np.full(n, bit), sec], 1)); FLEX.append(fl); UV.append(at_ if NEAR else t.LOC[:, :2] if zone in (1, 2, 16) else np.stack([np.clip((z - z.min()) / max(np.ptp(z), .01), 0, 1), np.zeros(n)], 1)); F.append(t.F + at); at += n
+    if NEAR: return NEAR.finish(f, M, V, N, PART, FLEX, UV, F, dict(A=A.round(5).tolist(), B=B.round(5).tolist(), C=C.round(5).tolist()))
     V, N, PART, FLEX, UV, F = np.concatenate(V), unit(np.concatenate(N)), np.concatenate(PART), np.concatenate(FLEX), np.concatenate(UV), np.concatenate(F); drv = A[PART[:, 1].astype(int), 3]; hide = (drv == 1) | (drv == 3); bits = PART[:, 2].astype(int); base = f['variants'].get('base', 0); dark = np.full(len(V), .25)
     # Two engines or two wingtips share a place: each variant is shaded without the others.
     for mask, who in ((base, (bits == 0) | (bits & base > 0)), (~base, (bits > 0) & (bits & base == 0))):

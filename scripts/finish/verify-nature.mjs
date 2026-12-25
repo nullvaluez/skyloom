@@ -8,7 +8,10 @@ import { PbfReader } from 'pbf';
 import { Vector3 } from 'three';
 
 register('../_node-resolve.mjs', import.meta.url);
-const { seasonOf, seasonAt } = await import('../../lib/fly/finish/nature/season.js');
+const { leafyShare, seasonOf, seasonAt } = await import('../../lib/fly/finish/nature/season.js');
+// Far woods stand as bare as the trees round here: a number whatever lies among the tiles, for one that is none paints them black (n52).
+{ const tile = (trees, deciduous, state = 'live') => ({ state, stats: { trees, deciduous } });
+  assert.equal(leafyShare([tile(3000, 0.9), tile(1000, 0.1), { state: 'live', stats: { trees: 40 } }, { state: 'live' }, tile(9000, 0, 'loading')]), 0.7); assert.equal(leafyShare([tile(100, 1)]), null); assert.equal(leafyShare([]), null); }
 const { PX, balance, encode, wear } = await import('../../lib/fly/finish/nature/photo-balance.js');
 const S = await import('../../lib/fly/finish/nature/species.js');
 
@@ -90,6 +93,41 @@ for (let f = 0; f < S.TREE_FORMS; f++) for (let c = 0; c < 256; c++) for (let i 
   assert.ok(draw.models.get(FORM.maple * 4 + 3).count > 20, 'trees around the eye throw shadows');
 }
 
+// ---- winter: bare crowns are laid over what is behind them, the farthest first; leafy ones stay out of that list
+{
+  const { PerspectiveCamera } = await import('three'), { TreeDraw } = await import('../../lib/fly/finish/nature/tree-draw.js'), { Trees } = await import('../../lib/fly/finish/nature/trees.js'), { createForestUniforms } = await import('../../lib/fly/finish/nature/tree-material.js'), { forestTier } = await import('../../lib/fly/finish/nature/forest-config.js'), { BARE_BOOK, BOOK } = await import('../../lib/fly/finish/nature/tree-bake.js');
+  for (const b of [BOOK, BARE_BOOK]) assert.ok(b.frames ** 2 * b.forms.length <= 2048, 'an array texture holds 2048 pictures');
+  const tier = forestTier('ultra'), draw = new TreeDraw(createForestUniforms(), true, new Trees({ forms }, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.length))); draw.warmed = 9;
+  const span = 2048, list = []; for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) list.push((i + 0.5) / 128, (j + 0.5) / 128, FORM.maple, 4, 14, 0);
+  const { rows: _rows, ...made } = encodeTrees(new Float32Array(list), 8), tile = () => ({ ...made, ring: 'near', slot: 0, birth: 1, B: 8, span, cx: 0, cz: 0, start: 0, shapedAt: 1, formsIn: [FORM.maple], shape: Float64Array.from({ length: 256 }, (_, i) => [((i >> 2) % 8 - 3.5) * 256, 100, ((i >> 5) - 3.5) * 256, 4][i & 3]) });
+  const camera = new PerspectiveCamera(62, 1.78, 1, 1e4); camera.position.set(-900, 400, 0); camera.lookAt(300, 100, 0); camera.updateMatrixWorld();
+  const see = (bare) => draw.update({ tiles: new Map([['a', tile()]]) }, { camera, ax: 0, az: 0, eye: camera.position, k: 1, bend: { cx: 0, cz: 0, k: 0 }, tier, weight: 1, now: 1, covered: () => false, nearCell: (t) => t.nearIds, height: () => 100, season: bare, bare: () => bare });
+  see(1); const far = draw.far, wood = draw.bare, blocks = new Map(made.blocks.reduce((m, v, i, B) => (i % 2 ? m : [...m, [v * 6, i / 2]]), [])), away = (start) => { const b = blocks.get(start), x = (b % 8 - 3.5) * 256, z = (Math.floor(b / 8) - 3.5) * 256; return Math.max(0, Math.hypot(x + 900, z) - 181); };
+  assert.ok(wood._multiDrawCount > 20 && wood._multiDrawCount === far._multiDrawCount, 'a bare wood is drawn as see-through pictures');
+  for (let i = 1; i < wood._multiDrawCount; i++) assert.ok(away(wood._multiDrawStarts[i]) <= away(wood._multiDrawStarts[i - 1]) + 2, 'far crowns before near ones');
+  assert.ok(draw.bareDepth._multiDrawCount <= wood._multiDrawCount && draw.bareDepth.visible, 'and their depth follows for the near ones');
+  see(0); assert.equal(wood._multiDrawCount, 0, 'a wood in leaf has none'); assert.ok(!wood.visible && far._multiDrawCount > 20);
+}
+
+// ---- far off a wood is groves of nine, and between houses every tree stands alone, the more and the larger the more trees the land cover sees there
+{
+  const { STAND } = await import('../../lib/fly/finish/nature/species.js'), WORLD = 2 * Math.PI * 6378137, tileSpan = WORLD / 4096, [x, y] = [1103, 1547], cx = -WORLD / 2 + (x + 0.5) * tileSpan, cz = -WORLD / 2 + (y + 0.5) * tileSpan, k = Math.cosh(cz / 6378137), W = FOREST_CFG.worker;
+  // Left a wood, in the middle houses under many trees, on the right a new estate: of ten squares none, five or half a one with a tree in it.
+  const cover = Uint8Array.from({ length: 65536 }, (_, i) => { const c = i % 256, q = (Math.imul(i, 2654435761) >>> 0) / 4294967296; return c < 80 ? 10 : q < (c < 170 ? 0.5 : 0.05) ? 10 : 50; });
+  const { rows } = plantForest({ vt: { layers: {} }, tileSpan, k, z: 12, x, y, cx, cz, worldCover: cover, options: { wildForest: { ...W, near: undefined, far: undefined, ...W.far, ring: 'far' } } }).wildForest, count = (from, to) => { let groves = 0, alone = 0, area = 0; for (let i = 0; i < rows.length; i += 4) { const u = (rows[i] & 65535) / 256, r = (rows[i + 1] & 255) * 0.12; if (!(rows[i + 1] >>> 8 & 255) || u < from || u >= to) continue; if ((rows[i + 1] >>> 16 & 63) >= STAND) groves++; else { alone++; area += Math.PI * r * r; } } return { groves, alone, share: area / ((to - from) / 256 * (tileSpan / k) ** 2) }; };
+  const wood = count(0, 72), old = count(90, 160), young = count(180, 256);
+  assert.ok(wood.groves > 5000 && wood.alone < 0.02 * wood.groves, `a wood: ${JSON.stringify(wood)}`); assert.ok(!old.groves && !young.groves, 'no grove buries a street');
+  assert.ok(old.share > 0.14 && old.share < 0.4 && young.share > 0.02 && young.share < 0.4 * old.share, `crowns over ${old.share.toFixed(2)} of an old quarter, ${young.share.toFixed(2)} of a new one`);
+}
+
+// ---- hoarfrost: a cold clear night leaves it, noon, a warm place, cloud and wind have none
+{
+  const { frostAt, seasonAt, seasonOf } = await import('../../lib/fly/finish/nature/season.js'), at = (lat, lon, day) => seasonAt(seasonOf(lat, lon, Date.parse(day)), 270).tempC;
+  const ohio = at(40.16, -83.08, '2026-12-25T13:00Z');
+  assert.ok(frostAt(ohio, 7.4) > 0.8 && frostAt(ohio, 2) > 0.6, 'Powell is white at a Christmas sunrise'); assert.ok(frostAt(ohio, 12) === 0 && frostAt(ohio, 17) === 0, 'and brown at noon and in the evening');
+  assert.ok(frostAt(ohio, 7.4, { overcast: 1 }) < 0.25 && frostAt(ohio, 7.4, { windMps: 12 }) === 0 && frostAt(ohio, 7.4, { wet: 1 }) === 0); assert.equal(frostAt(at(-22.9, -43.2, '2026-07-01T10:00Z'), 6.5), 0, 'never in Rio');
+}
+
 // ---- the ground's relief finds its place in the terrain program, and the old scans leave it
 globalThis.window ??= { location: { search: '' } };
 const { natureRelief, natureScans, natureLight } = await import('../../lib/fly/finish/nature/ground-materials.js'), { wildSurfaceLand } = await import('../../lib/fly/wild/terrain-surface.js'), { CINEMATIC_MATERIAL_GLSL } = await import('../../lib/fly/cinematic-materials.js');
@@ -131,4 +169,4 @@ for (const row of FALLS) { const f = placeFall(row), run = Math.hypot(f.fx - f.x
 const one = placeFall(FALLS[0]), g = buildFalls([{ f: one, ground: Float32Array.from({ length: 48 }, (_, i) => 2000 - 446 * Math.min(1, Math.max(0, (i - 4) / 36))) }], one.x, one.z), pos = g.attributes.position.array;
 assert.ok(pos.every(Number.isFinite)); let top = -Infinity, low = Infinity; for (let i = 1; i < 41 * 5 * 3; i += 3) { top = Math.max(top, pos[i]); low = Math.min(low, pos[i]); }
 assert.ok(top - low > 420 && top - low < 460, `the ribbon is as high as the rock (${(top - low).toFixed(0)} m)`);
-console.log('nature: season, photo pages, trees, planting, relief and falls hold');
+console.log('nature: season, photo pages, trees, planting, bare woods, frost, relief and falls hold');

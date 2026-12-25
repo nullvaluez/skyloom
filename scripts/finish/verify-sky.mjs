@@ -13,7 +13,7 @@ const { SkyField } = await import('../../lib/fly/finish/sky/sky-field.js');
 const full = buildCloudMap(), again = buildCloudMap(), n = MAP_SIZE;
 check('the same map every time', full.edge.every((v, i) => v === again.edge[i]) && full.top.every((v, i) => v === again.top[i]));
 for (const cover of [0.17, 0.22, 0.27]) {
-  const off = coverOffset(full.offsets.cumulus, cover), got = full.edge.reduce((a, v) => a + (v + off > 0), 0) / full.edge.length;
+  const off = coverOffset(full.offsets.cumulus, cover), got = full.edge.reduce((a, v, i) => a + (v + off > 0 && full.age[i] <= 0.6), 0) / full.edge.length; // veils come on top
   check(`${cover * 100} % cover is ${cover * 100} % cover`, Math.abs(got - cover) < 0.02, got.toFixed(3));
 }
 const seam = Math.max(...Array.from({ length: n }, (_, z) => Math.abs(full.edge[z * n] - full.edge[z * n + n - 1])));
@@ -64,6 +64,44 @@ check('arrivals open on clear sky overhead', blue >= 38, `${blue} of 40`);
 check('arrivals keep the upper view blue', open >= 36, `${open} of 40`);
 check('arrivals have a tower ahead', towers >= 36, `${towers} of 40`);
 console.log(`      one arrival is composed in ${((performance.now() - t0) / 40).toFixed(0)} ms at most, in ${(piece / 40).toFixed(0)} pieces`);
+
+// On the level of the bases an eye sees them all edge on: one ruled line across the sky that takes every summit off. No title, no arrival stands there.
+globalThis.window ??= { location: { search: '' }, addEventListener() {}, removeEventListener() {} };
+const { DESTINATIONS } = await import('../../lib/fly/destinations.js');
+const MOUNTAINS = { 'grand-canyon': [1300, 2000, 2700], 'swiss-alps': [790, 2720, 4100], yosemite: [1200, 2350, 2600], napali: [0, 900, 1250], geirangerfjord: [0, 1350, 1700] }; // the floor, what four of five places lie under, the summit
+const reaches = (d, low, away = 0) => {
+  const f = new SkyField(), [ground, high, peak] = MOUNTAINS[d.id] ?? [d.groundM, NaN, NaN];
+  f.arrived = { x: 0, y: d.altM, z: 0 };
+  f.weather({ pos: { x: away, y: d.altM, z: 0 }, k: 1, ground, high, peak, city: 0.5, settled: true, wx: { report: { low, tempC: 12, humidityPct: 62 } } }, Infinity);
+  return { under: f.base - d.altM, over: d.altM - f.base - (f.deck > 0.3 ? f.layer.cellsTall : 0), base: f.base };
+};
+const level = [];
+for (const d of DESTINATIONS) for (const low of [30, 45, 62, 76, 90]) { const { under, over } = reaches(d, low); if (under < 419 && over < 250) level.push(`${d.id} ${low} %`); }
+check('no arrival stands on the level of the bases', level.length === 0, level.join(', '));
+const alps = DESTINATIONS.find((d) => d.id === 'swiss-alps');
+check('over the Alps a closed deck is a sea with summits in it', reaches(alps, 76).over > 400 && reaches(alps, 90).over > 400, `${Math.round(reaches(alps, 76).over)} m under the eye`);
+check('elsewhere it stays off the place', DESTINATIONS.every((d) => d === alps || [76, 90].every((low) => reaches(d, low).under > 400)));
+check('the bases sink back once the eye has left', Math.abs(reaches(alps, 45, 70000).base - 3100) < 40 && reaches(alps, 45, 19000).base === reaches(alps, 45).base, `${Math.round(reaches(alps, 45, 70000).base)} m`);
+
+// The land under the clouds: right everywhere round the eye, behind a curtain at once, in flight a few questions a frame.
+const { LandMap } = await import('../../lib/fly/finish/sky/land-map.js');
+const { DataUtils } = await import('three');
+const relief = (x, z) => 2000 + 900 * Math.sin(x / 5200) * Math.cos(z / 6100), R = 6378137, landMap = new LandMap();
+let questions = 0, most = 0;
+const ground = { getGroundAt: (lon, lat) => { questions++; return { elev: relief((lon * Math.PI * R) / 180, -R * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))) }; } };
+const wrong = (x, z, k) => { // the map read as the shader reads it, in metres from the eye
+  const u = { uSkyLand: {}, uSkyLandAt: { value: { set(...v) { this.v = v; } } } }; let off = 0;
+  landMap.place(u, x, z, k, 0);
+  const [a, b, s] = u.uSkyLandAt.value.v, n = landMap.texture.image.width;
+  for (let i = 0; i < 400; i++) { const w = i * 2.4, d = (i / 400) * 22000, px = (((a + Math.sin(w) * d * s) % 1) + 1) % 1, pz = (((b + Math.cos(w) * d * s) % 1) + 1) % 1, i0 = Math.floor(px * n), j0 = Math.floor(pz * n); off = Math.max(off, Math.abs(DataUtils.fromHalfFloat(landMap.texels[j0 * n + i0]) - relief(x + Math.sin(w) * d * k, z + Math.cos(w) * d * k))); }
+  return off;
+};
+for (let i = 0; i < 40; i++) landMap.update(ground, 880000, -5880000, 1.45, true, 1 / 30);
+const atOnce = wrong(880000, -5880000, 1.45);
+let flown = 880000;
+for (let i = 0; i < 4200; i++) { const was = questions; landMap.update(ground, flown += 6, -5880000, 1.45, false, 1 / 60); most = Math.max(most, questions - was); }
+check('the clouds know the land round the eye', atOnce < 110 && wrong(flown, -5880000, 1.45) < 110, `${atOnce.toFixed(0)} m off at most behind the curtain, ${wrong(flown, -5880000, 1.45).toFixed(0)} after 17 km`);
+check('it asks a dozen heights a frame', most <= 12, String(most));
 
 // The air other areas fly and sound by: finite, in range, eased, and it knows the clouds.
 const { updateAir } = await import('../../lib/fly/finish/sky/air.js');
