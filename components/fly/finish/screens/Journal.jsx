@@ -6,6 +6,8 @@ import { useScreen } from '@/lib/fly/finish/screens/focus-stack';
 import { runClock } from '@/lib/fly/finish/screens/hud-run';
 import { dayOf, marksOf, onMap, placesOf, typesOf, wallOf } from '@/lib/fly/finish/screens/journal';
 import { coursePath } from '@/lib/fly/finish/screens/medal';
+import { lowWords } from '@/lib/fly/finish/game/low-run';
+import { lowRuns } from '@/lib/fly/finish/game/saves';
 import { useExplorationStore } from '@/stores/exploration-store';
 import { useFlyAtlasStore } from '@/stores/fly-atlas-store';
 import { useFlyStore } from '@/stores/fly-store';
@@ -73,9 +75,10 @@ export function Journal({ runtime }) {
   const places = useMemo(() => placesOf(journal, visits), [journal, visits]);
   const types = useMemo(() => typesOf(spots), [spots]);
   const marks = useMemo(() => marksOf(earned), [earned]);
+  const lows = useMemo(() => lowRuns(), []);
   const photos = journal.photos ?? [];
   const won = wall.filter((c) => c.medal).length;
-  const PARTS = [['medals', 'Medals', won], ['places', 'Places', places.length], ['photos', 'Photographs', photos.length], ['aircraft', 'Aircraft', spots.length], ['marks', 'Marks', earned.length]];
+  const PARTS = [['medals', 'Medals', won], ['low', 'Low runs', lows.length], ['places', 'Places', places.length], ['photos', 'Photographs', photos.length], ['aircraft', 'Aircraft', spots.length], ['marks', 'Marks', earned.length]];
 
   useEffect(() => {
     useExplorationStore.getState().hydrate();
@@ -107,6 +110,9 @@ export function Journal({ runtime }) {
       </nav>
       <div className="sk-journal-body" key={part}>
         {part === 'medals' && <Wall runtime={runtime} rows={wall} open={open} />}
+        {part === 'low' && <Rows rows={lows} empty="Stay below 200 feet, faster than 250 knots, for a mile or more. The longest run of every place stands here.">
+          {(r) => <button key={r.key} type="button" className="sk-word" data-sk-nav="under" onClick={() => open(onMap({ name: r.place, lat: r.lat, lon: r.lon }))}><b>{r.place}</b> <span>{lowWords(r)}, <span className="sk-run">{r.kt}</span> knots, {dayOf(r.at)}</span></button>}
+        </Rows>}
         {part === 'places' && <>
           <p className="sk-facts">{some(places.length, 'place')}{some(journal.landings.length, 'landing')}</p>
           <Rows rows={places.slice(0, 80)} empty="Fly low over a place, or land there, and its name stands here.">

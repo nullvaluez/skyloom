@@ -44,9 +44,9 @@ trunk_deg = lambda V: np.degrees(np.arctan2(V[:, 1] - ny(V[:, 2] + L / 2), V[:, 
 
 def build(M):
     M.info['zc'] = L / 2; hull(M); wings(M); slots(M); cockpit(M); gear(M); fittings(M)
-    M.info.update(span=13.6, height=4.6, clearance=-GND, eye=[0, .62, Z(4.55)], engines=[dict(pos=[sg * 1.20, -.045, Z(16.25)], radius=.40) for sg in (-1, 1)], nozzle=[1.20, -.045, Z(END), 1.15], tips=[[sg * 6.8, -.02, Z(13.2)] for sg in (-1, 1)],
+    M.info.update(span=13.6, height=4.6, clearance=-GND, eye=[0, .62, Z(4.55)], engines=[dict(pos=[sg * 1.20, -.045, Z(16.25)], radius=.40) for sg in (-1, 1)], nozzle=[1.20, -.030, Z(END - .30), 1.68], tips=[[sg * 6.8, -.02, Z(13.2)] for sg in (-1, 1)],
                   lights=dict(tail=[0, .20, Z(15.6)], beacon=[0, -.80, Z(8.2)], landing=[[0, -1.1, Z(4.3)], [0, -1.1, Z(4.3)]]), gear=dict(points=[[-1.86, GND + .42, Z(10.55)], [1.86, GND + .42, Z(10.55)], [0, GND + .30, Z(4.72)]], radius=.42, noseRadius=.30),
-                  house=[[.222, .250, .244], [.128, .136, .130], [.60, .255, .075]], metal=[.34, .31, .285])
+                  house=[[.222, .250, .244], [.128, .136, .130], [.60, .255, .075]], metal=[.306, .313, .322])
 
 
 def hull(M):
@@ -69,15 +69,10 @@ def hull(M):
 
 
 def slots(M):
-    """flat nozzles: two fixed side walls, two toothed ramps, a glowing slot"""
-    x0, y0, w = 1.20, -.045, .50; z0, z1 = Z(END - .05), Z(16.25); M.part('nozzle-right', 'nozzle', (x0, y0, z0), (0, 0, 1)); u = np.linspace(-1, 1, 41); saw = .17 * (1 - 2 * np.abs((u * 2.) % 1 - .5) * 1.) * 1.
-    for sg in (1, -1):
-        rows = [np.stack([x0 + u * w, y0 + sg * (.375 - .175 * t ** 1.5) * np.ones(41), z0 + (z1 - z0) * t + saw * t ** 6], -1) for t in np.linspace(0, 1, 14)]; inn = [np.stack([x0 + u * (w - .02), y0 + sg * (.335 - .155 * t) * np.ones(41), z0 + (z1 - z0) * t + saw * t ** 6 - .004], -1) for t in np.linspace(-.6, 1, 14)]
-        M.add('nozzle-right', 'petal', 'nozzle', orient(Patch('n', np.array(rows)), (0, sg, 0)), None, True); M.add('nozzle-right', 'inpetal', 'nozzle', orient(Patch('n', np.array(inn)), (0, -sg, 0)), None, True); M.add('nozzle-right', 'seal', 'nozzle', orient(Patch('n', np.stack([rows[-1], inn[-1]])), (0, 0, 1)), None, True)
-        for k in np.linspace(-.6, .6, 4): r = np.array([[x0 + k * w, y0 + sg * (.383 - .175 * t ** 1.5), z0 + (z1 - z0) * t] for t in np.linspace(.05, .82, 8)]); M.add('nozzle-right', 'seal', 'nozzle', tube(r, .012, 6), None, True)
-        side = np.array([[[x0 + sg * w * f, y0 + v * h, z0 + (z1 - z0) * t] for v in (-1, 1)] for t, h in zip(np.linspace(0, .86, 8), .385 - .15 * np.linspace(0, .86, 8) ** 1.5) for f in (1.03,)]); M.add('airframe', 'petal', 'nozzle', orient(Patch('s', side), (sg, 0, 0)), None, True); M.add('airframe', 'inpetal', 'nozzle', orient(Patch('s', side * [1, 1, 1] - [sg * .03, 0, 0]), (-sg, 0, 0)), None, True)
-    q = np.array([[[x0 + a * w * .98, y0 + b * .33, z0 + z] for a in (-1, 1)] for b, z in ((-1, -.55), (1, -.55))]); M.add('airframe', 'hot', 'nozzle', orient(Patch('h', q), (0, 0, 1)), None, True)
-    for k in np.linspace(-.7, .7, 5): M.add('airframe', 'liner', 'nozzle', tube([[x0 + k * w, y0 - .31, z0 - .42], [x0 + k * w, y0 + .31, z0 - .42]], .016, 6), None, True)
+    """flat nozzles that grow out of the nacelles: a wedge of burnt titanium with a notched edge, the flame side pale, the duct dark"""
+    s0 = END - .30; M.part('nozzle-right', 'nozzle', (1.20, -.045, Z(s0)), (0, 0, 1))
+    top, low = float(deck_top(np.array(1.20), np.array(END))) - .035, float(ny(END) - nb(END)) + .006      # its upper flap goes on where the deck ends
+    slot_nozzle(M, 'nozzle-right', (float(nx(END)), (top + low) / 2, float(na(END)) - .006, (top - low) / 2, .15), (1.20, -.030, .490, .128, .018), Z(s0), Z(16.48), notch=.26, throat=(.55, .095))
 
 
 def wings(M):
@@ -108,6 +103,6 @@ def fittings(M):
     q = FIN.point(np.array(.885), np.array(.90), 0); pod(M, a, q, .055, .56); M.add(a, 'visor', 'pod', ball(q + [0, 0, .285], (.036, .036, .050), 16), None, True)
     tracks(M, WING, (.16, .36), .32, .30, .745, .015, (('flap-right', .03, .48),)); tracks(M, WING, (.62, .82), .25, .34, .745, .012, (('aileron-right', .49, .95),))
     y = float(deck_top(0, 9.4)); M.add(a, 'lampred', 'lamp', ball((0, y, Z(9.4)), (.042, .052, .070), 16, lat=(0, PI / 2)))
-    tail_hook(M, (float(deck_bot(0, 11.9)) + .02, Z(11.9)), (-2.35, 6.2), -.50)
+    tail_hook(M, (float(deck_bot(0, 11.9)) + .02, Z(11.9)), (-2.35, 6.2), -.315)
     for g in (1, -1): M.add('gear-nose-lower', 'gear', 'gear', tube([[g * .055, GND + .62, Z(4.60)], [g * .050, GND + .50, Z(4.28)], [g * .030, GND + .40, Z(4.02)]], [.022, .020, .020], 10))
     M.add('gear-nose-lower', 'steel', 'gear', tube([[-.10, GND + .385, Z(4.00)], [.10, GND + .385, Z(4.00)]], .026, 12))      # its head takes the shuttle of a catapult

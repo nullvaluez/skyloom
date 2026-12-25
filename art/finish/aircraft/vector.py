@@ -140,7 +140,7 @@ def build(M):
     M.info.update(span=14.0, height=5.2, clearance=-GND, eye=[0, .60, Z(5.42)], engines=[dict(pos=[sg * NOZ[0], NOZ[1], Z(18.72)], radius=.46) for sg in (-1, 1)], nozzle=[NOZ[0], NOZ[1], Z(17.42), 1.36],
                   tips=[[sg * 7.0, -.02, Z(13.9)] for sg in (-1, 1)], lights=dict(tail=[0, -.012, Z(19.2)], beacon=[0, float(deck_bot(0, 12.2)) - .03, Z(12.1)], landing=[[0, -1.02, Z(5.92)], [0, -1.02, Z(5.92)]]),
                   gear=dict(points=[[-1.88, GND + .42, Z(12.05)], [1.88, GND + .42, Z(12.05)], [0, GND + .29, Z(6.05)]], radius=.42, noseRadius=.29),
-                  house=[[.585, .600, .600], [.160, .185, .218], [.539, .144, .0357]], metal=[.50, .465, .425])
+                  house=[[.585, .600, .600], [.160, .185, .218], [.539, .144, .0357]], metal=[.455, .466, .478])
 
 
 def hull(M):

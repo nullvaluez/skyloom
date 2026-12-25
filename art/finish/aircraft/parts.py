@@ -87,6 +87,37 @@ def scoop(M, top, zc, x, s0, width, height, length, mir=True):
     M.add('airframe', 'lip', 'scoop', orient(Patch('l', np.stack([rim, lip])), (0, 0, -1)), None, mir); m = orient(Patch('m', np.stack([lip, deep])), (0, 1, 0)); m.N, m.flip = -m.N, not m.flip; M.add('airframe', 'dark', 'scoop', m, None, mir); M.add('airframe', 'dark', 'scoop', cap(deep, (0, 0, -1)), None, mir)
 
 
+def section(n, a, b, r):
+    """A rectangle of half width a and half height b with corners of radius r, once round from the middle of the right flank over the top: x, y, 1 on the upper side and -1 on the lower one, how far across (-1..1)."""
+    w, h, arc = a - r, b - r, PI / 2 * r; seg = np.cumsum([0, h, arc, 2 * w, arc, 2 * h, arc, 2 * w, arc, h]); at = np.cumsum([0, .04, .07, .25, .07, .08, .07, .25, .07, .10]); d = np.interp(np.linspace(0, 1, n), at / at[-1], seg)
+    x, y, top = np.zeros(n), np.zeros(n), np.zeros(n); i = np.clip(np.searchsorted(seg, d, 'right') - 1, 0, 8); e = d - seg[i]
+    for k, (cx, cy) in enumerate(((w, h), (-w, h), (-w, -h), (w, -h))): m = i == 1 + 2 * k; t = PI / 2 * k + e[m] / max(r, 1e-6); x[m], y[m] = cx + r * np.cos(t), cy + r * np.sin(t); top[m] = 1 if k < 2 else -1
+    for k, fx, fy, sg in ((0, lambda e: 0 * e + a, lambda e: e, 0), (2, lambda e: w - e, lambda e: 0 * e + b, 1), (4, lambda e: 0 * e - a, lambda e: h - e, 0), (6, lambda e: -w + e, lambda e: 0 * e - b, -1), (8, lambda e: 0 * e + a, lambda e: -h + e, 0)): m = i == k; x[m], y[m], top[m] = fx(e[m]), fy(e[m]), sg
+    return x, y, top, np.clip(x / a, -1, 1)
+
+
+def ease(t): return t * t * (3 - 2 * t)
+
+
+def slot_nozzle(M, part, root, exit_, z0, z1, teeth=2, notch=.20, throat=(.60, .115), deep=1.7, mir=True, n=180):
+    """A flat nozzle that grows out of the hull. root, exit_ = (x, y, half width, half height, corner) of its section where it leaves the nacelle and at its lips. One shell of burnt titanium that closes to a wedge,
+    its flanks part of it, the edges above and below cut into `teeth`; behind the lips the flame side, narrow at the throat (metres ahead of the lips, half height), then a dark duct with vanes and the heat far down in it."""
+    root, exit_ = np.array(root, float), np.array(exit_, float); f = lambda t: root + (exit_ - root) * np.array([t, t, t ** 1.2, t ** 1.25, min(1, t * 1.5)]); add = lambda mat, p, moves=True: M.add(part if moves else 'airframe', mat, 'nozzle', p, None, mir); L, skin_ = z1 - z0, .024
+    saw = lambda u, top: np.where(top != 0, notch * (np.abs(((u + 1) / 2 * teeth + .5) % 1 - .5) * 2 - 1), -notch)      # points between, notches where the flaps meet the flanks; those end where the notches do
+    def ring(t, inset=0.): x, y, a, b, r = f(t); X, Y, top, u = section(n, a - inset, b - inset, max(r - inset, .006)); return np.stack([x + X, y + Y, z0 + L * t + saw(u, top) * t ** 5], -1)
+    def inward(p): orient(p); p.N, p.flip = -p.N, not p.flip; return p
+    add('petal', orient(Patch('shell', np.array([ring(t) for t in np.linspace(0, 1, 30) ** .9])))); add('seal', orient(Patch('lip', np.stack([ring(1.), ring(1., skin_)])), (0, 0, 1)))
+    x1, y1, a1, b1, r1 = exit_; x0, y0, a0, b0, r0 = root; (zt, bt), flame, duct = throat, [], []
+    for t in np.linspace(0, 1, 9): X, Y, top, u = section(n, a1 - skin_ - .02 * t, (b1 - skin_) * (1 - t ** 1.4) + bt * t ** 1.4, .012 + .03 * t); flame.append(np.stack([x1 + X, y1 + Y, z1 + saw(u, top) * (1 - t) ** 3 - zt * t], -1))      # from the lips in to the throat
+    for t in np.linspace(0, 1, 10): k = ease(t); X, Y, _, _ = section(n, a1 - skin_ - .02 + (a0 * .90 - a1) * t, bt + (b0 * .92 - bt) * k, .042 + (b0 * .80 - .04) * k); duct.append(np.stack([x1 + (x0 - x1) * t + X, y1 + (y0 - y1) * t + Y, np.full(n, z1 - zt - (deep - zt) * t)], -1))      # and on, round again toward the engine
+    add('inpetal', inward(Patch('flame', np.array(flame)))); add('liner', inward(Patch('duct', np.array(duct))), False); q = duct[-1]; c = np.array([x0, y0, q[0, 2]]); add('hot', orient(Patch('wall', np.stack([q, c + (q - c) * .02])), (0, 0, 1)), False)
+    for r_ in (.36, .66): add('hot', tube((c + (q - c) * r_ + [0, 0, .30])[::6], .022, 6), False)
+    for a in np.linspace(0, PI, 5)[:-1]: d = np.array([a0 * .8 * math.cos(a), b0 * .84 * math.sin(a), 0]); add('hot', tube([c - d + [0, 0, .26], c + d + [0, 0, .26]], .015, 6), False)
+    lift = lambda p: p + np.sign(p - p.mean(0)) * [.0022, .0022, 0]; add('seal', orient(Patch('hinge', np.stack([lift(ring(.36)), lift(ring(.372))]))))      # where the flaps hinge, and the joints between their plates
+    for u in (-.36, .36):
+        for sg in (1, -1): add('seal', orient(Patch('joint', np.array([[[f(t)[0] + (u + d) * f(t)[2], f(t)[1] + sg * (f(t)[3] + .0022), z0 + L * t] for d in (-.011, .011)] for t in np.linspace(.39, .86, 12)])), (0, sg, 0)))
+
+
 def tail_hook(M, pivot, tip, stow, r=.042):
     """an arresting hook, striped as crews paint it: pivot and tip = (y, z) of its ends when it hangs, stow = height of the tip when it lies under the tail"""
     a, b = np.array([0, *pivot]), np.array([0, *tip]); ln = float(np.linalg.norm(b - a)); down, up = math.atan2(a[1] - b[1], b[2] - a[2]), math.asin((a[1] - stow) / ln); M.part('hook', 'hook', tuple(a), (1, 0, 0), down - up)

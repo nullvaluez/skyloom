@@ -19,6 +19,7 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { BLOCK, FACADES, KIND, LIGHT_MAX, PLAIN, POSITION_UNIT, STRIDE, UV_UNIT, facadeIndex, plainIndex } from '../../../lib/fly/finish/landmarks/surfaces.js';
 import { PLACES, SITES } from '../../../lib/fly/finish/landmarks/sites.js';
 import { Kit } from './kit.mjs';
+import { studioModel } from './studio/lighting.mjs';
 import { groundAt } from './measure.mjs';
 
 const here = import.meta.dirname, aside = process.argv.find((a) => a.startsWith('--out='))?.slice(6), out = aside ?? path.resolve(here, '../../../public/finish/landmarks'), cache = path.resolve(here, '../../../../../../.graphics-review/finish/landmarks/cache');
@@ -115,7 +116,9 @@ function clearances(k, { yaw, line }) {
 async function make(site) {
   const file = path.join(cache, `${site.id}.json`), bin = path.join(cache, `${site.id}.bin`);
   if (only.length && !only.includes(site.id) && existsSync(file)) return { meta: JSON.parse(readFileSync(file)), blob: readFileSync(bin) };
-  const t0 = performance.now(), build = (await import(pathToFileURL(path.join(here, place, `${site.make ?? site.id}.mjs`)).href)).default, blobs = [], meta = { id: site.id, levels: [], solids: [] };
+  const t0 = performance.now(), blobs = [], meta = { id: site.id, levels: [], solids: [] };
+  const build = site.make === 'blender' ? await studioModel(site)
+    : (await import(pathToFileURL(path.join(here, place, `${site.make ?? site.id}.mjs`)).href)).default;
   let at = 0; const push = (bytes) => { const from = at; blobs.push(bytes); at += bytes.byteLength; const pad = (4 - (at % 4)) % 4; if (pad) { blobs.push(new Uint8Array(pad)); at += pad; } return [from, bytes.byteLength]; };
   const kits = [0, 1, 2].map((lod) => { const k = new Kit(lod); k.at([0, 0, 0], site.yaw ?? 0, () => build(k, site)); if (site.foot === 'ground' && lod < 2 && !site.hand && !site.turn) k.skirt(6); return k; }), box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
   for (const k of kits) {

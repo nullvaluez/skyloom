@@ -155,6 +155,7 @@ export function useFlyAudio(runtime) {
       } else {
         quietBed(audio);
         bedQuiet = true;
+        if (!audio.ctx && runtime.arrivals?.missing(null).length === 0) audio.prepare?.(); // the title stands, and nobody has clicked yet
       }
       const active=state.mapStyle==='satellite'&&immersiveOn('audio');
       // Pause gates the shared master, including field recordings and one-shots.

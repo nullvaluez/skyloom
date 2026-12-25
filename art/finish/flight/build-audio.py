@@ -197,6 +197,24 @@ def body():
     }
     rng = was
     return sounds
+def rough_air():
+    """An edge in the air: the whole airframe is struck from below, shudders for a third of a second and is quiet again; in the
+    cabin what is loose answers. And a shred of cloud that goes by: no whistle, a soft wet hush, for water swallows the high notes."""
+    global rng
+    was, rng = rng, np.random.default_rng(61) # a source of its own, so that every other sound stays as it is
+    def blow(sec, f0, f1, shiver, soft):
+        t = T(sec); body = chirp(t, f0, f1, .05) * np.exp(-t * 9) * np.minimum(1, t / .006); shudder = band(noise(len(t), 2), 48, 210, 2) * ((.3 + .7 * np.clip(np.sin(TAU * shiver * t + 1), 0, 1)) * np.exp(-t * 6.5) * np.minimum(1, t / .012))[:, None]
+        gust = band(noise(len(t), 2), 160, 1500, 1) * (np.minimum(1, t / .02) * np.exp(-t * soft))[:, None]; skin = modes(np.clip(t - .008, 0, None), [f1 * 3.1, f1 * 5.3, f1 * 8.9], [21, 27, 36], [.5, .28, .13])
+        return 1.5 * wide(body) + 1.1 * unit(shudder) * .5 + .34 * unit(gust) + .42 * wide(skin)
+    def loose(sec, seed): # a buckle, a map case, a panel that is not quite tight: a few dry knocks, one after the other, each one weaker
+        r = np.random.default_rng(seed); t = T(sec); out = np.zeros((len(t), 2)); at = .012
+        for i in range(r.integers(5, 8)):
+            k = int(at * SR); u = t[:len(t) - k]; f = r.choice([610, 940, 1370, 1980]) * r.uniform(.9, 1.1); out[k:] += pan(modes(u, [f, f * 1.61, f * 2.9], [70, 110, 170], [1, .5, .2]) * .8 ** i * r.uniform(.5, 1), r.uniform(-.7, .7)); at += r.uniform(.028, .085)
+        return dull(out, 3600)
+    t = T(1.15); e = np.sin(np.pi * np.clip(t / 1.15, 0, 1)) ** 2.2; hush = unit(band(noise(len(t), 2), 110, 900, 1)) * (e * (.75 + .25 * unit(band(noise(len(t)), 5, 16)).clip(-1.5, 1.5) / 1.5))[:, None] + .5 * wide(unit(band(noise(len(t)), 28, 95)) * e)
+    sounds = {'bump-1': blow(.75, 78, 39, 12.5, 11), 'bump-2': blow(.62, 96, 46, 14.5, 14), 'bump-3': blow(.9, 66, 33, 10.5, 9), 'rattle-1': loose(.55, 5), 'rattle-2': loose(.48, 8), 'shred': hush}
+    rng = was
+    return sounds
 def cues():
     t = T(3.4); w = .13
     wave = np.where(t < w, 1 - 2 * t / w, 0.) * np.minimum(1, t / .0016); crack = sum(noise(len(t)) * bump(t, o, .0035) * .5 for o in (.002, w))
@@ -242,7 +260,7 @@ def cues():
         'medal-1': bell(['D5', 'F#5', 'A5'], 2.4, .11), 'medal-2': bell(['D5', 'F#5', 'A5', 'D6'], 2.1, .11), 'medal-3': bell(['D5', 'F#5', 'A5', 'D6', 'F#6'], 1.9, .11, 3.2), 'medal-4': bell(['A4', 'D5', 'F#5', 'A5', 'D6', 'F#6', 'A6'], 1.6, .10, 3.8),
         'focus': tick(2350, .04, 120, 0, .1), 'confirm': two(784, 1175, .07, .3, 14), 'back': two(740, 494, .055, .26, 16), 'toggle': tick(1175, .08, 60), 'tab': two(880, 988, .045, .16, 26), 'error': two(233, 208, .1, .4, 12),
         'launch': launch, 'contactor': contactor, 'door': door, 'shutter': shutter, 'stamp': tick(116, .24, 22, 1.4, .5),
-        'thunder-1': thunder(320, 7, 3), 'thunder-2': thunder(1700, 8.5, 5), 'thunder-3': thunder(6000, 9, 8), **body(),
+        'thunder-1': thunder(320, 7, 3), 'thunder-2': thunder(1700, 8.5, 5), 'thunder-3': thunder(6000, 9, 8), **body(), **rough_air(),
     }
 
 # ---- write -----------------------------------------------------------------------------------------

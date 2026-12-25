@@ -249,17 +249,76 @@ def plume(seed, H, R, base=.03, cell='juniper', size=1.5, count=150, profile=Non
     return t
 
 
-def palm(seed, H, R, fronds=24, trunk=.0145):
+def palm(seed, H, R, fronds=40, trunk=.0125, lean=.10, arch=.52, wide=.40, stem=.80, high=78, low=-52, bark='smooth', heart=.35):
+    """A coconut palm: a slender stem in a long bend and a loose mop of arching fronds. With a thick straight stem and
+    many short stiff ones it is the date palm of the oases."""
     t = Tree(seed, H, R, .5)
-    t.bark = 'smooth'
+    t.bark = bark
     r0 = H * trunk
-    stem = t.limb([0, -.4, 0], [t.r(.03, .10), 1, 0], H * .80 + .4, r0 * 1.2, r0 * .85, 0, wander=.012, n=9, up=.25)
-    top = stem[0][-1]
+    foot = t.limb([0, -.4, 0], [lean * 1.9, 1, lean * .3], H * stem + .4, r0 * 1.35, r0 * .82, 0, wander=.010, n=10, up=lean * 2.6)
+    top = foot[0][-1]
     for i in range(fronds):
-        e = 1.25 - 1.75 * (i / fronds) ** .9
-        o = t.side(i * GA)
+        q = i / (fronds - 1)
+        e = np.radians(high + (low - high) * q ** .82) + t.r(-.10, .10)
+        o = t.side(i * GA + t.r(-.15, .15))
         g = o * np.cos(e) + np.array([0, np.sin(e), 0])
-        t.spray(top, g, np.array([0, 1., 0]) - g * g[1] + t.rng.normal(0, .12, 3), R * 1.10 * t.r(.9, 1.08), 'palm', .30 + .10 * np.cos(e), 1.)
+        f = np.array([0, 1., 0]) - g * g[1] + t.rng.normal(0, .22, 3)
+        t.spray(top + g * heart + [0, .15 * (1 - q), 0], g, f, R * 1.12 * t.r(.86, 1.08) * (1 - .16 * q), 'palm', arch * (.45 + .75 * np.cos(e)) * t.r(.8, 1.2), wide * t.r(.85, 1.1))
+    return t
+
+
+def umbrella(seed, H, R, base, fork, stems, pads, cell, size, thick, dome, trunk, bark, per=9, flat=1.):
+    """A tree under one roof: stems that spread from a low fork and carry pads of leaves, side by side at one height. Thin and flat over
+    the savanna (umbrella thorn), a deep dome by the Mediterranean (umbrella pine)."""
+    t = Tree(seed, H, R, base)
+    t.bark = bark
+    r0 = H * trunk
+    foot = t.limb([0, -.4, 0], [t.r(-.07, .07), 1, t.r(-.07, .07)], H * fork + .4, r0 * 1.2, r0 * .8, 0, wander=.05, n=6)
+    roof = lambda q: H * (1 - thick * .5) - dome * H * q ** 2.2
+    spots = []
+    for i in range(pads):
+        q = np.sqrt((i + .35) / pads)
+        az = i * GA + t.r(-.22, .22)
+        spots.append((np.array([np.cos(az) * R * q * t.r(.9, 1.05), 0, np.sin(az) * R * q * t.r(.9, 1.05)]), q))
+    mains = []
+    for i in range(stems):
+        az = i * 2 * np.pi / stems + t.r(-.35, .35)
+        p, d, r = t.on(foot, t.r(.82, 1.))
+        out = R * t.r(.50, .66)
+        end = np.array([np.cos(az) * out, roof(out / R) - thick * H * .55, np.sin(az) * out])
+        g = end - p
+        mains.append(t.limb(p, g + [0, -.10 * np.linalg.norm(g), 0], np.linalg.norm(g) * 1.02, r * .60, r * .24, 1, up=.16, wander=.05, n=6))
+    for c, q in spots:
+        c[1] = roof(q) + t.r(-.10, .10) * thick * H
+        host = min(mains, key=lambda m: np.linalg.norm(m[0][-2] - c))
+        p, d, r = t.on(host, t.r(.62, .95) if q > .35 else t.r(.45, .7))
+        g = c - p - [0, thick * H * .4, 0]
+        if np.linalg.norm(g) > .4:
+            t.limb(p, g, np.linalg.norm(g), max(.025, r * .5), .018, 2, up=.05, wander=.06, n=4)
+        pad = R * .92 / np.sqrt(pads) * 1.35
+        for k in range(per):
+            az, w = k * GA + t.r(-.3, .3), np.sqrt((k + .4) / per)
+            o = t.side(az)
+            at = c + o * pad * w * .55 + [0, thick * H * (.42 * (1 - w * w) - .14) * t.r(.6, 1.2), 0]
+            g = unit(o * (.55 + .6 * w) + [0, (.62 - .62 * w) / flat, 0] + t.rng.normal(0, .16, 3))
+            f = unit(np.array([0, 1., 0]) + o * .30 * w + t.rng.normal(0, .20, 3))
+            f = f - g * (f @ g)
+            t.spray(at - g * size * .25, g, f, size * t.r(.85, 1.15), cell, .06, 1.)
+    return t
+
+
+def cane(seed, H, R):
+    """A block of sugar cane: stems side by side, their leaves arching out of a flat top; the same block stands beside itself a hundred times."""
+    t = Tree(seed, H, R, .05)
+    t.bark = 'smooth'
+    for n, low, tall, e0, e1, size in ((46, .16, .36, 58, 88, .74), (118, .62, .90, 14, 58, .60)):  # stems with their blades; the roof their leaves make
+        for i in range(n):
+            q = np.sqrt((i + .5) / n)
+            o = t.side(i * GA + size * 9)
+            e = np.radians(t.r(e0, e1))
+            g = t.side(t.r(0, 6.283)) * np.cos(e) + np.array([0, np.sin(e), 0])
+            f = np.array([0, 1., 0]) - g * g[1] + t.rng.normal(0, .35, 3) if e0 < 40 else t.rng.normal(0, 1, 3) * [1, .2, 1] + g * .01
+            t.spray(o * R * q * .97 + [0, H * t.r(low, tall), 0], g, f, H * size * t.r(.86, 1.12), 'palm', t.r(.16, .42) * (1.6 if e0 < 40 else 1), .36 if e0 > 40 else .34)
     return t
 
 
@@ -355,6 +414,34 @@ def round_top(at, k=.62):
     return lambda h: np.sin(np.pi * np.clip(h, 0, 1) ** e) ** k
 
 
+def saguaro(seed, H, R):
+    """A green column with a few arms that leave it level and turn up."""
+    t = Tree(seed, H, R, .02)
+    t.bark = 'pine'
+    stem = t.limb([0, -.4, 0], [.01, 1, 0], H + .4, H * .036, H * .026, 0, wander=.004, n=7)
+    for i, (at, long) in enumerate(((.34, .40), (.44, .34), (.50, .24), (.40, .16))):
+        p, d, r = t.on(stem, at)
+        o = t.side(i * GA)
+        out = t.limb(p, o + [0, .16, 0], R * .55, H * .022, H * .022, 0, wander=.0, n=3)
+        q, dd, _ = t.on(out, .98)
+        up = t.limb(q, [o[0] * .10, 1, o[2] * .10], H * long, H * .022, H * .016, 0, wander=.004, n=5)
+        e, ed_, _ = t.on(up, .97)
+        t.leaves(e, ed_, .35, 'juniper')
+    return t
+
+
+def mangrove(seed, H, R):
+    """A low dark crown on legs that arch out of the trunk into the mud."""
+    t = broad(seed, H, R, .34, .40, 6, 8, 1.15, 1.7, 'tropic', .92, .020, .50, .35, .22, round_top(.52, .52), bark='smooth')
+    for i in range(11):
+        o = t.side(i * GA + t.r(-.3, .3))
+        a, r0 = H * t.r(.16, .34), t.r(.9, 1.9)
+        mid = o * r0 * .62 + np.array([0, a * .72, 0])
+        t.limb([0, a, 0], mid - np.array([0, a, 0]), float(np.linalg.norm(mid - np.array([0, a, 0]))), .055, .045, 1, wander=.02, n=3)
+        t.limb(mid, o * r0 - mid - np.array([0, .4, 0]), float(np.linalg.norm(o * r0 - mid)) + .4, .045, .035, 1, wander=.02, n=3)
+    return t
+
+
 def species():
     oak = broad(11, 19, 6.6, .17, .36, 4, 12, 1.25, 2.05, 'oak', .98, .0195, .42, .55, .20, round_top(.42, .52), short=.50)
     maple = broad(12, 21, 5.6, .18, .40, 4, 11, 1.20, 2.0, 'maple', .95, .0165, .62, .6, .14, round_top(.45, .60), bark='smooth')
@@ -363,13 +450,13 @@ def species():
     plane = broad(15, 15, 5.0, .30, .40, 5, 9, 1.15, 1.9, 'maple', .95, .0195, .60, .5, .12, round_top(.48, .50), bark='smooth')
     poplar = broad(16, 23, 2.6, .12, .70, 2, 19, .95, 1.8, 'birch', .85, .0145, 1.12, .9, .10, lambda h: np.clip(h / .12, 0, 1) ** .6 * np.clip(1 - h ** 3.2, 0, 1) ** .55, bark='smooth')
     gum = broad(17, 25, 5.8, .34, .48, 4, 9, 1.35, 1.9, 'gum', .95, .0165, .75, .75, .30, round_top(.62, .5), hang=.35, lift=.10, droop=.25, short=.42, bark='smooth')
-    acacia = broad(18, 7.5, 5.2, .52, .40, 6, 7, .95, 1.7, 'acacia', .85, .026, .50, .1, .18, lambda h: np.clip(h / .35, 0, 1) ** .7 * np.clip(1 - h ** 5, 0, 1) ** .5, lift=.12, short=.55)
+    acacia = umbrella(18, 7.4, 6.1, .70, .34, 6, 17, 'acacia', 1.55, .20, .05, .028, 'oak', 10, 1.5)
     rain = broad(19, 25, 6.0, .28, .52, 5, 12, 1.30, 2.3, 'tropic', 1.02, .015, .60, .5, .22, round_top(.52, .5), bark='smooth')
     emergent = broad(20, 36, 8.6, .60, .62, 6, 11, 1.55, 2.5, 'tropic', 1.15, .0145, .42, .35, .22, round_top(.55, .42), bark='smooth')
     spruce = spired(21, 26, 3.5, .06, .66, 5.6)
     fir = spired(22, 31, 4.3, .13, .80, 5.4, 'fir', .0125, (-.20, .62), .30, 2.5, .18, .74, .12, .07, 1.)
     pines = pine(23, 24, 4.4)
-    stone = pine(24, 14, 5.4, .58, 15, 'pine', 1.6, .022, 1.6)
+    stone = umbrella(24, 15.5, 5.9, .60, .52, 8, 24, 'pine', 1.75, .27, .11, .021, 'pine', 12, .8)
     cypress = plume(25, 15, 1.35, .04, 'juniper', 1.9, 130, lambda h: np.clip(h / .10, 0, 1) ** .5 * np.clip(1 - h ** 2.4, 0, 1) ** .7, .08, splay=.16, trunk=.014)
     juniper = plume(26, 5.2, 2.2, .02, 'juniper', 1.5, 78, round_top(.36, .55), .26, 3, .55, .035)
     shrub = plume(27, 2.4, 1.7, .0, 'beech', 1.35, 26, round_top(.42, .5), .26, 3, .75, .02, crown=.6)
@@ -380,9 +467,14 @@ def species():
     young = clump(32, [spired(60 + i, h, h * .19, .02, .60, 5., size=1.5) for i, h in enumerate([9.6, 7.2, 11., 5.8, 8.4, 6.6])], 2.9)
     return {
         'oak': oak, 'maple': maple, 'beech': beech, 'birch': birch, 'spruce': spruce, 'fir': fir, 'pine': pines, 'cypress': cypress,
-        'emergent': emergent, 'rain': rain, 'palm': palm(29, 14, 3.9), 'gum': gum,
+        'emergent': emergent, 'rain': rain, 'palm': palm(29, 15.5, 4.7), 'gum': gum,
         'oak-bare': stripped(oak, 'twigs'), 'snag': snag(30, 15, 2.2), 'shrub': shrub, 'scrub': scrub,
         'poplar': poplar, 'plane': plane, 'juniper': juniper, 'acacia': acacia, 'stone-pine': stone,
         'beech-bare': stripped(beech, 'whips'), 'birch-bare': stripped(birch, 'whips', .8),
         'thicket': thicket, 'thicket-bare': stripped(thicket, 'whips'), 'young': young, 'hedge': hedge(33), 'cow': cow(34), 'log': log(35),
+        'olive': broad(36, 5.8, 3.1, .22, .34, 5, 7, 1.1, 1.35, 'gum', .92, .042, .50, .40, .26, round_top(.46, .55), short=.5),
+        'baobab': broad(37, 17, 7.6, .52, .52, 7, 6, .95, 1.5, 'acacia', 1.1, .078, .50, .35, .34, round_top(.68, .42), lift=.10, short=.5, bark='smooth'),
+        'bamboo': clump(38, [broad(50 + i, h, 1.7, .22, .80, 1, 9, .95, 1.45, 'birch', .8, .0052, 1.2, .5, .10, round_top(.62, .7), hang=.5, droop=.35, bark='smooth') for i, h in enumerate([13., 11.5, 12.4, 9.8, 14., 10.6])], 1.9),
+        'saguaro': saguaro(39, 8.6, 1.7), 'mangrove': mangrove(41, 6.8, 3.9),
+        'date': palm(42, 11.5, 3.5, 78, .023, .025, .24, .36, .76, 86, -66, 'pine', .25), 'cane': cane(43, 3.3, 4.6),
     }

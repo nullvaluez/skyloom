@@ -4,6 +4,8 @@
 
 ## Fly Mode assets
 
+- **Making the World Feel Alive** (geometry) — Skyloom, Original Blender architecture · [MIT](https://github.com/nullvaluez/skyloom) · modifications: Twenty-four landmarks in eighteen places plus three moving elevator cars. Original meshes in three levels of detail. Dimensions, references and redistribution notes in art/finish/landmarks/studio/ALIVE.md. Footprint checks use OpenStreetMap via OpenFreeMap and elevation checks use Esri Terrain3D.
+- **Kuala Lumpur, Singapore, Beijing, Brasília, Pisa, Chichén Itzá and Giza** (geometry) — Skyloom, Original Skyloom landmark geometry · [MIT](https://github.com/nullvaluez/skyloom) · modifications: Eleven landmark groups at three levels of detail. Blender and procedural sources, dimensions and references in art/finish/landmarks/studio. Footprint checks use OpenStreetMap via OpenFreeMap and elevation checks use Esri Terrain3D. No third-party meshes or photographs included.
 - **Boarding pass aircraft** (image) — Skyloom, Skyloom player aircraft exteriors, revision 5 · [MIT](https://github.com/nullvaluez/skyloom) · modifications: Thirteen transparent Three.js renders for the title and departure screens. Lighting uses the CC0 Kloofendal sky credited below.
 - **Barlow Condensed Bold** (font) — The Barlow Project Authors, Fontsource 5.3.1, Latin and Latin Extended · [OFL 1.1](https://github.com/jpt/barlow) · modifications: Unmodified WOFF2 subsets. License in public/licenses/barlow-condensed-OFL.txt.
 - **Player aircraft exteriors, revision 5** (geometry) — Skyloom, Original Skyloom geometry · [MIT](https://github.com/nullvaluez/skyloom) · modifications: Revised lofts, skin details, engine finishes and moving surfaces for thirteen player aircraft at two resolutions. No third-party models.

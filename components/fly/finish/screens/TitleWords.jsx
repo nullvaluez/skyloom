@@ -6,8 +6,9 @@ import { FAST_START_ACTIVE } from '@/lib/fly/launch-pass';
 import { sizesOf, srcSetOf, stillFor } from '@/lib/fly/stills-manifest.mjs';
 import { useScreen } from '@/lib/fly/finish/screens/focus-stack';
 import { drawnSky } from '@/lib/fly/finish/screens/there';
+import { wake } from '@/lib/fly/finish/screens/still-alive';
 import { inkStill, useWordInk } from '@/lib/fly/finish/screens/word-ink';
-import { FINISH_GAME_ON } from '@/lib/fly/finish-line';
+import { FINISH_GAME_ON, FINISH_SCREENS_CFG } from '@/lib/fly/finish-line';
 import { NowOnEarth } from '../game/NowOnEarth';
 import { Key } from './Key';
 import { Line } from './Line';
@@ -30,7 +31,7 @@ function useDrawnSky(runtime, live) {
 }
 
 /** The still of the place, until its live world takes over and whenever a new one is loading. */
-function Still({ place, sunElDeg, shown }) {
+function Still({ place, sunElDeg, shown, craft, quiet }) {
   const still = stillFor(place?.destId, sunElDeg);
   const box = useRef(null);
   const ink = () => {
@@ -41,6 +42,20 @@ function Still({ place, sunElDeg, shown }) {
     const id = shown && setInterval(ink, 250); // the words over it change
     return () => clearInterval(id);
   }, [shown]);
+  // It flies, slowly, from the moment its parts are here until the live world lies under it.
+  const film = useRef(null), ends = useRef(null), id = place?.destId, flies = !!still?.alive && !!FINISH_SCREENS_CFG.alive && !quiet;
+  useEffect(() => {
+    const canvas = film.current;
+    if (!canvas?.transferControlToOffscreen || canvas.dataset.used !== undefined) return undefined;
+    canvas.dataset.used = '';
+    const end = wake(canvas, still, id, { sharp: canvas.clientHeight * (32 / 9) * Math.min(window.devicePixelRatio || 1, 2), craft: craft === still.alive.aircraft }); // whoever flies another aircraft sees the land alone, until his own is there
+    ends.current = end;
+    return end;
+  }, [flies, still, id, craft]);
+  useEffect(() => {
+    const t = !shown && setTimeout(() => ends.current?.(), FAST_START_ACTIVE.liveFadeMs + 800); // the live world has gone on from there
+    return () => clearTimeout(t);
+  }, [shown]);
   return (
     <div ref={box} className="sk-still" data-shown={shown ? '' : undefined} data-wide={still?.avif?.[3840] ? '' : undefined} aria-hidden="true" style={{ '--fade': `${FAST_START_ACTIVE.liveFadeMs}ms`, '--blur': still ? `url(${still.blur})` : 'none' }}>
       {still && (
@@ -49,6 +64,7 @@ function Still({ place, sunElDeg, shown }) {
           <img alt="" width="1280" height="720" src={still.src[1280]} srcSet={srcSetOf(still.src)} sizes={sizesOf(still)} fetchPriority="high" onLoad={ink} />
         </picture>
       )}
+      {flies && <canvas key={still.alive.far} ref={film} />}
     </div>
   );
 }
@@ -113,7 +129,7 @@ export function TitleWords({ runtime, view, contPass, aircraft, select: confirm,
       data-shade={shade} data-ui={away ? 'hidden' : 'shown'} data-waiting={waiting ? '' : undefined} data-still={still ? '' : undefined} data-pass-state={passState}
       hidden={logbookOpen} tabIndex={-1}
       onPointerDownCapture={(e) => { unlock(); markInput(e); }} onPointerDown={() => away && setAway(false)} onPointerMove={markInput}>
-      <Still place={place} sunElDeg={view?.light?.el} shown={shade !== 'up' || !liveVisible} />
+      <Still place={place} sunElDeg={view?.light?.el} shown={shade !== 'up' || !liveVisible} craft={aircraft} quiet={motion === 'still'} />
       <div className="sk-title-words" inert={away || covered || undefined}>
         <h1 className="sk-brand">Skyloom</h1>
         <nav className="sk-title-top" aria-label="More">

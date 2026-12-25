@@ -8,6 +8,8 @@
 .sk-still[data-shown] { opacity: 1; visibility: visible; transition: opacity .25s; }
 /* Taller than the screen: the photographs carry their own credit strip at the foot. */
 .sk-still img { width: 100%; height: 105.5%; object-fit: cover; display: block; }
+.sk-still canvas { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; }
+.sk-still[data-shown] canvas[data-on] { visibility: visible; }
 .sk-still[data-wide] img { height: 100%; } /* these carry none, and lie exactly on the live picture that follows */
 .sk-brand { position: absolute; left: var(--edge); top: calc(44 * var(--u)); margin: 0; font: 700 calc(42 * var(--u))/1 var(--words); letter-spacing: -.01em; }
 .sk-title-top { position: absolute; right: var(--edge); top: calc(42 * var(--u)); display: flex; gap: calc(46 * var(--u)); }

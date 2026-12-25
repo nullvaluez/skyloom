@@ -4,6 +4,8 @@ import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { adventureSunTime } from '@/lib/fly/adventure-environment.mjs';
 import { FINISH_NATURE_CFG } from '@/lib/fly/finish-line';
+import { EARTH } from '@/lib/fly/finish/atlas/earth';
+import { factsOf, placeOf } from '@/lib/fly/finish/atlas';
 import { GROUND_MATERIAL_UNIFORMS } from '@/lib/fly/finish/nature/ground-materials';
 import { rockAt, rowsAt } from '@/lib/fly/finish/nature/rock-regions';
 import { FROST_UNIFORMS, frostAt, iceAt, seasonAt, seasonOf, snowLine, writeSeason } from '@/lib/fly/finish/nature/season';
@@ -22,7 +24,7 @@ export function SeasonRig({ runtime, flight }) {
     const ms = adventureSunTime(runtime.adventureEnvironment, Date.now(), window.__flySunOverride), of = seasonOf(lat, lon, ms), here = seasonAt(of, ground), wx = runtime.weather?.wx;
     const frost = (FROST_UNIFORMS.uNatFrost.value = !FINISH_NATURE_CFG.frost ? 0 : frostAt(here.tempC, (((ms / 3600000 + lon / 15) % 24) + 24) % 24, { overcast: wx?.overcastT, windMps: Math.hypot(wx?.windX ?? 3, wx?.windZ ?? 0), wet: wx?.precipT }));
     writeSeason(of);
-    const rock = rockAt(lat, lon), u = GROUND_MATERIAL_UNIFORMS.uNatRock.value; u[0] = rock.beds; u[1] = rock.hue; u[2] = rowsAt(lat, lon);
+    const rock = rockAt(lat, lon), u = GROUND_MATERIAL_UNIFORMS.uNatRock.value; u[0] = rock.beds; u[1] = rock.hue; u[4] = rock.pale; u[2] = rowsAt(lat, lon); u[3] = factsOf(EARTH, placeOf(lat, lon)).grass;
     runtime.season = { ...here, frost, snowLineM: snowLine(of), ice: iceAt(of, ground), of };
   }, -46);
   return null;

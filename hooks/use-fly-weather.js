@@ -9,7 +9,9 @@ import {
   computeTargets,
   createWeatherState,
   proceduralWeather,
+  snapWeather,
 } from '@/lib/fly/weather-model';
+import { arrivalCovered } from '@/lib/fly/cloud-arrival';
 import { settleOn, sinceRevealMs } from '@/lib/fly/settle';
 import { useFlyStore } from '@/stores/fly-store';
 
@@ -207,6 +209,7 @@ export function useFlyWeather(runtime, enabled = true) {
   // to the slow cadence. Style-off just stops sampling: the stale key is
   // harmless because the query itself is disabled.
   const [cell, setCell] = useState(null);
+  const jumped = useRef(false);
   const armed = !!cell;
   useEffect(() => {
     if (!on) return undefined;
@@ -221,7 +224,26 @@ export function useFlyWeather(runtime, enabled = true) {
     };
     sample();
     const id = setInterval(sample, armed ? WEATHER.smooth.cellMs : WEATHER.smooth.targetMs);
-    return () => clearInterval(id);
+    // A jump lands in other weather. Asked for at the next round only, the storm of the last
+    // place stood over the new one for a quarter of a minute.
+    const soon = [];
+    const off = useFlyStore.subscribe((s) => s.warpEpoch, () => {
+      jumped.current = true;
+      soon.splice(0).forEach(clearTimeout);
+      for (const ms of [40, 300, 1200]) soon.push(setTimeout(sample, ms));
+    });
+    // The curtain waits a moment for the sky of the place, never long: a feed can be silent.
+    const here = () => {
+      const { geo, weather } = runtime, cell = weather?.data?.cell;
+      return !geo || (!!cell && Math.abs(cell.lat - geo.y) <= WEATHER.cellDeg && Math.abs(cell.lon - geo.x) <= WEATHER.cellDeg);
+    };
+    const arrived = runtime.arrivals?.expect('weather', here, { waitMs: 2500 });
+    return () => {
+      clearInterval(id);
+      off();
+      arrived?.();
+      soon.forEach(clearTimeout);
+    };
   }, [on, runtime, armed]);
 
   const query = useQuery({
@@ -252,6 +274,9 @@ export function useFlyWeather(runtime, enabled = true) {
     lastData.current = data;
     publishPayload(runtime, data);
     refreshTargets(); // don't wait up to a second for the first real sky
+    // Behind the curtain the new sky simply stands; in the open it comes as weather does.
+    if (jumped.current && runtime.weather && arrivalCovered(runtime)) snapWeather(runtime.weather.wx, runtime.weather.targets);
+    jumped.current = false;
   }, [on, composing, data, runtime, refreshTargets]);
 
   return query;

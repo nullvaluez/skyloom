@@ -132,7 +132,8 @@ const about = (t) => ({ turn: t < 3 ? 0 : t < 7 ? 1 : t < 11 ? -1 : t < 14 ? 0 :
   for (let i = 0; i < 100; i++) step();
   replay.clip.start();
   const seen = [];
-  for (let i = 0; i < 4000 && replay.clip.busy; i++) {
+  // After a cut to a far place the film waits for the land in real time: a fast machine draws any number of frames in that time, so the clock is the limit.
+  for (let i = 0, end = performance.now() + 60000; replay.clip.busy && performance.now() < end; i++) {
     step();
     if (i % 2) made.encoder && (made.encoder.encodeQueueSize = Math.max(0, made.encoder.encodeQueueSize - 1)); // half as fast as the game draws
     if (replay.clip.state === 'filming' && made.stamps.length > seen.length) seen.push(replay.t);

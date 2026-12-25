@@ -8,6 +8,7 @@ const check = (name, ok, detail = '') => { if (!ok) bad++; console.log(`${ok ? '
 const { buildCloudMap, packCloudMap, MAP_SIZE, TILE_M } = await import('../../lib/fly/finish/sky/cloud-map.js');
 const { arrange, coverOffset, insideCloud } = await import('../../lib/fly/finish/sky/field.js');
 const { SkyField } = await import('../../lib/fly/finish/sky/sky-field.js');
+const { skyOf } = await import('../../lib/fly/finish/sky/weather.js');
 
 // The map.
 const full = buildCloudMap(), again = buildCloudMap(), n = MAP_SIZE;
@@ -208,8 +209,29 @@ const places = Object.fromEntries(Object.entries({ beam: BEAM_FRAGMENT, march: M
 check('each program asks the clouds in one place at most', places.beam === 1 && places.march === 1 && places.trace === 0 && places.panorama === 1, JSON.stringify(places));
 check('the trace meets the air in one place', airs(TRACE_FRAGMENT) === 1, String(airs(TRACE_FRAGMENT)));
 check('no derivative and no implicit level inside the march', !/\bd[FP]d[xy]|fwidth|texture2D\(|[^\w]texture\(/.test(bare(CLOUD_FIELD_GLSL + CLOUD_SHADE_GLSL + CLOUD_LIGHT_GLSL)));
+// A clear report is a clear sky; a few percent are a few flat heaps far apart, and none of it changes the fair sky from FEW percent on.
+{
+  const sky = (low, more) => skyOf({ low, mid: 0, high: 0, tempC: 0.3, humidityPct: 53, cape: 0, code: 0, precip: 'none', ...more }), cloudy = (cover) => full.edge.reduce((a, v) => a + (v + coverOffset(full.offsets.cumulus, cover) > 0), 0) / full.edge.length;
+  const none = sky(0), few = sky(7), fair = sky(34), all = Array.from({ length: 58 }, (_, i) => sky(i).cumulus);
+  check('no cloud at all on a day reported clear', none.cumulus === 0 && none.deck === 0 && cloudy(none.cumulus) === 0, cloudy(none.cumulus));
+  check('seven percent: a few flat ones', few.cumulus > 0.01 && few.cumulus < 0.05 && few.tall < 600 && cloudy(few.cumulus) > 0.005 && cloudy(few.cumulus) < 0.06, `${few.cumulus.toFixed(3)}, ${Math.round(few.tall)} m, ${cloudy(few.cumulus).toFixed(3)} of the map`);
+  check('the fair sky is as it was', Math.abs(fair.cumulus - 0.1884) < 1e-9 && fair.tall === 1500);
+  check('more reported is never less cloud', all.every((v, i) => !i || v >= all[i - 1]));
+  check('air that is waiting to rise still builds towers on a day of few clouds', sky(7, { cape: 2200 }).tall === 3900);
+}
 const backwards = [...bare(MARCH_FRAGMENT + TRACE_FRAGMENT + REBUILD_FRAGMENT).matchAll(/smoothstep\((-?[\d.]+),(-?[\d.]+),/g)].filter((q) => Number(q[1]) >= Number(q[2])).map((q) => q[0]);
 check('no smoothstep runs backwards (GLSL leaves that undefined)', backwards.length === 0, backwards.join(' '));
 check(`the shader and the CPU share one tile (${TILE_M} m)`, CLOUD_FIELD_GLSL.includes(TILE_M.toFixed(1)));
+
+{ // Clouds live, and take the colour of what lies below them.
+  const { LIFE, cloudLife } = await import('../../lib/fly/finish/sky/cloud-map.js'), { Below } = await import('../../lib/fly/finish/sky/below.js');
+  const at = (cumulus, rise) => { let n = 0; for (let i = 0; i < 4000; i++) if (insideCloud(map, { tall: 1500, cumulus, cells: 0, cellsTall: 0, leanX: 0, leanZ: 0, top: 1900, rise }, (i * 7919) % TILE_M, 250, (i * 104729) % TILE_M, true) > 0) n++; return n / 4000; };
+  const offset = coverOffset(map.offsets.cumulus, 0.19), shares = Array.from({ length: 12 }, (_, i) => at(offset, (i * TILE_M) / LIFE.turns / 12)), mean = shares.reduce((a, b) => a + b) / 12;
+  check('as many clouds grow as shrink: the sky holds what was reported', Math.max(...shares) - Math.min(...shares) < 0.35 * mean, shares.map((v) => v.toFixed(3)).join(' '));
+  check('in twenty seconds an outline goes far enough to be seen', Math.abs(cloudLife(0, 0, LIFE.rise * 20) - cloudLife(0, 0, 0)) * LIFE.m > 25);
+  check('where the air is clear it stays clear', at(coverOffset(map.offsets.cumulus, 0), 60) === 0 && at(-900, 60) === 0, at(-900, 60));
+  const under = (elev, snow) => { const b = new Below(); b.update({ getGroundAt: () => ({ elev }) }, 0, 0, 1, snow, true, 1); return b.albedo; }, land = under(200, 0), sea = under(0, 0), snow = under(900, 1);
+  check('a base is dark and blue over the sea, bright over snow', sea[0] < 0.5 * land[0] && sea[2] > 1.8 * sea[0] && snow[1] > 4 * land[1], [land, sea, snow].map((v) => v.map((c) => c.toFixed(2)).join('/')).join(' '));
+}
 
 if (bad) { console.error(`${bad} failed`); process.exit(1); }

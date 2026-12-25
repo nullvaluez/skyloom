@@ -241,4 +241,33 @@ check('high above everything the fine maps rest, and without a sun nothing is as
   maps.off(); assert.equal(frameData.sunInfo[1], 0);
 });
 performance.now = real; maps.dispose(); void new Matrix4();
+// The shade of far trees, and the map of the woods that the ground reads: a renderer that draws nothing, one tile of trees, an origin far away.
+{
+  const { TreeShade } = await import('../../lib/fly/finish/light/tree-shade.js'), { CanopyMap } = await import('../../lib/fly/finish/nature/canopy-map.js');
+  const { WebGLRenderTarget } = await import('three'); void WebGLRenderTarget;
+  const seen = [], u = (value) => ({ value }), forest = Object.fromEntries(['uWfRows', 'uWfTable', 'uWfCover', 'uWfTile', 'uWfTileB', 'uWfHand', 'uWfCoverAt'].map((k) => [k, u(null)]));
+  const quiet = { ...renderer, autoClear: true, getRenderTarget: () => null, setRenderTarget() {}, getClearColor: (c) => c, getClearAlpha: () => 0, setClearColor() {}, clear() {}, render(scene) { seen.push(scene.children[0]._multiDrawCount); } };
+  const k = 1.3, anchor = { x: -9.2e6, z: -4.9e6 }, eye = new Vector3(-160, 850, 150), tile = { ring: 'near', slot: 0, state: 'live', birth: 1, line: 0, start: 0, nLines: 12, cx: anchor.x + 300, cz: anchor.z - 500, span: 2446 };
+  const tiles = new Map([['a', tile]]), canopy = new CanopyMap(forest), shade = new TreeShade(forest), way = [Math.sin(0.6), -Math.cos(0.6)];
+  const run = (o, now) => shade.update(quiet, { tiles, eye: o.eye, ax: o.ax, az: o.az, k, way, ground: 260, weight: 1, hurry: true, now, dt: 0.02, cast: [260, 400] });
+  const place = (p, o) => { const T = frameData.tree, x = p[0] * k + T[8] * (p[1] - T[10]) - 0, z = p[2] * k + T[9] * (p[1] - T[10]); void o; return [x * T[0] + z * T[1] + T[2], x * T[4] + z * T[5] + T[6]]; };
+  check('the ground knows of the trees round the eye, wherever the floating origin is', () => {
+    canopy.update(quiet, tiles, eye, anchor.x, anchor.z, k, 10, 0.02, 1); assert.equal(seen.pop(), 1);
+  });
+  check('a far tree shades the place its light would fall on, one behind does not, and the picture stays where it is when the origin moves', () => {
+    frameData.sunDir.set([-0.36, 0.39, 0.847]); frameData.sunE.set([5, 4.5, 3.5]); run({ eye, ax: anchor.x, az: anchor.z }, 10);
+    assert.equal(frameData.tree[25], 1); assert.equal(seen.pop(), 1);
+    const crown = [200, 268, -900], d = 8 / 0.39, foot = [200 + 0.36 * d, 260, -900 - 0.847 * d], a = place(crown), b = place(foot);
+    assert.ok(Math.hypot((a[0] - b[0]) * 9200, (a[1] - b[1]) * 9200) < 0.5, 'the crown and the end of its shadow are one place in the picture'); assert.ok(a.every((v) => v > 0.05 && v < 0.95));
+    const eyeAt = place([eye.x / k, 260, eye.z / k]); assert.ok(eyeAt.every((v) => v > 0.2 && v < 0.8), 'and the eye stands well inside it');
+    const by = 45056, moved = { eye: new Vector3(eye.x - by, eye.y, eye.z), ax: anchor.x + by, az: anchor.z }; run(moved, 10.1); const c = place([crown[0] - by / k, crown[1], crown[2]]); assert.ok(Math.hypot(a[0] - c[0], a[1] - c[1]) < 1e-3);
+  });
+  check('its grid stands still: drawn again farther on it lies whole texels beside its last place', () => {
+    const p = [500, 250, -1500], home = { eye, ax: anchor.x, az: anchor.z }; run(home, 29); const was = place(p); seen.length = 0; eye.x += 1234.5; eye.z -= 987.6; for (let t = 0; t < 60; t++) run(home, 60 + t / 60); assert.equal(seen.pop(), 1); const now = place(p), du = (now[0] - was[0]) * 4096, dv = (now[1] - was[1]) * 2048;
+    assert.ok(Math.abs(du) + Math.abs(dv) > 100 && Math.abs(du - Math.round(du)) < 0.02 && Math.abs(dv - Math.round(dv)) < 0.02, `${du} ${dv}`);
+  });
+  check('the ground and the homes ask for that shade, what flies does not', () => {
+    const land = gateShader(LIT.replace('void main(){', 'uniform sampler2D uEarthClasses;\nvoid main(){')); assert.ok(land.includes('#define FLY_UNDER_TREES') && land.includes('float flyAbove=0.;')); assert.ok(!gateShader(LIT).includes('#define FLY_UNDER_TREES'));
+  });
+}
 console.log(`${n} checks passed`);

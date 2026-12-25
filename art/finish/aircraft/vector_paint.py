@@ -87,9 +87,9 @@ for sg in (1, -1): p.boots(top & (X * sg > 0), AX, -S, [(a, -b, h, l) for a, b, 
 p.log('marks'); p.wear(tone=.20, touch=.11)
 
 # ---------------------------------------------------------------- heat, soot, scuffs
-q = np.clip((S - 15.95) / 1.5 + .18 * (p.st - .5) + .10 * (p.h[2] - .5), 0, 1); ramp = np.array([[1, 1, 1], [1.05, .97, .82], [1.02, .80, .52], [.78, .58, .62], [.55, .60, .82], [.74, .72, .70]])                                       # straw, bronze, violet, blue
+q = np.clip((S - 15.95) / 1.5 + .18 * (p.st - .5) + .10 * (p.h[2] - .5), 0, 1); ramp = np.array([[.95, .98, 1.02], [.93, .95, .98], [.98, .94, .87], [.86, .82, .85], [.78, .81, .88], [.80, .80, .80]])                                       # straw, bronze, violet, blue
 p.col *= 1 + (np.stack([np.interp(q, np.linspace(0, 1, 6), ramp[:, i]) for i in range(3)], 1).astype(np.float32) - 1) * (ti * .6)[:, None]; p.rough += ti * .10 * (p.st - .3)
-hot = ss(12.6, 16.0, S + .7 * (p.st - .5)) * ss(.86, .34, np.abs(AX - 1.42)) * (top + tr) * (1 - ti); p.shade(hot * ss(.22, .58, .6 * p.st + .4 * p.big), np.array([.76, .69, .62]), .52)                                            # cooked paint ahead of the nozzles
+hot = ss(12.6, 16.0, S + .7 * (p.st - .5)) * ss(.86, .34, np.abs(AX - 1.42)) * (top + tr) * (1 - ti); p.shade(hot * ss(.22, .58, .6 * p.st + .4 * p.big), np.array([.74, .72, .70]), .52)                                            # cooked paint ahead of the nozzles
 dump = is_('boom', 'stab-up') * ss(.42, .70, p.noise(7., 3, lambda P: P * np.array([1, 1, .10], np.float32))) * ss(17.6, 18.6, S); p.shade(dump * .5, np.array([.62, .56, .48]), .5)
 p.shade((is_('stinger', 'boom', 'stab-up') * ss(16.6, 19, S) * .5 + top * ss(16.7, 17.2, S) * .4) * ss(.35, .7, p.st), .58)
 le = tr * np.exp(-np.maximum(ld, 0) / .025); p.paint(.7 * ss(.80, .86, p.noise(34., 2) * .75 + le * .22 + .14 * p.noise(5., 1)) * ss(.3, .8, le), np.array([.36, .36, .35]), .38, .6)                                                        # a few chips on the intake lips

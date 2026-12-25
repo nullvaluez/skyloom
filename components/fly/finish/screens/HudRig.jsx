@@ -207,7 +207,7 @@ export function HudRig({ runtime }) {
       const ttg = runtime.flight?.world ? (state.danger > 0.6 && !runtime.run?.onLine ? 0 : Infinity) : landing ? Infinity : (m.aglFt / -m.vsFpm) * (busy ? 240 : 60);
       r.alarm = ttg < 6 && !preview; // "Pull up" is on the picture (hud-layout.js)
       r.low = toward(r.low, m.aglFt < LOW_FT * (r.low > 0 ? 1.06 : 1) ? 1 : 0, dt / 0.4);
-      drawNumbers(h, v, m, { sides, scale, words: r.words, low: r.low, thrustSeen: Math.min(1, r.thrust), ttg, blink: 0.65 + 0.35 * Math.cos(now / 90), speed: !preview });
+      drawNumbers(h, v, m, { sides, scale, words: r.words, low: r.low, thrustSeen: Math.min(1, r.thrust), ttg, blink: 0.65 + 0.35 * Math.cos(now / 90), speed: !preview, run: preview ? null : runtime.finishGame?.low });
       drawHeading(h, v, m, scale, !busy || !r.api.drawsRun); // on a line the clock stands there
       const steep = Math.abs(state.pitch) > 0.35 || Math.abs(Math.asin(m.fpv[1])) > 0.35 || Math.abs(state.bank) > 1.05;
       r.ladder = toward(r.ladder, steep ? 1 : 0, dt / 0.3);

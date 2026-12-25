@@ -7,7 +7,7 @@ const read = (f) => readFileSync(path.join(ROOT, f), 'utf8');
 let bad = 0;
 const check = (name, ok, detail = '') => { if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `: ${detail}`}`); };
 
-const AREAS = ['image', 'sky', 'city', 'land', 'aircraft', 'cockpit', 'flight', 'screens', 'pace', 'nature', 'landmarks', 'effects', 'physics', 'game', 'light', 'homes', 'airports', 'newyear'];
+const AREAS = ['image', 'sky', 'city', 'land', 'aircraft', 'cockpit', 'flight', 'screens', 'pace', 'nature', 'landmarks', 'effects', 'physics', 'game', 'light', 'homes', 'airports', 'newyear', 'life'];
 const replaced = read('lib/fly/finish/replaced.js');
 const LEGACY = [...replaced.split('LEGACY = Object.freeze([')[1].split(']);')[0].matchAll(/'(\w+)'/g)].map((m) => m[1]);
 const mounts = ['FlyScene', 'FlyCanvas', 'FlyMode'].map((f) => read(`components/fly/${f}.jsx`)).join('\n');

@@ -741,7 +741,25 @@ def diagrid():
     return shaft, trim
 
 
-for f in (esb, chrysler, owtc, owtcbase, park432, citi, homeglass, burj, sailside, leveque, rhodes, huntington, nationwide, flats, gothic, diagrid): facade(f)
+def willis():
+    """Willis Tower: black aluminium over every column and beam, three bronze panes between two columns 15 ft apart. The metal takes the tint."""
+    out, bay, st = [], 4.572, 3.92
+    for name in ('willis-shaft', 'willis-trim'):
+        s = wall(name, bay, st, rough=.38, g=.24); s.C[:] = .5; X, Y = s.grid()
+        for r in range(4):
+            y = r * st; ground = name.endswith('trim') and r == 0
+            if name.endswith('trim') and r == 3: continue
+            for b in range(4):
+                x, w = b * bay + .46, bay - .92
+                s.box(x, y, x + w, y + st, h=-.14)
+                s.box(x + .05, y + (.25 if ground else 1.18), x + w - .05, y + 3.66, h=-.32, **GLASS)
+                for i in (1, 2): s.box(x + w * i / 3 - .06, y + (.25 if ground else 1.18), x + w * i / 3 + .06, y + 3.66, h=-.20, rgb=.5, mask=1, rough=.38, g=.24)
+        s.C *= np.where((s.M > .5) & ((Y % st < .03) | ((X % bay > .44) & (X % bay < .48))), .55, 1)[..., None]
+        s.mottle(331, .05, 1.4, 1, 80, where=s.M > .5); out.append(s)
+    return out
+
+
+for f in (esb, chrysler, owtc, owtcbase, park432, citi, homeglass, burj, sailside, leveque, rhodes, huntington, nationwide, flats, gothic, diagrid, willis): facade(f)
 
 if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)

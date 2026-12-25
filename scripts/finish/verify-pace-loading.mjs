@@ -12,7 +12,7 @@ register('../_node-resolve.mjs', import.meta.url);
   assert.deepEqual(a.missing({ x: 1 }, 2000), ['sky'], 'late after its time, a must never');
   a.missing({ x: 1 }, 3000); assert.equal(said.length, 1, 'and named once'); assert.match(said[0], /city is late/);
   sky = city = true; assert.deepEqual(a.missing({ x: 1 }, 0), []); assert.deepEqual(a.missing({ x: 2 }, 0), ['city'], 'asked about this view');
-  { const b = new Arrivals(), names = ['streets', 'homes', 'skyline', 'programs', 'sky']; for (const n of names) b.expect(n, () => false, { must: n === 'sky', waitMs: n === 'homes' ? 12000 : 20000 }); assert.deepEqual(b.missing({}, 11000), names, 'the first curtain gives everybody his time'); b.jump = true; assert.deepEqual(b.missing({}, 5000), names); assert.deepEqual(b.missing({}, 9000), names); assert.deepEqual(b.missing({}, 15000), ['streets', 'homes', 'programs', 'sky'], 'after a jump far towers are not waited for long, near homes and streets longer than their own time'); assert.deepEqual(b.missing({}, 17000), ['programs', 'sky']); }
+  { const b = new Arrivals(), names = ['streets', 'homes', 'skyline', 'programs', 'sky']; for (const n of names) b.expect(n, () => false, { must: n === 'sky', waitMs: n === 'homes' ? 12000 : 20000 }); assert.deepEqual(b.missing({}, 11000), names, 'the first curtain gives everybody his time'); b.jump = true; assert.deepEqual(b.missing({}, 5000), names); assert.deepEqual(b.missing({}, 9000), names); assert.deepEqual(b.missing({}, 15000), ['streets', 'programs', 'sky'], 'after a jump far towers are not waited for long, nor the true homes, whose place simple ones hold by then; near streets longer'); assert.deepEqual(b.missing({}, 17000), ['programs', 'sky']); }
   off(); assert.deepEqual(a.missing({ x: 2 }, 0), []); sky = false; assert.deepEqual(a.musts({}, 60000), ['sky']); assert.deepEqual(a.musts({}, 95000), [], 'nothing holds the curtain for ever'); console.warn = warn;
   assert.deepEqual(a.missing(null), ['sky'], 'nobody flies yet: nothing is there, and nobody is asked about no view');
 }
@@ -124,14 +124,16 @@ register('../_node-resolve.mjs', import.meta.url);
   assert.ok(Math.abs(clock.elapsedTime - real) < 0.005, 'and the two times stay together');
   real += 0.001; assert.ok(Math.abs(clock.getDelta() - 0.001) < 1e-9, 'a second frame in one refresh'); real += 20; screen += 8; assert.ok(clock.getDelta() > 19, 'and a page that was away');
 }
-// Plain http has six lines for the page and its workers: the routes that wait for a far source share three of them, whoever asks.
+// Plain http has six lines for the page and its workers: the routes that wait for a far source share four of them, whoever asks, and the height survey never queues behind the land cover.
 {
   const held = new Map(), locks = { request: (name, task) => { const run = (held.get(name) ?? Promise.resolve()).then(task); held.set(name, run.catch(() => {})); return run; } };
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { locks } }); globalThis.origin = 'http://localhost:3600';
   const page = await import('../../lib/fly/slow-lane.js'), worker = await import('../../lib/fly/slow-lane.js?worker'); let open = 0, most = 0;
   const call = (i) => async () => { most = Math.max(most, ++open); await new Promise((go) => { setTimeout(go, 3); }); open--; if (i === 5) throw new Error('no answer'); return i; };
   const ask = () => Promise.allSettled(Array.from({ length: 24 }, (_, i) => (i % 2 ? page : worker).slowLane(call(i)))), said = await ask();
-  assert.ok(most > 1 && most <= page.SLOW_LINES && page.SLOW_LINES < 6, `${most} at once`); assert.deepEqual([said[5].status, said[23].value], ['rejected', 23], 'a failure is told and frees its line');
+  assert.ok(most > 1 && most <= page.SLOW_LINES.cover && page.SLOW_LINES.cover + page.SLOW_LINES.height < 6, `${most} at once`); assert.deepEqual([said[5].status, said[23].value], ['rejected', 23], 'a failure is told and frees its line');
+  const came = [], slow = (name, ms) => () => new Promise((go) => { setTimeout(() => { came.push(name); go(); }, ms); });
+  await Promise.all([...Array.from({ length: 4 }, () => page.slowLane(slow('cover', 60))), worker.slowLane(slow('height', 3), 'height')]); assert.equal(came[0], 'height', 'the height survey waited for the land cover');
   most = 0; globalThis.origin = 'https://example.org'; await ask(); assert.equal(most, 24, 'over https nobody waits');
 }
 console.log('PASS  loading: the registry, files that come, slow routes that leave lines free, the ground and its twin, programs that are compiled once, time from refresh to refresh');

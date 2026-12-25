@@ -353,7 +353,7 @@ export function TrafficLayer({ runtime, flight, origin }) {
       // Parked scenery (observation/ParkedFleet.jsx) shares the fleet budget.
       reserve: observing ? runtime.parkedFleet ?? null : null,
     });
-    runtime.liveFleet=detailed.stats;runtime.liveCasters=detailed.shadows;runtime.liveNear=detailed.near;
+    runtime.liveFleet=detailed.stats;runtime.liveCasters=detailed.shadows;runtime.liveNear=detailed.near;runtime.liveCompany=detailed.company;
     runtime.retryLiveFleet=()=>{if(detailed.stats.compileFailed){detailed.stats.compileFailed=false;detailed.compiling=false;}};
     setTrafficSurface(meshes, mapStyleNow === 'satellite' && satelliteVisualsOn('models'));
     _fog.set(FOG_BY_STYLE[mapStyleNow] ?? SKY.fogColor);

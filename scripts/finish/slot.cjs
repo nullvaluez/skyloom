@@ -69,7 +69,7 @@ async function take(kind, all = false) {
     sweep(); let why = `a ${kind} slot`;
     // One job at a time gathers all slots, and single jobs stand back meanwhile: two half-served ones would wait for each other for ever.
     const through = all ? held.includes(gate) || lock(gate) : !fs.existsSync(gate) && !(kind === 'bake' && fs.existsSync(path.join(root, 'gate'))) && myTurn(kind, ticket);
-    const slots = all ? KINDS[kind].slots : Math.min(KINDS[kind].slots, easy()[kind] ?? 9);
+    const slots = all && easy()[kind] !== 0 ? KINDS[kind].slots : Math.min(KINDS[kind].slots, easy()[kind] ?? 9);
     for (let i = 0; through && i < slots; i++) {
       const p = at(`slot-${i}`); if (held.includes(p)) continue;
       // Someone must be able to run: with nothing else in progress, low memory does not hold a job back.

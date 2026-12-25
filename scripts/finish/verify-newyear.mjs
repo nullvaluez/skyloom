@@ -41,6 +41,20 @@ check('every shell is fit to be drawn', !odd.length && count > 5000, `${odd.leng
 check('the rings hold the wildest second', most.big < 4096 && most.small < 4096 && most.dots < 32768, JSON.stringify(most));
 check('the town fires by its clock', busy(-2000) === 0 && busy(-600) < 0.05 && busy(-30) < 0.15 && busy(30) > 0.9 && busy(1500) < 0.15 && busy(3600) === 0 && smoky(0) < 0.2 && smoky(420) === 1);
 console.log(`      ${rate} shells in the wildest second, at once ${JSON.stringify(most)}; the longest ${longest.toFixed(1)} s; on the thread ${(ms / frames).toFixed(3)} ms a frame, at worst ${peak.ms.toFixed(2)}`);
+// Who fires where, and the great shows.
+const { factsOf, placeOf } = await import('../../lib/fly/finish/atlas/index.js'), { CITIES: TOWNS, FAMILIES, REGIONS } = await import('../../lib/fly/finish/atlas/regions.js'), { CUSTOMS } = await from('customs'), thrown = (lat, lon) => factsOf(CUSTOMS, placeOf(lat, lon)).thrown;
+const strange = Object.keys(CUSTOMS).filter((k) => k !== 'world' && !/^[A-Z]{3}$/.test(k) && !(k in REGIONS) && !(k in FAMILIES) && !(k in TOWNS));
+check('people fire where it is their custom', !strange.length && thrown(40.0, -83.0) >= 1 && thrown(52.5, 13.4) > 1.2 && thrown(-33.86, 151.21) === 0 && thrown(35.68, 139.7) === 0 && thrown(40.775, -73.97) < 0.05 && thrown(40.85, -73.88) > 0.2, strange.join(' '));
+for (const [name, write] of [['Sydney', (await from('sydney')).sydney], ['New York', (await from('newyork')).newyork]]) {
+  const cues = write(), off = cues.filter(({ n }) => !n.every(Number.isFinite) || n[15] > 150 || n[1] < 0 || n[4] <= 0), end = cues.at(-1).until; let top = 0, rows = 0, gap = 0, last = 0;
+  for (let t = 0; t < end; t += 0.5) { const on = cues.filter((c) => c.from <= t && c.until > t); rows = Math.max(rows, on.length); top = Math.max(top, on.reduce((n, c) => n + Math.min(150, c.n[15]), 0)); if (cues.some((c) => c.n[3] <= t && c.until > t)) last = t; else gap = Math.max(gap, t - last); }
+  check(`${name}: every shell can be drawn, the ring holds them, the sky is never empty for long`, !off.length && rows < 1000 && gap < 6, `${off.length} odd, ${rows} rows, ${gap} s empty`); console.log(`      ${name}: ${cues.length} shells in ${Math.round(end)} s, ${rows} at once with ${top} stars`);
+}
+// What rings at twelve.
+const { Midnight } = await from('midnight'), { SOUND } = await import('../../lib/fly/finish/atlas/sound.js');
+const heard = (lat, lon, more) => { const m = new Midnight(dice(4)), n = {}, here = { facts: factsOf(SOUND, placeOf(lat, lon)), town: 0.5, salt: 0, shore: 0, waterSide: 0, ...more }; for (let t = -1700; t < 700; t += 0.1) m.update(t, here, 0.5, (name, how) => { if (!Object.values(how).every(Number.isFinite)) bad++; (n[name] ??= []).push(t); }); return n; };
+const kyoto = heard(35.01, 135.76), seoul = heard(37.57, 126.98), prague = heard(50.09, 14.42), harbour = heard(-33.857, 151.21, { salt: 1, shore: 0.8 }), ohio = heard(40, -83);
+check('bells, temples and ships know their minute', kyoto['bell-temple']?.length >= 105 && kyoto['bell-temple'].length <= 111 && Math.min(...seoul['bell-temple'] ?? [-1]) >= 0 && Math.abs(seoul['bell-temple'].length - 33) < 3 && prague['bell-church']?.length > 400 && prague['bell-church'][0] >= 0 && harbour.ship?.length > 20 && Object.keys(ohio).length === 0, JSON.stringify([kyoto, seoul, prague, harbour, ohio].map((n) => Object.entries(n).map(([k, v]) => `${k} ${v.length}`))));
 const files = readdirSync(path.join(ROOT, 'lib/fly/finish/newyear')).map((f) => read(`lib/fly/finish/newyear/${f}`)).join('\n');
 check('no picture of a firework, no foreign data', !/TextureLoader|\.(png|webp|jpg|ktx2|glb)|https?:/.test(files));
 process.exitCode = bad ? 1 : 0;

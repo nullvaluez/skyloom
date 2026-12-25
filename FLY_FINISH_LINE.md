@@ -387,26 +387,37 @@ These are deliberate, and the owner should know them before release:
 | 25 Dec 13:12 | Build n62 (`8c4ac76e`): black dots with white rings on the night horizon | One lamp in 256 has the dice 0; over dark land, where the satellite saw no light, its shader wrote 0 / 0, and the lens spread that. 78 such pixels in the frame over Columbus before, none now. New Year's light had the same fault at the picture's edge. The check of the lamps holds it |
 | 25 Dec 13:33 | Build n63 (`dab173f7`): bare suburbs after a cold start | Over plain http a browser has six lines to a server. A slow land cover source held all six, and the trees' own files waited behind it. Slow data routes now share three (`slow-lane.js`). With the source slowed to 9 s an answer: no tree after 76 s before, all of them at 70 s now |
 | 25 Dec 13:51 | Build n64 (`646b2724`): the airliner beside you | The A320 family and the 737 get a finer model, a coat painted for that one aircraft, windows with depth, doors, two pilots (`aircraft/near/`, switch `FINISH_AIRCRAFT.near`). Seen in the game by day. Not seen: the 737 in the game, sunset, night, the moment it comes in; its cost is not measured. Published at the owner's word |
+| 25 Dec 15:04 | **Round four, "I am here, flying"** | The owner's words: a beautiful sunny day felt flat; and wherever one is, one should know roughly where that is. Four teams, six since 17:25: light and air, places, living earth, you are there, sea and storm, great cities |
+| 25 Dec 16:05 | Builds n65, n66: a clear report is a clear sky, and the air carries you | No grey ceiling on a sunny day any more. Hands off, the aircraft rides on small bumps (bank 1.45 degrees rms, 3.1 at most; before, it stood still to a tenth of a degree), thumps over sunny ground, is calm above the clouds and over water. Simple houses stand at once after a jump |
+| 25 Dec 16:42 | Build n67 (`02dcf704`): walls keep their colour at a low sun | The owner's view of lower Manhattan had washed out to one cream. Saturation of the walls .32 to .46, their brightest part .705 to .52; dark shingle roofs, clouds white in the sun |
+| 25 Dec 17:20 | Houses and towers of the country (`794d8846` and later) | One atlas (192 regions, 165 places, 37 cities) says how houses, roofs, gardens and village towers look; some sixty tower forms instead of one American church. Goreme, Mosul, Luxor, Oia, Bagan, Suzdal seen in the game. Outside North America no American house stands by default |
+| 25 Dec 17:41 | Build n72: far trees throw shadows to 6 km (`light/tree-shade.js`) | Beyond 400 m no tree had one: that was why the land lay flat. Light against shade in the owner's suburb 5.1 to 7.0 (90th over 10th percentile), wanted 8 |
+| 25 Dec 17:57 | Build n73: New Year by country, an aircraft beside you answers | Shows in the manner of each country; Sydney's and New York's are on. Ten families of airliners in the finer model. A quiet layer of sound for each kind of place, not yet heard by anybody |
+| 25 Dec 18:08 | Build n74: trees by region | One table for seventy regions: palms in Kerala and along the Nile, umbrella thorns, cypress lines, birches. Balloons over Cappadocia at the real sunrise, feluccas, tuff and hoodoos. Herds are placed but not one has been seen yet |
+| 25 Dec 18:20 | World landmarks `671af811` (build n75) | Thirty-one landmarks in eighteen places (Seattle with its lifts, Toronto, Washington, Berlin, Istanbul, Athens, Shanghai, Taipei, Kuala Lumpur, Miyajima and more), original geometry, three levels each. Thirteen looked at in the game. The Pyramid of the Sun is sunk into its own hill |
+| 25 Dec 18:31 | Build n76 (`6d485f0d`): nozzles of grey metal | They had looked like wooden crates. Seen in the game over Ohio |
+| 25 Dec 18:36 | Build n77 (`7e638f7d`): old quarters wall to wall, clouds that live | Where the map knows the lanes and not the houses, every block is filled with houses round courts: Fez, Mosul, Yazd, Lahore, Kano. Clouds rise and change their outline, shreds hang under their bases (written, their motion not judged yet), the light ends softly on a round hull. Inland lakes freeze in deep cold, forty volcanoes smoke (no smoke to be seen at Etna and Stromboli yet), Bryce has its hoodoos. 151 checks without a browser green, every long shader compiles on the card. |
+| 25 Dec 18:50 | Build n78 (`02281f06`): no steel water tanks abroad | Two American tanks on legs stood in the middle of Cappadocia's town; outside America a lone slender tower is a stone clock tower now. Published at the owner's word |
 
 ## 11. Where to pick up
 
-**State on 25 December, afternoon.** `main` holds build n64. Every switch is ON for desktop High and Ultra. New since the morning: clouds with summits standing in them, houses along the real streets to 8 km with lit windows by night, New Year's Eve, a film of two aircraft (C beside a live one), a chase that arrives, the detailed airliner.
+**State on 25 December, evening.** `main` holds build n78, in the middle of round four ("I am here, flying"). New since the afternoon: walls that keep their colour at a low sun, shadows of trees out to 6 km, a clear sky when the report says clear, small bumps in the air, houses, village towers and trees of the country one is in, thirty-one world landmarks, New Year's shows by country.
 
-**Off on purpose, because nobody has seen or heard them in the game:** New Year's great shows and sound (`FINISH_NEWYEAR.shows`, `.sound`), hoarfrost (`FINISH_NATURE.frost`), Las Vegas (`off` in `landmarks/sites.js`).
+**Off on purpose, because nobody has seen or heard them in the game:** the sound of New Year (`FINISH_NEWYEAR.sound`), the title photograph that flies (`FINISH_SCREENS.alive`), hoarfrost (`FINISH_NATURE.frost`), Las Vegas and Chicago (`off` in `landmarks/sites.js`).
 
 ### Known faults
 
-- Frame rate has not been measured since build n51. New since then: the clouds, the far houses and their trees, the detailed airliner.
-- The winglets of the detailed airliner break into dashes when seen edge-on; sunlit white is close to blown out.
-- Near fireworks look like soft balls of light, far ones drown in the street lamps.
-- Clouds over a lit city by night are blue-grey and look embossed; a great flat base seen from the side ends in a knife edge.
-- Mountains are too smooth: the height data is finer than what is drawn. Snowed firs look like popcorn.
-- Every church on Earth is the same American one, cattle are the only herd, trains and ships look alike everywhere.
+- Frame rate has not been measured since build n51. New since then: clouds, far houses and trees, their shadows, the detailed airliners, everything of round four.
+- The photographs on the title still show the game before the Finish Line pass.
+- Herds, geese and hawks are placed and counted, but not a pixel of them has been seen.
+- The Pyramid of the Sun is sunk into its own hill (the height data contains the pyramid); outlines of ruins stand as apartment houses beside it.
+- Shanghai by night: one tower burns out in cool white bands. Fireworks over New York are all gold and drown in the town's lamps.
+- Far winter woods look like pebbles in low views; far clouds sometimes have a ruled edge.
 - New land costs about 3.6 ms a picture while it streams; a first visit takes 20 to 30 seconds to open.
 
-### Next: four teams
+### Next: six teams
 
-Alive (what moves and lives, by region, season and hour), Places (buildings that say which country this is, and the next great cities), Earth and Sky (rock, snow, weather, light), Flight (aircraft, sound, the first twenty seconds, steady frames).
+Light and air, places, living earth, you are there, sea with storm and night (lagoons and reefs are done, not merged), great cities (Paris under zinc is done, not merged). Then the test "Where am I?" on forty places without names: nine of twenty were right on build n66, wanted are 32 of 40.
 
 ### How to work on it
 

@@ -77,6 +77,11 @@ check('the eye takes its time to meet a low sun, but not across a cut', away > f
 
 // --- the hours, the sun, the lens ----------------------------------------------------------------------------------------
 const { displayAt } = await import('../../lib/fly/finish/image/display.js');
+{
+  // A comment before the last word of a line once took a uniform with it, and the whole world was grey.
+  const { readFileSync } = await import('node:fs'), text = readFileSync(new URL('../../lib/fly/finish/image/display.js', import.meta.url), 'utf8').replace(/\/\/.*$/gm, ''), words = ['uCurve', 'uForm', 'uDim', 'uLift', 'uGain', 'uShade', 'uHue', 'uSat'];
+  check('the display sets every number its curve reads', words.every((w) => text.includes(`u.${w}.value.set(`)), words.filter((w) => !text.includes(`u.${w}.value.set(`)).join(' '));
+}
 let gap = 0, last = null;
 for (let d = -20; d <= 80; d += 0.25) { const o = { ...displayAt(d) }; if (Object.values(o).some((v) => !Number.isFinite(v))) gap = Infinity; if (last) for (const k in o) gap = Math.max(gap, Math.abs(o[k] - last[k])); last = o; }
 check('the display knows every hour and has no step', gap < 0.15 && Object.keys(last).length > 15, `${gap.toFixed(3)} in a quarter of a degree`);

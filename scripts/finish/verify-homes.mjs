@@ -58,7 +58,7 @@ assert.ok(Math.abs(yard.mean[1] - 104) < 6 && yard.open.some((v) => v > 250));
 
 // A mapped house goes to one owner: what HOMES takes, CITY's list loses, and nothing else.
 {
-  const { nameOf, takenHomes } = await import('../../lib/fly/finish/homes/taken.js'), { dropHomes } = await import('../../lib/fly/finish/homes/halls-taken.js'), vt = open(), mine = takenHomes(vt, Y), items = [];
+  const { nameOf, takenHomes } = await import('../../lib/fly/finish/homes/taken.js'), { dropHomes } = await import('../../lib/fly/finish/homes/halls-taken.js'), vt = open(), mine = takenHomes(vt, 4411, Y), items = [];
   const layer = vt.layers.building; for (let i = 0; i < layer.length; i++) for (const r of layer.feature(i).loadGeometry()) items.push({ polys: [{ outer: r }] });
   const before = items.length, inner = [...mine.keys()].filter((k) => k.split(',').every((v) => v > 0 && v < 4 * 4096)).length; dropHomes(items, { vt, z: 14, y: Y });
   assert.ok(mine.size > 5 && before - items.length >= inner && before - items.length <= mine.size + 2, `${before - items.length} of ${mine.size}`); assert.ok(!items.some((it) => mine.has(nameOf(it.polys[0].outer))));
@@ -67,7 +67,7 @@ assert.ok(Math.abs(yard.mean[1] - 104) < 6 && yard.open.some((v) => v > 250));
 // Halls: the map's other buildings leave CITY's detailed ring and stay among its far boxes; each gets a use, walls and a roof, and what is written fits its arrays.
 {
   const { dropHomes, takenHalls } = await import('../../lib/fly/finish/homes/halls-taken.js'), { nameOf, takenHomes } = await import('../../lib/fly/finish/homes/taken.js'), { hallsOf, joinTiles } = await import('../../lib/fly/finish/homes/build.js'), { FIELDS } = await import('../../lib/fly/finish/homes/hall-kit.js');
-  const X = 4411, vt = open(), own = takenHomes(vt, Y), mine = takenHalls(vt, X, Y, own), list = () => { const out = [], l = vt.layers.building; for (let i = 0; i < l.length; i++) for (const r of l.feature(i).loadGeometry()) out.push({ polys: [{ outer: r }] }); return out; }, left = (detail) => { const items = list(); dropHomes(items, { vt, z: 14, x: X, y: Y, detail }); return items.filter((it) => mine.has(nameOf(it.polys[0].outer))).length; };
+  const X = 4411, vt = open(), own = takenHomes(vt, 4411, Y), mine = takenHalls(vt, X, Y, own), list = () => { const out = [], l = vt.layers.building; for (let i = 0; i < l.length; i++) for (const r of l.feature(i).loadGeometry()) out.push({ polys: [{ outer: r }] }); return out; }, left = (detail) => { const items = list(); dropHomes(items, { vt, z: 14, x: X, y: Y, detail }); return items.filter((it) => mine.has(nameOf(it.polys[0].outer))).length; };
   assert.ok(mine.size > 15, `${mine.size} halls`); assert.equal(left('sat-buildings'), 0); assert.ok(left('sat-skyline') > 0.8 * mine.size, 'far boxes stay'); assert.equal(takenHalls(vt, 9000, Y, own).size, 0, 'not in the old world');
   const halls = hallsOf(vt, X, Y, own, m), joined = joinTiles([null, null, null, null, vt, null, null, null, null]), wide = readSite(joined, m), out = buildHomes(wide, rgba, { ...spot, x: X, y: Y }, own, halls, null), { mesh, solid } = out.halls;
   assert.ok(halls.every((h) => h.use) && new Set(halls.map((h) => h.use)).size > 3); assert.ok(mesh.n > 40 * halls.length && mesh.n < 700 * halls.length, `${mesh.n} vertices`); assert.ok(Math.max(...mesh.idx) < mesh.n && mesh.idx.length % 3 === 0); for (const [k, [Type, size]] of Object.entries(FIELDS)) assert.ok(mesh[k] instanceof Type && mesh[k].length === mesh.n * size, k); assert.equal(solid.length % 4, 0);
@@ -121,6 +121,19 @@ assert.equal(buildHomes(site, rgba, { lat: 26, lon: 50 }).homes.filter((h) => h.
   fly(8, 0); assert.equal(asked.length, 0); fly(10, 0); assert.deepEqual(asked.map(([, q]) => [q.id, q.first]), [[own, false]]); answer(0); fly(11, 0); assert.equal(e.tiles.get(own), by, 'nothing changes in view'); fly(12, -2.5, Math.PI); assert.equal(e.tiles.get(own), by, 'nor where the camera looks');
   answer(0); fly(13, -2.5); const now = e.tiles.get(own); assert.ok(now !== by && now.state === 'live' && !now.draft && e.slots.filter(Boolean).length === 1, 'then the photograph\'s own'); answer(0); fly(30, -2.5); assert.ok(!asked.some(([, q]) => q.id === own), 'and once');
   // Behind the curtain the net belongs to the tiles of the first picture until their photograph is here; homes by rule open it, and the true ones take their place at once if they come before it rises.
+  // A tile without room stops nobody, one farther away makes way for a nearer one, and a worker that hangs or breaks is replaced and its tile asked for again.
+  {
+    const q = new HomesEngine(), at = 2 ** 13, tile = (tx, lines) => ({ key: `${tx}/${at}`, tx, ty: at, lines, state: 'here', slot: -1 }), stand = (t) => { q.uploads = q.uploads.filter((u) => u !== t); q.slots[t.slot] = t; Object.assign(t, { state: 'live', rising: false }); };
+    Object.assign(q, { x: S / 2, z: S / 2, free: [[0, 10]] });
+    const far = tile(at + 3, 8), near = tile(at, 8), wide = tile(at + 1, 9), small = tile(at + 2, 2); for (const t of [far, near, wide, small]) q.tiles.set(t.key, t);
+    q.uploads = [far]; assert.equal(q._seat(), far); stand(far);
+    q.uploads = [near]; assert.equal(q._seat(), near, 'the far tile makes way'); assert.ok(!q.tiles.has(far.key) && far.slot >= 0 && q.slots[near.slot] !== far); stand(near);
+    q.uploads = [wide, small]; assert.equal(q._seat(), small, 'one that finds no room stops nobody'); stand(small); assert.ok(!q._seat() && q.tiles.has(near.key), 'and nothing nearer goes for it');
+    const h = new HomesEngine(), fly = (now) => h.update({ x: S / 2, z: S / 2, vx: 0, vz: 0, heading: 0, k: 1.3, agl: 60, now, dt: 0.016, photo: 'p' }); fly(1);
+    const before = [...h.workers], jobs = before.map((w) => w.job); assert.ok(jobs.every(Boolean) && h.busy === jobs.length); fly(40); assert.deepEqual(h.workers, before, 'nobody is replaced in good time');
+    fly(4000); assert.ok(h.workers.every((w) => !before.includes(w)) && h.stats.lost === before.length && h.busy === h.workers.filter((w) => w.job).length, 'those that hang are replaced');
+    fly(4012); assert.ok(jobs.every((j) => h.tiles.has(j) || h.workers.some((w) => w.job === j)) || h.stats.waiting > 0); const [w] = h.workers, busy = h.busy; w.onerror(); assert.ok(!h.workers.includes(w) && h.busy === busy - 1 && h.stats.lost === before.length + 1);
+  }
   const c = new HomesEngine(), behind = (now) => { c.update({ x, z, vx: 0, vz: 0, heading: 0, k, agl: 60, now, dt: 0.016, photo: 'p', curtain: true }); c.upload(renderer, true); }, arrived = () => c.arrived(x, z, 0, k); asked = []; behind(1); assert.ok(!arrived()); const ahead = asked.map(([, q]) => q.id); assert.ok(ahead.length && asked.every(([, q]) => q.first), 'only the first picture'); behind(1.05); assert.equal(asked.length, ahead.length);
   for (const [w, q] of asked) w.onmessage({ data: { id: q.id, step: 'photo' } }); behind(1.07); assert.ok(asked.length > ahead.length || ahead.length >= c.workers.length, 'then the ring');
   let first = answer(40); behind(1.1); const rule = c.tiles.get(own); assert.ok(first.some((q) => q.id === own && q.first && !q.patient) && rule.state === 'live' && rule.draft && arrived(), 'the curtain does not wait for the true homes');

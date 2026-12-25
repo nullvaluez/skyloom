@@ -6,6 +6,7 @@
  *   views: [{ name, sites: ["one-wtc", ...], from: [e, up, s], to: [e, up, s], fov, w, h, sun: [azimuth, elevation], level, land,
  *             night: 1 (instead of sun), month, day, hour, sparkle, ground, lift: { id: metres }, city: 0..1, ss, gain, debug }]
  *   The first site is the origin; others stand where the map has them. level: 0, 1, 2. debug: back faces are magenta.
+ *   A site may also be { id, lat, lon }: something that lies in the cache and not in sites.js, such as the town around.
  */
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -25,15 +26,23 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), smooth = (a, b, 
 const hash = (x, y, z) => { const s = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453; return s - Math.floor(s); };
 
 const pictures = new Map();
+/** A sheet of 512 and its halves down to one texel; `colour`: its first three channels turn linear. */
+function halves(data, colour) {
+  let n = 512, a = new Float32Array(n * n * 4); const levels = [];
+  for (let i = 0; i < a.length; i++) a[i] = colour && (i & 3) < 3 ? LIN[data[i]] : data[i] / 255;
+  for (;;) {
+    levels.push([n, a]); if (n === 1) return levels;
+    const m = n >> 1, b = new Float32Array(m * m * 4), row = n * 4;
+    for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) { const from = 2 * y * row + 8 * x, to = (y * m + x) * 4; for (let c = 0; c < 4; c++) b[to + c] = (a[from + c] + a[from + 4 + c] + a[from + row + c] + a[from + row + 4 + c]) / 4; }
+    n = m; a = b;
+  }
+}
 async function picture(name) { // [mips of A linear + mask, mips of D]
   if (pictures.has(name)) return;
   const out = [];
   for (const map of ['A', 'D']) {
     const file = [path.join(review, 'landmarks/png'), path.join(review, 'city/png')].map((d) => path.join(d, `${name}-${map}.png`)).find((f) => existsSync(f)); if (!file) throw new Error(`no picture for ${name}`);
-    const { data } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true }), levels = [];
-    let n = 512, a = Float32Array.from(data, (v, i) => (map === 'A' && i % 4 < 3 ? LIN[v] : v / 255));
-    for (;;) { levels.push([n, a]); if (n === 1) break; const m = n / 2, b = new Float32Array(m * m * 4); for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) for (let c = 0; c < 4; c++) b[(y * m + x) * 4 + c] = (a[(2 * y * n + 2 * x) * 4 + c] + a[(2 * y * n + 2 * x + 1) * 4 + c] + a[((2 * y + 1) * n + 2 * x) * 4 + c] + a[((2 * y + 1) * n + 2 * x + 1) * 4 + c]) / 4; n = m; a = b; }
-    out.push(levels);
+    out.push(halves(await sharp(file).ensureAlpha().raw().toBuffer(), map === 'A'));
   }
   pictures.set(name, out);
 }
@@ -60,7 +69,7 @@ function gather(view, sites) {
 
 const [spec, outDir] = process.argv.slice(2); mkdirSync(outDir, { recursive: true });
 for (const view of JSON.parse(readFileSync(spec, 'utf8'))) {
-  const t0 = performance.now(), { w = 1280, h = 720, fov = 45, level = 0, ss = 1, from: E, to: T, ground = 0 } = view, sites = view.sites.map((id) => SITES.find((s) => s.id === id) ?? (() => { throw new Error(id); })());
+  const t0 = performance.now(), { w = 1280, h = 720, fov = 45, level = 0, ss = 1, from: E, to: T, ground = 0 } = view, sites = view.sites.map((id) => (id.id ? id : SITES.find((s) => s.id === id)) ?? (() => { throw new Error(id); })());
   const { pos, index, bytes, siteOf, wires, points } = gather(view, sites), position = new BufferAttribute(pos, 3), used = new Set(), i8 = new Int8Array(bytes.buffer), i16 = new Int16Array(bytes.buffer), ray = new Ray(), sunRay = new Ray();
   const geo = new BufferGeometry(); geo.setAttribute('position', position); geo.setIndex(new BufferAttribute(index, 1)); const bvh = new MeshBVH(geo, { maxLeafTris: 5 }), ids = geo.index.array;
   for (let v = 0; v < bytes.length; v += STRIDE) used.add(bytes[v + 26] === 1 || bytes[v + 26] === 2 ? 256 + bytes[v + 24] : bytes[v + 24]);
@@ -100,7 +109,7 @@ for (const view of JSON.parse(readFileSync(spec, 'utf8'))) {
       const p = [hit.point.x, hit.point.y, hit.point.z], back = dot(flat, d) > 0, tint = [0, 1, 2].map((i) => LIN[bytes[bb + 20 + i]]), open = at(20, 3) / 255, flood = [0, 1, 2].map((i) => (at(32, i) / 255) ** 2 * LIGHT_MAX), layer = bytes[bb + 24], kind = bytes[bb + 26], wall = kind === 1 || kind === 2, lamp = LAMPS[siteOf[a]];
       const facing = Math.min(1, Math.abs(dot(n, d))), lod = Math.log2(Math.max(1e-3, (hit.distance * px * q.dense * 512 * (wall ? 0.25 : 1)) / Math.max(0.15, Math.abs(dot(flat, d))) ** 0.5)), F = FACADES[layer];
       let s, D, glass = 0, proud = 1, st = 0;
-      if (wall) { const N = bytes[bb + 27]; st = clamp(Math.floor(uv[1]), 0, N - 1); const fy = clamp(uv[1] - st, 0.01, 0.99); let trim = 1; const row = kind === 1 && st === 0 ? 0 : kind === 1 && st === 1 && N > 4 ? 1 : st === N - 1 && N > 1 ? 2 : ((trim = 0), st % 3), pic = pictures.get(`${F.name}-${trim ? 'trim' : 'shaft'}`); s = read(pic[0], uv[0] / 4, (row + fy) / 4, lod); D = read(pic[1], uv[0] / 4, (row + fy) / 4, lod); glass = D[1]; proud = 0.1 + 1.05 * smooth(0.385, 0.5, D[3]); }
+      if (wall) { const N = bytes[bb + 27]; st = clamp(Math.floor(uv[1]), 0, N - 1); const fy = clamp(uv[1] - st, 0.01, 0.99); let trim = 1; const row = kind === 1 && st === 0 ? 0 : kind === 1 && st === 1 && N > 4 ? 1 : st === N - 1 && N > 1 ? 2 : ((trim = 0), st % 3), pic = pictures.get(`${F.like ?? F.name}-${trim ? 'trim' : 'shaft'}`); s = read(pic[0], uv[0] / 4, (row + fy) / 4, lod); D = read(pic[1], uv[0] / 4, (row + fy) / 4, lod); glass = D[1]; proud = 0.1 + 1.05 * smooth(0.385, 0.5, D[3]); }
       else { const pic = pictures.get(PLAIN[layer].name); s = read(pic[0], uv[0], uv[1], lod); D = read(pic[1], uv[0], uv[1], lod); }
       const albedo = [0, 1, 2].map((i) => mix(s[i], s[i] * 2 * tint[i], s[3])), metal = wall ? 0 : (D[1] * bytes[bb + 28]) / 255, rough = wall ? D[0] : clamp((D[0] * bytes[bb + 29]) / 128, 0.05, 1), ao = D[2] * open;
       const nd = dot(n, sun), sunny = nd > 0 && dot(flat, sun) * (back ? -1 : 1) > 0 && lit(p, back ? flat.map((v) => -v) : flat) ? nd : 0, amb = light.ambient(n), R = d.map((v, i) => v - 2 * dot(d, n) * n[i]), seen = mirror(R);

@@ -35,7 +35,7 @@ export function StreetLifeLayer({ runtime, flight }) {
     }
     traffic.update({
       renderer: gl, scene, camera, kits, maps, bend: life.bend, anchor, x: flight.pos.x, z: flight.pos.z, k: trueHorizontalK(), dt: useFlyStore.getState().cameraMode === 'photo' ? 0 : Math.min(delta, 0.1), now,
-      busy: life.busy, crowd: life.crowd, night: lampsLit(cinemaEnvironment), sun: life.sun.fromArray(sunDir[1] > 0.02 ? sunDir : moonDir),
+      busy: life.busy, crowd: life.crowd, night: lampsLit(cinemaEnvironment), sun: life.sun.fromArray(sunDir[1] > 0.02 ? sunDir : moonDir), sky: runtime.sky?.field,
     });
     traffic.stats.ms += (performance.now() - t0 - traffic.stats.ms) * 0.05; traffic.stats.busy = life.busy;
     if (window.__flyStats) window.__flyStats.traffic = traffic.stats;
