@@ -1,0 +1,109 @@
+/* SCREENS: one painted line, one face for words, one for numbers. All lengths in --u, 1080 to a screen height. */
+@font-face {
+  font-family: "Skyloom Runway";
+  src: url("/finish/screens/SkyloomRunway.ttf") format("truetype");
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: "Skyloom Runway";
+  src: url("/finish/screens/SkyloomRunway-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-display: block;
+}
+[data-sk] {
+  --u: calc(min(100vh, 56.25vw) / 1080);
+  --paint: #f6f7f3;
+  --amber: #ffc21f;
+  --soft: #e6e9e5; /* words that wait */
+  --concrete: #bec5c6;
+  --asphalt: #24282b;
+  --night: #12181c;
+  --rescue: #ff5b3a;
+  --words: "Barlow Condensed", var(--font-geist-sans), sans-serif;
+  --run: "Skyloom Runway", "Barlow Condensed", sans-serif;
+  --go: cubic-bezier(.2, .8, .2, 1);
+  /* The 16:9 centre and its left margin. */
+  --edge: calc(max(0px, (100vw - 1920 * var(--u)) / 2) + 64 * var(--u));
+  color: var(--paint);
+  font: 700 calc(24 * var(--u))/1.35 var(--words);
+  -webkit-font-smoothing: antialiased;
+  /* The dark that hugs the letters is all they carry. */
+  --hug: 0 0 calc(2 * var(--u)) rgb(9 12 14 / .9), 0 0 calc(5 * var(--u)) rgb(9 12 14 / .75), 0 0 calc(11 * var(--u)) rgb(9 12 14 / .6), 0 0 calc(20 * var(--u)) rgb(9 12 14 / .4);
+  text-shadow: var(--hug);
+}
+/* On a bright sky the words are printed, not lit (word-ink.js decides). */
+[data-sk] [data-ink] { transition: color .3s, text-shadow .3s; }
+[data-sk] [data-ink="dark"] { --paint: #12181c; --soft: #1c252b; --concrete: #364148; color: var(--paint); text-shadow: 0 0 calc(2 * var(--u)) rgb(255 255 255 / .75), 0 0 calc(7 * var(--u)) rgb(255 255 255 / .5), 0 0 calc(16 * var(--u)) rgb(255 255 255 / .3); }
+[data-sk] [data-ink="dark"] .sk-key { color: #f6f7f3; text-shadow: none; }
+/* "Fly now" may lie on a cloud and the lines under it on the sea, or the other way round. */
+[data-sk] [data-ink="dark"] [data-ink="light"] { --paint: #f6f7f3; --soft: #e6e9e5; --concrete: #bec5c6; color: var(--paint); text-shadow: var(--hug); }
+[data-sk][hidden] { display: none; }
+[data-sk-screen] { position: absolute; inset: 0; z-index: 51; overflow: hidden; outline: none; user-select: none; }
+[data-sk] ::selection { background: var(--amber); color: var(--night); text-shadow: none; }
+[data-sk] :is(button, summary, a) { all: unset; box-sizing: border-box; cursor: pointer; }
+[data-sk] button:disabled { cursor: default; opacity: .45; }
+.sk-run { font-family: var(--run); font-weight: 700; letter-spacing: 0; }
+.sk-name { margin: 0; font: 700 calc(var(--size, 104) * var(--u))/1 var(--words); letter-spacing: -.012em; text-wrap: balance; }
+.sk-facts { display: flex; flex-wrap: wrap; gap: 0 calc(24 * var(--u)); margin: 0; font-size: calc(24 * var(--u)); }
+.sk-note { font: 400 calc(17 * var(--u))/1.45 var(--font-geist-sans), sans-serif; color: var(--paint); }
+
+/* Choices: the active word is paint and larger; the row height never changes, so nothing below it moves. */
+.sk-choices { display: flex; flex-direction: column; align-items: flex-start; }
+[data-sk] .sk-choice {
+  display: flex; align-items: center; gap: calc(16 * var(--u)); height: calc(var(--row, 50) * var(--u)); padding-right: calc(28 * var(--u));
+  color: var(--soft); white-space: nowrap;
+}
+.sk-choice > b { font: 700 calc(40 * var(--u))/1 var(--words); transform: scale(.75); transform-origin: 0 50%; transition: transform .14s var(--go), color .14s; }
+.sk-choice[data-on] > b { transform: none; color: var(--paint); }
+[data-sk] .sk-word { padding: calc(8 * var(--u)) 0; color: var(--soft); transition: color .14s; }
+[data-sk] .sk-word:is(:hover, :focus-visible, [data-on]) { color: var(--paint); }
+
+/* The line. Transforms only: it slides to the word that has the focus. */
+.sk-line { position: absolute; left: 0; top: 0; width: 1000px; height: calc(4 * var(--u)); background: var(--amber); transform: scaleX(0); transform-origin: 0 50%; pointer-events: none; box-shadow: 0 0 calc(3 * var(--u)) rgb(9 12 14 / .55); }
+.sk-line[data-ready] { transition: transform .14s var(--go); }
+.sk-line[data-ready][data-grow] { transition: transform .5s linear; }
+
+.sk-key {
+  display: inline-grid; place-items: center; min-width: calc(30 * var(--u)); height: calc(30 * var(--u)); padding: 0 calc(8 * var(--u)); box-sizing: border-box;
+  border-radius: calc(4 * var(--u)); background: var(--asphalt); font: 700 calc(19 * var(--u))/1 var(--words); text-shadow: none;
+}
+.sk-key[data-round] { border-radius: 50%; padding: 0; width: calc(30 * var(--u)); }
+.sk-hints { display: flex; gap: calc(26 * var(--u)); font-size: calc(20 * var(--u)); align-items: center; }
+.sk-hints span { display: inline-flex; gap: calc(9 * var(--u)); align-items: center; }
+
+/* The words on a long way. */
+.sk-passage { position: absolute; inset: 0; z-index: 41; pointer-events: none; transition: opacity .3s; }
+.sk-passage[data-leaving] { opacity: 0; }
+/* The lounge's own controls come with its room. */
+body:has(.sk-passage:not([data-leaving])) .lounge { visibility: hidden; }
+.sk-passage .sk-name { position: absolute; left: var(--edge); bottom: calc(508 * var(--u)); --size: 132; width: calc(860 * var(--u)); animation: sk-name-in .5s .5s var(--go) both; }
+.sk-passage-more { position: absolute; left: var(--edge); top: calc(592 * var(--u)); width: calc(720 * var(--u)); }
+.sk-there { display: flex; flex-wrap: wrap; gap: 0 calc(26 * var(--u)); margin: 0 0 calc(10 * var(--u)); font-size: calc(30 * var(--u)); animation: sk-name-in .7s var(--go) both; }
+.sk-there-more { font-size: calc(26 * var(--u)); color: var(--soft); }
+/* For those who will not wait any longer. */
+.sk-impatient { display: flex; gap: calc(34 * var(--u)); margin-top: calc(26 * var(--u)); font-size: calc(26 * var(--u)); pointer-events: auto; animation: sk-name-in .7s var(--go) both; }
+.sk-impatient button { color: var(--soft); text-decoration: underline; text-decoration-thickness: calc(2 * var(--u)); text-underline-offset: .25em; }
+.sk-impatient button:is(:hover, :focus-visible) { color: var(--paint); text-decoration-color: var(--amber); }
+@keyframes sk-name-in { from { opacity: 0; transform: translateX(calc(-18 * var(--u))); } }
+/* One question, once, on the title. */
+.sk-consent { position: absolute; z-index: 52; right: var(--edge); bottom: calc(58 * var(--u)); width: calc(560 * var(--u)); font-size: calc(24 * var(--u)); line-height: 1.32; pointer-events: auto; }
+.sk-consent p { margin: 0 0 calc(12 * var(--u)); }
+.sk-consent div { display: flex; gap: calc(34 * var(--u)); }
+.sk-consent button { color: var(--soft); font-size: calc(28 * var(--u)); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: .28em; text-decoration-thickness: calc(3 * var(--u)); }
+.sk-consent button:is(:hover, :focus-visible) { color: var(--paint); text-decoration-color: var(--amber); }
+
+/* The map credit keeps its wording and its list. */
+.sk-credit { position: absolute; font: 500 calc(15 * var(--u))/1.3 var(--font-geist-sans), sans-serif; }
+.sk-low-credit { z-index: 41; left: calc(24 * var(--u)); bottom: calc(14 * var(--u)); pointer-events: auto; }
+.sk-credit .map-sources { position: relative; }
+.sk-credit summary { display: inline-flex !important; align-items: center; gap: calc(5 * var(--u)); padding: calc(8 * var(--u)) 0; opacity: .92; }
+.sk-credit summary svg { width: calc(12 * var(--u)); height: calc(12 * var(--u)); }
+.sk-credit .map-source-list { position: absolute; bottom: 100%; width: max-content; max-width: calc(560 * var(--u)); display: grid; gap: calc(6 * var(--u)); padding: calc(16 * var(--u)) calc(18 * var(--u)); background: var(--asphalt); text-shadow: none; }
+.sk-credit .map-source-list a:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: .2em; }
+
+[data-sk] :is(a, button, summary, input):focus-visible { outline: none; }
+/* Things the line does not mark show their own underline. */
+[data-sk] :is(.sk-plain, .sk-credit summary, .sk-credit a):focus-visible { text-decoration: underline; text-decoration-color: var(--amber); text-decoration-thickness: calc(3 * var(--u)); text-underline-offset: .3em; }
+@media (prefers-reduced-motion: reduce) { .sk-line, .sk-choice > b { transition: none !important; } }
+[data-sk][data-still] :is(.sk-line, .sk-choice > b) { transition: none; }

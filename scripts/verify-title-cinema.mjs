@@ -389,7 +389,8 @@ if (armArg) {
   const warp = read('components/fly/hud/WarpFlash.jsx');
   check(
     '(9) the warp overlay draws nothing while the title is up (the shade owns stage warps) and keeps its hold logic; in flight it is unchanged',
-    /const titleUp = useFlyStore\(\(s\) => s\.screen === 'title'\);/.test(warp) &&
+    // FINISH_SCREENS: a new place for the hall opens behind its doors, the way to a lounge has its curtain wherever it begins.
+    /const titleUp = useFlyStore\(\(s\) => \(FINISH_SCREENS_ON \? !s\.airportWatch && s\.screen !== 'flight' : s\.screen === 'title'\)\);/.test(warp) &&
       /if \(!stage \|\| titleUp\) return null;/.test(warp) &&
       (warp.match(/titleUp/g) || []).length === 2,
   );

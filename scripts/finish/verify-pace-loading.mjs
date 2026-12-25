@@ -1,0 +1,128 @@
+/** PACE: what the curtain waits for (finish/pace/arrivals.js), files that must come (finish/fetch-again.js), and the ground's short twin (finish/pace/ground-twin.js), built by three's real renderer over a recording context. */
+import assert from 'node:assert/strict';
+import { register } from 'node:module';
+register('../_node-resolve.mjs', import.meta.url);
+
+// The registry.
+{
+  const { Arrivals } = await import('../../lib/fly/finish/pace/arrivals.js'), a = new Arrivals(), said = [], warn = console.warn;
+  let sky = false, city = false; console.warn = (m) => said.push(m);
+  a.expect('sky', () => sky, { must: true }); const off = a.expect('city', (view) => city && view.x === 1, { waitMs: 1000 });
+  assert.deepEqual(a.missing({ x: 1 }, 0), ['sky', 'city']);
+  assert.deepEqual(a.missing({ x: 1 }, 2000), ['sky'], 'late after its time, a must never');
+  a.missing({ x: 1 }, 3000); assert.equal(said.length, 1, 'and named once'); assert.match(said[0], /city is late/);
+  sky = city = true; assert.deepEqual(a.missing({ x: 1 }, 0), []); assert.deepEqual(a.missing({ x: 2 }, 0), ['city'], 'asked about this view');
+  { const b = new Arrivals(), names = ['streets', 'homes', 'skyline', 'programs', 'sky']; for (const n of names) b.expect(n, () => false, { must: n === 'sky', waitMs: n === 'homes' ? 12000 : 20000 }); assert.deepEqual(b.missing({}, 11000), names, 'the first curtain gives everybody his time'); b.jump = true; assert.deepEqual(b.missing({}, 5000), names); assert.deepEqual(b.missing({}, 9000), names); assert.deepEqual(b.missing({}, 15000), ['streets', 'homes', 'programs', 'sky'], 'after a jump far towers are not waited for long, near homes and streets longer than their own time'); assert.deepEqual(b.missing({}, 17000), ['programs', 'sky']); }
+  off(); assert.deepEqual(a.missing({ x: 2 }, 0), []); sky = false; assert.deepEqual(a.musts({}, 60000), ['sky']); assert.deepEqual(a.musts({}, 95000), [], 'nothing holds the curtain for ever'); console.warn = warn;
+  assert.deepEqual(a.missing(null), ['sky'], 'nobody flies yet: nothing is there, and nobody is asked about no view');
+}
+// Files.
+{
+  const { fetchAgain } = await import('../../lib/fly/finish/fetch-again.js'), wait = globalThis.setTimeout, real = globalThis.fetch; let n = 0;
+  globalThis.setTimeout = (f) => wait(f, 0);
+  globalThis.fetch = async () => { if (++n === 1) throw new TypeError('no network'); if (n === 2) return { ok: false, status: 503 }; if (n === 3) return { ok: true, json: async () => { throw new Error('broke off'); } }; return { ok: true, json: async () => 'here' }; };
+  assert.equal(await fetchAgain('x', 'json'), 'here'); assert.equal(n, 4);
+  globalThis.fetch = async () => ({ ok: false, status: 404 }); await assert.rejects(fetchAgain('y', 'json'), /404/, 'not there is an answer');
+  globalThis.setTimeout = wait; globalThis.fetch = real;
+}
+// Esri's three names: a tile takes the one that will answer first; a name that is down, refuses or hangs costs one tile some seconds and nobody a picture.
+{
+  const { fetchTile } = await import('../../lib/fly/finish/pace/lines.js'), real = globalThis.fetch, wait = globalThis.setTimeout, clock = performance.now, asked = [], open = []; let now = 1, how = 'ok'; performance.now = () => now;
+  const photo = (x) => `https://server.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/tile/15/2/${x}`, height = photo(4).replace('World_Imagery/MapServer', 'WorldElevation3D/Terrain3D/ImageServer'), of = (u) => u.slice(8, u.indexOf('.')), calm = () => new Promise((r) => wait(r, 0));
+  globalThis.fetch = (url) => { asked.push(url); return new Promise((r) => open.push(() => r({ ok: true, status: 200 }))); };
+  const jobs = Array.from({ length: 12 }, (_, i) => fetchTile(photo(i))), heights = Array.from({ length: 6 }, () => fetchTile(height)); await calm();
+  assert.deepEqual(['server', 'services', 'elevation3d'].map((n) => asked.filter((u) => of(u) === n).length), [6, 6, 6], 'eighteen lines at once'); assert.ok(asked.every((u) => of(u) !== 'elevation3d' || u.includes('WorldElevation3D')), 'photographs only where there are some');
+  assert.ok(asked.filter((u) => of(u) === 'services').every((u) => u.startsWith('https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/tile/15/2/')));
+  now += 100; open.forEach((f) => f()); await Promise.all([...jobs, ...heights]); asked.length = 0; await Promise.race([fetchTile('https://gibs.earthdata.nasa.gov/8/1/2.png'), calm()]); assert.equal(asked[0], 'https://gibs.earthdata.nasa.gov/8/1/2.png');
+  globalThis.setTimeout = (f, ms) => wait(f, ms >= 6000 ? 5 : ms);
+  for (how of ['down', 'refuses', 'hangs', 'none']) {
+    now += 1e6; asked.length = open.length = 0;
+    globalThis.fetch = async (url, { signal } = {}) => { asked.push(url); if (of(url) === 'server') return asked.length < 7 ? new Promise((r) => open.push(() => r({ ok: true, status: 200 }))) : { ok: true, status: 200 }; if (how === 'down') throw new TypeError('no line'); if (how === 'refuses') return { ok: false, status: 503 }; if (how === 'hangs') await new Promise((_, no) => signal.addEventListener('abort', () => no(new DOMException('late', 'AbortError')))); return { ok: false, status: 404 }; };
+    const full = Array.from({ length: 6 }, (_, i) => fetchTile(photo(i))), seventh = await fetchTile(photo(7));
+    if (how === 'none') { assert.equal(seventh.status, 404, 'no such tile is an answer'); assert.deepEqual(asked.slice(6).map(of), ['services']); } else { assert.equal(seventh.status, 200, how); assert.deepEqual(asked.map(of).slice(0, 8), [...Array(6).fill("server"), "services", "server"], how); await fetchTile(photo(8)); assert.equal(of(asked.at(-1)), 'server', 'and is left alone'); }
+    now += 80; open.forEach((f) => f()); await Promise.all(full); // the first name is the quick one
+  }
+  globalThis.fetch = real; globalThis.setTimeout = wait; performance.now = clock;
+}
+// The twin: same vertices to the last letter, so both programs give the same depth; live values shared with the tile; half the text's work gone.
+{
+  const store = new Map([['fly-map-style-2', 'satellite'], ['fly-quality-tier', 'ultra'], ['fly-visuals', 'enhanced']]);
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem() {}, removeItem() {} };
+  globalThis.window = Object.assign(globalThis, { location: { search: '', href: 'http://x/', origin: 'http://x' }, innerWidth: 1600, innerHeight: 900, devicePixelRatio: 1, matchMedia: () => ({ matches: false, addEventListener() {}, addListener() {} }), addEventListener() {}, removeEventListener() {}, dispatchEvent() {} });
+  globalThis.document ??= { hidden: false, createElement: () => ({ getContext: () => null, style: {}, addEventListener() {} }), createElementNS: () => ({ style: {} }), addEventListener() {}, removeEventListener() {}, documentElement: { style: {} }, body: {} };
+  const T = await import('three'), { recordingCanvas } = await import('./fixtures/recording-gl.mjs'), { useFlyStore } = await import('../../stores/fly-store.js');
+  useFlyStore.setState({ mapStyle: 'satellite', visuals: 'enhanced', qualityTier: 'high', qualityPreset: 'ultra' });
+  const { buildR25TerrainTwin } = await import('../../lib/fly/r25-ground.js'), { groundTwin, groundTwinOn, fadeOver, installFades } = await import('../../lib/fly/finish/pace/ground-twin.js');
+  assert.equal(groundTwinOn(), true);
+  const canvas = recordingCanvas(), gl = canvas.getContext('webgl2'), texts = [], source = gl.shaderSource; gl.shaderSource = (s, t) => { texts.push(t); source(s, t); };
+  const renderer = new T.WebGLRenderer({ canvas, context: gl, reversedDepthBuffer: true }), scene = new T.Scene(), camera = new T.PerspectiveCamera(), geometry = new T.PlaneGeometry();
+  scene.fog = new T.FogExp2(0xffffff, 1e-5); scene.add(new T.DirectionalLight());
+  { // The second tile of a kind gets the first one's text, and its own uniforms.
+    const { ShaderLib } = T, tile = () => { const s = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader }, t0 = performance.now(); buildR25TerrainTwin().onBeforeCompile(s, renderer); return { ...s, ms: performance.now() - t0 }; }, [a, b] = [tile(), tile()];
+    assert.equal(a.fragmentShader, b.fragmentShader); assert.equal(a.vertexShader, b.vertexShader); assert.ok(a.fragmentShader.includes('const float uWildTerrain = 1.;')); assert.deepEqual(Object.keys(a.uniforms), Object.keys(b.uniforms)); assert.notEqual(a.uniforms.uR25Relief, b.uniforms.uR25Relief, 'each tile its own relief');
+  }
+  const full = buildR25TerrainTwin(), twin = groundTwin(full), read = (m) => { texts.length = 0; const s = new T.Scene(); s.add(new T.Mesh(geometry, m)); renderer.compile(s, camera, scene); return texts.slice(-2); };
+  const [v, f] = read(full), [tv, tf] = read(twin);
+  assert.equal(tv, v, 'the twin moves its vertices as the ground does');
+  assert.ok(/uWildTerrain > \.5\) \{/.test(f) && !/uWildTerrain > \.5\) \{/.test(tf) && tf.length < 0.9 * f.length, 'and leaves out what shows close up');
+  assert.ok(/landSample\(vEarthFlat/.test(tf), 'but has the streets');
+  // The sea is a drawing of its own over both (finish/land/sea-drawing.js): at the ground's depth to the last bit, and nowhere twice.
+  const { buildSeaMaterial } = await import('../../lib/fly/finish/land/sea-drawing.js'), sea = buildSeaMaterial(), [sv, sf] = read(sea), plain = (t) => t.replace(/#define SHADER_NAME.*/, '');
+  assert.equal(plain(sv), plain(v), 'the sea moves its vertices as the ground does');
+  assert.ok(/landSea\(vEarthFlat/.test(sf) && !/landSea\(vEarthFlat/.test(f + tf), 'the sea is in its own program alone');
+  assert.ok(!sea.depthWrite && sea.premultipliedAlpha && !sea.transparent, 'and blends over the ground, among the opaque');
+  // What a left-out part declares may be asked for elsewhere: then the twin does not compile, and nothing stands behind the curtain.
+  for (const name of ['earthTerrainLit', 'wtG', 'natDorm', 'natSnow', 'earthTex', 'earthRelief']) assert.ok(!new RegExp(`\\b${name}\\b`).test(tf) || new RegExp(`(float|vec[234])[^;]*\\b${name}\\s*=`).test(tf), `the twin declares ${name}`);
+  assert.notEqual(full.customProgramCacheKey(), twin.customProgramCacheKey());
+  for (const k of ['uR25Relief', 'uR25HasRelief', 'uR25TileXf']) assert.equal(renderer.properties.get(twin).uniforms[k], renderer.properties.get(full).uniforms[k], `${k} is the tile's own`);
+  assert.equal(renderer.properties.get(twin).uniforms.uLodFadeMix, renderer.properties.get(full).uniforms.uLodFadeMix);
+  // The fade: the card blends, the material does not know. Another program for it would be half a minute of standstill.
+  installFades(renderer); let done = false, share = null; const blend = gl.blendColor, programs = renderer.info.programs.length;
+  gl.blendColor = (r, g, b, a) => { share = a; blend?.(r, g, b, a); };
+  const fade = fadeOver(full, () => { done = true; }); renderer.state.setMaterial(full, false);
+  assert.ok(share !== null && share < 0.05 && gl.isEnabled(gl.BLEND)); assert.equal(full.blending, T.NormalBlending); assert.equal(full.transparent, false);
+  read(full); assert.equal(renderer.info.programs.length, programs, 'no program is made for the fade');
+  fade(); renderer.state.setMaterial(full, false); assert.ok(done && !gl.isEnabled(gl.BLEND), 'after the fade the ground is as it was');
+}
+// "Has it linked?" is asked in the graphics process only at the start of a frame: anywhere else the answer waits for everything that was sent before.
+{
+  const { installLinks } = await import('../../lib/fly/finish/pace/links.js'), DONE = 0x91b1, asked = [], ready = new Set(), met = [], programs = [], clock = performance.now; let now = 0, busy = false; performance.now = () => now;
+  const gl = { TIMEOUT_EXPIRED: 1, getExtension: () => ({}), fenceSync: () => ({}), deleteSync() {}, clientWaitSync: () => (busy ? 1 : 2), linkProgram() {}, deleteProgram() {}, getProgramParameter: (p, what) => { asked.push(p); return what === DONE ? ready.has(p) : 7; } };
+  const lane = installLinks({ getContext: () => gl, info: { programs } }), make = () => { const p = {}; gl.linkProgram(p); programs.push({ program: p, getUniforms: () => met.push(p) }); return p; }, frame = (ms = 16) => { now += ms; lane.startFrame(false); lane.endFrame(); }, linked = (p) => gl.getProgramParameter(p, DONE);
+  frame(); const young = make(); assert.equal(linked(young), false); ready.add(young);
+  assert.equal(linked(young), false, 'linked, but its uniforms are not here yet'); assert.equal(met.length, 0); frame(); assert.equal(met.length, 0, 'nor asked for before the card has finished a frame'); frame(); assert.deepEqual(met, [young]); assert.equal(linked(young), true);
+  const ground = make(); for (let i = 0; i < 130; i++) make();
+  asked.length = 0; for (let i = 0; i < 40; i++) assert.equal(linked(ground), false); assert.equal(asked.length, 0, 'an old program is not asked for in the middle of a frame');
+  ready.add(ground); for (let i = 0; i < 20; i++) frame(); assert.ok(asked.filter((p) => p === ground).length === 1 && linked(ground), 'but at the start of one');
+  const gone = make(); for (let i = 0; i < 130; i++) make(); linked(gone); gl.deleteProgram(gone); asked.length = 0; for (let i = 0; i < 40; i++) frame(); assert.ok(!asked.includes(gone), 'nor one that is gone');
+  const late = make(); ready.add(late); assert.equal(linked(late), false); busy = true; for (let i = 0; i < 100; i++) frame(); assert.ok(!met.includes(late), 'while the card still works on the last frame nobody asks');
+  busy = false; frame(); assert.ok(met.includes(late), 'and then at once');
+  const alone = make(); ready.add(alone); now += 5000; linked(alone); assert.equal(linked(alone), true, 'without frames whoever asks gets it done');
+  assert.equal(gl.getProgramParameter(ground, 0x8b82), 7, 'other questions pass through'); lane.on = false; asked.length = 0; linked(ground); assert.equal(asked.length, 1); performance.now = clock;
+}
+// Compiled once. ANGLE builds a program when it links, on a thread of its own, for one colour target and for float attributes; at a first draw that is
+// anything else it builds it again, and everything stands still for as long as that takes (clouds 4 s, homes 3.5 s).
+{
+  const { oneTarget, TwoFromOne } = await import('../../lib/fly/finish/pace/one-target.js'), { MARCH_FRAGMENT, REBUILD_FRAGMENT, TRACE_FRAGMENT } = await import('../../lib/fly/finish/sky/pass-glsl.js'), fs = await import('node:fs'), path = await import('node:path');
+  const outputs = (text) => text.match(/\blayout\s*\([^)]*\)\s*out\s+(highp\s+)?\w*vec4\b/g).length;
+  for (const text of [MARCH_FRAGMENT, TRACE_FRAGMENT, oneTarget(REBUILD_FRAGMENT)]) { assert.equal(outputs(text), 1, 'the clouds have one output'); assert.equal(text.split('void main(){').length, 2); }
+  assert.throws(() => oneTarget('void main(){}')); assert.equal(new TwoFromOne('t').packed.textures.length, 1);
+  const bad = [], walk = (dir) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) walk(p); else if (/\.jsx?$/.test(p)) fs.readFileSync(p, 'utf8').split('\n').forEach((line, i) => { for (const m of line.matchAll(/setAttribute\([^;]*?new (?:Instanced)?BufferAttribute\(new (?:Uint8|Int8|Uint16|Int16)Array\(.*?\), ?\d(, ?(?:true|false))?\)/g)) if (m[1]?.includes('true') !== true) bad.push(`${p}:${i + 1}`); }); } };
+  walk('lib/fly/finish'); walk('components/fly/finish');
+  for (const m of fs.readFileSync('lib/fly/finish/city/kit-layer.js', 'utf8').matchAll(/add\('(\w+)', new (?:Uint8|Int8|Uint16|Int16)Array\([^,]*\), \d(, true)?\)/g)) if (!m[2]) bad.push(`the city's kit: ${m[1]}`);
+  for (const m of fs.readFileSync('lib/fly/toy-world/sat-building-engine.js', 'utf8').matchAll(/new BufferAttribute\(bld\.(style|city), \d(, [^)]*)?\)/g)) if (!/true|!!bld\.city/.test(m[2] ?? '')) bad.push(`buildings: ${m[1]}`);
+  const { withoutColour } = await import('../../lib/fly/finish/pace/no-colour.js'), { ShaderLib } = await import('three'), caster = `#define SHADER_TYPE MeshDepthMaterial\n${ShaderLib.depth.fragmentShader}`;
+  assert.ok(ShaderLib.depth.fragmentShader.includes('gl_FragColor')); assert.ok(!withoutColour(caster).includes('gl_FragColor'), 'what casts shadows writes no colour'); assert.equal(withoutColour(ShaderLib.depth.fragmentShader), ShaderLib.depth.fragmentShader, 'and nobody else loses his');
+  assert.deepEqual(bad, [], 'bytes and shorts that a shader reads as floats are normalised, or they are floats');
+}
+// Time goes from refresh to refresh: the moment at which a frame's first callback runs does not reach the world.
+{
+  const { installFrameClock } = await import('../../lib/fly/finish/pace/frame-clock.js'); let real = 0, screen = 0;
+  const clock = { elapsedTime: 0, at: 0, getDelta() { const d = real - this.at; this.at = real; this.elapsedTime += d; return d; } }; installFrameClock(clock, () => screen);
+  const frame = (refreshes, late) => { screen += (refreshes * 1000) / 120; real = screen / 1000 + late; return clock.getDelta(); }; frame(2, 0.001);
+  for (const late of [0.004, 0.0001, 0.003, 0]) assert.ok(Math.abs(frame(2, late) - 2 / 120) < 1e-9, 'two refreshes are two refreshes'); assert.ok(Math.abs(frame(3, 0.002) - 3 / 120) < 1e-9, 'three are three');
+  assert.ok(Math.abs(clock.elapsedTime - real) < 0.005, 'and the two times stay together');
+  real += 0.001; assert.ok(Math.abs(clock.getDelta() - 0.001) < 1e-9, 'a second frame in one refresh'); real += 20; screen += 8; assert.ok(clock.getDelta() > 19, 'and a page that was away');
+}
+console.log('PASS  loading: the registry, files that come, the ground and its twin, programs that are compiled once, time from refresh to refresh');
+process.exit(0);

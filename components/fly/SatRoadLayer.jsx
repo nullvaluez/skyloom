@@ -1,4 +1,5 @@
 'use client';
+import { FINISH_AIRPORTS_ON } from '@/lib/fly/finish-line';
 import { withRunwayGeometry } from '@/lib/fly/runway-worker';
 
 import { useEffect, useMemo, useRef } from 'react';
@@ -102,7 +103,7 @@ export function SatRoadLayer({ runtime, flight }) {
   // --- airport beacons -------------------------------------------------------
   // A STRICT high-tier flourish (mirrors how SatBuildingLayer gates the facade
   // atlas). Below it the mesh is never created → zero draws, zero placement.
-  const beaconsOn = SAT_AIRPORT_BEACONS.enabled && atLeastTier(qualityTier, SAT_AIRPORT_BEACONS.minTier);
+  const beaconsOn = !FINISH_AIRPORTS_ON && SAT_AIRPORT_BEACONS.enabled && atLeastTier(qualityTier, SAT_AIRPORT_BEACONS.minTier);
   const airports = useMemo(() => buildPoiList().filter((p) => p.kind === 'airport'), []);
   const beaconRef = useRef(null);
   const beaconGeometry = useMemo(() => new SphereGeometry(1, 8, 6), []);

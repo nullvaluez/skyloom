@@ -10,6 +10,7 @@ import { preparePlaceRaster } from '@/lib/fly/ultra-place-raster';
 import { arrivalOn, arrivalTerms, markReveal } from '@/lib/fly/settle';
 import { useFlyStore } from '@/stores/fly-store';
 import { flightSurfaceReady, worldReadiness, retryWorldContent } from '@/lib/fly/world-readiness';
+import { viewOf } from '@/lib/fly/finish/pace/arrivals';
 import { holdCapMs } from '@/lib/fly/load-guard';
 import { LIVING_EARTH } from '@/lib/fly/living-earth';
 import { bootCompactFor } from '@/lib/fly/front-door';
@@ -69,7 +70,8 @@ function publish(phase, pct) {
   if (typeof window !== 'undefined') window.__flyBoot = { phase, pct };
 }
 
-export function BootScreen({ runtime, children }) {
+/** The gate behind every boot view: what is loaded, when the world may show, and the two ways out of a slow load. */
+export function useBootGate(runtime) {
   const [stage, setStage] = useState('loading'); // 'loading' | 'reveal' | null
   const [view, setView] = useState({ phase: 'spawn', pct: 0 });
   const [help, setHelp] = useState(null);
@@ -255,7 +257,8 @@ export function BootScreen({ runtime, children }) {
       else if (shadersP < 1) phase = 'shaders';
       else phase = 'ready';
 
-      if (allDone && (!living || flightSurfaceReady(rt))) {
+      // FINISH LINE: no time limit opens on a picture without its sky, ground or aircraft. The player may (reduced).
+      if (allDone && (!living || flightSurfaceReady(rt)) && (reducedEntry.current || !rt.arrivals?.musts(viewOf(rt), now - t0).length)) {
         // ONE REVEAL: when the base world is ready and only a final-picture
         // term (a late far photo, say) ran the hold out, nothing is missing
         // that the bypasses exist for and the world is not degraded. Gate off,
@@ -352,14 +355,19 @@ export function BootScreen({ runtime, children }) {
     reducedEntry.current = true;
   };
 
+  return { stage, pct: view.pct, caption, help: help && !revealing ? help : null, compact, revealing, retry, reduced, prepareLabel, rasterHost };
+}
+
+export function BootScreen({ runtime, children }) {
+  const { stage, pct, caption, help, compact, revealing, retry, reduced, prepareLabel, rasterHost } = useBootGate(runtime);
   const status = stage && (
     <div className="loading-status" data-testid={compact ? 'boot-strip' : undefined}>
       <div className="loading-caption">
         <span role="status" data-testid="boot-caption">{caption}</span>
-        <span>{view.pct}%</span>
+        <span>{pct}%</span>
       </div>
-      <progress aria-label="Flight loading" value={view.pct} max="100" />
-      {help && !revealing && <LoadingChoices hold={help === 'hold'} retry={retry} reduced={reduced} />}
+      <progress aria-label="Flight loading" value={pct} max="100" />
+      {help && <LoadingChoices hold={help === 'hold'} retry={retry} reduced={reduced} />}
     </div>
   );
 

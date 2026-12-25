@@ -36,6 +36,8 @@ import { chunkFadeOn } from '@/lib/fly/toy-world/chunk-fade';
 import { satelliteVisualsOn, satelliteVisualProfile } from '@/lib/fly/satellite-visuals';
 import { useFlyStore } from '@/stores/fly-store';
 import { SatVegLayer } from './SatVegLayer';
+import { FINISH_HOMES_ON, FINISH_LAND_ON, FINISH_NATURE_ON } from '@/lib/fly/finish-line';
+import { wildForestActive } from '@/lib/fly/wild/forest-config';
 // R24 B (GROUND_VIS, recon A6/T8) — AGL fade bands read the DAMPED ground.
 import { eyeAglVis } from '@/lib/fly/ground-vis';
 // PLAY PASS CITY (CITY_FACADES): the region palette the facade pass reads.
@@ -51,6 +53,8 @@ import { cinemaProfile } from '@/lib/fly/cinema-policy';
 import { worldPassOn, worldPassConfig } from '@/lib/fly/world-pass';
 // FRAME LEAN M: the per-frame ready / births reads without the whole stats object.
 import { frameLeanOn } from '@/lib/fly/frame-lean';
+import { FINISH_CITY_ON } from '@/lib/fly/finish-line';
+import { feederOf } from '@/lib/fly/finish/city/feeder';
 
 const LEAN_ENGINES = frameLeanOn('engines');
 
@@ -232,6 +236,7 @@ export function SatBuildingLayer({ runtime, flight }) {
       // canvas, it minted a variant nothing draws and the real one still linked on the
       // first frame (measured 2.2 to 2.4 s cold, 0e038cea in the census).
       let rt = null;
+      if (FINISH_CITY_ON) engine.setFeeder(feederOf(getThree().gl));
       engine.setCompiler((obj) => {
         const { gl, camera, scene } = getThree();
         if (!gl.compileAsync) return Promise.resolve();
@@ -331,7 +336,9 @@ export function SatBuildingLayer({ runtime, flight }) {
           anchors ride the same 'sat-veg' bundle, so it is a fifth consumer of
           this one streamer, and with all five off it is still no mount, no
           worker, no draws, no globals. */}
-      {(SAT_VEG.enabled ||
+      {/* FINISH LINE (NATURE): trees, scrub, boats, plumes, lights and homes all have other sources then, and a whole worker
+          with its tiles and its height grids would run for nobody. */}
+      {!(FINISH_NATURE_ON && FINISH_LAND_ON && FINISH_HOMES_ON && stylizedEarthOn() && wildForestActive()) && (SAT_VEG.enabled ||
         SAT_AMBIENT.enabled ||
         SAT_TINT.enabled ||
         SUBURB_NIGHT.enabled ||

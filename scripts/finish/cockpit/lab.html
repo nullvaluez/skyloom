@@ -1,0 +1,85 @@
+<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+<script>window.process = { env: { NODE_ENV: 'development' } };</script>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","postprocessing":"/node_modules/postprocessing/build/index.js","@/":"/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { Interior } from '/lib/fly/finish/cockpit/interior.js';
+import { SEATS, seatLens } from '/lib/fly/finish/cockpit/seats.js';
+import { createDisplay } from '/lib/fly/finish/image/display.js';
+import { picture as shown } from '/lib/fly/finish/image/skylight.js';
+const gl = new THREE.WebGLRenderer({ antialias: false, reversedDepthBuffer: true, preserveDrawingBuffer: true });
+gl.setSize(innerWidth, innerHeight); document.body.append(gl.domElement); gl.toneMapping = THREE.NoToneMapping; gl.autoClear = false;
+const W = innerWidth, H = innerHeight;
+const depthTexture = new THREE.DepthTexture(W, H, THREE.FloatType);
+const target = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, depthTexture });
+const sum = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, depthBuffer: false }); // eight shifted pictures: stands in for the samples the game accumulates
+const SHIFTS = [[1, -3], [-1, 3], [5, 1], [-3, -5], [-5, 5], [-7, -1], [3, 7], [7, -7]].map((p) => p.map((x) => x / 16));
+// Light measured in the game (22 September, New York), scene-linear, with the exposure the picture had.
+const LIGHT = {
+  golden: { sun: [3.51, 2.45, 1.42], az: 226, el: 7, zenith: [.010, .020, .045], horizon: [.42, .30, .14], sky: [.14, .214, .348], ground: [.047, .043, .042], exposure: 2.05 },
+  noon: { sun: [5.15, 5.07, 4.96], az: 185, el: 40, zenith: [.018, .05, .131], horizon: [.317, .453, .506], sky: [.181, .362, .728], ground: [.292, .322, .318], exposure: 1.14 },
+  winter: { sun: [4.4, 3.9, 3.2], az: 20, el: 14, zenith: [.10, .18, .30], horizon: [.36, .36, .34], sky: [.6, .7, .8], ground: [.34, .36, .37], exposure: 1.07 },
+  night: { sun: [0, 0, 0], moon: [.129, .164, .227], az: 126, el: 28, zenith: [.001, .002, .008], horizon: [.016, .013, .021], sky: [.039, .07, .163], ground: [.108, .058, .045], exposure: 2.9, deg: -20 },
+  cloud: { sun: [5, 5, 5], az: 170, el: 45, eye: .05, zenith: [.34, .36, .38], horizon: [.34, .36, .38], sky: [1.1, 1.15, 1.2], ground: [.8, .84, .88], exposure: 1.12 },
+};
+const D = Math.PI / 180;
+const quad = (fragmentShader, uniforms) => { const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'in vec3 position; out vec2 v; void main() { v = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'precision highp float; in vec2 v; out vec4 o;' + fragmentShader, uniforms, depthTest: false, depthWrite: false }); const s = new THREE.Scene(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false; s.add(q); return s; };
+const display_ = { uCurve: { value: new THREE.Vector4(1.65, 1.17, .62, -2.2) } };
+const u = { inv: { value: new THREE.Matrix4() }, z: { value: new THREE.Vector3() }, h: { value: new THREE.Vector3() }, g: { value: new THREE.Vector3() }, sd: { value: new THREE.Vector3() }, sc: { value: new THREE.Vector3() }, t: { value: target.texture }, a: { value: sum.texture }, p: { value: null }, w: { value: null }, on: { value: 0 }, e: { value: 1 }, uC: display_.uCurve };
+const world = quad('uniform mat4 inv; uniform vec3 z, h, g, sd, sc; uniform sampler2D w; uniform float e, on; uniform vec4 uC; void main() { if (on > .5) { vec3 k = clamp(texture(w, v).rgb, .002, .995); o = vec4(.18 * exp2(log2((1. / k - 1.) / uC.y) / -uC.x) / e, 1.); return; } vec4 p = inv * vec4(v * 2. - 1., .5, 1.); vec3 d = normalize(p.xyz); vec3 c = d.y > 0. ? mix(h, z, sqrt(min(d.y * 1.4, 1.))) * 1.6 : mix(h * 1.2, g * .35, min(-d.y * 5., 1.)); c += sc * 40. * smoothstep(.99995, .99999, dot(d, sd)); o = vec4(c, 1.); }', u);
+const add = quad('uniform sampler2D t; uniform float e; void main() { vec3 c = texelFetch(t, ivec2(gl_FragCoord.xy), 0).rgb * e / .6; o = vec4(c / (1. + max(c.r, max(c.g, c.b))) / 8., 1.); }', u);
+add.children[0].material.transparent = true; add.children[0].material.blending = THREE.CustomBlending; add.children[0].material.blendDst = THREE.OneFactor; add.children[0].material.blendSrc = THREE.OneFactor;
+const display = createDisplay(); // the game's own
+const picture = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, depthTexture });
+const open_ = quad('uniform sampler2D a; uniform float e; void main() { vec3 s = texture(a, v).rgb; o = vec4(s / max(1. - max(s.r, max(s.g, s.b)), .004) * .6 / e, 1.); }', u);
+const cam = new THREE.OrthographicCamera();
+const q = new THREE.Quaternion(), e = new THREE.Euler();
+const body = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.03, -39 * D, 0, 'YXZ'));
+const run = { origin: { anchor: new THREE.Vector3() }, seat: { active: true, body, head: new THREE.Quaternion(), eyeShift: new THREE.Vector3(), fovDeg: 47, yaw: 0, pitch: 0, zoom: 0 }, cockpit: { active: true }, pilot: {}, flight: { latDeg: 40.72, cfg: {} }, cinemaEnvironment: { exposure: 1 }, geo: { x: -74.02, y: 40.72 }, nearestPoi: 'HOBOKEN', sun: { nowMs: Date.parse('2026-09-22T20:35:00Z') },
+  flightState: { tas: 180, pos: new THREE.Vector3(0, 975, 0), agl: 960, vel: new THREE.Vector3(113, .5, -140), heading: 39 * D, n: 1, throttle: .55, reheat: 0, gamma: 0.003, track: 39 * D, mach: .53, spool: .62, surf: { gear: 0 }, stick: { x: 0, y: 0 }, oat: 282 },
+  poiSlots: [], traffic: { items: [] }, sky: { air: { inCloud: 0, sunEye: 1, tempC: 9, rain: 0, snow: 0, humid: .5, turb: 0, flash: { power: 0, dir: [0, 1, 0], color: [.75, .85, 1] } }, light: {}, windX: 5, windZ: 0 } };
+let it, id;
+window.lab = {
+  async world(url) { u.w.value = await new THREE.TextureLoader().loadAsync(url); u.on.value = 1; },
+  async load(name) { id = name; it = window.it = await Interior.load(gl, name, new AbortController().signal); },
+  show(view, set) {
+    const [name, look = ''] = view.split('/'), [yaw = 0, pitch = 0, fov = 0, az, el] = look.split(':').filter((s) => s !== '').map(Number), L = LIGHT[name], { light, air } = run.sky, a = (az ?? L.az + 39) * D, h = (el ?? L.el) * D;
+    const dir = [Math.sin(a) * Math.cos(h), Math.sin(h), -Math.cos(a) * Math.cos(h)];
+    Object.assign(light, { sunDir: dir, moonDir: dir, sun: L.sun, moon: L.moon ?? [0, 0, 0], sky: L.sky, ground: L.ground, zenith: L.zenith, horizon: L.horizon }); air.sunEye = L.eye ?? 1; shown.exposure = L.exposure; shown.sunDeg = L.deg ?? L.el; run.flightState.surf.gear = 0;
+    const lens = seatLens(SEATS[{ vector: 'fighter', mustang: 'warbird-prop', talon: 'military', dart: 'warbird-jet', stratoliner: 'airliner', skylark: 'prop', whisper: 'glider', leviathan: 'cargo', meridian: 'bizjet', umbra: 'flying-wing' }[id] ?? id] ?? SEATS.fighter, W / H); run.seat.fovDeg = fov || lens.fovDeg; run.seat.head.setFromEuler(e.set(lens.tilt * -1 + pitch * D, -yaw * D, 0, 'YXZ')); run.seat.eyeShift.set(0, 0, 0);
+    const sky = run.sky; Object.assign(air, { rain: 0, inCloud: 0, tempC: 9, flash: { power: 0, dir: [0, 1, 0], color: [.75, .85, 1] } }); if (it.canopy) Object.assign(it.canopy.state, { wet: 0, ice: 0, mist: 0, soak: null }); if (set) new Function('it', 'sky', 'run', 'THREE', 'view', set)(it, sky, run, THREE, view);
+    for (let i = 0; i < 7; i++) it.update(gl, run, run.seat, W / H, performance.now() + 1e6 * (i + 1), i ? .1 : 5);
+    const turn = new THREE.Matrix4().makeRotationFromQuaternion(q.copy(body).multiply(run.seat.head)), t = Math.tan(run.seat.fovDeg * D / 2);
+    u.inv.value.copy(turn).multiply(new THREE.Matrix4().set(t * W / H, 0, 0, 0, 0, t, 0, 0, 0, 0, 0, -1, 0, 0, 0, 1)); u.z.value.fromArray(light.zenith); u.h.value.fromArray(light.horizon); u.g.value.fromArray(light.ground); u.sd.value.fromArray(dir); u.sc.value.fromArray(light.sun); u.e.value = L.exposure;
+    gl.setClearColor(0, 0); gl.setRenderTarget(sum); gl.clear(true, false, false);
+    for (const [x, y] of SHIFTS) {
+      window.labJitter = (m) => { const n = m.elements; for (let c = 0; c < 4; c++) { n[c * 4] += n[c * 4 + 3] * x * 2 / W; n[c * 4 + 1] += n[c * 4 + 3] * y * 2 / H; } return m; };
+      gl.setRenderTarget(target); gl.clear(); gl.render(world, cam); it.depth(gl, target); it.color(gl, target); gl.setRenderTarget(sum); gl.render(add, cam);
+    }
+    u.p.value = picture.texture; gl.setRenderTarget(picture); gl.render(open_, cam);
+    it.glass(gl, picture); display.render(gl, picture, { night: Number(L.sun[1] < L.moon?.[1]), day: 1 }); gl.setRenderTarget(null); it.overlay(gl, run, depthTexture); gl.getContext().finish();
+  },
+  /** Milliseconds of the graphics card for every call at the owner's size (3416x960 inside, 5120x1440 on the glass): the median of n, and the least. Other work on the card makes the median too high, never the least too low. */
+  async cost(n) {
+    const c = gl.getContext(), ext = c.getExtension('EXT_disjoint_timer_query_webgl2'), wide = 5120 / 1440, open = [], laps = {}, tick = () => new Promise((r) => setTimeout(r, 4));
+    const inside = new THREE.WebGLRenderTarget(3416, 960, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(3416, 960, THREE.FloatType) }), full = new THREE.WebGLRenderTarget(5120, 1440, { type: THREE.HalfFloatType });
+    const time = (key, job) => { const q = c.createQuery(); c.beginQuery(ext.TIME_ELAPSED_EXT, q); job(); c.endQuery(ext.TIME_ELAPSED_EXT); open.push([key, q]); };
+    for (let i = 0; i < n; i++) {
+      run.flightState.stick.x = Math.sin(i * .1);
+      time('update', () => it.update(gl, run, run.seat, wide, 1e9 + i * 16.7, .0167)); gl.setRenderTarget(inside); gl.clear(); time('depth', () => it.depth(gl, inside)); time('color', () => it.color(gl, inside)); gl.setRenderTarget(full); gl.clear(); time('glass', () => it.glass(gl, full)); c.flush(); await tick();
+      while (open.length && c.getQueryParameter(open[0][1], c.QUERY_RESULT_AVAILABLE)) { const [key, q] = open.shift(); (laps[key] ??= []).push(c.getQueryParameter(q, c.QUERY_RESULT) / 1e6); c.deleteQuery(q); }
+    }
+    return Object.fromEntries(Object.entries(laps).map(([k, v]) => [k, [v.sort((x, y) => x - y)[v.length >> 1], v[0]].map((x) => +x.toFixed(2)).join(' (') + ')']));
+  },
+  /** Main-thread milliseconds of every call in a turning flight: the mean of n frames without the slowest tenth. */
+  bench(n) {
+    const laps = { update: [], depth: [], color: [], glass: [], overlay: [] }, time = (key, job) => { const t = performance.now(); job(); laps[key].push(performance.now() - t); }, from = body.clone();
+    for (let i = 0; i < n; i++) {
+      body.copy(from).multiply(q.setFromEuler(e.set(0, i * .004, i * .003))); run.flightState.pos.x += 3; run.flightState.stick.x = Math.sin(i * .1);
+      time('update', () => it.update(gl, run, run.seat, W / H, 1e9 + i * 16.7, .0167)); time('depth', () => it.depth(gl, target)); time('color', () => it.color(gl, target)); time('glass', () => it.glass(gl, picture)); time('overlay', () => it.overlay(gl, run, depthTexture));
+      if (i % 20 === 19) gl.getContext().finish();
+    }
+    body.copy(from); return Object.fromEntries(Object.entries(laps).map(([k, v]) => [k, +(v.sort((x, y) => x - y).slice(0, n * .9 | 0).reduce((a, b) => a + b, 0) / (n * .9 | 0)).toFixed(3)]));
+  },
+};
+</script>

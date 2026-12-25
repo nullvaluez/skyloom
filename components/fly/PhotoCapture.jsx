@@ -14,6 +14,8 @@ import { Matrix4, Vector2 } from 'three';
 import { holdGovernor } from '@/lib/fly/frame-api';
 import { track } from '@/lib/fly/analytics';
 import { getComposer } from '@/lib/fly/step-safe';
+import { FINISH_FLIGHT_ON } from '@/lib/fly/finish-line';
+import { creditLine } from '@/lib/fly/finish/flight/credit-line';
 import { lightBlock, lightFeature, lightTouch } from '@/lib/fly/ship-light';
 import { glPhotoLimits, photoExportPlan, photoHiresActive, photoTileMatrix } from '@/lib/fly/photo-hires';
 
@@ -70,7 +72,7 @@ export function PhotoCapture({runtime}) {
         pendingRef.current?.reject?.(new Error('superseded'));
         let settled=false;
         const timeout=setTimeout(()=>{settled=true;reject(new Error('Photo timed out. Resume the scene and try again.'));},15000);
-        pendingRef.current = { get settled(){return settled;}, resolve:value=>{clearTimeout(timeout);settled=true;resolve(value);}, reject:error=>{clearTimeout(timeout);settled=true;reject(error);}, t0: performance.now(), scale: options?.scale, picked: () => clearTimeout(timeout) };
+        pendingRef.current = { get settled(){return settled;}, resolve:value=>{clearTimeout(timeout);settled=true;resolve(value);}, reject:error=>{clearTimeout(timeout);settled=true;reject(error);}, t0: performance.now(), scale: options?.scale, canvas: options?.canvas, picked: () => clearTimeout(timeout) };
       });
     registerRuntimeActions({ capturePhoto });
     return () => {
@@ -105,7 +107,11 @@ export function PhotoCapture({runtime}) {
         ? photoExportPlan({ bufW: w, bufH: h, request: req.scale, budget: lightFeature('PHOTO_HIRES', { tier: fly.qualityTier, preset: fly.qualityPreset }).budget, limits: glPhotoLimits(gl), touch: lightTouch() })
         : null;
       let out;
-      if (hires && hires.scale > 1) {
+      if (req.canvas) { // FINISH_SCREENS has taken the picture itself (finish/screens/photo.js)
+        out = req.canvas;
+        w = out.width;
+        h = out.height;
+      } else if (hires && hires.scale > 1) {
         // The 15 s timeout guards a scene that never draws the request; this
         // frame has it now, and a slow GPU's long supersampled frame must not
         // reject a photo that is about to land.
@@ -133,7 +139,8 @@ export function PhotoCapture({runtime}) {
       // From here on the pixels are in a 2D canvas — the WebGL buffer may go.
 
       const mapStyle = useFlyStore.getState().mapStyle;
-      drawWatermark(ctx, w, h, mapStyle);
+      if (FINISH_FLIGHT_ON) { const line = creditLine(w, h); ctx.drawImage(line, 0, h - line.height); } // FINISH LINE
+      else drawWatermark(ctx, w, h, mapStyle);
 
       const filename = photoFilename();
       out.toBlob((blob) => {

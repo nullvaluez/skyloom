@@ -60,7 +60,7 @@ if (legArg) {
   pins.__flyWildMoodOverride = { enabled: false }; // it adds the hour's horizon to the same sky text; verify-wild-mood.mjs has it
   pins.__flyTrueScaleOverride = { enabled: leg === 'on-ts' };
   if (leg === 'on-ts') pins.__flyTrueScaleOverride = { enabled: true };
-  globalThis.window = { location: { search: '', href: 'http://localhost/' }, ...pins };
+  globalThis.window = { location: { search: '', href: 'http://localhost/' }, __flyFinishSkyOverride: { enabled: false }, ...pins }; // the sky before the finish line; the new one is held by finish/verify-sky.mjs
   const inert = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : inert), apply: () => inert, construct: () => inert });
   globalThis.OffscreenCanvas = class { constructor(w, h) { this.width = w; this.height = h; } getContext() { return inert; } };
   const { register } = await import('node:module');
@@ -558,7 +558,7 @@ check('(7) the newer physical atmosphere is enabled', RT.physSkyOn() === true &&
   const clouds = rd('lib/fly/immersive-cloud-pass.js');
   const ibl = rd('components/fly/CinemaEnvironmentRig.jsx');
   const ok =
-    scene.includes('{PHYS_SKY_TEXT_ACTIVE && <AtmosphereRig runtime={runtime} />}') &&
+    scene.includes("{keep('AtmosphereRig') && PHYS_SKY_TEXT_ACTIVE && <AtmosphereRig runtime={runtime} />}") &&
     /\}, -20\);/.test(rig) && rig.includes('luts.update(gl,') &&
     frame.includes('if(PHYS_SKY_TEXT_ACTIVE)Object.assign(CINEMA_UNIFORMS,PSKY_UNIFORMS);') &&
     frame.includes('if(PHYS_SKY_TEXT_ACTIVE)applyPhysicalSky(e,runtime,KEY_SWITCH,dt,state.warpEpoch);') &&

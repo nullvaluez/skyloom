@@ -14,7 +14,8 @@ register('./_alias-loader.mjs', import.meta.url);
 if (process.argv[2] === '--arm') {
   const arm = process.argv[3], touch = arm === 'touch';
   if (touch) Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: 'iPhone', maxTouchPoints: 5, platform: 'iPhone' } });
-  globalThis.window = { location: { search: '', href: 'http://localhost/' }, addEventListener() {}, matchMedia: () => ({ matches: touch }),
+  // The walls of the game before the finish-line pass; the new ones are held by finish/verify-city.mjs.
+  globalThis.window = { location: { search: '', href: 'http://localhost/' }, addEventListener() {}, matchMedia: () => ({ matches: touch }), __flyFinishCityOverride: { enabled: false },
     __flyWildCityOverride: { enabled: arm === 'on' || touch }, ...(arm === 'blocks' ? { __flyNeighborhoodsOverride: { enabled: true } } : null), __flyWorldPassTierOverride: { preset: 'ultra', mobile: false } };
   const { ShaderLib, UniformsUtils } = await import('three');
   const { useFlyStore } = await import('../stores/fly-store.js');

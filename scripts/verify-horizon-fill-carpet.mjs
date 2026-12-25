@@ -230,7 +230,7 @@ function makeEngine(over = {}) {
   const api = over.api ?? makeApi();
   const engine = new CarpetEngine({
     api, config, tier: over.tier ?? 'high', groundAt: over.groundAt ?? groundAt, coverage: over.coverage ?? null,
-    houses: over.houses ?? true, preload: over.preload ?? false, reachCfg, lighting: satelliteVisualsOn('lighting'),
+    houses: over.houses ?? true, preload: over.preload ?? false, reachCfg, lighting: satelliteVisualsOn('lighting'), ...(over.groundChanges ? { groundChanges: over.groundChanges } : {}),
   });
   engine.setView(800, 900);
   if (over.admit) engine.setAdmit(over.admit);
@@ -611,12 +611,35 @@ const dt = 1 / 30;
   for (let i = 0; i < 120; i++) await frame(ctx, (t += dt), NYC.x, NYC.z);
   check('ground arrives: waiting chunks upload', engine.stats.uploads > 0, `${engine.stats.uploads} uploads`);
   engine.dispose();
-  // Ground that never comes: after drapeWaitSec the chunks drape on the player's ground.
-  const never = makeEngine({ groundAt: () => null });
+  // Ground that never comes (FINISH_CITY, finish/city/far-ground.js): nothing for twenty seconds, then the houses wait under the land, never in the air.
+  const never = makeEngine({ groundAt: () => null }), bases = (e) => [...e.tiles.values()].flatMap((tl) => tl.live).filter((c) => c.mesh).map((c) => c.base.array);
   t = 0;
-  for (let i = 0; i < Math.ceil((B.drapeWaitSec + 3) / dt); i++) await frame(never, (t += dt), NYC.x, NYC.z);
-  check('no ground ever: chunks upload on the player\'s ground after drapeWaitSec', never.engine.stats.uploads > 0, `${never.engine.stats.uploads} uploads`);
+  for (let i = 0; i < Math.ceil(12 / dt); i++) await frame(never, (t += dt), NYC.x, NYC.z);
+  const early = never.engine.stats.uploads;
+  for (let i = 0; i < Math.ceil(14 / dt); i++) await frame(never, (t += dt), NYC.x, NYC.z);
+  check('no ground ever: no chunk stands in the air', early === 0 && bases(never.engine).length > 0 && bases(never.engine).every((b) => b.every((y) => y < -1000)), `${early} uploads in 12 s, ${never.engine.stats.uploads} in 26 s`);
   never.engine.dispose();
+  // Ground that comes late: level 3 says 850 m, the mean of half a country. 25 December: Rio and Paris under a plate of houses.
+  let land = { elev: 850, tileZ: 3 }, epoch = 1;
+  const changes = { live: () => true, epoch: () => epoch, changedSince: (e) => e < epoch };
+  const late = makeEngine({ groundAt: () => land, groundChanges: changes, budget: { refineMs: 50 } });
+  t = 0;
+  for (let i = 0; i < 90; i++) await frame(late, (t += dt), NYC.x, NYC.z);
+  const tooSoon = late.engine.stats.uploads;
+  land = { elev: 20, tileZ: 10 }; epoch++;
+  for (let i = 0; i < 120; i++) await frame(late, (t += dt), NYC.x, NYC.z);
+  check('no chunk is born on a coarse height, all are when the land knows its own', tooSoon === 0 && bases(late.engine).length > 4 && bases(late.engine).every((b) => b.every((y) => Math.abs(y - 20) < 0.02)), `${tooSoon} born on 850 m, ${bases(late.engine).length} chunks`);
+  const chunk = [...late.engine.tiles.values()].flatMap((tl) => tl.live).find((c) => c.mesh && c.count > 10), other = [...late.engine.tiles.values()].flatMap((tl) => tl.live).find((c) => c.mesh && c.count > 10 && c !== chunk);
+  land = { elev: 95, tileZ: 12 }; epoch++;
+  let step = 0, at = chunk.base.array[0], frames2 = 0, unseen = 0, was = other?.base.array[0];
+  for (; frames2 < 240 && Math.abs(chunk.base.array[0] - 95) > 0.02; frames2++) {
+    chunk.mesh.onBeforeRender(null); // somebody looks at this one, nobody at the other
+    await frame(late, (t += dt), NYC.x, NYC.z);
+    step = Math.max(step, Math.abs(chunk.base.array[0] - at)); at = chunk.base.array[0];
+    if (other) { unseen = Math.max(unseen, Math.abs(other.base.array[0] - was)); was = other.base.array[0]; }
+  }
+  check('ground that moves by 75 m: in one step where nobody looks, in steps of 20 m at most where somebody does', frames2 < 240 && step <= 20.01 && unseen > 74.9, `${frames2} frames, ${step.toFixed(1)} m seen, ${unseen.toFixed(1)} m unseen`);
+  late.engine.dispose();
 }
 
 // --- 7. StrictMode: effect, cleanup, effect again on the same engine ---------------

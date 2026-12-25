@@ -16,12 +16,12 @@
 // useMemo, every effect undoes exactly what it did, and dispose() releases GPU
 // resources only (R3F owns the parenting through <primitive>).
 import { ObservatoryInstruments } from './ObservatoryInstruments';
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Matrix4, Scene, Vector3, WebGLRenderTarget } from 'three';
 import { useFlyStore } from '@/stores/fly-store';
 import { createAirportLounge } from '@/lib/fly/airport-lounge';
-import { bakeRoomTextures } from '@/lib/fly/lounge/room-textures';
+import { noRoomYet, offerPlan, roomMaps, roomPlan } from '@/lib/fly/lounge/room-store';
 import { loadBake } from '@/lib/fly/lounge/room-ao';
 import { updateRoomShading } from '@/lib/fly/lounge/room-shading';
 import { InteriorProbe } from '@/lib/fly/lounge/lounge-probe';
@@ -37,6 +37,8 @@ import { reachableCinemaCascades } from '@/lib/fly/cinema-profile-prewarm';
 import { invalidateRoomProfiles, warmRoomProfiles } from '@/lib/fly/lounge/room-prewarm';
 import { createRoomWarmLifecycle } from '@/lib/fly/lounge/room-lifecycle.mjs';
 import { compileSceneAsync } from '@/lib/fly/compile-scene-safe';
+import { SUN_MAPS_ON } from '@/lib/fly/finish/light/gate';
+import { loungeVariant } from '@/lib/fly/ops-flags';
 
 const _key = new Vector3();
 const _view = new Vector3();
@@ -52,10 +54,41 @@ function overlayWarmScene() {
   return _overlayWarm;
 }
 
-function Room({ runtime, variant }) {
+// One room a variant for the whole session (its GPU half too: about 45 MB): the second visit finds it as the first one left it.
+const rooms = new Map();
+async function roomAhead(gl, variant) {
+  if (!rooms.has(variant)) {
+    const { room, bake } = await roomPlan(variant);
+    if (!rooms.has(variant)) {
+      const resource = createAirportLounge({ variant, room });
+      if (bake) resource.attachAO(bake, true);
+      rooms.set(variant, { resource, shaded: !!bake, maps: null });
+    }
+  }
+  const made = rooms.get(variant);
+  roomMaps(gl, variant).catch(() => {}); // asked for; Room attaches them
+  return made;
+}
+/** The room's own programs, asked for under a target like the frame's. */
+function linkRoom(gl, resource, camera, scene, target) {
+  const before = gl.getRenderTarget();
+  try {
+    gl.setRenderTarget(target);
+    return [compileSceneAsync(gl, resource.group, camera, scene), compileSceneAsync(gl, resource.glass.mesh, camera, overlayWarmScene()), compileSceneAsync(gl, resource.steam.mesh, camera, overlayWarmScene())];
+  } finally { gl.setRenderTarget(before); }
+}
+/** What the lounge will be drawn with, linked while its guest still reads the list of airports. The maps change no program. */
+async function linkAhead(gl, scene, camera, variant, { resource }) {
+  if (!scene.environment) return;
+  const target = new WebGLRenderTarget(1, 1);
+  await Promise.allSettled([...linkRoom(gl, resource, camera, scene, target), roomMaps(gl, variant)]);
+  target.dispose();
+}
+
+function Room({ runtime, variant, made }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
-  const resource = useMemo(() => createAirportLounge({ variant }), [variant]);
+  const { resource } = made;
   const probe = useMemo(() => new InteriorProbe(ROOM_LOOK.probeSize), []);
   const st = useRef(null);
   if (!st.current) {
@@ -72,33 +105,27 @@ function Room({ runtime, variant }) {
   useLayoutEffect(() => {
     const state = st.current, life = state.lifetime;
     life.activate();
-    let baked = null;
-    const rebuild = ({ preserveReveal = false } = {}) => {
+    const rebuild = ({ preserveReveal = false, anew = false } = {}) => {
       life.reset('texture-bake', { preserveReveal });
       const token = life.current();
       state.maps = false; state.warm = 'pending';
       state.programWarm.textureStatus = 'baking';
       // attachMaps replaces/disposes live materials, so it must follow any
       // pending shader poll which still owns those material programs.
-      return life.afterPending().then(() => {
+      return Promise.all([roomMaps(gl, variant, anew), life.afterPending()]).then(([next]) => {
         if (!life.valid(token) || state.contextLost) return;
-        let next;
-        try {
-          next = bakeRoomTextures(gl);
-          resource.attachMaps(next.maps);
-          baked?.dispose(); baked = next;
-          state.maps = true; state.textureBytes = next.bytes;
-          state.programWarm.textureStatus = 'ready';
-          state.probeDirty = true; state.probeKey = null;
-        } catch (error) {
-          next?.dispose(); baked?.dispose(); baked = null;
-          // An explicit reduced entry can still show the original untextured
-          // material path. Keep the failed bake truthful and retryable.
-          resource.attachMaps({});
-          state.textureBytes = 0; state.warm = 'failed';
-          state.programWarm.textureStatus = 'failed';
-          life.fail(error, 'texture-bake-error');
-        }
+        if (made.maps !== next) { resource.attachMaps(next.maps); made.maps = next; }
+        state.maps = true; state.textureBytes = next.bytes;
+        state.programWarm.textureStatus = 'ready';
+        state.probeDirty = true; state.probeKey = null;
+      }).catch((error) => {
+        if (!life.valid(token)) return;
+        // An explicit reduced entry can still show the original untextured
+        // material path. Keep the failed bake truthful and retryable.
+        resource.attachMaps({}); made.maps = null;
+        state.textureBytes = 0; state.warm = 'failed';
+        state.programWarm.textureStatus = 'failed';
+        life.fail(error, 'texture-bake-error');
       });
     };
     state.rebuildMaps = rebuild;
@@ -110,7 +137,7 @@ function Room({ runtime, variant }) {
     const restored = () => {
       state.contextLost = false;
       invalidateRoomProfiles(gl);
-      rebuild();
+      rebuild({ anew: true });
     };
     gl.domElement.addEventListener('webglcontextlost', lost);
     gl.domElement.addEventListener('webglcontextrestored', restored);
@@ -120,23 +147,25 @@ function Room({ runtime, variant }) {
       gl.domElement.removeEventListener('webglcontextrestored', restored);
       state.rebuildMaps = null;
       life.deactivate(() => {
-        resource.dispose(); probe.dispose();
+        probe.dispose();
         state.warmRT?.dispose(); state.warmRT = null;
-      }).then(() => baked?.dispose());
+      });
     };
-  }, [gl, resource, probe]);
+  }, [gl, resource, probe, variant, made]);
 
   // The offline AO bake (fetched once per session).
   useEffect(() => {
+    if (made.shaded) return undefined;
     let live = true;
     loadBake(variant).then((bake) => {
       if (!live || !bake) return;
       const ok = resource.attachAO(bake);
+      made.shaded = ok;
       st.current.probeDirty = true;
       if (!ok && process.env.NODE_ENV === 'development') console.warn('[lounge] AO bake does not match the room geometry: run node scripts/build-lounge-ao.mjs');
     });
     return () => { live = false; };
-  }, [resource, variant]);
+  }, [resource, variant, made]);
 
   // Glass and steam draw after the cloud composite.
   useEffect(() => {
@@ -234,9 +263,9 @@ function Room({ runtime, variant }) {
           const prev = gl.getRenderTarget(), jobs = [];
           try {
             gl.setRenderTarget(s.warmRT);
-            const profiles = cinematic && parallel ? warmRoomProfiles({ gl, camera, scene, resource, variant, cascadeCounts: warm.cascadeCounts }) : null;
-            if (profiles) jobs.push(profiles.promise);
-            jobs.push(compileSceneAsync(gl, group, camera, scene), compileSceneAsync(gl, resource.glass.mesh, camera, overlayWarmScene()), compileSceneAsync(gl, resource.steam.mesh, camera, overlayWarmScene()));
+            // With LIGHT's own sun maps there is one light profile, the live one: no twins of the room are needed.
+            if (cinematic && parallel && !SUN_MAPS_ON) jobs.push(warmRoomProfiles({ gl, camera, scene, resource, variant, cascadeCounts: warm.cascadeCounts }).promise);
+            jobs.push(...linkRoom(gl, resource, camera, scene, s.warmRT));
           } catch (error) { jobs.push(Promise.reject(error)); }
           finally { gl.setRenderTarget(prev); }
           return Promise.allSettled(jobs).then((results) => {
@@ -323,7 +352,9 @@ function Room({ runtime, variant }) {
       keyColor: [keyColor[0] * keyI, keyColor[1] * keyI, keyColor[2] * keyI],
       ambient: u.uLoungeBounce.value,
     });
-    resource.board.update(performance.now(), w, false, runtime.trafficStatus?.state ?? 'live');
+    // The boards hang behind whoever watches the runway: nobody draws and uploads them once a second for the back of a head.
+    const sphere = (resource.board.mesh.geometry.boundingSphere ?? (resource.board.mesh.geometry.computeBoundingSphere(), resource.board.mesh.geometry.boundingSphere));
+    if (!s.boards || _view.copy(sphere.center).applyMatrix4(group.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z < sphere.radius) { s.boards = true; resource.board.update(performance.now(), w, false, runtime.trafficStatus?.state ?? 'live'); }
 
     // Interior reflection probe: refresh when the light changed enough.
     if (s.warm === 'done') {
@@ -359,7 +390,22 @@ function Room({ runtime, variant }) {
 }
 
 export function AirportLounge({ runtime }) {
-  const snapshot = useFlyStore((s) => s.airportWatch);
-  const variant = runtime.airportWatch?.site?.variant ?? 'classic';
-  return snapshot ? <><Room key={variant} runtime={runtime} variant={variant} /><ObservatoryInstruments runtime={runtime} /></> : null;
+  const gl = useThree((s) => s.gl), scene = useThree((s) => s.scene), camera = useThree((s) => s.camera);
+  const snapshot = useFlyStore((s) => s.airportWatch), choosing = useFlyStore((s) => s.airportBrowserOpen);
+  const variant = (snapshot && runtime.airportWatch?.site?.variant) || loungeVariant();
+  const wanted = !!snapshot || choosing, [made, setMade] = useState(null);
+  useEffect(() => {
+    if (!wanted) return undefined;
+    let live = true;
+    roomAhead(gl, variant).then((room) => { if (!live) return; setMade({ variant, room }); linkAhead(gl, scene, camera, variant, room).catch(() => {}); });
+    return () => { live = false; };
+  }, [wanted, variant, gl, scene, camera]);
+  // The walk reads the room's plan as soon as the lounge is entered; without this it would build a room of its own on the spot.
+  useEffect(() => offerPlan(runtime, loungeVariant), [runtime]);
+  // Until the room stands, whoever holds a curtain for it reads that it does not.
+  useEffect(() => {
+    if (!snapshot || made?.variant === variant) return undefined;
+    return noRoomYet(runtime);
+  }, [snapshot, made, variant, runtime]);
+  return snapshot ? <>{made?.variant === variant && <Room key={variant} runtime={runtime} variant={variant} made={made.room} />}<ObservatoryInstruments runtime={runtime} /></> : null;
 }

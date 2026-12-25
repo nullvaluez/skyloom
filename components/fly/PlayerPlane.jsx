@@ -41,12 +41,13 @@ import {
 } from '@/lib/fly/player-aircraft';
 import { useFlyStore } from '@/stores/fly-store';
 import { useTitleHidden } from '@/lib/fly/front-door';
+import { FINISH_EFFECTS_ON } from '@/lib/fly/finish-line';
 import { createEngineExhaust, measureAircraftAnchors, softenAircraftLights } from '@/lib/fly/aircraft-presentation';
 import { smoothBand } from '@/lib/fly/aircraft-effects';
 import { reheatLevel } from '@/lib/fly/flight-character';
 import { readReducedMotion } from '@/lib/fly/immersive';
 import { cinemaOn } from '@/lib/fly/cinema-policy';
-import { groundHullOffset, idleBobAmplitude, poseAircraftRig } from '@/lib/fly/aircraft-pose';
+import { bobClock, groundHullOffset, idleBobAmplitude, poseAircraftRig } from '@/lib/fly/aircraft-pose';
 import { renderView } from '@/lib/fly/render-view';
 import { playerVisible } from '@/lib/fly/player-visibility';
 // SHIP PASS LIGHT imports begin
@@ -120,7 +121,7 @@ export function PlayerPlane({ flight, aircraft }) {
     if(groundHull.current)groundHull.current.position.y=groundHullOffset(flight);
     // The one pose helper (lib/fly/aircraft-pose.js): the render view, the
     // presentation offsets, the idle bob and the Mercator projection.
-    const t = performance.now() / 1000;
+    const t = bobClock(useFlyStore.getState().cameraMode === 'photo');
     const bob = idleBobAmplitude(flight, { reduced: readReducedMotion(), cinema: cinemaOn() });
     poseAircraftRig(g, renderView(flight), flight.presentation, { bob, t, latDeg: flight.latDeg });
   }, -30);
@@ -440,10 +441,10 @@ function PlayerModel({ flight, aircraft }) {
       <group rotation-y={correction.rotY} scale={correction.scale}>
         <primitive object={cloned} />
       </group>
-      <PlayerLights anchors={anchors} flight={flight} />
+      {!FINISH_EFFECTS_ON && <PlayerLights anchors={anchors} flight={flight} />}
       {/* Round 17: no burner on props, gliders or heavies — the component is
           simply not mounted, so those airframes carry zero flame nodes. */}
-      {aircraft.afterburner?.enabled && (
+      {!FINISH_EFFECTS_ON && aircraft.afterburner?.enabled && (
         <Afterburner
           flight={flight}
           anchors={anchors}

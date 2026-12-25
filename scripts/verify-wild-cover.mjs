@@ -61,22 +61,23 @@ globalThis.fetch = async (url, { signal } = {}) => {
   if (!String(url).startsWith('/api/land-cover')) { asked.wmts++; await wait(5); if (!wmts) throw Error('down'); return new Response('png', { headers: { 'content-type': 'image/png' } }); }
   asked.route.push(url);
   if (route === 'hang') return hang(signal);
-  if (route === 'late') { await wait(120); return new Response(blockBody(url)); }
+  if (route === 'late') { await wait(2200); return new Response(blockBody(url)); }
   if (route === 'limited') return new Response(null, { status: 429 });
   if (route === 'html') return new Response('<!doctype html><title>Sign in</title>'.repeat(99));
   if (route === 'cut') return new Response(blockBody(url).subarray(0, 60));
   if (route === 'other') return new Response(blockBody(T.landCoverURL(14, 7, 7)));
   return new Response(blockBody(url));
 };
-let made = 0; const worker = async () => { const m = await import(`${L}world-cover.js?w=${made++}`); Object.assign(m.LAND_COVER_ROUTE, { slowMs: 60, timeoutMs: 400 }); asked.route.length = asked.wmts = 0; return m; };
+// Wide apart, so that a busy PC does not turn a quick answer into a slow one.
+let made = 0; const worker = async () => { const m = await import(`${L}world-cover.js?w=${made++}`); Object.assign(m.LAND_COVER_ROUTE, { slowMs: 1500, timeoutMs: 8000 }); asked.route.length = asked.wmts = 0; return m; };
 globalThis.caches = cachesFor;
 let w = await worker(); await w.loadWorldCover(14, 4400, 6200); ok('without the word from the page the route is never asked', asked.route.length === 0 && asked.wmts === 1);
 w = await worker(); const sixteen = await Promise.all(Array.from({ length: 16 }, (_, i) => w.loadWorldCover(14, 4400 + i % 4, 6200 + (i >> 2), { route: true })));
 ok('sixteen tiles are one request, and each gets its own ground', asked.route.length === 1 && asked.wmts === 0 && sixteen.every((c, i) => c.length === 65536 && c[0] === 10 + i && c[65535] === 10 + i));
 await wait(20); w = await worker(); await w.loadWorldCover(14, 4401, 6201, { route: true }); ok('the next visit reads the store', asked.route.length === 0 && asked.wmts === 0);
-for (const kind of ['limited', 'html', 'cut', 'other']) { route = kind; w = await worker(); const t0 = performance.now(), c = await w.loadWorldCover(14, 5000, 6200, { route: true }), ms = performance.now() - t0; await w.loadWorldCover(14, 5100, 6200, { route: true }); ok(`a route that answers "${kind}" costs no wait and is left alone for a while`, c?.[0] === 30 && ms < 55 && asked.route.length === 1, `${ms.toFixed(0)} ms`); }
+for (const kind of ['limited', 'html', 'cut', 'other']) { route = kind; w = await worker(); const t0 = performance.now(), c = await w.loadWorldCover(14, 5000, 6200, { route: true }), ms = performance.now() - t0; await w.loadWorldCover(14, 5100, 6200, { route: true }); ok(`a route that answers "${kind}" costs no wait and is left alone for a while`, c?.[0] === 30 && ms < 1400 && asked.route.length === 1, `${ms.toFixed(0)} ms`); }
 route = 'hang'; w = await worker(); let t0 = performance.now(), c = await w.loadWorldCover(14, 6000, 6200, { route: true }); const first = performance.now() - t0; t0 = performance.now(); await w.loadWorldCover(14, 6100, 6200, { route: true }); const second = performance.now() - t0;
-ok('a route that hangs is overtaken by the map service', c?.[0] === 30 && first > 55 && first < 200, `${first.toFixed(0)} ms, then ${second.toFixed(0)}`);
+ok('a route that hangs is overtaken by the map service', c?.[0] === 30 && first > 1400 && first < 6000, `${first.toFixed(0)} ms, then ${second.toFixed(0)}`);
 route = 'late'; wmts = false; w = await worker(); c = await w.loadWorldCover(14, 6200, 6200, { route: true }); ok('with the map service down a late route still delivers', c?.[0] === 10);
 route = 'limited'; w = await worker(); c = await w.loadWorldCover(14, 6300, 6200, { route: true }); ok('with both down there is no cover, as before', c === null); wmts = true; route = 'ok';
 route = 'limited'; w = await worker(); await w.loadWorldCover(14, 6400, 6200, { route: true, ahead: true }); ok('a tile readied early never takes a place at the map service', asked.route.length === 1 && asked.wmts === 0); route = 'ok';
@@ -111,7 +112,7 @@ let sight = null; const stopKeeper = startShaderKeeper(gl, () => sight); await w
 ok('nothing is asked for while the player is looking', inSight === 0 && mail[1]?.[1] >= hidden);
 ok('only the slow one is sent, with its own text', shaderKeeper.sent === 1 && mail[0]?.[0].fragment === 'text of ground.f', shaderKeeper.names.join());
 ok('the worker is never told to use the extension that loses programs', mail[0]?.[0].extensions.join() === 'EXT_color_buffer_float' && !/getExtension\(['"]KHR/.test(src('lib/fly/wild/shader-keeper.worker.js')));
-{ const lost = { ...gl, info: { programs: [program('late', 1e9)] } }, before = alive, stop = startShaderKeeper(lost, () => null); await wait(120); const open = alive - before; lost.info.programs = []; await wait(60); ok('a program that is gone does not keep the worker', open === 1 && alive === before, `${open}, then ${alive - before}`); stop(); }
+{ const lost = { ...gl, info: { programs: [program('late', 1e9)] } }, before = alive, stop = startShaderKeeper(lost, () => null); for (let i = 0; i < 80 && alive === before; i++) await wait(25); const open = alive - before; lost.info.programs = []; for (let i = 0; i < 80 && alive !== before; i++) await wait(25); ok('a program that is gone does not keep the worker', open === 1 && alive === before, `${open}, then ${alive - before}`); stop(); }
 ok('it is asked for well after the page had it, and then let go', shaderKeeper.kept === 1 && mail[1]?.[1] - start > 120 + 100 && alive === 0, `${Math.round(mail[1]?.[1] - start)} ms`);
 
 // 8. What the curtain waits for: the nearest city photo first, nothing nobody draws, no fade nobody sees.

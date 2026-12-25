@@ -89,6 +89,7 @@ const tryGate = async (name, fn) => {
 // A browser-ish window for the pins / storage / graphicsReview reads.
 const storage = new Map();
 globalThis.window = {
+  __flyFinishScreensOverride: { enabled: false }, // the old hangar's own canvas; the hall in the live world is held by scripts/finish/verify-screens.mjs
   location: { search: '', href: 'http://localhost/' },
   localStorage: {
     getItem: (k) => (storage.has(k) ? storage.get(k) : null),

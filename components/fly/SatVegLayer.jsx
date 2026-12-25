@@ -49,6 +49,7 @@ import { stylizedEarthOn } from '@/lib/fly/stylized-earth';
 import { trueHorizontalK } from '@/lib/fly/true-scale';
 import { WpCanopyLayer } from './WpCanopyLayer';
 import { WildForestLayer } from './WildForestLayer';
+import { FINISH_LAND_ON, FINISH_NATURE_ON, FINISH_HOMES_ON } from '@/lib/fly/finish-line';
 import { wildForestActive } from '@/lib/fly/wild/forest-config';
 
 // --- Round 24 — C MOTION's spec, B's call sites -----------------------------
@@ -438,7 +439,7 @@ export function SatVegLayer({ runtime, flight }) {
 
   return (
     <>
-      {wpTrees && (wildForestActive() ? <WildForestLayer runtime={runtime} flight={flight} />
+      {wpTrees && !((FINISH_LAND_ON || FINISH_NATURE_ON) && wildForestActive()) && (wildForestActive() ? <WildForestLayer runtime={runtime} flight={flight} />
         : <WpCanopyLayer engine={engine} runtime={runtime} flight={flight} tier={tier} />)}
       {pool > 0 && !wpTrees && (
         <instancedMesh
@@ -504,7 +505,8 @@ export function SatVegLayer({ runtime, flight }) {
           its own +1 draw, each parks itself (visible=false / count=0) when its
           scene has nothing to show, and each is one flag from gone. */}
       {!stylizedEarthOn() && SAT_TINT.enabled && <SatTintLayer engine={engine.legacy} flight={flight} />}
-      {SUBURB_NIGHT.enabled && (
+      {/* These hang in the air: only terrain drawn over them hid it, and LAND's is opaque. */}
+      {SUBURB_NIGHT.enabled && !FINISH_LAND_ON && !FINISH_HOMES_ON && (
         <SatHouseLights engine={engine.legacy} runtime={runtime} flight={flight} />
       )}
       {/* Round 20 (B "HOMES") — procedural suburbia off the worker's dedicated
@@ -517,7 +519,7 @@ export function SatVegLayer({ runtime, flight }) {
           flag from gone. Mounted here rather than in FlyScene deliberately:
           FlyScene gets a mount line from C ICONS this round and this one would
           collide with it for no benefit. */}
-      {PARCEL_HOMES.enabled && (
+      {PARCEL_HOMES.enabled && !FINISH_HOMES_ON && (
         <SatParcelHomes engine={engine.legacy} residentEngine={engine} runtime={runtime} flight={flight} tier={tier} />
       )}
     </>

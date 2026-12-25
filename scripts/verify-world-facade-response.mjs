@@ -29,6 +29,7 @@ registerHooks({ resolve(specifier, context, next) {
 const stockGlow = process.argv.includes('--stock-glow');
 if (!stockGlow) execFileSync(process.execPath, [process.argv[1], ...process.argv.slice(2), '--stock-glow'], { stdio:'inherit' });
 globalThis.window = { location: { search: '' }, __flyWorldPassTierOverride: true,
+  __flyFinishCityOverride: { enabled: false }, // the walls of the game before the finish-line pass; the new ones are held by finish/verify-city.mjs
   ...(stockGlow ? { __flyCityNightOverride: {enabled:false} } : {}) };
 const { ShaderLib, ShaderChunk, Scene, PerspectiveCamera } = await import('three');
 const { useFlyStore } = await import('../stores/fly-store.js');

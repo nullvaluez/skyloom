@@ -16,6 +16,7 @@ import { eyeAglVis } from '@/lib/fly/ground-vis';
 import { getTrueScaleK } from '@/lib/fly/true-scale';
 // SHIP PASS RL-9: POI heights through the bucketed ground query (no three-tile assert flood).
 import { refreshPoiElevation } from '@/lib/fly/poi-ground';
+import { FINISH_NATURE_ON } from '@/lib/fly/finish-line';
 
 const FONT = '/fonts/ArchivoBlack-Regular.ttf'; // OFL, self-hosted
 
@@ -25,6 +26,8 @@ const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 // capacity ceiling; the separation declutter + horizon cull keep the skyline
 // from actually filling all of them at once.
 const SLOTS = 20;
+
+const TREETOP_M = 24;
 
 // smoothstep(a,b,x) → 0..1 with eased ends (distance-scale ramp).
 function smoothstep(a, b, x) {
@@ -298,13 +301,15 @@ export function PoiLetters({ runtime, flight, origin }) {
     const cullD = Math.max(LETTERS.minVisM, horizonD * LETTERS.horizonFrac);
     // Keep town names off the physical skyline and out of photographs.
     // The slots stay warm for the flight the player returns to.
-    const inGallery = (runtime.airportWatch?.active && loungeGalleryOn()) || (runtime.operations?.runway && runtime.operations?.lowSpeed);
+    const inGallery = runtime.finishFlight?.film.clean || runtime.run?.state === 'finished' || (runtime.airportWatch?.active && loungeGalleryOn()) || (runtime.operations?.runway && runtime.operations?.lowSpeed);
+    // The title and the hall say the name themselves; the letters spring up when the flight begins.
+    const onStage = runtime.stage?.mode === 'title' || runtime.stage?.mode === 'hall';
     const FSc = LETTERS.farScale;
     for (let i = 0; i < SLOTS; i++) {
       const g = groupRefs.current[i];
       if (!g) continue;
       const poi = list[i];
-      if (!poi) {
+      if (!poi || onStage) {
         g.visible = false;
         g.userData.name = null;
         continue;
@@ -357,7 +362,8 @@ export function PoiLetters({ runtime, flight, origin }) {
       // Round 8 (P5): landmark letters float ABOVE their monument; naturals
       // return 0 and stay grounded. Round 11: monuments mount in satellite
       // too (standing on raw DEM), so the lift applies in every style.
-      const lift = letterLiftM(poi);
+      // FINISH_NATURE: the woods stand as high as the letters; a name rests on the crowns.
+      const lift = letterLiftM(poi) || (FINISH_NATURE_ON && !toy ? TREETOP_M : 0);
       g.position.set(rx, groundY + lift - bendDrop(d, k), rz);
       g.rotation.y = Math.atan2(camera.position.x - rx, camera.position.z - rz);
     }

@@ -5,7 +5,8 @@ import { register } from 'node:module';
 import { installUrlFlags } from '../lib/fly/fly-pins.js';
 
 if (process.argv[2] === 'sample') {
-  globalThis.window = { location: { search: '?flags=' + process.argv[3] } };
+  // The game before the finish line: there cloud cover, not drawn clouds, decides about the sun's colour.
+  globalThis.window = { location: { search: '?flags=' + process.argv[3] }, __flyFinishSkyOverride: { enabled: false } };
   installUrlFlags();
   register('./_node-resolve.mjs', import.meta.url);
   const { createCinemaEnvironment, evaluateCinemaEnvironment } = await import('../lib/fly/cinema-environment.js');

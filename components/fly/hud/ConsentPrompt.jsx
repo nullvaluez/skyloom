@@ -3,6 +3,7 @@
 import { BarChart3, X } from 'lucide-react';
 import { useFlyStore } from '@/stores/fly-store';
 import { setConsent } from '@/lib/fly/analytics';
+import { FINISH_SCREENS_ON } from '@/lib/fly/finish-line';
 import { useTitleCreditReserve } from './use-title-credit-reserve';
 
 /**
@@ -24,6 +25,17 @@ export function ConsentPrompt() {
     setConsent(yes);
     useFlyStore.getState().setConsentPrompt(false);
   };
+  if (FINISH_SCREENS_ON) {
+    return (
+      <section data-sk="" className="sk-consent" role="dialog" aria-modal="false" aria-label="Help improve Skyloom" data-testid="consent-prompt">
+        <p className="sk-word">May Skyloom learn how it runs here? Frame times, crashes and modes, never your places, the aircraft you spot or your photographs.</p>
+        <div>
+          <button type="button" className="sk-word" data-testid="consent-share" onClick={() => answer(true)}>Share</button>
+          <button type="button" className="sk-word" data-testid="consent-decline" onClick={() => answer(false)}>No thanks</button>
+        </div>
+      </section>
+    );
+  }
   return (
     <section
       role="dialog"

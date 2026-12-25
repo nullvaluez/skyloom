@@ -386,7 +386,7 @@ check(
   const scene = readFileSync(path.join(ROOT, 'components/fly/FlyScene.jsx'), 'utf8');
   const set = scene.indexOf('setTrueScaleK(cinemaOn(flyState) ? mercatorScale(flight.latDeg) : 1);');
   const rigs = [...scene.matchAll(/chase\.update\(dt, renderView\(flight\), camera/g)];
-  const ok = /onCreated=\{\(\{ gl, camera \}\) => \{[\s\S]{0,1600}installTrueScaleCamera\(camera\);/.test(canvas) && set > 0 &&
+  const ok = /onCreated=\{\(\{ gl, camera(?:, clock)? \}\) => \{[\s\S]{0,1600}installTrueScaleCamera\(camera\);/.test(canvas) && set > 0 &&
     rigs.length === 2 && rigs.every(rig => rig.index > set) && scene.indexOf('chase.update(') === rigs[0].index;
   check('(14) installed in FlyCanvas onCreated; k0 published before any camera rig runs', ok);
 }

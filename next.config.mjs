@@ -36,6 +36,8 @@ const nextConfig = {
       return configureDevWorkerAssets(config, context);
     },
   } : {}),
+  // A profile build names its functions by file and line (scripts/finish/pace.cjs).
+  productionBrowserSourceMaps: process.env.FLY_SOURCE_MAPS === '1',
   reactStrictMode: true,
   env: { NEXT_PUBLIC_BUILD_SHA: process.env.NEXT_PUBLIC_BUILD_SHA || buildSha(), NEXT_PUBLIC_BUILD_STAMP: process.env.NEXT_PUBLIC_BUILD_STAMP || buildStamp() },
 
@@ -100,6 +102,16 @@ const nextConfig = {
       },
       {
         source: '/models/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
+          },
+        ],
+      },
+      {
+        // Images whose name ends with their content hash; pack.json, models and the two of the Earth map revalidate.
+        source: '/finish/:path(.+-[0-9a-f]{8}\\.webp)',
         headers: [
           {
             key: 'Cache-Control',

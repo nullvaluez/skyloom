@@ -32,9 +32,11 @@ jobs:
       # 300 s. This smoke tests the app around the picture, so it runs without;
       # smoke:ultra below still builds and draws it. WILD_MOOD and WILD_MIST need
       # WILD_AIR and go with it.
+      # The Finish Line areas (FLY_FINISH_LINE.md) are drawn for a graphics card too:
+      # this smoke holds the game before them, `verify:beta` holds their own checks.
       - run: npm run smoke:beta
         env:
-          BETA_FLAGS: -WILD_TERRAIN,-WILD_FOREST,-WILD_AIR,-WILD_CITY
+          BETA_FLAGS: -WILD_TERRAIN,-WILD_FOREST,-WILD_AIR,-WILD_CITY,-FINISH_IMAGE,-FINISH_SKY,-FINISH_CITY,-FINISH_LAND,-FINISH_AIRCRAFT,-FINISH_COCKPIT,-FINISH_FLIGHT,-FINISH_SCREENS,-FINISH_PACE,-FINISH_NATURE,-FINISH_LANDMARKS,-FINISH_EFFECTS,-FINISH_PHYSICS,-FINISH_GAME,-FINISH_LIGHT,-FINISH_HOMES,-FINISH_AIRPORTS
       - run: npm run smoke:ultra
       - uses: actions/upload-artifact@v4
         if: always()

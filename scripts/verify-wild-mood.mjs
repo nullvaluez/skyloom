@@ -19,7 +19,8 @@ if (!arm) {
   if (!same) bad++; console.log(`${same ? 'PASS' : 'FAIL'}  [touch] with both flags asked for, a touch device gets the text and uniforms of flags off`);
   process.exit(bad ? 1 : 0);
 }
-globalThis.window = globalThis; globalThis.self = globalThis; globalThis.location = { search: '', href: 'http://localhost/' };
+globalThis.window = globalThis; globalThis.__flyFinishSkyOverride = { enabled: false }; // the sky before the finish line; the new one is held by finish/verify-sky.mjs
+ globalThis.self = globalThis; globalThis.location = { search: '', href: 'http://localhost/' };
 if (arm === 'touch') Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: 'iPhone', maxTouchPoints: 5, platform: 'iPhone' } });
 globalThis.matchMedia = () => ({ matches: arm === 'touch', addEventListener() {}, removeEventListener() {} });
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };

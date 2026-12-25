@@ -170,7 +170,7 @@ const SOURCES = [
     url: (lat, lon) => {
       const url=providerURL((process.env.SKYLOOM_WEATHER_URL || 'https://api.open-meteo.com/v1/forecast')+`?latitude=${lat}&longitude=${lon}` +
       '&current=temperature_2m,cloud_cover,wind_speed_10m,wind_direction_10m,' +
-      'precipitation,snowfall,visibility,weather_code,relative_humidity_2m&hourly=precipitation&past_hours=6&forecast_hours=1&wind_speed_unit=ms&timezone=UTC');
+      'precipitation,snowfall,visibility,weather_code,relative_humidity_2m,cloud_cover_low,cloud_cover_mid,cloud_cover_high,cape&hourly=precipitation&past_hours=6&forecast_hours=1&wind_speed_unit=ms&timezone=UTC');
       if(process.env.SKYLOOM_WEATHER_KEY)url.searchParams.set('apikey',process.env.SKYLOOM_WEATHER_KEY);
       return url.toString();
     },
@@ -202,6 +202,8 @@ const SOURCES = [
         precipMm,
         tempC: num(c.temperature_2m),
         humidityPct: num(c.relative_humidity_2m),
+        low: num(c.cloud_cover_low), mid: num(c.cloud_cover_mid), high: num(c.cloud_cover_high), // percent, by height
+        cape: num(c.cape), code: num(c.weather_code), baseM: null,
         wetMm: recentRainMm(data.hourly?.precipitation),
         metarRaw: null,
         station: null,
@@ -236,11 +238,17 @@ const SOURCES = [
       if (!best) return null;
 
       // Max layer wins (a BKN deck under a FEW layer is a BKN sky).
-      let cover = null;
-      const layers = Array.isArray(best.clouds) ? best.clouds : [];
+      let cover = null, baseM = null;
+      const layers = Array.isArray(best.clouds) ? best.clouds : [], at = [null, null, null];
       for (const l of layers) {
         const pct = COVER_PCT[String(l?.cover ?? '').toUpperCase()];
         if (pct != null && (cover == null || pct > cover)) cover = pct;
+        // A station gives each layer's base in feet above itself: low cloud is under 2,000 m, high above 6,000.
+        const m = Number.isFinite(l?.base) ? l.base * 0.3048 : null;
+        if (pct == null || m == null) continue;
+        const i = m < 2000 ? 0 : m < 6000 ? 1 : 2;
+        at[i] = Math.max(at[i] ?? 0, pct);
+        if (i === 0 && pct >= 20 && (baseM == null || m < baseM)) baseM = Math.round(m);
       }
       if (cover == null) {
         const pct = COVER_PCT[String(best.cover ?? '').toUpperCase()];
@@ -262,6 +270,8 @@ const SOURCES = [
         precipMm,
         tempC: num(best.temp),
         humidityPct: humidityPct(best.temp, best.dewp),
+        ...(at.some((v) => v != null) ? { low: at[0] ?? 0, mid: at[1] ?? 0, high: at[2] ?? 0 } : {}),
+        cape: null, code: /(^|\s)[-+]?(VC)?TS/.test(String(best.wxString ?? '')) ? 95 : null, baseM,
         wetMm: null, // a METAR reports what falls now, not what fell
         metarRaw: best.rawOb ? String(best.rawOb) : null,
         station: best.icaoId ? String(best.icaoId) : null,

@@ -12,7 +12,7 @@ export function generateStaticParams() {
 
 export async function GET(_request, { params }) {
   const { id } = await params;
-  const src = destinationById(id) && STILLS[id]?.day.src[1280];
+  const src = destinationById(id) && (STILLS[id]?.card ?? STILLS[id]?.day.src[1280]);
   if (!src) return new Response(null, { status: 404 });
   // Keep the static prefix visible to Next's file tracer. A dynamic path
   // directly under public/ copies the entire flight simulator into the function.

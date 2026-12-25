@@ -30,26 +30,10 @@ const TOUCH_STEPS = [
   ['Set your speed', 'Tap Slow for sightseeing or Cruise to cover ground. Hold boost for a burst.'],
   ['Explore from the air', 'Open the menu at the top right for the Atlas, photos and nearby aircraft.'],
 ];
-export function ExplorerGuide({runtime}){
-  const touch = useIsTouch();
-  const surface = useTouchSurface();
-  const steps = touch ? TOUCH_STEPS : STEPS;
-  const [step,setStep]=useState(0);
-  const [firstRun, setFirstRun] = useState(() => FIRST_FLIGHT_ON && (!!savedLesson() || newPilot(explorerPreferences())));
-  useEffect(() => {
-    if (!FIRST_FLIGHT_ON) return;
-    const replay = () => setFirstRun(true);
-    window.addEventListener('skyloom:show-tips', replay);
-    return () => window.removeEventListener('skyloom:show-tips', replay);
-  }, []);
-  const prefs=useSyncExternalStore(subscribeExplorerPreferences,explorerPreferences,()=>DEFAULT_PREFERENCES);
-  const flying=useFlyStore(s=>inFlight(s)&&!anyOverlayOpen(s));
-  const photo=useFlyStore(s=>s.cameraMode==='photo');
-  const observing=useFlyStore(s=>!!s.airportWatch||s.airportBrowserOpen);
-  const guidedJourney=useAdventureStore(s=>s.libraryOpen||!!s.summary||!!s.scenic||s.progress.active?.status==='flying');
+/** Records what the flight visits (places, landings, discoveries) and says what is worth a notice. Every view needs it. */
+export function useExplorerLog(runtime){
   const [status,setStatus]=useState(null),[degraded,setDegraded]=useState(false);
   const [readyEpoch,setReadyEpoch]=useState(-1),[notice,setNotice]=useState(null);
-  const epoch=useFlyStore(s=>s.warpEpoch);
   const [outage,setOutage]=useState(false);
   const [lane,setLane]=useState(null);
   useEffect(()=>{
@@ -122,6 +106,28 @@ export function ExplorerGuide({runtime}){
     },1000);
     return()=>clearInterval(id);
   },[runtime]);
+  return {status,degraded,readyEpoch,notice,outage,lane};
+}
+
+export function ExplorerGuide({runtime}){
+  const touch = useIsTouch();
+  const surface = useTouchSurface();
+  const steps = touch ? TOUCH_STEPS : STEPS;
+  const [step,setStep]=useState(0);
+  const [firstRun, setFirstRun] = useState(() => FIRST_FLIGHT_ON && (!!savedLesson() || newPilot(explorerPreferences())));
+  useEffect(() => {
+    if (!FIRST_FLIGHT_ON) return;
+    const replay = () => setFirstRun(true);
+    window.addEventListener('skyloom:show-tips', replay);
+    return () => window.removeEventListener('skyloom:show-tips', replay);
+  }, []);
+  const prefs=useSyncExternalStore(subscribeExplorerPreferences,explorerPreferences,()=>DEFAULT_PREFERENCES);
+  const flying=useFlyStore(s=>inFlight(s)&&!anyOverlayOpen(s));
+  const photo=useFlyStore(s=>s.cameraMode==='photo');
+  const observing=useFlyStore(s=>!!s.airportWatch||s.airportBrowserOpen);
+  const guidedJourney=useAdventureStore(s=>s.libraryOpen||!!s.summary||!!s.scenic||s.progress.active?.status==='flying');
+  const {status,degraded,readyEpoch,notice,outage,lane}=useExplorerLog(runtime);
+  const epoch=useFlyStore(s=>s.warpEpoch);
   // CALM: the lane's notice is drawn by the HUD dock (CalmHud), under exactly
   // the conditions this guide would have drawn it.
   const showTips = prefs.tutorial === 'new' && (!FIRST_FLIGHT_ON || firstRun) && !guidedJourney;
@@ -166,7 +172,8 @@ const prompts = {
   atlas: ['Explore another place', 'Press M, pick a place and fly there.', 'Open the Atlas, pick a place and fly there.'],
 };
 
-function FlightLesson({ runtime, touch, visible }) {
+/** The first-flight lesson: { step, title, instruction, skip }. */
+export function useFlightLesson(runtime, touch, visible) {
   const [lesson] = useState(createFirstFlight);
   const [started] = useState(() => performance.now());
   const [step, setStep] = useState(lesson.step);
@@ -202,7 +209,6 @@ function FlightLesson({ runtime, touch, visible }) {
     return () => clearInterval(id);
   }, [lesson, runtime, started, visible]);
 
-  if (!visible) return null;
   const prompt = prompts[step];
   const inverted = step === 'climb' && explorerPreferences().invertPitch;
   const title = step === 'bank' ? 'Bank ' + progress + '° / 20°'
@@ -212,6 +218,16 @@ function FlightLesson({ runtime, touch, visible }) {
   if (inverted) instruction = touch ? 'Move the stick down to raise the nose.' : 'Hold ↑ to raise the nose.';
   if (step === 'climb' && progress >= 390) instruction = 'Ease off and level the nose.';
   if (step === 'climb' && upsideDown) instruction = touch ? 'Tap Recover to level the wings.' : 'Press X to recover upright.';
+  const skip = () => {
+    if (lesson.skip()) track('first_flight_step', {step: 'skip'});
+    setExplorerPreferences({ tutorial: 'skipped' });
+  };
+  return { step, title, instruction, skip };
+}
+
+function FlightLesson({ runtime, touch, visible }) {
+  const { step, title, instruction, skip } = useFlightLesson(runtime, touch, visible);
+  if (!visible) return null;
   return (
     <aside className="explorer-guide" aria-label="First-flight tips" data-testid="explorer-guide"
       data-step={step} data-calm={CALM ? '1' : undefined}>
@@ -219,10 +235,7 @@ function FlightLesson({ runtime, touch, visible }) {
         <strong>{title}</strong>
         <p>{instruction}</p>
       </section>
-      <div><button onClick={() => {
-        if (lesson.skip()) track('first_flight_step', {step: 'skip'});
-        setExplorerPreferences({ tutorial: 'skipped' });
-      }}>Skip tips</button></div>
+      <div><button onClick={skip}>Skip tips</button></div>
     </aside>
   );
 }

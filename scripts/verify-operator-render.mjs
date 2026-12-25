@@ -7,7 +7,8 @@ register('./_node-resolve.mjs', import.meta.url);
 
 // Keep this gate about aircraft paint; live shadow policy is independently
 // certified and does not change between the two operator-paint arms.
-globalThis.window = { __flyTrafficShadowsOverride: { enabled: false } };
+// FINISH_AIRCRAFT loads its shapes over the network; the paint is the same on the shapes built here.
+globalThis.window = { __flyTrafficShadowsOverride: { enabled: false }, __flyFinishAircraftOverride: { enabled: false } };
 const THREE = await import('three');
 const { OPERATOR_LIVERIES: FLAG } = await import('../lib/fly/fly-constants.js');
 const { OPERATOR_LIVERIES: SCHEMES, liveryForAircraft } = await import('../lib/fly/operator-liveries.mjs');

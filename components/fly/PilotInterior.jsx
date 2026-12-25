@@ -10,6 +10,9 @@ import { buildF35Interior } from '@/lib/fly/f35-interior';
 import { createPanoramicDisplays } from '@/lib/fly/panoramic-displays';
 import { createPilotDisplays } from '@/lib/fly/pilot-displays';
 import { buildFleetInterior } from '@/lib/fly/fleet-interior';
+import { openShade } from '@/lib/fly/finish/cockpit/light';
+import { cockpitFrame, DEPTH_MIN, inBand } from '@/lib/fly/finish/cockpit/scene-pass';
+import { MOVER, jitterMatrix, picture, setMover } from '@/lib/fly/finish/image/api';
 import { useFlyStore } from '@/stores/fly-store';
 
 const cockpitSelected = (s,id) => cockpitWantedFor(s,id) &&
@@ -31,8 +34,10 @@ export function PilotInterior(props) {
 
 /** A second depth range on the existing canvas. Only the centimetre-scale
  * interior uses it. World depth, postprocessing, and terrain LOD keep using
- * the normal flight projection on both conventional and reversed depth. */
-function PilotInteriorPass({ runtime, pilot, aircraftId }) {
+ * the normal flight projection on both conventional and reversed depth.
+ * inPicture (FINISH_COCKPIT, aircraft without a modelled interior): drawn into the
+ * world's own picture instead, under its light, exposure and tone curve. */
+function PilotInteriorPass({ runtime, pilot, aircraftId, inPicture = false }) {
   const gl = useThree(s => s.gl);
   const invalidate = useThree(s => s.invalidate);
   const camera = useThree(s => s.camera);
@@ -40,10 +45,15 @@ function PilotInteriorPass({ runtime, pilot, aircraftId }) {
   const framePending = useRef(false);
   const owner = useMemo(() => new CockpitPassOwner(), []);
   useLayoutEffect(() => owner.attach(pilot), [owner, pilot]);
-  useFrame(() => { framePending.current = !!owner.pilot?.active; }, -29);
+  const picture = useRef(null);
+  useFrame(() => {
+    framePending.current = !!owner.pilot?.active;
+    if (inPicture && framePending.current && picture.current) cockpitFrame.current = picture.current;
+  }, -29);
   useEffect(() => {
     const scene = new Scene();
     const optical = new PerspectiveCamera(62, 1, .016, 14);
+    const lens = { view: optical.matrixWorldInverse, projection: optical.projectionMatrix, depthRange: [DEPTH_MIN, 1] };
     const fill = new HemisphereLight('#c8dbeb', '#8c8175', 1.32);
     const sun = new DirectionalLight('#fff0d6', 2.0);
     const bounce = new DirectionalLight('#b1c8d6', .60);
@@ -114,7 +124,7 @@ function PilotInteriorPass({ runtime, pilot, aircraftId }) {
       warmMaps = mapsReady;
       warmShadows = gl.shadowMap.enabled;
       sun.shadow.needsUpdate = sun.castShadow;
-      prepareCockpitPass(gl, scene, optical, abort.signal).then(() => {
+      prepareCockpitPass(gl, scene, optical, abort.signal, inPicture ? gl.__flyMainDraw?.owner?.inputBuffer : null).then(() => {
         if (abort.signal.aborted || current !== generation) return;
         const loaded = interior.maps.every(map => map.image);
         if (outside.environment !== warmEnvironment || loaded !== warmMaps || gl.shadowMap.enabled !== warmShadows) {
@@ -143,12 +153,15 @@ function PilotInteriorPass({ runtime, pilot, aircraftId }) {
           gl.shadowMap.enabled !== warmShadows;
         if (keysChanged && (age > 3500 || (outside.environment && mapsReady))) prepare(mapsReady);
       }
-      const pilot = owner.pilot;
-      if (!framePending.current || !pilot?.active) return;
+      if (inPicture || !framePending.current || !owner.pilot?.active) return;
       framePending.current = false;
       const main = gl.__flyMainDraw;
       if (main?.enabled && main.frames === lastDraw) return;
       lastDraw = main?.frames;
+      draw(now, null);
+    });
+    function draw(now, target) {
+      const { pilot } = owner;
       if (optical.aspect !== camera.aspect || optical.fov !== camera.fov) {
         optical.aspect = camera.aspect; optical.fov = camera.fov;
         optical.updateProjectionMatrix();
@@ -213,24 +226,43 @@ function PilotInteriorPass({ runtime, pilot, aircraftId }) {
         }
         for (const plunger of controls.plunger) plunger.position.z = (1-thrust)*.038;
       }
+      const light = target && runtime.sky?.light;
+      if (light) {
+        // The world's own light and the same adapted shade as the modelled interiors, less what a cabin hides.
+        const { air } = runtime.sky, exposure = picture.exposure;
+        const key = light.sun[1] >= light.moon[1] ? light.sun : light.moon;
+        const shade = openShade(runtime.sky, exposure);
+        sun.color.fromArray(key).multiplyScalar(air.sunEye); sun.intensity = 1;
+        fill.color.fromArray(shade.up); fill.groundColor.fromArray(shade.down); fill.intensity = .42*shade.lift;
+        bounce.color.fromArray(shade.down); bounce.intensity = .18*shade.lift;
+        if (visor) { interior.panel.emissiveIntensity /= exposure; visor.visible = false; } // finish/cockpit/hud.js draws the symbols
+      }
       scene.environment = outside.environment;
-      scene.environmentIntensity = (.20 + .90 * day) * Math.min(2, outside.environmentIntensity ?? 1);
+      scene.environmentIntensity = (light ? .3 : 1) * (.20 + .90 * day) * Math.min(2, outside.environmentIntensity ?? 1);
       scene.environmentRotation.setFromQuaternion(inverse);
       const autoClear = gl.autoClear, currentTarget = gl.getRenderTarget(), autoReset = gl.info.autoReset;
       try {
-        gl.setRenderTarget(null);
+        gl.setRenderTarget(target);
         gl.autoClear = false;
         gl.info.autoReset = false;
         gl.state.buffers.depth.setMask(true);
-        gl.clearDepth();
-        gl.render(scene,optical);
+        if (target) {
+          jitterMatrix(optical.projectionMatrix);
+          inBand(gl, () => gl.render(scene, optical));
+          optical.updateProjectionMatrix();
+          setMover(MOVER.COCKPIT, scene.matrixWorld, lens);
+        }
+        else { gl.clearDepth(); gl.render(scene, optical); }
       } finally {
         gl.autoClear = autoClear;
         gl.info.autoReset = autoReset;
         gl.setRenderTarget(currentTarget);
       }
-    });
+    }
+    if (inPicture) picture.current = { depth() {}, color: (_, target) => draw(performance.now(), target) };
     return () => {
+      if (cockpitFrame.current === picture.current) cockpitFrame.current = null;
+      picture.current = null;
       abort.abort();
       clearTimeout(wake);
       gl.domElement.removeEventListener('webglcontextlost', contextLost);
@@ -246,6 +278,6 @@ function PilotInteriorPass({ runtime, pilot, aircraftId }) {
       for (const material of materials) material.dispose();
       scene.clear();
     };
-  }, [aircraftId, camera, gl, invalidate, outside, owner, runtime]);
+  }, [aircraftId, camera, gl, inPicture, invalidate, outside, owner, runtime]);
   return null;
 }

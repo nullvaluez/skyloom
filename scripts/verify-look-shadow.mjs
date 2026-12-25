@@ -19,7 +19,8 @@ import { register } from 'node:module';
 let pass = 0, fail = 0;
 const check = (name, ok, detail = '') => { if (ok) pass++; else fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  — ${detail}` : ''}`); };
 
-globalThis.window = { location: { search: '', href: 'http://localhost/' } };
+// Wild Earth's city sets a floor of its own under the occlusion this check turns to 0: off here, the look pass is judged alone.
+globalThis.window = { location: { search: '', href: 'http://localhost/' }, __flyWildCityOverride: { enabled: false } };
 if (typeof globalThis.OffscreenCanvas === 'undefined') {
   const inert = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : inert), apply: () => inert, construct: () => inert });
   globalThis.OffscreenCanvas = class { constructor(w, h) { this.width = w; this.height = h; } getContext() { return inert; } };

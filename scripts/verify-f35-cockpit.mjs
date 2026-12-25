@@ -6,6 +6,8 @@ import { Euler, Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 register('./_node-resolve.mjs', import.meta.url);
 globalThis.window = {
   __flyF35CockpitOverride: { enabled: true },
+  __flyFinishCockpitOverride: { enabled: false }, // the seat and head range of the old cabins; the new ones have their own check
+  __flyFinishFlightOverride: { enabled: false }, // the seat rules of the game before the finish-line pass; since then "Start in cockpit" is a setting
   localStorage: { getItem: key => key === 'fly-first-flight-v1' ? '1' : null },
 };
 const { cameraOwner } = await import('../lib/fly/camera-mode.js');

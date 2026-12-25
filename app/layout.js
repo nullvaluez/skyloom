@@ -4,7 +4,7 @@ import { Providers } from "@/components/providers";
 import { FAST_START_ACTIVE } from '@/lib/fly/launch-pass';
 import { FLIGHT_PLAN } from '@/lib/fly/fly-constants';
 import { DESTINATIONS } from '@/lib/fly/destinations';
-import { STILLS } from '@/lib/fly/stills-manifest.mjs';
+import { hoursOf } from '@/lib/fly/stills-manifest.mjs';
 import { solarPosition } from '@/lib/fly/sun-model';
 import { selectTitleSpot } from '@/lib/fly/title-start';
 
@@ -27,16 +27,16 @@ function preloadTitle(data, solar, choose) {
   try { saved = JSON.parse(localStorage.getItem(data.key)); } catch { /* No saved flight. */ }
   const id = saved?.dest?.id ?? saved?.dest;
   const place = saved?.v === 1 ? data.stops.find(d => d.id === id) : choose(data.stops, data.cfg, 'satellite', elevation);
-  if (!place?.day) return;
+  if (!place?.shots.length) return;
   const el = elevation(place);
-  const image = place.night && Math.abs(el - place.night.sun) < Math.abs(el - place.day.sun) ? place.night : place.day;
+  const image = place.shots.reduce((best, s) => Math.abs(el - best.sun) <= Math.abs(el - s.sun) ? best : s);
   const link = document.createElement('link');
   link.rel = 'preload';
   link.as = 'image';
   link.fetchPriority = 'high';
   link.type = 'image/avif';
-  link.imageSrcset = [640,1280,1920].map(w => image.base + w + '.avif ' + w + 'w').join(', ');
-  link.imageSizes = '100vw';
+  link.imageSrcset = image.widths.map(w => image.base + w + '.avif ' + w + 'w').join(', ');
+  link.imageSizes = image.widths.includes(3840) ? 'max(100vw, 356vh)' : '100vw';
   document.head.appendChild(link);
   const style = document.createElement('style');
   style.textContent = '.launch-screen .loading-photo{background-image:image-set(url(' + image.base +
@@ -47,16 +47,17 @@ function preloadTitle(data, solar, choose) {
 }
 
 function titleScript() {
-  const credits = [...new Set(Object.values(STILLS).flatMap(s => Object.values(s).map(x => x.credit)))];
-  const source = still => still?.avif && ({
+  const credits = [...new Set(DESTINATIONS.flatMap(d => hoursOf(d.id).map(s => s.credit)))];
+  const source = still => ({
     sun: Math.round(still.sunElDeg * 100) / 100,
     credit: credits.indexOf(still.credit),
     base: still.avif[640].replace(/640\.avif$/, ''),
+    widths: Object.keys(still.avif).map(Number),
   });
   const data = {
     enabled: FAST_START_ACTIVE.enabled, credits,
     key: FLIGHT_PLAN.lastSetupKey, cfg: FLIGHT_PLAN.titleSpot,
-    stops: DESTINATIONS.map(({ id, name, lat, lon }) => ({ id, name, lat, lon, day: source(STILLS[id]?.day), night: source(STILLS[id]?.night) })),
+    stops: DESTINATIONS.map(({ id, name, lat, lon }) => ({ id, name, lat, lon, shots: hoursOf(id).filter(s => s.avif).map(source) })),
   };
   return '(' + preloadTitle.toString() + ')(' + JSON.stringify(data).replace(/</g,'\\u003c') + ',' + solarPosition.toString() + ',' + selectTitleSpot.toString() + ')';
 }

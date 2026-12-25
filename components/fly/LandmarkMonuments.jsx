@@ -1,4 +1,5 @@
 'use client';
+import { FINISH_LAND_ON } from '@/lib/fly/finish-line';
 import { createCinematicLandmarkMaterial } from '@/lib/fly/world-material-factories';
 import { satelliteVisualsOn } from '@/lib/fly/satellite-visuals';
 import { MONUMENT_MANIFEST } from '@/lib/fly/monument-models';
@@ -83,7 +84,8 @@ export function LandmarkMonuments({ flight, origin, engine, qualityTier, mapStyl
   const haloOpacity = isToy
     ? LANDMARKS_3D.haloOpacity
     : LANDMARKS_3D.satStyle.haloOpacity;
-  const halosOn = qualityTier !== 'low' && haloOpacity > 0;
+  // Over ground these glows never showed: transparent terrain was drawn over them. LAND's is opaque.
+  const halosOn = qualityTier !== 'low' && haloOpacity > 0 && !FINISH_LAND_ON;
   const sites = useMemo(() => {
     const byArch = new Map(LANDMARK_ARCHETYPES.map((a) => [a, []]));
     for (const p of buildPoiList()) {

@@ -4,7 +4,7 @@ register('./_node-resolve.mjs', import.meta.url);
 
 const pad = { index: 0, mapping: 'standard', axes: [0, 0], connected: true, buttons: Array.from({length: 8}, () => ({value: 0, pressed: false})) };
 const host = new EventTarget();
-globalThis.window = Object.assign(host, { location: { search: '?flags=SCENIC_FLIGHTS' } });
+globalThis.window = Object.assign(host, { location: { search: '?flags=SCENIC_FLIGHTS' }, __flyFinishFlightOverride: { enabled: false } }); // the controller of the game before the finish-line pass
 globalThis.document = { hasFocus: () => true };
 Object.defineProperty(navigator, 'getGamepads', {value: () => [pad]});
 const { installUrlFlags } = await import('../lib/fly/fly-pins.js');

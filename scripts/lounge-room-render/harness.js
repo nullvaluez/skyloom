@@ -256,7 +256,7 @@ async function setup({ variant = 'pier', width = 1280, height = 720, flags = [] 
   scene.add(ground);
 
   const resource = createAirportLounge({ variant, document });
-  const textures = bakeRoomTextures(renderer);
+  const textures = bakeRoomTextures(renderer, variant);
   resource.attachMaps(textures.maps);
   if (has('SAFE_BUMP')) {
     // DIAGNOSTIC ONLY (not the app's shader): lgBump's normalize() receives an

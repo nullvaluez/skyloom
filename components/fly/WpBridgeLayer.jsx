@@ -45,6 +45,10 @@ import { worldPassRequest } from '@/lib/fly/world-pass';
 import { SAT_ROADS } from '@/lib/fly/fly-constants';
 import { hexToRGB } from '@/lib/fly/toy-world/toy-palette';
 import { satelliteVisualsOn } from '@/lib/fly/satellite-visuals';
+import { FINISH_LANDMARKS_ON, FINISH_LAND_ON } from '@/lib/fly/finish-line';
+import { deckRoad } from '@/lib/fly/finish/land/deck-road';
+import { deckStations } from '@/lib/fly/finish/landmarks/outlines';
+import { boxChangedSince, groundChanges, worldBoxLonLat } from '@/lib/fly/terrain-ground-query';
 
 const R = 6378137, RAD = 180 / Math.PI;
 const toLon = (x) => (x / R) * RAD;
@@ -94,6 +98,7 @@ if (vDeck.z > 0.5 && vDeck.z < 1.5) {
 }`);
   };
   m.customProgramCacheKey = () => `${key}-wp-bridge-deck-v2`;
+  if (FINISH_LAND_ON) deckRoad(m);
   return { material: m, uniforms };
 }
 
@@ -105,7 +110,7 @@ if (vDeck.z > 0.5 && vDeck.z < 1.5) {
 function* buildDecks(chunks, sample, ox, oz, kOf, px, pz, maxVerts, side) {
   const P = [], N = [], D = [], I = [];
   const GP = [], GC = [], GA = [], GL = [], GI = [];
-  const drawn = []; // [x, z, reach] of every drawn deck station (absolute world)
+  const drawn = FINISH_LANDMARKS_ON ? deckStations() : []; // [x, z, reach] of every drawn deck station (absolute world)
   let held = 0, built = 0, piers = 0, maxZ = 0, minZ = 99, glowChains = 0;
   const heights = [];
   const vtx = (x, y, z, nx, ny, nz, col, u, arc, surf) => {
@@ -132,7 +137,7 @@ function* buildDecks(chunks, sample, ox, oz, kOf, px, pz, maxVerts, side) {
         xs[i] = ch.cx + pts[(first + i) * 2];
         zs[i] = ch.cz + pts[(first + i) * 2 + 1];
         const s = sample(xs[i], zs[i]);
-        if (!s || !Number.isFinite(s.elev)) { ok = false; break; }
+        if (!s || !Number.isFinite(s.elev) || s.tileZ < 10) { ok = false; break; } // a coarse tile knows the mean height of half a state
         g[i] = s.elev; maxZ = Math.max(maxZ, s.tileZ); minZ = Math.min(minZ, s.tileZ);
         if (i) arc[i] = arc[i - 1] + Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]);
       }
@@ -226,14 +231,37 @@ function* buildDecks(chunks, sample, ox, oz, kOf, px, pz, maxVerts, side) {
       yield;
     }
   }
+  // FINISH LANDMARKS: the mapped towers of suspension and cable bridges, which are no houses (landmarks/outlines.js):
+  // a wide one stands on two legs with cross beams, a narrow one is a shaft.
+  for (const ch of chunks) for (let t = 0, w = ch.bridges.towers; t < (w?.length ?? 0); t += 6) {
+    const x = ch.cx + w[t], z = ch.cz + w[t + 1], k = kOf(z), [L, W, bearing, h] = w.slice(t + 2, t + 6);
+    if (P.length / 3 > maxVerts || Math.hypot(x - px, z - pz) / k > BRIDGE_DRAW.maxDistM) continue;
+    const s = sample(x, z);
+    if (!s || !Number.isFinite(s.elev) || s.tileZ < 10) { held++; continue; }
+    const y0 = s.elev - 4, y1 = s.elev + h, c = Math.cos(bearing) * k, d = Math.sin(bearing) * k, legs = L > 11 && L > 1.7 * W;
+    const block = (u0, u1, v, lo, hi, taper) => { // u along the outline, v half its width
+      const at = (u, q, y, f) => [x + (((u0 + u1) / 2 + (u - (u0 + u1) / 2) * f) * c - q * f * d), y, z + (((u0 + u1) / 2 + (u - (u0 + u1) / 2) * f) * d + q * f * c)], ring = [[u0, -v], [u1, -v], [u1, v], [u0, v]];
+      for (let i = 0; i < 4; i++) {
+        const [a, b] = [ring[i], ring[(i + 1) % 4]], n = [(b[1] - a[1]) * c + (b[0] - a[0]) * d, -(b[0] - a[0]) * c + (b[1] - a[1]) * d], l = Math.hypot(...n) || 1, ids = [at(...a, lo, 1), at(...b, lo, 1), at(...b, hi, taper), at(...a, hi, taper)].map((p) => vtx(...p, n[0] / l, 0, n[1] / l, null, 0, 0, 0));
+        I.push(ids[0], ids[2], ids[1], ids[0], ids[3], ids[2]);
+      }
+      const top = ring.map((p) => vtx(...at(...p, hi, taper), 0, 1, 0, null, 0, 0, 0)), low = ring.map((p) => vtx(...at(...p, lo, 1), 0, -1, 0, null, 0, 0, 0));
+      I.push(top[0], top[2], top[1], top[0], top[3], top[2], low[0], low[1], low[2], low[0], low[2], low[3]);
+    };
+    if (legs) { const g = Math.min(6, 0.2 * L); for (const e of [-1, 1]) block(e < 0 ? -L / 2 : L / 2 - g, e < 0 ? -L / 2 + g : L / 2, W / 2, y0, y1, 0.8); for (const f of [0.94, 0.66, 0.3]) block(-L / 2 + g / 2, L / 2 - g / 2, W * 0.36, s.elev + h * f - 1.6, s.elev + h * f + 1.6, 1); } else block(-L / 2, L / 2, W / 2, y0, y1, 0.7);
+    built++;
+    yield;
+  }
   if (!I.length) return { geometry: null, glow: null, drawn, held, built, piers, heights, maxZ, minZ, glowChains };
   const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(new Float32Array(P), 3));
-  geometry.setAttribute('normal', new BufferAttribute(new Float32Array(N), 3));
-  geometry.setAttribute('aDeck', new BufferAttribute(new Float32Array(D), 3));
+  // Each of these copies takes milliseconds over a city: one a frame.
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); yield;
+  geometry.setAttribute('normal', new BufferAttribute(new Float32Array(N), 3)); yield;
+  geometry.setAttribute('aDeck', new BufferAttribute(new Float32Array(D), 3)); yield;
   geometry.setIndex(P.length / 3 > 65535 ? new BufferAttribute(new Uint32Array(I), 1) : new BufferAttribute(new Uint16Array(I), 1));
   geometry.computeBoundingSphere();
   let glow = null;
+  yield;
   if (GI.length) {
     glow = new BufferGeometry();
     glow.setAttribute('position', new BufferAttribute(new Float32Array(GP), 3));
@@ -296,6 +324,10 @@ function applyRibbonHide(engine, hash, cell) {
   return { hidden, shown };
 }
 
+/** Has the drawn ground under these road tiles (z13) changed since an epoch of the change log? */
+const HALF_TILE = (Math.PI * R) / 2 ** 13;
+const groundMoved = (chunks, epoch) => !groundChanges.live() || chunks.some((c) => boxChangedSince(groundChanges, epoch, worldBoxLonLat(c.cx - HALF_TILE, c.cz - HALF_TILE, c.cx + HALF_TILE, c.cz + HALF_TILE)));
+
 /** One frame: (once a second) a rebuild if the chunk set changed, and the flat ribbons kept in step. */
 function tickBridges(t, deck, s, engine, runtime, flight) {
     if (s.job) {
@@ -349,11 +381,12 @@ function tickBridges(t, deck, s, engine, runtime, flight) {
     const sig = ready.map((c) => `${c.cx},${c.cz}`).sort().join('|');
     // nearest chunk first, so the vertex ceiling cuts the far decks
     ready.sort((a, b) => (a.cx - px) ** 2 + (a.cz - pz) ** 2 - ((b.cx - px) ** 2 + (b.cz - pz) ** 2));
-    const refining = t < s.refineUntil && t - s.builtAt > 4;
-    if (sig === s.sig && !refining) return;
-    if (sig !== s.sig) s.refineUntil = t + 40;
+    // New tiles: build now, and again 4, 12 and 36 seconds later if finer ground has arrived under them.
+    const fresh = sig !== s.sig;
+    if (fresh) { s.since = t; s.again = 4; } else if (t - s.since < s.again) return; else s.again *= 3;
+    if (!fresh && (s.again > 200 || !groundMoved(ready, s.epoch))) return;
+    s.epoch = groundChanges.epoch();
     s.sig = sig;
-    s.builtAt = t;
     const ox = Math.round(px / 1000) * 1000, oz = Math.round(pz / 1000) * 1000;
     const sample = (x, z) => runtime.engine?.getGroundAt(toLon(x), toLat(z));
     const kOf = (z) => 1 / Math.cos((toLat(z) * Math.PI) / 180);
@@ -379,7 +412,7 @@ export function WpBridgeLayer({ engine, runtime, flight }) {
     return { mesh, glow, material, uniforms };
   }, [engine]);
   useEffect(() => () => { deck.mesh.geometry.dispose(); deck.glow.geometry.dispose(); deck.material.dispose(); }, [deck]);
-  const st = useRef({ t: -Infinity, sig: '', job: null, builtAt: 0, refineUntil: 0, stats: { chains: 0, held: 0, piers: 0, chunks: 0, heights: [], triangles: 0, minZ: 0, maxZ: 0 } });
+  const st = useRef({ t: -Infinity, sig: '', job: null, since: 0, again: 4, epoch: 0, stats: { chains: 0, held: 0, piers: 0, chunks: 0, heights: [], triangles: 0, minZ: 0, maxZ: 0 } });
   useEffect(() => {
     if (process.env.NODE_ENV !== 'development' || typeof window === 'undefined') return undefined;
     const handle = { mesh: deck.mesh, glow: deck.glow, get stats() { return { ...st.current.stats }; } };

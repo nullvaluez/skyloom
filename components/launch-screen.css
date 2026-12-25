@@ -22,6 +22,13 @@
   transition-property: opacity;
 }
 .launch-screen { position: fixed; }
+/* The finish pass's first paint: its night ground and its name, where the title will have them. */
+.first-words { display: none; }
+[data-finish-words] .launch-screen { background: #12181c; }
+[data-finish-words] .launch-screen .loading-scene { display: none; }
+[data-finish-words] .first-words { --u: calc(min(100vh, 56.25vw) / 1080); display: block; position: absolute; color: #f6f7f3;
+  left: calc(max(0px, (100vw - 1920 * var(--u)) / 2) + 64 * var(--u)); top: calc(44 * var(--u)); }
+.first-words b { font: 700 calc(42 * var(--u))/1 "Barlow Condensed", sans-serif; letter-spacing: -.01em; }
 .boot-cover { z-index: 40; }
 .arrival-map { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; pointer-events: none; }
 .arrival-cover { z-index: 30; }

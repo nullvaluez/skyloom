@@ -183,6 +183,15 @@ function AirportBrowser({ runtime }) {
 
   useLoungeBack(isTouch && !lounging, close, browserUp);
 
+  // Whoever rests on an airport for a moment will probably take it: its ground is built meanwhile (finish/airports/engine.js).
+  const pointed = useRef(0);
+  const point = (e) => {
+    const id = /^(?:airport-result|airport-featured|golden-hour)-(\w+)/.exec(e.target.closest?.('button[data-testid]')?.dataset.testid ?? '')?.[1];
+    clearTimeout(pointed.current);
+    if (id) pointed.current = setTimeout(() => runtime.airfields?.ahead?.(id), 180);
+  };
+  useEffect(() => () => clearTimeout(pointed.current), []);
+
   async function choose(id) {
     const token = ++generation.current;
     setBusy(true);
@@ -204,6 +213,8 @@ function AirportBrowser({ runtime }) {
     <div
       className="airport-browser-backdrop"
       data-overlay="airport-browser"
+      onPointerOver={point}
+      onFocus={point}
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) close();
       }}

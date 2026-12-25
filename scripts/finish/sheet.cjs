@@ -1,0 +1,3 @@
+const sharp=require('sharp'),path=require('path');const [,,out,cols,w,...files]=process.argv;
+(async()=>{const W=+w,parts=await Promise.all(files.map(async f=>sharp(await sharp(f).resize(W).toBuffer()).composite([{input:Buffer.from(`<svg width="${W}" height="24"><rect width="${W}" height="24" fill="#000a"/><text x="6" y="17" font-size="14" fill="#fff" font-family="Arial">${path.basename(path.dirname(f))}/${path.basename(f)}</text></svg>`),top:0,left:0}]).png().toBuffer()));const h=(await sharp(parts[0]).metadata()).height,C=+cols;
+await sharp({create:{width:W*C,height:h*Math.ceil(files.length/C),channels:3,background:'#000'}}).composite(parts.map((b,i)=>({input:b,left:(i%C)*W,top:Math.floor(i/C)*h}))).jpeg({quality:90}).toFile(out);})();

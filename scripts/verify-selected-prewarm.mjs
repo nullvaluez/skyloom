@@ -65,6 +65,7 @@ function scheduler(preset = 'ultra') {
     warmTroikaLetters: async () => calls.push(['letters']), warmShadowDepth: async () => calls.push(['shadow-depth']),
     warmSmaaLuts: async () => calls.push(['smaa']),
     warmPassGroup: async (_, __, style, tier) => calls.push(['passes', style, tier]),
+    FINISH_PACE_ON: false, // the warm-up of the game before the finish line; with PACE nothing unlinked is drawn
     R25_SKY: { enabled: true }, aerialR25Wanted: () => true, visualsPinned: () => null,
     warmR25SkyAlternate: async () => calls.push(['other-visuals']), shipPassOn: () => true,
     queueRegistryWarm: ({ tiers, reason }) => calls.push(['registry', reason, ...(tiers ?? [store.qualityTier])]),

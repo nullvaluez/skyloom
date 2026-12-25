@@ -1,0 +1,5 @@
+{
+  "out": "public/finish/sky/high",
+  "maps": { "high": { "kind": "data", "size": 1024, "quality": 88, "array": false, "aniso": 1 } },
+  "layers": [{ "name": "high", "high": "high.png" }]
+}

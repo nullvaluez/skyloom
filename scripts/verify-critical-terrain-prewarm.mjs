@@ -406,7 +406,7 @@ await check('boot dispatches measured world after terrain submission and fences 
   const start = warmSource.indexOf('export async function runPrewarm(');
   const end = warmSource.indexOf('\n/**', start);
   const deps = {
-    WILD_COVER_ON: false, PREWARM: { enabled: true }, _state: state, settleOn: () => false, cinemaOn: () => true,
+    WILD_COVER_ON: false, FINISH_PACE_ON: false, PREWARM: { enabled: true }, _state: state, settleOn: () => false, cinemaOn: () => true,
     warmMeasuredWorld() { events.push('measured'); return measured.promise; },
     buildWarmScene() { events.push('generic'); return {}; }, _keep: { materials: [] },
     compileUnder: () => Promise.resolve(), dummyRT: () => ({}), shipPassOn: () => false,
@@ -435,7 +435,7 @@ await check('WILD_COVER links the generic set beside the ground program and leav
   const terrain = createCriticalTerrainGate(), driver = deferred(), events = [], state = { worldProfiles: {} };
   const start = warmSource.indexOf('export async function runPrewarm('), end = warmSource.indexOf('\n/**', start);
   const deps = {
-    WILD_COVER_ON: true, PREWARM: { enabled: true }, _state: state, settleOn: () => false, cinemaOn: () => true,
+    WILD_COVER_ON: true, FINISH_PACE_ON: false, PREWARM: { enabled: true }, _state: state, settleOn: () => false, cinemaOn: () => true,
     warmMeasuredWorld: async () => { events.push('measured'); }, buildWarmScene(ground) { events.push(ground ? 'generic with ground' : 'generic'); return {}; }, _keep: { materials: [] },
     compileUnder: () => Promise.resolve(), dummyRT: () => ({}), shipPassOn: () => false, drain: () => Promise.resolve(), queueAltShadowWarm() {}, publishPrewarmStats() {},
   };

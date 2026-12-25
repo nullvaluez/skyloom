@@ -547,7 +547,8 @@ const cloud = JSON.parse(execFileSync(process.execPath, ['--input-type=module', 
   const { createArrival, geometryReady, beginCloudBreak, arrivalCovered, arrivalDisplay } =
     await import('./lib/fly/cloud-arrival.js');
   const empty = { done: 0, total: 0, ready: true };
-  const terms = { terrain: empty, births: empty, colorRef: empty, roofs: empty, farPhotos: { done: 0, total: 10, ready: false } };
+  // The far city of the Finish Line has its colours when it comes: only roofs and the regional colour hold the veil (cloud-arrival.js).
+  const terms = { terrain: empty, births: empty, colorRef: empty, farPhotos: { done: 0, total: 3, ready: false }, roofs: { done: 0, total: 10, ready: false } };
   const rt = { worldLoading: true };
   rt.arrival = createArrival(rt);
   const check = {
@@ -572,12 +573,12 @@ const cloud = JSON.parse(execFileSync(process.execPath, ['--input-type=module', 
   check.epoch=arrivalDisplay.veil===1 && first.cleared()===0;
   next.a.advance(4600);
   check.minimum=next.a.fadeAt===null;
-  terms.farPhotos.done=6;
+  terms.roofs.done=6;
   next.a.advance(4800);
   next.a.advance(5600);
   check.phone=next.a.capped && next.a.phase==='clear' && next.cleared()===1 && !arrivalCovered(rt);
   const complete=start(false);
-  terms.farPhotos.done=10;
+  terms.roofs.done=10;
   complete.a.advance(600);
   complete.a.advance(1400);
   check.full=!complete.a.capped && complete.cleared()===1 && complete.a.veil===0;

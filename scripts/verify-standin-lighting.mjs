@@ -14,7 +14,8 @@ registerHooks({ resolve(specifier, context, next) {
   }
   return next(specifier, context);
 } });
-globalThis.window = { location: { search: '' }, __flyWorldPassTierOverride: true };
+// The walls of the game before the finish-line pass; the new ones are held by finish/verify-city.mjs.
+globalThis.window = { location: { search: '' }, __flyWorldPassTierOverride: true, __flyFinishCityOverride: { enabled: false } };
 const { Mesh, Scene, ShaderChunk, ShaderLib, Vector3, SRGBColorSpace, NoToneMapping, UniformsUtils, PerspectiveCamera, DirectionalLight } = await import('three');
 const { WebGLPrograms } = await import('three/src/renderers/webgl/WebGLPrograms.js');
 const { createStandInGeometry, standInBase } = await import('../lib/fly/toy-world/sat-stand-ins.js');

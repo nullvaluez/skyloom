@@ -1,0 +1,27 @@
+/* A dark wall over the flight. The medals are not here: they are metal in the canvas below (Medal.jsx keeps their places). */
+.sk-journal > .sk-name { position: absolute; left: var(--edge); top: calc(48 * var(--u)); --size: 92; }
+.sk-journal-parts { position: absolute; left: calc(var(--edge) + 420 * var(--u)); top: calc(84 * var(--u)); display: flex; gap: calc(44 * var(--u)); font-size: calc(34 * var(--u)); }
+.sk-journal-parts .sk-run { margin-left: calc(4 * var(--u)); font-size: calc(24 * var(--u)); color: var(--concrete); }
+.sk-journal-parts [data-on] b { color: var(--paint); }
+.sk-journal-body { position: absolute; inset: calc(186 * var(--u)) var(--edge) calc(96 * var(--u)); overflow: auto; scrollbar-width: none; animation: sk-name-in .35s var(--go) both; }
+.sk-journal-hints { position: absolute; right: var(--edge); bottom: calc(44 * var(--u)); }
+.sk-wall { display: grid; grid-template-columns: repeat(8, 1fr); gap: calc(14 * var(--u)) calc(8 * var(--u)); }
+[data-sk] .sk-coin { display: flex; flex-direction: column; align-items: center; height: calc(256 * var(--u)); text-align: center; color: var(--soft); }
+.sk-coin-face { width: calc(146 * var(--u)); height: calc(146 * var(--u)); margin: calc(8 * var(--u)) 0 calc(14 * var(--u)); fill: none; stroke: rgb(190 197 198 / .5); stroke-width: .012; overflow: visible; }
+.sk-coin-face circle { stroke: rgb(190 197 198 / .3); }
+.sk-coin-face polyline { stroke-width: .03; stroke-linejoin: round; }
+.sk-coin b { font-size: calc(25 * var(--u)); line-height: 1.15; }
+.sk-coin > span { font-size: calc(21 * var(--u)); color: var(--concrete); }
+.sk-coin:is(:hover, :focus) :is(b, svg) { color: var(--paint); stroke: rgb(246 247 243 / .9); }
+.sk-journal-rows { columns: 3; column-gap: calc(48 * var(--u)); margin-top: calc(22 * var(--u)); }
+[data-sk] .sk-journal-rows .sk-word { display: flex; flex-direction: column; break-inside: avoid; width: 100%; padding: calc(5 * var(--u)) 0 calc(9 * var(--u)); outline: none; cursor: default; }
+[data-sk] .sk-journal-rows button.sk-word { cursor: pointer; }
+.sk-journal-rows b { width: max-content; max-width: 100%; font-size: calc(30 * var(--u)); line-height: 1.12; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sk-journal-rows .sk-word > span { font-size: calc(21 * var(--u)); color: var(--concrete); }
+.sk-journal-rows [data-off] { opacity: .5; }
+.sk-journal-empty { margin: calc(30 * var(--u)) 0 0; font-size: calc(34 * var(--u)); color: var(--soft); }
+.sk-prints { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(34 * var(--u)) calc(30 * var(--u)); }
+.sk-print-small { margin: 0; }
+.sk-print-small :is(img, i) { display: block; box-sizing: border-box; width: 100%; height: calc(236 * var(--u)); object-fit: cover; border: calc(7 * var(--u)) solid var(--paint); background: var(--asphalt); }
+.sk-print-small figcaption { margin-top: calc(8 * var(--u)); font-size: calc(21 * var(--u)); color: var(--concrete); }
+.sk-print-small b { color: var(--soft); }

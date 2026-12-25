@@ -118,7 +118,7 @@ assert.ok(job.result.baseY.every(h => h === 12));
 const mat = createStandInMaterial({ uniforms: createStandInUniforms(), footprintK: BUILDING_APPROACH.footprintK });
 const shader = { ...ShaderLib.standard, uniforms: {} };
 mat.onBeforeCompile(shader);
-assert.ok(shader.vertexShader.includes('aStandInBottom / 32.0'));
+assert.ok(shader.vertexShader.includes('aStandInBottom * 2047.96875')); // 1/32 m, sent as a share of 65535 (FINISH LINE, PACE: one program, not two)
 assert.ok(shader.fragmentShader.includes('uArchitectureNearFade * vArchitectureCovered'));
 assert.deepEqual(mat.defaultAttributeValues.aStandInBottom, [0]);
 geo.dispose();

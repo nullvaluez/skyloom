@@ -334,7 +334,8 @@ const patch = K.r24PatchShadowChunk;
   const FS = read('components/fly/FlyScene.jsx');
   gate(
     'the depth rig retains the outer shadow gate and the gated/legacy catcher policies',
-    /\{satShadowsOn && \(\s*<SatDepthRig/.test(FS) &&
+    // The finish pass keeps this rig for the old game only: it stands behind keep().
+    /\{(keep\('SatDepthRig'\) && )?satShadowsOn && \(\s*<SatDepthRig/.test(FS) &&
       /const legacy = !depthPassOn\(\) && \(SAT_SHADOWS\.catcher\.enabled \|\| SHADOW_CALM\.enabled\)/.test(FS) &&
       /\{\(armed \|\| legacy\) && <SatShadowCatcher/.test(FS)
   );

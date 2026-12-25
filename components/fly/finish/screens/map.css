@@ -1,0 +1,23 @@
+/* The Earth is the screen; the words stand at its left, the hour's offers and one's own places at its foot. */
+.sk-map { cursor: pointer; touch-action: none; }
+.sk-map[data-over="no"] { cursor: grab; }
+.sk-map[data-held] { cursor: grabbing; }
+.sk-map-words { position: absolute; left: var(--edge); top: calc(56 * var(--u)); width: calc(720 * var(--u)); pointer-events: none; }
+.sk-map-words :is(button, input, nav) { pointer-events: auto; }
+.sk-map-find { all: unset; box-sizing: border-box; width: calc(430 * var(--u)); height: calc(52 * var(--u)); font: 700 calc(30 * var(--u))/1 var(--words); color: var(--paint); caret-color: var(--amber); text-shadow: inherit; }
+.sk-map-find::placeholder { color: var(--soft); opacity: 1; }
+.sk-map-find::-webkit-search-cancel-button { display: none; }
+.sk-map-results { display: flex; flex-direction: column; align-items: flex-start; margin-top: calc(26 * var(--u)); font-size: calc(30 * var(--u)); }
+.sk-map-results button { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sk-map-results span { margin-left: calc(14 * var(--u)); font-size: calc(23 * var(--u)); color: var(--concrete); }
+.sk-map-name { margin-top: calc(118 * var(--u)); margin-left: calc(-4 * var(--u)); }
+.sk-map-facts { margin-top: calc(18 * var(--u)); gap: 0 calc(26 * var(--u)); font-size: calc(26 * var(--u)); }
+.sk-map-blurb { margin: calc(14 * var(--u)) 0 0; width: calc(600 * var(--u)); font-size: calc(26 * var(--u)); color: var(--soft); text-wrap: pretty; }
+.sk-map-run { margin: calc(10 * var(--u)) 0 0; font-size: calc(26 * var(--u)); }
+.sk-map-run > span { margin-left: calc(10 * var(--u)); color: var(--soft); }
+.sk-map-choices { margin-top: calc(34 * var(--u)); --row: 54; }
+.sk-map-notice { margin: calc(16 * var(--u)) 0 0; width: calc(600 * var(--u)); font-size: calc(26 * var(--u)); color: #ffb29c; }
+.sk-map-now, .sk-map-quick { position: absolute; left: var(--edge); display: flex; gap: calc(40 * var(--u)); font-size: calc(24 * var(--u)); white-space: nowrap; }
+.sk-map-now { bottom: calc(98 * var(--u)); }
+.sk-map-quick { bottom: calc(54 * var(--u)); }
+.sk-map-hints { position: absolute; right: var(--edge); bottom: calc(60 * var(--u)); pointer-events: none; }

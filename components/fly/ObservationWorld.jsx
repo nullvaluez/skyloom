@@ -1,4 +1,5 @@
 'use client';
+import { FINISH_AIRPORTS_ON } from '@/lib/fly/finish-line';
 import { useFlyStore } from '@/stores/fly-store';
 import { AirfieldGround } from './observation/AirfieldGround';
 import { AirportStructures } from './observation/AirportStructures';
@@ -19,7 +20,7 @@ import { ParkedFleet } from './observation/ParkedFleet';
  */
 export function ObservationWorld({ runtime }) {
   const key = useFlyStore((s) => (s.airportWatch ? `${s.airportWatch.id}#${s.airportWatch.site ?? 0}` : null));
-  if (!key) return null;
+  if (!key || (FINISH_AIRPORTS_ON && runtime.airfields)) return null; // the lounge looks out on the airport one flies from (finish/airports)
   return (
     <group name="observation-world" key={key}>
       <AirfieldGround runtime={runtime} />

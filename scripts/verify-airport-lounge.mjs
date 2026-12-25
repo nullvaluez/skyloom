@@ -166,7 +166,7 @@ check('the room patch applies to three\'s shader sources, keeps the cascade anch
     for (const anchor of ['#include <lights_pars_begin>', '#include <lights_fragment_begin>']) assert.ok(shader.fragmentShader.includes(anchor), `${m.name} keeps ${anchor}`);
     assert.ok(material.customProgramCacheKey().includes('lounge-room'), `${m.name}: program key`);
     // The room's own fragment uniforms, in vec4 slots (arrays: one per element).
-    const SLOTS = { float: 1, vec2: 1, vec3: 1, vec4: 1, mat3: 3, mat4: 4, sampler2D: 0, samplerCube: 0 };
+    const SLOTS = { int: 1, float: 1, vec2: 1, vec3: 1, vec4: 1, mat3: 3, mat4: 4, sampler2D: 0, samplerCube: 0 };
     let slots = 0;
     for (const u of shader.fragmentShader.matchAll(/uniform\s+(?:highp\s+|mediump\s+|lowp\s+)?(\w+)\s+(uLounge\w+)\s*(?:\[\s*(\d+)\s*\])?\s*;/g)) {
       assert.ok(u[1] in SLOTS, `${m.name}: unexpected uniform type ${u[1]}`);

@@ -1,0 +1,6 @@
+/* The title's right-hand foot: what is worth a flight at this minute. Row, ink and focus are the title's own (title.css, ui.css). */
+.sk-title .sk-now { left: auto; right: var(--edge); flex-direction: column; align-items: flex-end; gap: 0; text-align: right; }
+.sk-title .sk-now p { margin: 0; padding-bottom: calc(4 * var(--u)); color: var(--concrete); }
+/* A first visitor is asked one thing at a time. */
+body:has(.sk-consent) .sk-now { display: none; }
+@media (max-aspect-ratio: 4/3) { .sk-title .sk-now { display: none; } }

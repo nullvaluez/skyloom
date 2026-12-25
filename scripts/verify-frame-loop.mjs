@@ -28,6 +28,7 @@ const OFF = process.env.FRAME_LOOP_GATE_ARM === 'off';
 
 register('./_node-resolve.mjs', import.meta.url);
 globalThis.window = OFF ? { location: { search: '' }, __flyFrameLeanOverride: { enabled: false } } : { location: { search: '' } };
+globalThis.window.__flyFinishPaceOverride = { enabled: false }; // this holds the filter before FINISH_PACE, which lets single values pass (scripts/finish/verify-pace.mjs)
 const { installUrlFlags } = await import('../lib/fly/fly-pins.js');
 installUrlFlags();
 const lean = await import('../lib/fly/frame-loop-lean.js');
@@ -234,7 +235,7 @@ if (!OFF) {
     const trueScaleAt = canvas.indexOf('installTrueScaleCamera(camera);');
     const dedupeAt = canvas.indexOf('installUniformDedupe(gl.getContext())');
     check('FlyCanvas keeps the true-scale wiring window (verify-true-scale 14) and installs the dedupe after it',
-      /onCreated=\{\(\{ gl, camera \}\) => \{[\s\S]{0,1600}installTrueScaleCamera\(camera\);/.test(canvas) && trueScaleAt > 0 && dedupeAt > trueScaleAt,
+      /onCreated=\{\(\{ gl, camera(?:, clock)? \}\) => \{[\s\S]{0,1600}installTrueScaleCamera\(camera\);/.test(canvas) && trueScaleAt > 0 && dedupeAt > trueScaleAt,
       `trueScale@${trueScaleAt} dedupe@${dedupeAt}`);
   }
 

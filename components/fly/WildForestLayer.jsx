@@ -95,6 +95,7 @@ export function WildForestLayer({ runtime, flight }) {
     f.engine.upload(gl, runtime.worldLoading);
     camera.updateMatrixWorld();
     f.ground.update({ renderer: gl, map: terrain.map, root, eye: camera.position, vel: f.vel, k, now: t, dt: Math.min(.1, dt), epoch: store.warpEpoch });
+    runtime.groundMaps = f.ground; // heights of the drawn ground, for whoever stands on it (finish/land)
     // A governor step below High thins the forest; it never clears it.
     const want = f.bake?.done && f.ground.ready ? .4 + .6 * wildWeight(cinemaProfile()) : 0; f.weight += Math.sign(want - f.weight) * Math.min(Math.abs(want - f.weight), dt / .6);
     U.uWfEye.value.copy(camera.position); U.uWfTime.value = t % 3600; U.uWfWeight.value = f.weight;

@@ -10,6 +10,8 @@ import { FLIGHT_FOCUS_ON, FLIGHT_IMMERSION_ON, WATER_DYNAMICS_ON } from '@/lib/f
 import { WILD_AIR_ON } from '@/lib/fly/wild-earth';
 import { immersiveOn, readReducedMotion } from '@/lib/fly/immersive';
 import { ImmersiveCloudPass } from '@/lib/fly/immersive-cloud-pass';
+import { FINISH_SKY_ON } from '@/lib/fly/finish-line';
+import { createSkyPass } from '@/lib/fly/finish/sky/sky-pass';
 // LIVING WORLD (FILM_GRADE): display-space grain, merged into the grade pass.
 import { FilmGradeEffect, filmGradeOn } from '@/lib/fly/film-grade';
 import { SkyOverlayPass, setSkyOverlayDeferred } from '@/lib/fly/sky-overlay-pass';
@@ -214,7 +216,7 @@ export function buildPassList(style, tier, ctx = {}) {
     (isMobileGraphicsClass() || (!referenceHigh && useFlyStore.getState().qualityPreset === 'high')));
   const toneName = ctx.toneName ?? (cinemaOn()?'AgX':SKY.toneMapping.byStyle[style]) ?? 'ACES';
   const toneMode = TONE_MODES[toneName];
-  const aerialOn = sat && AERIAL_PERSPECTIVE.enabled && (tier === 'high' || immersiveOn('lighting'));
+  const aerialOn = sat && !FINISH_SKY_ON && AERIAL_PERSPECTIVE.enabled && (tier === 'high' || immersiveOn('lighting'));
   const cloudOn = sat && immersiveOn('clouds');
   const speedOn = SPEED_FEEL.enabled && tier === 'high' && ctx.speedMount !== false && (FLIGHT_IMMERSION_ON || !(sat && immersiveOn('camera')));
   // R25 C: which aerial TEXT. The live chain passes the instance it chose
@@ -555,7 +557,7 @@ export const Effects = memo(function Effects({ runtime }) {
   const sat = mapStyle === 'satellite';
   const flightCamera = useThree((s) => s.camera);
   const scene = useThree((s) => s.scene);
-  const clouds = useMemo(() => sat && immersiveOn('clouds') ? new ImmersiveCloudPass(flightCamera,runtime) : null, [sat,flightCamera,runtime]);
+  const clouds = useMemo(() => sat && immersiveOn('clouds') ? (FINISH_SKY_ON ? createSkyPass(flightCamera,runtime) : new ImmersiveCloudPass(flightCamera,runtime)) : null, [sat,flightCamera,runtime]);
   useEffect(() => () => clouds?.dispose(), [clouds]);
   // LIVING WORLD GROUND: hands the aerial pass the runtime its city lights
   // and valley mist read. A no-op with NIGHT_LIGHTS and GROUND_MIST off.
@@ -724,7 +726,7 @@ export const Effects = memo(function Effects({ runtime }) {
     const dt = Math.min(delta, 0.05);
     const store = useFlyStore.getState();
     if (FLIGHT_IMMERSION_ON && (readReducedMotion() || store.cameraMode === 'photo' ||
-      store.screen !== 'flight' || store.phase === 'paused' || runtime.worldLoading)) {
+      store.screen !== 'flight' || store.phase === 'paused' || runtime.worldLoading || runtime.cockpit?.active)) {
       speedLines.clearFeel();
       return;
     }

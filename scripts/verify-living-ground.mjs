@@ -38,7 +38,7 @@ const FLAGS = ['NIGHT_LIGHTS', 'GROUND_MIST'];
 const pinName = (f) => `__fly${f.toLowerCase().split('_').map((w) => w[0].toUpperCase() + w.slice(1)).join('')}Override`;
 
 async function buildLeg(on) {
-  globalThis.window = { location: { search: '', href: 'http://localhost/' } };
+  globalThis.window = { location: { search: '', href: 'http://localhost/' }, __flyFinishSkyOverride: { enabled: false } }; // the haze pass before the finish line; the new air is held by finish/verify-sky.mjs
   for (const f of FLAGS) globalThis.window[pinName(f)] = { enabled: on };
   if (typeof globalThis.OffscreenCanvas === 'undefined') {
     const inert = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : inert), apply: () => inert, construct: () => inert });

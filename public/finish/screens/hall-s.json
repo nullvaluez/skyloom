@@ -1,0 +1,602 @@
+{
+ "door": 36,
+ "doorHeight": 8.8,
+ "y": [
+  -20,
+  22
+ ],
+ "scale": [
+  2.809975299358376,
+  0.5954872994184576,
+  0.6371540554732088,
+  1.1150390966683632
+ ],
+ "lamps": [
+  -13.2,
+  -14.0,
+  10.667,
+  -4.4,
+  -14.0,
+  12.474,
+  4.4,
+  -14.0,
+  12.474,
+  13.2,
+  -14.0,
+  10.667,
+  -13.2,
+  -8.0,
+  10.667,
+  -4.4,
+  -8.0,
+  12.474,
+  4.4,
+  -8.0,
+  12.474,
+  13.2,
+  -8.0,
+  10.667,
+  -13.2,
+  -2.0,
+  10.667,
+  -4.4,
+  -2.0,
+  12.474,
+  4.4,
+  -2.0,
+  12.474,
+  13.2,
+  -2.0,
+  10.667,
+  -13.2,
+  4.0,
+  10.667,
+  -4.4,
+  4.0,
+  12.474,
+  4.4,
+  4.0,
+  12.474,
+  13.2,
+  4.0,
+  10.667,
+  -13.2,
+  10.0,
+  10.667,
+  -4.4,
+  10.0,
+  12.474,
+  4.4,
+  10.0,
+  12.474,
+  13.2,
+  10.0,
+  10.667,
+  -13.2,
+  16.0,
+  10.667,
+  -4.4,
+  16.0,
+  12.474,
+  4.4,
+  16.0,
+  12.474,
+  13.2,
+  16.0,
+  10.667
+ ],
+ "surfaces": [
+  "concrete",
+  "ribbed",
+  "steel",
+  "plinth",
+  "deck",
+  "door",
+  "yellow",
+  "red",
+  "dark",
+  "rubber",
+  "bright",
+  "wood",
+  "white",
+  "lamp",
+  "paper",
+  "glass"
+ ],
+ "parts": [
+  {
+   "name": "shell",
+   "light": "uv",
+   "origin": [
+    0.0,
+    0.0,
+    -0.0
+   ],
+   "vertices": 8232,
+   "indices": 13230,
+   "wide": false,
+   "at": 0
+  },
+  {
+   "name": "steel",
+   "light": "light",
+   "origin": [
+    0.0,
+    0.0,
+    -0.0
+   ],
+   "vertices": 125509,
+   "indices": 219072,
+   "wide": true,
+   "at": 191100
+  },
+  {
+   "name": "props",
+   "light": "light",
+   "origin": [
+    0.0,
+    0.0,
+    -0.0
+   ],
+   "vertices": 48528,
+   "indices": 121986,
+   "wide": false,
+   "at": 3577568
+  },
+  {
+   "name": "glass",
+   "light": "none",
+   "origin": [
+    0.0,
+    0.0,
+    -0.0
+   ],
+   "vertices": 436,
+   "indices": 996,
+   "wide": false,
+   "at": 4792100
+  },
+  {
+   "name": "door-r0",
+   "light": "none",
+   "origin": [
+    -15.75,
+    0.0,
+    19.8
+   ],
+   "vertices": 1540,
+   "indices": 3156,
+   "wide": false,
+   "at": 4802812
+  },
+  {
+   "name": "glass-r0",
+   "light": "none",
+   "origin": [
+    -15.75,
+    0.0,
+    19.8
+   ],
+   "vertices": 8,
+   "indices": 12,
+   "wide": false,
+   "at": 4839924
+  },
+  {
+   "name": "door-r1",
+   "light": "none",
+   "origin": [
+    -11.25,
+    0.0,
+    19.56
+   ],
+   "vertices": 1540,
+   "indices": 3156,
+   "wide": false,
+   "at": 4840108
+  },
+  {
+   "name": "glass-r1",
+   "light": "none",
+   "origin": [
+    -11.25,
+    0.0,
+    19.56
+   ],
+   "vertices": 8,
+   "indices": 12,
+   "wide": false,
+   "at": 4877220
+  },
+  {
+   "name": "door-r2",
+   "light": "none",
+   "origin": [
+    -6.75,
+    0.0,
+    19.32
+   ],
+   "vertices": 1540,
+   "indices": 3156,
+   "wide": false,
+   "at": 4877404
+  },
+  {
+   "name": "glass-r2",
+   "light": "none",
+   "origin": [
+    -6.75,
+    0.0,
+    19.32
+   ],
+   "vertices": 8,
+   "indices": 12,
+   "wide": false,
+   "at": 4914516
+  },
+  {
+   "name": "door-r3",
+   "light": "none",
+   "origin": [
+    -2.25,
+    0.0,
+    19.08
+   ],
+   "vertices": 1540,
+   "indices": 3156,
+   "wide": false,
+   "at": 4914700
+  },
+  {
+   "name": "glass-r3",
+   "light": "none",
+   "origin": [
+    -2.25,
+    0.0,
+    19.08
+   ],
+   "vertices": 8,
+   "indices": 12,
+   "wide": false,
+   "at": 4951812
+  },
+  {
+   "name": "door-r4",
+   "light": "none",
+   "origin": [
+    2.25,
+    0.0,
+    19.08
+   ],
+   "vertices": 1540,
+   "indices": 3156,
+   "wide": false,
+   "at": 4951996
+  },
+  {
+   "name": "glass-r4",
+   "light": "none",
+   "origin": [
+    2.25,
+    0.0,
+    19.08
+   ],
+   "vertices": 8,
+   "indices": 12,
+   "wide": false,
+   "at": 4989108
+  },
+  {
+   "name": "door-r5",
+   "light": "none",
+   "origin": [
+    6.75,
+    0.0,
+    19.32
+   ],
+   "vertices": 1540,
+   "indices": 3156,
+   "wide": false,
+   "at": 4989292
+  },
+  {
+   "name": "glass-r5",
+   "light": "none",
+   "origin": [
+    6.75,
+    0.0,
+    19.32
+   ],
+   "vertices": 8,
+   "indices": 12,
+   "wide": false,
+   "at": 5026404
+  },
+  {
+   "name": "door-r6",
+   "light": "none",
+   "origin": [
+    11.25,
+    0.0,
+    19.56
+   ],
+   "vertices": 1540,
+   "indices": 3156,
+   "wide": false,
+   "at": 5026588
+  },
+  {
+   "name": "glass-r6",
+   "light": "none",
+   "origin": [
+    11.25,
+    0.0,
+    19.56
+   ],
+   "vertices": 8,
+   "indices": 12,
+   "wide": false,
+   "at": 5063700
+  },
+  {
+   "name": "door-r7",
+   "light": "none",
+   "origin": [
+    15.75,
+    0.0,
+    19.8
+   ],
+   "vertices": 1540,
+   "indices": 3156,
+   "wide": false,
+   "at": 5063884
+  },
+  {
+   "name": "glass-r7",
+   "light": "none",
+   "origin": [
+    15.75,
+    0.0,
+    19.8
+   ],
+   "vertices": 8,
+   "indices": 12,
+   "wide": false,
+   "at": 5100996
+  },
+  {
+   "name": "door-f0",
+   "light": "none",
+   "origin": [
+    -15.75,
+    0.0,
+    -21.8
+   ],
+   "vertices": 1540,
+   "indices": 3156,
+   "wide": false,
+   "at": 5101180
+  },
+  {
+   "name": "glass-f0",
+   "light": "none",
+   "origin": [
+    -15.75,
+    0.0,
+    -21.8
+   ],
+   "vertices": 8,
+   "indices": 12,
+   "wide": false,
+   "at": 5138292
+  },
+  {
+   "name": "door-f1",
+   "light": "none",
+   "origin": [
+    -11.25,
+    0.0,
+    -21.56
+   ],
+   "vertices": 1540,
+   "indices": 3156,
+   "wide": false,
+   "at": 5138476
+  },
+  {
+   "name": "glass-f1",
+   "light": "none",
+   "origin": [
+    -11.25,
+    0.0,
+    -21.56
+   ],
+   "vertices": 8,
+   "indices": 12,
+   "wide": false,
+   "at": 5175588
+  },
+  {
+   "name": "door-f2",
+   "light": "none",
+   "origin": [
+    -6.75,
+    0.0,
+    -21.32
+   ],
+   "vertices": 1540,
+   "indices": 3156,
+   "wide": false,
+   "at": 5175772
+  },
+  {
+   "name": "glass-f2",
+   "light": "none",
+   "origin": [
+    -6.75,
+    0.0,
+    -21.32
+   ],
+   "vertices": 8,
+   "indices": 12,
+   "wide": false,
+   "at": 5212884
+  },
+  {
+   "name": "door-f3",
+   "light": "none",
+   "origin": [
+    -2.25,
+    0.0,
+    -21.08
+   ],
+   "vertices": 1540,
+   "indices": 3156,
+   "wide": false,
+   "at": 5213068
+  },
+  {
+   "name": "glass-f3",
+   "light": "none",
+   "origin": [
+    -2.25,
+    0.0,
+    -21.08
+   ],
+   "vertices": 8,
+   "indices": 12,
+   "wide": false,
+   "at": 5250180
+  },
+  {
+   "name": "door-f4",
+   "light": "none",
+   "origin": [
+    2.25,
+    0.0,
+    -21.08
+   ],
+   "vertices": 1540,
+   "indices": 3156,
+   "wide": false,
+   "at": 5250364
+  },
+  {
+   "name": "glass-f4",
+   "light": "none",
+   "origin": [
+    2.25,
+    0.0,
+    -21.08
+   ],
+   "vertices": 8,
+   "indices": 12,
+   "wide": false,
+   "at": 5287476
+  },
+  {
+   "name": "door-f5",
+   "light": "none",
+   "origin": [
+    6.75,
+    0.0,
+    -21.32
+   ],
+   "vertices": 1540,
+   "indices": 3156,
+   "wide": false,
+   "at": 5287660
+  },
+  {
+   "name": "glass-f5",
+   "light": "none",
+   "origin": [
+    6.75,
+    0.0,
+    -21.32
+   ],
+   "vertices": 8,
+   "indices": 12,
+   "wide": false,
+   "at": 5324772
+  },
+  {
+   "name": "door-f6",
+   "light": "none",
+   "origin": [
+    11.25,
+    0.0,
+    -21.56
+   ],
+   "vertices": 1540,
+   "indices": 3156,
+   "wide": false,
+   "at": 5324956
+  },
+  {
+   "name": "glass-f6",
+   "light": "none",
+   "origin": [
+    11.25,
+    0.0,
+    -21.56
+   ],
+   "vertices": 8,
+   "indices": 12,
+   "wide": false,
+   "at": 5362068
+  },
+  {
+   "name": "door-f7",
+   "light": "none",
+   "origin": [
+    15.75,
+    0.0,
+    -21.8
+   ],
+   "vertices": 1540,
+   "indices": 3156,
+   "wide": false,
+   "at": 5362252
+  },
+  {
+   "name": "glass-f7",
+   "light": "none",
+   "origin": [
+    15.75,
+    0.0,
+    -21.8
+   ],
+   "vertices": 8,
+   "indices": 12,
+   "wide": false,
+   "at": 5399364
+  },
+  {
+   "name": "clock-hour",
+   "light": "none",
+   "origin": [
+    20.0,
+    5.632,
+    19.7
+   ],
+   "vertices": 24,
+   "indices": 36,
+   "wide": false,
+   "at": 5399548
+  },
+  {
+   "name": "clock-minute",
+   "light": "none",
+   "origin": [
+    20.0,
+    5.632,
+    19.68
+   ],
+   "vertices": 24,
+   "indices": 36,
+   "wide": false,
+   "at": 5400100
+  }
+ ]
+}

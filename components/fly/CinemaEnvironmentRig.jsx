@@ -18,6 +18,12 @@ import {createCityProbe,PHOTO_CITY_GLSL} from '@/lib/fly/photo-city-environment'
 // at 5% of the horizon. Flag off: the legacy text, unchanged.
 const LOWER_HEMISPHERE = PHYS_SKY_TEXT_ACTIVE ? 'uPskyGround' : 'uCinemaFill*.045';
 
+/** What materials see as their environment, still black. Its size is the one PMREMGenerator bakes. */
+function display(size){
+  const t=new WebGLRenderTarget(3*Math.max(size,112),4*size,{type:HalfFloatType,depthBuffer:false});
+  t.texture.mapping=CubeUVReflectionMapping;t.texture.name='cinema-environment';return t;
+}
+
 /** A fixed-size, owned environment. Visible sky and IBL evaluate identical radiance. */
 export function CinemaEnvironmentRig({runtime}) {
   const gl=useThree(s=>s.gl),scene=useThree(s=>s.scene),rig=useRef(null);
@@ -39,6 +45,8 @@ export function CinemaEnvironmentRig({runtime}) {
     blendScene.add(new Mesh(quadGeometry,blend));
     const next={sky,pmrem,blendScene,camera,blend,ground,city,current:null,next:null,display:null,elapsed:0,last:-Infinity,signature:null,fade:1,size:isMobileGraphicsClass()?128:256};
     next.warm=createCinemaEnvironmentPrewarm(gl,next);
+    // The scene has it from the first frame on: a material that compiles without one is built a second time when it comes, and the ground takes half a minute.
+    next.display=display(next.size);scene.environment=next.display.texture;
     rig.current=next;
     const release=registerCinemaResources('sky-environment',()=>({current:next.current,next:next.next,display:next.display}));
     const lost=()=>{
@@ -47,7 +55,7 @@ export function CinemaEnvironmentRig({runtime}) {
       next.current?.dispose();next.next?.dispose();next.display?.dispose();next.pmrem.dispose();
       next.current=next.next=next.display=null;next.pmrem=null;
     };
-    const restore=()=>{next.pmrem=new PMREMGenerator(gl);next.warm=createCinemaEnvironmentPrewarm(gl,next);next.signature=null;next.last=-Infinity;next.lost=false;};
+    const restore=()=>{next.pmrem=new PMREMGenerator(gl);next.display=display(next.size);scene.environment=next.display.texture;next.warm=createCinemaEnvironmentPrewarm(gl,next);next.signature=null;next.last=-Infinity;next.lost=false;};
     gl.domElement.addEventListener('webglcontextlost',lost);
     gl.domElement.addEventListener('webglcontextrestored',restore);
     return()=>{release();scene.environment=previous.environment;scene.environmentIntensity=previous.intensity;
@@ -70,7 +78,7 @@ export function CinemaEnvironmentRig({runtime}) {
     const changed=!r.signature||signature.some((v,i)=>Math.abs(v-r.signature[i])>.012);
     if(!r.next&&changed&&r.elapsed-r.last>=(r.ground?.stats.ready?4:2)){
       const baked=r.pmrem.fromScene(r.sky,0,.1,30,{size:r.size});r.last=r.elapsed;r.signature=signature;
-      if(!r.current){r.current=baked;r.display=new WebGLRenderTarget(baked.width,baked.height,{type:HalfFloatType,depthBuffer:false});r.display.texture.mapping=CubeUVReflectionMapping;r.display.texture.name='cinema-environment';}
+      if(!r.current)r.current=baked;
       else r.next=baked;
       r.fade=r.next?0:1;r.dirty=true;
     }

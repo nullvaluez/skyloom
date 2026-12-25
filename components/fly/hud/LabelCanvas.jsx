@@ -309,6 +309,10 @@ export function LabelCanvas({ runtime }) {
     window.addEventListener('blur', cancelPick);
 
     const group = canvas.closest('[data-photo-hidden]');
+    // Asking for the size in every frame makes the browser lay out the HUD on the spot: .76 ms.
+    let w = canvas.clientWidth, h = canvas.clientHeight;
+    const size = new ResizeObserver(() => { w = canvas.clientWidth; h = canvas.clientHeight; });
+    size.observe(canvas);
     const draw = () => {
       // Only the self-driven path re-arms; under HUD_SYNC the GL frame calls us.
       if (!syncToGl) raf = requestAnimationFrame(draw);
@@ -324,8 +328,6 @@ export function LabelCanvas({ runtime }) {
       // this branch is a no-op on desktop and tablets.
       if (frameStep > 1 && frameTick++ % frameStep !== 0) return;
       const { traffic, camera, flight, origin, engine } = runtime;
-      const w = canvas.clientWidth;
-      const h = canvas.clientHeight;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
         canvas.width = Math.round(w * dpr);
@@ -664,6 +666,7 @@ export function LabelCanvas({ runtime }) {
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', cancelPick);
       window.removeEventListener('blur', cancelPick);
+      size.disconnect();
       runtime.hoverHex = null;
       runtime.adventureWaypoint = null;
     };

@@ -30,6 +30,8 @@ const patience=software?300000:90000;
    // Software CI otherwise refuses TERRAIN_SHADOW and silently omits the
    // sampler that breaks real desktop Ultra. Exercise the desktop policy.
    window.__flyLightDeviceClass='dgpu';
+   // This gate holds the terrain before the Finish Line (FLY_FINISH_LINE.md); the new areas have checks of their own in scripts/finish.
+   for(const k of ['Image','Sky','City','Land','Aircraft','Cockpit','Flight','Screens','Pace','Nature','Landmarks','Effects','Physics','Game','Light','Homes','Airports'])window[`__flyFinish${k}Override`]={enabled:false};
    localStorage.setItem('fly-quality-tier','ultra');localStorage.setItem('fly-visuals','enhanced');localStorage.setItem('fly-sound-on','0');
   },fixturePin(fixture.url));
   page=await context.newPage();page.on('pageerror',e=>report.errors.push(e.message));

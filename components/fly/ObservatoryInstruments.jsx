@@ -24,7 +24,7 @@ function Instruments({ runtime, variant }) {
     // Share the room's interior light/shadow material rather than lighting instruments as outdoors.
     if (runtime.loungeRoom?.instrumentMaterial) resource.bodies.material = runtime.loungeRoom.instrumentMaterial;
     resource.displays.material.opacity = fade;
-    resource.update(performance.now(), w.observatory.snapshot());
+    resource.update(performance.now(), () => w.observatory.snapshot());
     runtime.observatoryRenderStats = resource.stats;
   });
   return <primitive object={resource.group} dispose={null} />;

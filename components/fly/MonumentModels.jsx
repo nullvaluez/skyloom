@@ -34,10 +34,10 @@ import {
 } from '@/lib/fly/fly-constants';
 import { applyBendAnchorMonument } from '@/lib/fly/toy-world/world-bend';
 import { loadMonumentGeometries, loadMonumentDetail } from '@/lib/fly/monument-loader';
-import { setSuppressedMonuments, monumentSuppressionEpoch } from '@/lib/fly/monument-models';
+import { setSuppressedMonuments, monumentSuppressionEpoch, isLandmarkStanding } from '@/lib/fly/monument-models';
 import { trueHorizontalK } from '@/lib/fly/true-scale';
 import { mercatorScale } from '@/lib/fly/coords';
-import { monumentPresence } from '@/lib/fly/liberty-detail';
+import { monumentBoost } from '@/lib/fly/landmarks-3d';
 
 const _m = new Matrix4();
 const _q = new Quaternion();
@@ -258,7 +258,7 @@ export function MonumentModels({ flight, origin, engine, mapStyle, runtime }) {
     const candRangeM = MONUMENT_MODELS.rangeM * (M ? M.exitRangeMul : 1);
     for (const s of sites) {
       const d = Math.hypot(s.poi.wx - px, s.poi.wz - pz);
-      if (d > candRangeM) continue;
+      if (d > candRangeM || isLandmarkStanding(s.poi.name)) continue;
       const g = engine?.getGroundAt?.(s.poi.lon, s.poi.lat);
       const groundY = g
         ? isToy
@@ -364,7 +364,7 @@ export function MonumentModels({ flight, origin, engine, mapStyle, runtime }) {
     buildings.current.length = 0;
     for (const k of keep) {
       const { poi } = k.s;
-      const s = Math.max(8, poi.hM || 0) * LANDMARKS_3D.scaleBoost * monumentPresence(poi.name);
+      const s = Math.max(8, poi.hM || 0) * monumentBoost(poi.name);
       const x = poi.wx - ax;
       const z = poi.wz - az;
       const g = k.geometry.clone();

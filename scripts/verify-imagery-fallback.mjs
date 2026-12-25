@@ -4,7 +4,7 @@ import { MeshBasicMaterial, MeshStandardMaterial, ShaderLib, UniformsUtils } fro
 
 register('./_node-resolve.mjs', import.meta.url);
 register('./_alias-loader.mjs', import.meta.url);
-globalThis.window = { location: { search: '', href: 'http://localhost/' } };
+globalThis.window = { location: { search: '', href: 'http://localhost/' }, __flyFinishLightOverride: { enabled: false } }; // the cascades of the game before LIGHT's own sun maps
 const { useFlyStore } = await import('../stores/fly-store.js');
 useFlyStore.setState({ mapStyle: 'satellite', visuals: 'enhanced', qualityTier: 'high', qualityPreset: 'high' });
 const { applyEarthSurface } = await import('../lib/fly/earth-surface-material.js');

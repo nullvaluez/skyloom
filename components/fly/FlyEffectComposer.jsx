@@ -18,6 +18,8 @@ import {
   EffectAttribute,
 } from 'postprocessing';
 import { finishPassChain } from '@/lib/fly/post-policy';
+import { FINISH_COCKPIT_ON } from '@/lib/fly/finish-line';
+import { CockpitScenePass } from '@/lib/fly/finish/cockpit/scene-pass';
 import { installDepthProbe } from '@/lib/fly/depth-probe';
 import { FX_STABILITY } from '@/lib/fly/fly-constants';
 import { registerComposer, resolveStepSafe } from '@/lib/fly/step-safe';
@@ -158,7 +160,7 @@ const StableEffectComposer = /* @__PURE__ */ memo(
         multisampling,
         frameBufferType,
       });
-      effectComposer.addPass(new RenderPass(scene, camera));
+      effectComposer.addPass(new (FINISH_COCKPIT_ON ? CockpitScenePass : RenderPass)(scene, camera));
       let downSampling = null;
       let normal = null;
       if (enableNormalPass) {
@@ -207,7 +209,7 @@ const StableEffectComposer = /* @__PURE__ */ memo(
       const warm = createComposerPreflight(gl, scene, camera, composer);
       preflight.current = warm;
       const presented = { owner: composer, frames: 0, enabled, applyDpr: null, preflight: warm.state,
-        canStageTerrain: model => enabled && warm.canStageTerrain(model) };
+        canStageTerrain: model => enabled && warm.canStageTerrain(model), holds: warm.holds };
       gl.__flyMainDraw = presented;
       if (typeof window !== 'undefined') (window.__flyStats ??= {}).composerWarm = warm.state;
       return () => {

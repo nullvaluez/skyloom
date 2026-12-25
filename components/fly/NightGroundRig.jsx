@@ -88,7 +88,8 @@ export function NightGroundRig({runtime}){
     const moved=Math.hypot(x-st.x,z-st.z)>=GROUND_LIGHTING.moveM*scale;
     if(!target.current&&!sources.length)return; // desert never allocates or draws
     if(signature===st.signature&&!moved&&now-st.at<GROUND_LIGHTING.refreshSec)return;
-    if(!target.current){target.current=createNightGroundTarget(cfg.size,cfg.sources);target.current.warm(gl);st.bytes=target.current.bytes;}
+    if(!target.current){target.current=createNightGroundTarget(cfg.size,cfg.sources);st.bytes=target.current.bytes;}
+    if(!target.current.warm(gl)){st.sourceRevision=null;return;}
     const center=snapLightCenter(x,z,span,cfg.size);
     // Keep height quantization stable independently of horizontal texel snaps.
     const baseY=Math.floor((flight.groundElev??0)/16)*16-GROUND_LIGHTING.heightRangeM/2;

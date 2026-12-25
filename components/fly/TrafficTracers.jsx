@@ -49,6 +49,7 @@ import {
 } from '@/lib/fly/tracer-spot';
 import { useFlyStore } from '@/stores/fly-store';
 import { TrafficContrails } from './TrafficContrails';
+import { FINISH_EFFECTS_ON } from '@/lib/fly/finish-line';
 import { cinemaOn } from '@/lib/fly/cinema-policy';
 import { ribbonSideInto } from '@/lib/fly/true-scale';
 // PLAY PASS ENCOUNTERS imports begin
@@ -182,7 +183,7 @@ export function TrafficTracers({ runtime, flight, origin }) {
       ) : (
         <RibbonTracers runtime={runtime} origin={origin} />
       )}
-      <TrafficContrails runtime={runtime} origin={origin} />
+      {!FINISH_EFFECTS_ON && <TrafficContrails runtime={runtime} origin={origin} />}
     </primitive>
   );
 }
@@ -315,7 +316,7 @@ function SpotTracers({ runtime, flight, origin }) {
     for (let i = 0; i < items.length && nc < CAND; i++) {
       const t = items[i];
       const fix = t.fix1;
-      if (!fix) continue;
+      if (!fix || t.own) continue;
       const displayAlpha = displayAlphaFor(t);
       const hFade = t.horizonFade ?? 1;
       if (displayAlpha * hFade <= 0.02) continue;
@@ -759,7 +760,7 @@ function RibbonTracers({ runtime, origin }) {
     for (let i = 0; i < items.length && n < TRACERS.max; i++) {
       const t = items[i];
       const fix = t.fix1;
-      if (!fix) continue;
+      if (!fix || t.own) continue;
       const displayAlpha = displayAlphaFor(t);
       // Round 11: the whole trail fades with its aircraft past the horizon.
       // Multiplied OUTSIDE displayAlphaFor's alphaFloor — that floor defeats
@@ -1045,7 +1046,7 @@ function StreakTracers({ runtime, flight, origin }) {
     for (let i = 0; i < items.length && n < TRACERS.max; i++) {
       const t = items[i];
       const fix = t.fix1;
-      if (!fix) continue;
+      if (!fix || t.own) continue;
       const displayAlpha = displayAlphaFor(t);
       // Round 11 horizon fade — outside the alphaFloor (see ribbon renderer)
       const hFade = t.horizonFade ?? 1;

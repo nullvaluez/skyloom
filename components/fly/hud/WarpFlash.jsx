@@ -6,10 +6,13 @@ import { ARRIVAL_GATE, WARP } from '@/lib/fly/fly-constants';
 import { createArrival } from '@/lib/fly/cloud-arrival';
 import { CLOUD_ARRIVAL_ON } from '@/lib/fly/launch-pass';
 import { LoadingScene } from '@/components/LaunchScreen';
+import { Impatient, Passage } from '@/components/fly/finish/screens/Passage';
+import { FINISH_SCREENS_ON } from '@/lib/fly/finish-line';
 import { LoadingChoices } from './LoadingStatus';
 import { arrivalOn, arrivalTerms, markReveal } from '@/lib/fly/settle';
 import { useFlyStore } from '@/stores/fly-store';
-import { flightSurfaceReady, worldReadiness, retryWorldContent } from '@/lib/fly/world-readiness';
+import { beyondTheFence, flightSurfaceReady, worldReadiness, retryWorldContent } from '@/lib/fly/world-readiness';
+import { viewOf } from '@/lib/fly/finish/pace/arrivals';
 import { holdCapMs } from '@/lib/fly/load-guard';
 import { LIVING_EARTH } from '@/lib/fly/living-earth';
 // ONE REVEAL (FLY_HORIZON_FILL.md second round, stream L): the final-picture gate.
@@ -46,7 +49,8 @@ const CLOUD = CLOUD_ARRIVAL_ON && REVEAL_GATE && !PHOTO_LIGHT_ON;
  */
 export function WarpFlash({ runtime }) {
   const warpEpoch = useFlyStore((s) => s.warpEpoch);
-  const titleUp = useFlyStore((s) => s.screen === 'title');
+  // FINISH_SCREENS: a new place for the hall opens behind its doors; the way to a lounge has the Earth, wherever it begins.
+  const titleUp = useFlyStore((s) => (FINISH_SCREENS_ON ? !s.airportWatch && s.screen !== 'flight' : s.screen === 'title'));
   const satellite = useFlyStore(s => s.mapStyle === 'satellite');
   const [progress, setProgress] = useState(0);
   const [stage, setStage] = useState(null); // 'flash' | 'streak' | 'hold' | 'reveal'
@@ -63,6 +67,7 @@ export function WarpFlash({ runtime }) {
     // A fade callback from the last warp must only hold the old veil.
     if (CLOUD_ARRIVAL_ON) runtimeRef.current.arrival = createArrival(runtimeRef.current);
     const kind = useFlyStore.getState().warpKind;
+    if (kind === 'golden') return undefined; // AIRCRAFT: a jump behind golden snow (finish/aircraft/sleigh-rush.js), not behind the curtain
     let cancelled = false;
     const timers = [];
     const t0 = performance.now();
@@ -90,7 +95,7 @@ export function WarpFlash({ runtime }) {
         // ONE REVEAL: gate off, `ready` and the release are HEAD's verbatim
         // (warpDecision; scripts/verify-one-reveal.mjs); gate on, the final
         // picture is the ready test and the cap extends only while something advances.
-        const terms=revealTerms(rt,revealArea(rt.flight),REVEAL_DEPS,{nowMs:now}),termsMissing=missingTerms(terms);
+        const terms=revealTerms(rt,revealArea(rt.flight),REVEAL_DEPS,{nowMs:now}),termsMissing=missingTerms(terms).filter(k=>!beyondTheFence(rt,k,now-t0));
         const revealStep=stepHold(revealClock,{nowMs:now,capMs,baseReady:content.ready,termsReady:!termsMissing.length,sig:progressSig(content,terms),advancing:terms.advancing,missing:REVEAL_GATE?[...content.blocking,...termsMissing]:content.blocking});
         const ready=cloud ? geometryReady(content, terms) : REVEAL_GATE ? revealStep.finalReady : content.ready;
         const fraction = cloud ? .8 * content.progress + .2 * colourFraction(terms) : content.progress;
@@ -101,7 +106,7 @@ export function WarpFlash({ runtime }) {
         if(now-helpSince>=LIVING_EARTH.loadingHelpMs)setHelp(!flightSurfaceReady(rt) ? 'hold' : !content.ready);
         rt.arrivalStats={kind,epoch:warpEpoch,gateArmed:true,holdStartAt:t0,holdCapMs:capMs,terms:content,revealAt:null};
         const {settled,capped}=warpDecision(REVEAL_GATE,{readySinceMs:readySince,nowMs:now,elapsedMs:now-t0,flashMs:WARP.flashMs,capMs,reduced:reducedEntry.current,step:revealStep});
-        if((settled||reducedEntry.current||capped)&&flightSurfaceReady(rt)){
+        if((settled||reducedEntry.current||capped)&&flightSurfaceReady(rt)&&(reducedEntry.current||!rt.arrivals?.musts(viewOf(rt),now-t0).length)){
           noteHold({kind:'warp',warpKind:kind,gate:REVEAL_GATE,holdMs:Math.round(now-t0),capMs,ceilingMs:ONE_REVEAL_ACTIVE.revealHold?.ceilingMs?.warp??null,
             released:reducedEntry.current?'explicit-reduced':capped?(REVEAL_GATE?revealStep.reason:'time-cap'):cloud&&termsMissing.length?'geometry':REVEAL_GATE?'final':'content',
             extendedMs:Math.round(revealClock.extendedMs),heldMs:Object.fromEntries(Object.entries(revealClock.held).map(([k,v])=>[k,Math.round(v)])),
@@ -369,10 +374,21 @@ export function WarpFlash({ runtime }) {
   const arrival = useFlyStore.getState().arrival;
   const geo = runtime?.geo;
   const stop = CLOUD && geo && DESTINATIONS.find(d => Math.abs(d.lat-geo.y)<.08 && Math.abs(d.lon-geo.x)<.08);
-  const destination = airport?.name ?? (CLOUD && stop ? stop.name : arrival?.name);
+  const destination = airport?.name ?? (FINISH_SCREENS_ON && runtime?.airportWatch?.active ? runtime.airportWatch.airport?.name : null) ?? (CLOUD && stop ? stop.name : arrival?.name);
   const still = stop ? stillFor(stop.id, Math.asin(runtime.sun?.sinEl ?? 0) * 180 / Math.PI) : null;
   const backdrop = CLOUD && !still && geo ? <ArrivalMap lat={geo.y} lon={geo.x} /> : undefined;
   const revealing = stage === 'reveal';
+  // FINISH_SCREENS: the curtain is the Earth itself, turning to the place. No card, no percent.
+  if (FINISH_SCREENS_ON) {
+    return (
+      <Passage key={warpEpoch} runtime={runtime} epoch={warpEpoch} stage={stage} name={destination}>
+        {help && !revealing && (
+          <Impatient held={help === 'hold'} retry={() => { retryWorldContent(runtimeRef.current); setHelp(false); }}
+            reduced={() => { reducedEntry.current = true; }} />
+        )}
+      </Passage>
+    );
+  }
   const caption = revealing ? 'Arrived' : revealWait ? TERM_CAPTIONS[revealWait]
     : airport ? 'Preparing the field' : 'Loading scenery';
 

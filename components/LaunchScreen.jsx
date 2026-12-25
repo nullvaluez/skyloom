@@ -33,6 +33,7 @@ export function LaunchScreen() {
     <div className="launch-screen" data-testid="launch-screen">
       <link rel="preload" as="image" href={PHOTO} fetchPriority="high" />
       <link rel="preload" as="font" href="/fonts/barlow-condensed-latin-700-normal.woff2" type="font/woff2" crossOrigin="anonymous" />
+      <div className="first-words"><b>Skyloom</b></div>
       <LoadingScene>
         <div className="loading-name" aria-label="Skyloom">Sky<span>loom</span></div>
         <PreparingFlight />

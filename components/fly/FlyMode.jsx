@@ -18,6 +18,10 @@ import { conditionsOn } from '@/lib/fly/player-conditions';
 import { Button } from '@/components/ui/button';
 import { FlyErrorBoundary } from './FlyErrorBoundary';
 import { FlyCanvas } from './FlyCanvas';
+import { keep } from '@/lib/fly/finish/replaced';
+import { FinishShell } from './finish/slots';
+import { FINISH_AIRCRAFT_ON } from '@/lib/fly/finish-line';
+import { heroSlug, preloadHero } from '@/lib/fly/finish/aircraft/manifest';
 import { LayoutRoot, Zone } from './LayoutRoot';
 import { AttributionBar } from './hud/AttributionBar';
 import { FlyHUD } from './hud/FlyHUD';
@@ -43,6 +47,7 @@ import { editableTarget, reservedKeyEvent } from '@/lib/fly/keyboard-target';
 import { useGLTF } from '@react-three/drei';
 import { BOOT } from '@/lib/fly/fly-constants';
 import { createArrival } from '@/lib/fly/cloud-arrival';
+import { Arrivals, viewOf } from '@/lib/fly/finish/pace/arrivals';
 import { callRuntimeAction } from '@/lib/fly/runtime-bus';
 import { recordBootStage } from '@/lib/fly/analytics';
 import { graphicsReviewOn } from '@/lib/fly/satellite-visuals';
@@ -176,6 +181,7 @@ export function FlyMode({ onClose }) {
   const runtime = useMemo(() => {
     const rt = {};
     rt.arrival = createArrival(rt);
+    rt.arrivals = new Arrivals(() => viewOf(rt));
     if (graphicsReviewOn() && new URLSearchParams(location.search).has('captureTitle')) {
       rt.captureTitleStill = () => callRuntimeAction('capturePhoto', { scale: 'auto' });
       rt.titleCaptureReady = nowMs => cinemaAssetStats.size === 1024 &&
@@ -246,7 +252,8 @@ export function FlyMode({ onClose }) {
         useFlyStore.getState().setAircraftId(link.aircraftId);
       }
       const fly = useFlyStore.getState();
-      useGLTF.preload(aircraftPresentation(resolveAircraft(fly.aircraftId), isPhoneClass()).url);
+      if (FINISH_AIRCRAFT_ON && heroSlug(fly.aircraftId)) preloadHero(fly.aircraftId); // FINISH LINE
+      else useGLTF.preload(aircraftPresentation(resolveAircraft(fly.aircraftId), isPhoneClass()).url);
       fly.setScreen(resolveInitialScreen());
       fly.setSpawn(spawn);
       fly.setPhase('flying');
@@ -427,48 +434,49 @@ export function FlyMode({ onClose }) {
           title — the title layer is transparent over the live world. */}
       <HudGroup hidden={photoActive || titleUp || watchingAirport}>
         {/* POI names are in-world 3D letters (PoiLetters) in every style */}
-        <LabelCanvas runtime={runtime} />
-        <FlyHUD runtime={runtime} />
-        <EncounterExperience runtime={runtime} />
-        <Minimap runtime={runtime} />
-        <InfoCard runtime={runtime} />
+        {keep('LabelCanvas') && <LabelCanvas runtime={runtime} />}
+        {keep('FlyHUD') && <FlyHUD runtime={runtime} />}
+        {keep('EncounterExperience') && <EncounterExperience runtime={runtime} />}
+        {keep('Minimap') && <Minimap runtime={runtime} />}
+        {keep('InfoCard') && <InfoCard runtime={runtime} />}
       </HudGroup>
-      <OnDemand when={inspecting}><InspectModal runtime={runtime} /></OnDemand>
+      <OnDemand when={keep('InspectModal') && inspecting}><InspectModal runtime={runtime} /></OnDemand>
       <HudGroup hidden={photoActive || titleUp || watchingAirport}>
-        <SpotToast runtime={runtime} />
-        <Contracts runtime={runtime} />
+        {keep('SpotToast') && <SpotToast runtime={runtime} />}
+        {keep('Contracts') && <Contracts runtime={runtime} />}
       </HudGroup>
-      <OnDemand when={atlas}><Atlas runtime={runtime} /></OnDemand>
-      <OnDemand when={logbook}><Logbook /></OnDemand>
-      <OnDemand when={hangar || (AVIATION_MOTION_ON && titleUp)}><HangarPanel runtime={runtime} /></OnDemand>
-      <HudGroup hidden={watchingAirport}><OperationsHUD runtime={runtime} /></HudGroup>
+      <OnDemand when={keep('Atlas') && atlas}><Atlas runtime={runtime} /></OnDemand>
+      <OnDemand when={keep('Logbook') && logbook}><Logbook /></OnDemand>
+      <OnDemand when={keep('HangarPanel') && (hangar || (AVIATION_MOTION_ON && titleUp))}><HangarPanel runtime={runtime} /></OnDemand>
+      <HudGroup hidden={watchingAirport}>{keep('OperationsHUD') && <OperationsHUD runtime={runtime} />}</HudGroup>
       <HudGroup hidden={photoActive || titleUp || watchingAirport}>
-        <ArrivalBanner />
+        {keep('ArrivalBanner') && <ArrivalBanner />}
       </HudGroup>
-      <WarpFlash runtime={runtime} />
-      <CrashFlash />
+      {keep('WarpFlash') && <WarpFlash runtime={runtime} />}
+      {keep('CrashFlash') && <CrashFlash />}
       <HudGroup hidden={photoActive || titleUp || watchingAirport}>
         {isTouch ? <TouchControls runtime={runtime} /> : <DesktopRecover runtime={runtime} />}
       </HudGroup>
-      <OnDemand when={photoActive}><PhotoModeBar /></OnDemand>
+      <OnDemand when={keep('PhotoModeBar') && photoActive}><PhotoModeBar /></OnDemand>
       {/* Round 18 (A4): combo chip + boost meter + end-of-run summary, all in
           one component so the round costs FlyMode a single line. */}
-      {!titleUp && !watchingAirport && <JuiceHud />}
-      <OnDemand when={paused}><PauseMenu onExit={exit} /></OnDemand>
+      {keep('JuiceHud') && !titleUp && !watchingAirport && <JuiceHud />}
+      <OnDemand when={keep('PauseMenu') && paused}><PauseMenu onExit={exit} /></OnDemand>
       {/* R25 A: the title layer carries its own attribution (it sits over this
           bar) — except while the Logbook, opened from the title, hides that
           layer: then this bar is the credit. With the flag off `titleUp` is
           constant false. */}
-      {(!titleUp || logbookUp) && <AttributionBar />}
+      {keep('AttributionBar') && (!titleUp || logbookUp) && <AttributionBar />}
 
-      <BootScreen runtime={runtime}>
+      {keep('BootScreen') && <BootScreen runtime={runtime}>
         <CinemaTitle runtime={runtime} />
-      </BootScreen>
+      </BootScreen>}
+      <FinishShell runtime={runtime} onExit={exit} />
       {diagRequested() && <DiagnosticsPanel runtime={runtime} />}
 
-      {!JET_DEMO && <ExplorerGuide runtime={runtime} />}
+      {keep('ExplorerGuide') && !JET_DEMO && <ExplorerGuide runtime={runtime} />}
       <RecoveryNotice runtime={runtime}/>
-      <OnDemand when={journey}><AdventureExperience runtime={runtime} /></OnDemand>
+      <OnDemand when={keep('AdventureExperience') && journey}><AdventureExperience runtime={runtime} /></OnDemand>
       <OnDemand when={airport}><AirportExperience runtime={runtime} /></OnDemand>
 
       {/* PLAY PASS (FLY_PLAY_PASS.md): one block per workstream; a stream edits
@@ -477,7 +485,7 @@ export function FlyMode({ onClose }) {
       {/* PLAY PASS HUD end */}
 
       {/* PLAY PASS ENCOUNTERS begin */}
-      {ENCOUNTER_FEEL_ACTIVE.enabled === true && !watchingAirport && <EncounterMoment runtime={runtime} />}
+      {keep('EncounterMoment') && ENCOUNTER_FEEL_ACTIVE.enabled === true && !watchingAirport && <EncounterMoment runtime={runtime} />}
       {/* PLAY PASS ENCOUNTERS end */}
 
       {/* PLAY PASS DIRECTOR begin */}
@@ -499,7 +507,7 @@ export function FlyMode({ onClose }) {
           Pause button in TouchControls, whose menu carries Exit. R25 A: it
           exits to the title, and only exists while flying (the title and the
           hangar are the menus it would exit to). */}
-      {!isTouch && flyingNow && !photoActive && !watchingAirport && (
+      {keep('ExitZone') && !isTouch && flyingNow && !photoActive && !watchingAirport && (
         <Zone name="exit" className="flex items-center gap-2">
           {conditionsOn() && (
             <Button

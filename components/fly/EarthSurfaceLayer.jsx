@@ -4,10 +4,12 @@ import { withRunwayGeometry } from '@/lib/fly/runway-worker';
 import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { wrap } from 'comlink';
-import { EarthSurfaceEngine, mappedGround, mappedWater, publishEarthSurface, removeEarthSurface } from '@/lib/fly/earth-surface-engine';
+import { EarthSurfaceEngine, mappedGround, mappedWater, mappedWaterWithin, publishEarthSurface, removeEarthSurface } from '@/lib/fly/earth-surface-engine';
 import { EarthScenery } from '@/lib/fly/earth-scenery';
 import { LivingForest } from '@/lib/fly/living-forest';
 import { LivingAirports } from '@/lib/fly/living-airports';
+import { FINISH_AIRPORTS_ON } from '@/lib/fly/finish-line';
+import { noPavement } from '@/lib/fly/finish/airports/seams';
 import { CityContinuity } from '@/lib/fly/city-continuity';
 import { CITY_CONTINUITY_ON } from '@/lib/fly/world-clarity';
 import { WILD_CITY_ON } from '@/lib/fly/wild-earth';
@@ -57,19 +59,20 @@ export function EarthSurfaceLayer({ runtime }) {
     }
     engine.scenery=new EarthScenery();
     engine.forest=new LivingForest();
-    engine.airports=new LivingAirports();group.current?.add(engine.airports.group);
+    engine.airports=FINISH_AIRPORTS_ON?noPavement():new LivingAirports();group.current?.add(engine.airports.group);
     group.current?.add(engine.forest.group);
     group.current?.add(engine.scenery.mesh);
     ref.current=engine;
     runtime.waterAt = (x,z) => mappedWater(engine.bands[2],x,z);
     runtime.landAt = (x,z) => mappedGround(engine.bands,x,z);
+    runtime.waterWithin = (x0,z0,x1,z1) => mappedWaterWithin(engine.bands,x0,z0,x1,z1);
     if (WATER_DYNAMICS_ON) {
       runtime.waterSurfaceAt = (x,z,out) => engine.sampleWater(x,z,out);
       runtime.waterWake = engine.wake;
     }
     runtime.retryEarthSurface=()=>{for(const band of engine.bands)for(const slot of band.slots)if(['error','no-data'].includes(slot.state)){slot.state='error';slot.retryAt=0;}engine.lastUpdate=-Infinity;};
     api.init().catch(()=>{engine.stats.failed++;});
-    return()=>{ref.current=null;delete runtime.waterAt;delete runtime.landAt;delete runtime.retryEarthSurface;removeEarthSurface(runtime,engine.stats);
+    return()=>{ref.current=null;delete runtime.waterAt;delete runtime.landAt;delete runtime.waterWithin;delete runtime.retryEarthSurface;removeEarthSurface(runtime,engine.stats);
       delete runtime.waterSurfaceAt;
       delete runtime.waterWake;
       engine.cityContinuity?.dispose();

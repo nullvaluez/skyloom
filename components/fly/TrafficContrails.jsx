@@ -186,7 +186,7 @@ function flightSkyFrame(state, runtime, origin, camera, renderer, items, store, 
     state.flightChooseAt = now + 0.5;
     const eligible = [];
     for (const t of items) {
-      if (!t.fix1 || !(t.distM < range + (sky.byHex.has(t.hex) ? 6000 : 0)) || t.stale === 2) continue;
+      if (t.own || !t.fix1 || !(t.distM < range + (sky.byHex.has(t.hex) ? 6000 : 0)) || t.stale === 2) continue;
       const speed = Math.hypot(t.fix1.vE, t.fix1.vN);
       if (!(livingContrailStrength(t.ry, speed, t.flags & 1, wxNow) > 0) && !sky.byHex.has(t.hex)) continue;
       if (!sources(t).length) continue;
@@ -240,7 +240,7 @@ function skyFrame(state, runtime, origin, camera, renderer, items, store, now) {
     state.chooseAt = now + 0.5;
     const eligible = [];
     for (const t of items) {
-      if (!t.fix1 || !(t.distM < SKY_VIEW.rangeM + (sky.byHex.has(t.hex) ? 6000 : 0)) || t.stale === 2) continue;
+      if (t.own || !t.fix1 || !(t.distM < SKY_VIEW.rangeM + (sky.byHex.has(t.hex) ? 6000 : 0)) || t.stale === 2) continue;
       const speed = Math.hypot(t.fix1.vE, t.fix1.vN);
       if (!(contrailStrength(t.ry, speed, t.flags & 1) > 0) && !sky.byHex.has(t.hex)) continue;
       if (!sources(t).length) continue;

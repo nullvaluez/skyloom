@@ -2,9 +2,10 @@
 import { SessionRecovery } from './SessionRecovery';
 
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Canvas, advance, useFrame, useThree } from '@react-three/fiber';
 import { PerformanceMonitor } from '@react-three/drei';
 import { FlyScene } from './FlyScene';
+import { keep } from '@/lib/fly/finish/replaced';
 import { NightGroundRig } from './NightGroundRig';
 import { LightBubbleRig } from './LightBubbleRig';
 import { Effects } from './Effects';
@@ -36,6 +37,10 @@ import { installContextResourceLifetime } from '@/lib/fly/context-resource-lifet
 import { installFrameRenderer } from '@/lib/fly/census';
 import { installUniformDedupe, loopLeanLive, setLoopLeanLive } from '@/lib/fly/frame-loop-lean';
 import { installUltraSubmission, ultraReviewControls } from '@/lib/fly/ultra-submission';
+import { FINISH_IMAGE_ON, FINISH_PACE_ON } from '@/lib/fly/finish-line';
+import { installPace } from '@/lib/fly/finish/pace/install';
+import { installFrameClock } from '@/lib/fly/finish/pace/frame-clock';
+import { installImageRenderer } from '@/lib/fly/finish/image/shader-gate';
 import { graphicsReviewOn } from '@/lib/fly/satellite-visuals';
 import { deepCensusWanted } from '@/lib/fly/program-census';
 import { CensusRig } from './CensusRig';
@@ -63,7 +68,15 @@ const subscribePace = (fn) => {
 const paceSnapshot = () => `${frameCadence()}|${cadenceState().displayHz}`;
 
 function BudgetFramePump({enabled,fps=60}){
-  const invalidate=useThree(s=>s.invalidate);
+  const invalidate=useThree(s=>s.invalidate),get=useThree(s=>s.get),set=useThree(s=>s.set);
+  // FINISH LINE (PACE): the frame is drawn in the refresh that is due. An invalidated one comes a refresh later, and two later after a long
+  // frame, which was every twentieth picture. Nobody else asks for frames meanwhile: the next one is never further away than this.
+  useEffect(()=>{
+    if(!enabled||!FINISH_PACE_ON)return undefined;
+    set({invalidate:()=>{}});
+    return()=>set({invalidate});
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fiber's own invalidate is taken once, before it is replaced
+  },[enabled,set]);
   useEffect(()=>{
     if(!enabled)return;
     let id;
@@ -71,11 +84,13 @@ function BudgetFramePump({enabled,fps=60}){
     const tick=now=>{
       id=requestAnimationFrame(tick);
       if(document.hidden){cadence.reset();return;}
-      if(cadence.due(now))invalidate();
+      if(!cadence.due(now))return;
+      if(!FINISH_PACE_ON)invalidate();else if(get().internal.active)advance(now,true,get());
     };
     id=requestAnimationFrame(tick);
     return()=>cancelAnimationFrame(id);
-  },[enabled,invalidate,fps]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the replaced invalidate above must not start the clock again
+  },[enabled,fps,get]);
   return null;
 }
 
@@ -183,17 +198,17 @@ export function FlyCanvas({ runtime }) {
   const sceneTree = (
     <Suspense fallback={null}>
       <FlyScene runtime={runtime} />
-      <LightBubbleRig runtime={runtime} />
-      <NightGroundRig runtime={runtime} />
-      <Effects runtime={runtime} />
+      {keep('LightBubbleRig') && <LightBubbleRig runtime={runtime} />}
+      {keep('NightGroundRig') && <NightGroundRig runtime={runtime} />}
+      {keep('Effects') && <Effects runtime={runtime} />}
       {/* Round 17: reads the GRADED frame off this canvas at useFrame
           priority 100 — i.e. after the composer above, same task. */}
-      <PhotoCapture runtime={runtime} />
+      {keep('PhotoCapture') && <PhotoCapture runtime={runtime} />}
       {/* Round 18 (A4): the arcade layer's frame driver. Mounted AFTER
           FlyScene so its default-priority useFrame runs behind the -50
           flight step and the -45 traffic update — i.e. every item's
           .distM is this frame's value when the near-miss scan reads it. */}
-      <JuiceSystems runtime={runtime} />
+      {keep('JuiceSystems') && <JuiceSystems runtime={runtime} />}
       <BootFramePulse runtime={runtime} />
       {/* Round 24 (A PACE, HUD_SYNC): drives the DOM label overlay from
           addAfterEffect, i.e. after renderer.render has refreshed the camera
@@ -229,7 +244,8 @@ export function FlyCanvas({ runtime }) {
         alpha: false,
         reversedDepthBuffer: true,
       }}
-      onCreated={({ gl, camera }) => {
+      onCreated={({ gl, camera, clock }) => {
+        if (FINISH_PACE_ON) installFrameClock(clock);
         adoptGpuContext(gl.getContext());
         // SHIP PASS FRAME (FR-1, FR-2, FR-4): lib/fly/census.js installFrameRenderer.
         installFrameRenderer(gl);
@@ -253,6 +269,9 @@ export function FlyCanvas({ runtime }) {
         // context's uniform* methods, which nothing above calls.
         const dedupe = installUniformDedupe(gl.getContext());
         if (installUltraSubmission(gl) && graphicsReviewOn()) window.__flyUltraReview = ultraReviewControls(gl);
+        // FINISH LINE (IMAGE): must run before anything compiles.
+        if (FINISH_IMAGE_ON) installImageRenderer(gl);
+        if (FINISH_PACE_ON) installPace(gl);
         // The in-session A/B the pixel proof needs (scripts/bench-frame-loop.cjs
         // --proof). Review builds only; it can turn the lean off, never on.
         if (graphicsReviewOn()) window.__flyFrameLoopLean = { set: setLoopLeanLive, get: loopLeanLive, uniforms: dedupe };
@@ -294,7 +313,7 @@ export function FlyCanvas({ runtime }) {
               for why the drei defaults could not stay (fps 60 sits ON the
               default incline bound at vsync-locked steady state, and
               flipflops=Infinity means it never latches). */}
-          <PerfGovernor setDpr={setDpr} />
+          {keep('PerfGovernor') && <PerfGovernor setDpr={setDpr} />}
           {/* Round 24 (A PACE, STEP_SAFE): applies a parked DPR at priority
               -99 — after the governor's -100, before FlyScene's -50 and long
               before the composer's +1 — so the canvas realloc, the composer's

@@ -1,0 +1,37 @@
+/* The end of a run. First a shout: time and medal half as large again; then both settle, and the rest comes. */
+.sk-result { position: absolute; z-index: 20; left: var(--edge); bottom: calc(104 * var(--u)); pointer-events: none; --calm: 2.5s; }
+.sk-result[data-medal="none"] { --calm: 1.3s; }
+.sk-result[data-out] { opacity: 0; transition: opacity .25s linear; }
+.sk-result p { margin: 0; }
+.sk-result-head { display: flex; align-items: center; gap: calc(44 * var(--u)); transform-origin: 0 100%; animation: sk-result-settle .55s var(--calm) cubic-bezier(.6, 0, .15, 1) both; }
+.sk-result-coin { flex: none; width: calc(320 * var(--u)); height: calc(320 * var(--u)); }
+.sk-result-head h2 { animation: sk-result-in .3s .05s var(--go) both; }
+.sk-result-time { margin: calc(6 * var(--u)) 0 calc(4 * var(--u)) calc(-8 * var(--u)) !important; font-size: calc(172 * var(--u)); line-height: 1; animation: sk-result-in .3s .14s var(--go) both; }
+.sk-result-medal { min-height: 1em; font-size: calc(92 * var(--u)); line-height: 1; opacity: 0; }
+.sk-result[data-blow] .sk-result-medal { animation: sk-result-hit .32s var(--go) both; }
+.sk-result[data-blow] .sk-result-head > div { animation: sk-result-shake .34s linear; }
+.sk-result[data-medal="ace"] .sk-result-medal { color: #ffe3a0; }
+.sk-result[data-medal="gold"] .sk-result-medal { color: #f5cd62; }
+.sk-result[data-medal="silver"] .sk-result-medal { color: #dfe7ea; }
+.sk-result[data-medal="bronze"] .sk-result-medal { color: #eba877; }
+.sk-result > :nth-child(n + 2) { animation: sk-result-in .4s calc(var(--calm) + .35s) var(--go) both; }
+.sk-result > .sk-facts { margin-top: calc(22 * var(--u)); font-size: calc(30 * var(--u)); gap: 0 calc(34 * var(--u)); }
+.sk-result-facts { display: flex; gap: calc(44 * var(--u)); margin: calc(22 * var(--u)) 0 0; }
+.sk-result-facts dt { font-size: calc(25 * var(--u)); color: var(--soft); }
+.sk-result-facts dd { margin: 0; font-size: calc(40 * var(--u)); }
+.sk-result-trace { display: block; width: calc(760 * var(--u)); height: calc(118 * var(--u)); margin: calc(16 * var(--u)) 0 calc(22 * var(--u)); overflow: visible; fill: none; stroke: var(--paint); stroke-width: 3; filter: drop-shadow(0 0 calc(3 * var(--u)) rgb(9 12 14 / .8)); }
+.sk-result-trace path { stroke-linejoin: round; stroke-width: 3.5; stroke-dasharray: 1; animation: sk-result-draw 1.1s calc(var(--calm) + .5s) ease-out both; }
+.sk-result-trace [data-best] { stroke: var(--concrete); stroke-width: 2.5; opacity: .75; stroke-dasharray: none; animation: none; }
+.sk-result-trace [data-missed] { opacity: .5; }
+/* One thing to do next; what else there is comes two seconds later, and softer. */
+.sk-result-go { gap: calc(36 * var(--u)); font-size: calc(34 * var(--u)); }
+.sk-result-go button:nth-child(n + 2) { color: var(--soft); font-size: calc(27 * var(--u)); animation: sk-result-in .5s calc(var(--calm) + 2.6s) var(--go) both; }
+.sk-result-go button { pointer-events: auto; display: inline-flex; align-items: center; gap: calc(11 * var(--u)); }
+.sk-result-go button:hover { color: var(--paint); }
+.sk-result-go small { font-size: calc(26 * var(--u)); color: var(--soft); }
+@keyframes sk-result-settle { from { transform: scale(1.5); } to { transform: none; } }
+@keyframes sk-result-in { from { opacity: 0; transform: translateX(calc(-18 * var(--u))); } }
+@keyframes sk-result-hit { 0% { opacity: 0; transform: scale(1.7); transform-origin: 0 60%; } 45% { opacity: 1; transform: scale(.97); transform-origin: 0 60%; } 100% { opacity: 1; transform: none; transform-origin: 0 60%; } }
+@keyframes sk-result-shake { 0%, 100% { transform: none; } 18% { transform: translate(calc(7 * var(--u)), calc(4 * var(--u))); } 40% { transform: translate(calc(-4 * var(--u)), calc(-2 * var(--u))); } 66% { transform: translate(calc(2 * var(--u)), calc(1 * var(--u))); } }
+@keyframes sk-result-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .sk-result { --calm: 0s; } .sk-result *, .sk-result > * { animation-duration: .01s !important; animation-delay: 0s !important; } }

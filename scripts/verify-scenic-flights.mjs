@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import {register} from 'node:module';
 register('./_node-resolve.mjs',import.meta.url);
-globalThis.window={location:{search:''}};
+globalThis.window={location:{search:''},__flyFinishFlightOverride:{enabled:false}}; // the game before the finish-line pass; scripts/finish/verify-flight.mjs holds the new one
 const {installUrlFlags}=await import('../lib/fly/fly-pins.js');
 installUrlFlags();
 const {SCENIC_FLIGHTS_ON}=await import('../lib/fly/scenic-flags.js');

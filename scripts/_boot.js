@@ -204,6 +204,24 @@ async function bootFly(
     window.__flyWildMistOverride = { enabled: false };
     window.__flyWildCityOverride = { enabled: false };
     window.__flyWildCoverOverride = { enabled: false };
+    // Finish Line (FLY_FINISH_LINE.md): the fleet measures the game before it.
+    window.__flyFinishImageOverride = { enabled: false };
+    window.__flyFinishSkyOverride = { enabled: false };
+    window.__flyFinishCityOverride = { enabled: false };
+    window.__flyFinishLandOverride = { enabled: false };
+    window.__flyFinishAircraftOverride = { enabled: false };
+    window.__flyFinishCockpitOverride = { enabled: false };
+    window.__flyFinishFlightOverride = { enabled: false };
+    window.__flyFinishScreensOverride = { enabled: false };
+    window.__flyFinishPaceOverride = { enabled: false };
+    window.__flyFinishNatureOverride = { enabled: false };
+    window.__flyFinishLandmarksOverride = { enabled: false };
+    window.__flyFinishEffectsOverride = { enabled: false };
+    window.__flyFinishPhysicsOverride = { enabled: false };
+    window.__flyFinishGameOverride = { enabled: false };
+    window.__flyFinishLightOverride = { enabled: false };
+    window.__flyFinishHomesOverride = { enabled: false };
+    window.__flyFinishAirportsOverride = { enabled: false };
     // Launch Pass gates opt in explicitly. A legacy pin wins over the URL.
     window.__flyFastStartOverride = { enabled: false };
     window.__flyCloudArrivalOverride = { enabled: false };

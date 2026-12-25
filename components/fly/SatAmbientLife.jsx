@@ -16,6 +16,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SAT_AMBIENT, SAT_VEG } from '@/lib/fly/fly-constants';
+import { FINISH_LAND_ON } from '@/lib/fly/finish-line';
 import { applyBendAnchor } from '@/lib/fly/toy-world/world-bend';
 import { trueHorizontalK } from '@/lib/fly/true-scale';
 
@@ -88,8 +89,8 @@ function makeHullGeometry() {
  */
 export function SatAmbientLife({ engine, flight, tier }) {
   const elapsedRef=useRef(0);
-  const boatsOn = atLeastTier(tier, SAT_AMBIENT.boats.minTier);
-  const plumesOn = atLeastTier(tier, SAT_AMBIENT.plumes.minTier);
+  const boatsOn = !FINISH_LAND_ON && atLeastTier(tier, SAT_AMBIENT.boats.minTier); // finish/land has its own fleet
+  const plumesOn = !FINISH_LAND_ON && atLeastTier(tier, SAT_AMBIENT.plumes.minTier); // under the finish pass these puffs read as white balls, lit at night
   const BOAT_POOL = SAT_AMBIENT.boats.max;
   const PLUME_POOL = SAT_AMBIENT.plumes.max * SAT_AMBIENT.plumes.quadsPerStack;
 

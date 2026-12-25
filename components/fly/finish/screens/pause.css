@@ -1,0 +1,6 @@
+.sk-pause { z-index: 40; animation: sk-in .12s ease-out; }
+@keyframes sk-in { from { opacity: 0; } }
+.sk-pause-name { position: absolute; left: calc(var(--edge) - 4 * var(--u)); bottom: calc((1080 - 212) * var(--u)); white-space: nowrap; }
+.sk-pause-facts { position: absolute; left: var(--edge); top: calc(226 * var(--u)); }
+.sk-pause-choices { position: absolute; left: var(--edge); top: calc(314 * var(--u)); --row: 60; }
+.sk-pause-hints { position: absolute; left: var(--edge); bottom: calc(64 * var(--u)); }

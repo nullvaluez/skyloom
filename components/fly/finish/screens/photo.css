@@ -1,0 +1,26 @@
+/* The picture is the screen. One row of dials at its foot, gone while nobody touches it. */
+.sk-photo { pointer-events: none; }
+.sk-photo:not([data-seen]) :is(.sk-photo-foot, .sk-line) { opacity: 0 !important; transition: opacity .5s; }
+.sk-photo[data-seen] :is(.sk-photo-foot, .sk-line) { opacity: 1; transition: opacity .15s, transform .14s var(--go); }
+.sk-photo[data-seen] :is(.sk-dial, .sk-hints button) { pointer-events: auto; }
+.sk-photo-foot { position: absolute; left: var(--edge); right: var(--edge); bottom: calc(50 * var(--u)); display: flex; justify-content: space-between; align-items: flex-end; }
+/* The foot of the picture darkens over its whole width, as in a finder: small type on a busy city could not be read. */
+.sk-photo-foot::before { content: ""; position: fixed; inset: auto 0 0; height: calc(300 * var(--u)); z-index: -1; background: linear-gradient(to top, rgb(9 12 14 / .84), rgb(9 12 14 / .74) 26%, rgb(9 12 14 / .46) 52%, rgb(9 12 14 / .16) 78%, transparent); }
+.sk-dials { display: flex; gap: calc(36 * var(--u)); }
+.sk-dial { display: flex; flex-direction: column; min-width: calc(92 * var(--u)); padding: calc(6 * var(--u)) 0 calc(8 * var(--u)); white-space: nowrap; outline: none; cursor: ns-resize; touch-action: none; }
+.sk-dial > span { font-size: calc(22 * var(--u)); color: var(--concrete); }
+.sk-dial > b { width: max-content; font-size: calc(38 * var(--u)); line-height: 1.1; color: var(--soft); transition: color .14s; }
+.sk-dial:is(:hover, :focus) > b { color: var(--paint); }
+[data-sk] .sk-photo-foot .sk-hints button { display: inline-flex; gap: calc(9 * var(--u)); align-items: center; }
+/* What is outside the frame stays to be seen, darker. */
+.sk-photo-frame { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 100vmax rgb(9 12 14 / .66); outline: calc(1.5 * var(--u)) solid rgb(246 247 243 / .7); }
+.sk-photo-frame i { position: absolute; inset: 0 33.33%; border: solid rgb(246 247 243 / .22); border-width: 0 1px; }
+.sk-photo-frame i + i { inset: 33.33% 0; border-width: 1px 0; }
+.sk-photo-blink { position: absolute; inset: 0; background: var(--night); animation: sk-blink .32s linear both; }
+@keyframes sk-blink { 0% { opacity: 0; } 25%, 45% { opacity: 1; } 100% { opacity: 0; } }
+.sk-photo-note { position: absolute; left: var(--edge); bottom: calc(150 * var(--u)); margin: 0; font-size: calc(26 * var(--u)); color: #ffb29c; }
+.sk-print { position: absolute; right: var(--edge); bottom: calc(160 * var(--u)); margin: 0; animation: sk-print-in .6s .15s var(--go) both; }
+.sk-print img { display: block; max-width: calc(620 * var(--u)); max-height: calc(300 * var(--u)); border: calc(7 * var(--u)) solid var(--paint); box-shadow: 0 calc(10 * var(--u)) calc(34 * var(--u)) rgb(9 12 14 / .55); }
+.sk-print figcaption { margin-top: calc(10 * var(--u)); font-size: calc(22 * var(--u)); }
+@keyframes sk-print-in { from { opacity: 0; transform: translateY(calc(24 * var(--u))); } }
+@media (prefers-reduced-motion: reduce) { .sk-photo-blink, .sk-print { animation: none; } .sk-photo-blink { display: none; } }

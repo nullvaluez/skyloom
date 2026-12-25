@@ -36,7 +36,7 @@ registerHooks({
 const { ShaderLib, Group, Matrix3, Matrix4, PerspectiveCamera, Scene, Vector3 } = await import('three');
 const { createAirportLounge } = await import('../lib/fly/airport-lounge.js');
 const { GLOW } = await import('../lib/fly/lounge/room-build.js');
-const { GLOW_CHANNELS, createRoomUniforms, updateRoomShading } = await import('../lib/fly/lounge/room-shading.js');
+const { CHART_SHEET_GLSL, GLOW_CHANNELS, createRoomUniforms, updateRoomShading } = await import('../lib/fly/lounge/room-shading.js');
 const { createLoungeSteam } = await import('../lib/fly/lounge/lounge-steam.js');
 const { InteriorProbe } = await import('../lib/fly/lounge/lounge-probe.js');
 const { CHART_PANELS, CUPS, steamPoint, STEAM_R } = await import('../lib/fly/lounge/upper-dressing.mjs');
@@ -54,7 +54,7 @@ const source = (material) => {
 const lit = (lounge) => lounge.litMaterials();
 
 // Identifiers only the pier program may contain (the LIGHT lane's code).
-const PIER_ONLY = ['lgBn * inversesqrt( lgBl )', 'lgAO = clamp( lgAO, 0.0, 1.0 )', 'lgFace', 'bool lgExt', 'lgExtKey', 'lgBoards', 'lgSectional', 'lgApproachPlate', 'lgSpine', 'lgSpecK', 'lgSm.roughness', 'lgRoughAdd', 'LG_CHARTS'];
+const PIER_ONLY = ['lgBn * inversesqrt( lgBl )', 'lgAO = clamp( lgAO, 0.0, 1.0 )', 'lgFace', 'bool lgExt', 'lgExtKey', 'lgBoards', 'uLoungeCharts', 'uLoungeRelief', 'lgSpine', 'lgSpecK', 'lgSm.roughness', 'lgRoughAdd', 'LG_CHARTS'];
 
 check('the classic program carries none of the pier-only code and keeps eight glow channels', () => {
   for (const m of lit(classic)) {
@@ -89,7 +89,7 @@ check('the pier program carries the NaN guards, the exterior, the surface detail
 
 let slots = 0;
 check('the pier room adds <= 24 fragment uniform vectors (LIGHT budget)', () => {
-  const SLOTS = { float: 1, vec2: 1, vec3: 1, vec4: 1, mat3: 3, mat4: 4, sampler2D: 0, samplerCube: 0 };
+  const SLOTS = { int: 1, float: 1, vec2: 1, vec3: 1, vec4: 1, mat3: 3, mat4: 4, sampler2D: 0, samplerCube: 0 };
   for (const m of lit(pier)) {
     let n = 0;
     for (const u of source(m).matchAll(/uniform\s+(?:highp\s+|mediump\s+|lowp\s+)?(\w+)\s+(uLounge\w+)\s*(?:\[\s*(\d+)\s*\])?\s*;/g)) n += SLOTS[u[1]] * (u[3] ? Number(u[3]) : 1);
@@ -147,6 +147,13 @@ check('the chart prints the shader draws are exactly CHART_PANELS', () => {
   CHART_PANELS.forEach((c, i) => assert.deepEqual(vecs[i], [c.zc, c.yc, c.kind === 'approach' ? 1 : 0, c.seed], c.id));
   assert.ok(fs.includes(`#define LG_CHART_W ${CHART_PANELS[0].w}`) && fs.includes(`#define LG_CHART_H ${CHART_PANELS[0].h}`));
   assert.ok(CHART_PANELS.every((c) => c.w === CHART_PANELS[0].w && c.h === CHART_PANELS[0].h), 'one print size');
+  // They are drawn once, on a sheet of their own (room-textures.js): in the room's program they cost seven seconds of compiling a bucket.
+  assert.ok(!fs.includes('lgSectional') && CHART_SHEET_GLSL.includes('vec3 lgSectional') && CHART_SHEET_GLSL.includes('vec3 lgApproachPlate') && CHART_SHEET_GLSL.includes(row[0]));
+});
+
+check('the pier needs three programs: solid buckets, cut-out ones, woven ones', () => {
+  const kind = (m) => [m.type, m.side, m.alphaTest > 0, !!m.map, m.customProgramCacheKey(), source(m)].join('|');
+  assert.equal(new Set(lit(pier).map(kind)).size, 3);
 });
 
 check('the interior probe shades each face from its own camera and restores the live uniforms (pier only)', () => {

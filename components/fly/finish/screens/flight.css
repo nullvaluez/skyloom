@@ -1,0 +1,2 @@
+/* Parts of the flight view before the pass whose place is now in the pause, a prompt or the scope. Their logic stays mounted. */
+[data-fly-root]:has([data-sk-shell]) :is(.pass-stub-status, .flight-recover, .tgt-scope-btn, [data-testid="contracts-panel"], .tgt-result) { display: none !important; } /* the old rules weigh the same and may load later */

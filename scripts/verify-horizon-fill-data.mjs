@@ -467,12 +467,12 @@ const isTile = (b, x, y) => b instanceof Uint8Array && b.length === CITY_HEIGHT_
   check(isTile(await src.get(4, 4), 4, 4) && srv.log.length === 2, 'source: after retrySec.busy the tile is requested again');
   mode = 500;
   await src.get(5, 5);
-  now += 59000;
+  now += 9000;
   const early = await src.get(5, 5);
   now += 1001;
   mode = 200;
   const late = await src.get(5, 5);
-  check(early === null && isTile(late, 5, 5) && srv.log.length === 4, 'source: other failures wait retrySec.failed (60 s)');
+  check(early === null && isTile(late, 5, 5) && srv.log.length === 4, 'source: other failures wait retrySec.failed (10 s)');
   const bad = HT.createHeightTiles({ fetchImpl: fakeServer({ badLength: true }).fetchImpl, config: dataCfg({ batch: 0 }) });
   check((await bad.get(1, 1)) === null && bad.stats().failed === 1, 'source: a body that is not 16,900 bytes is rejected');
   const throwing = HT.createHeightTiles({ fetchImpl: () => { throw new Error('offline'); }, config: dataCfg() });
@@ -537,7 +537,7 @@ const isTile = (b, x, y) => b instanceof Uint8Array && b.length === CITY_HEIGHT_
       concurrent--;
     }
   };
-  const svc = createCityHeightService({ read, maxPending: 2, batchWaitMs: 2000 });
+  const svc = createCityHeightService({ read, maxPending: 2, batchWaitMs: 2000, singleWaitMs: 30, againMs: 1 });
   const q = (s) => new URL(`http://local/api/city-height?${s}`).searchParams;
   const one = await svc.handle(q('v=1&x=12&y=34'));
   check(one.status === 200 && isTile(one.body, 12, 34) && JSON.stringify(one.headers) === JSON.stringify({ 'content-type': 'application/octet-stream', 'cache-control': IMMUTABLE }),
@@ -548,7 +548,7 @@ const isTile = (b, x, y) => b instanceof Uint8Array && b.length === CITY_HEIGHT_
   check(bad.every((r) => r.status === 400 && r.headers === null && r.body === null), 'route: malformed requests are 400 with no body (single and batch)');
   failing.add('9.9');
   const fail = await svc.handle(q('v=1&x=9&y=9'));
-  check(fail.status === 503 && fail.headers['retry-after'] === '60' && fail.headers['cache-control'] === 'no-store', 'route: a failed read is 503, retry-after 60');
+  check(fail.status === 503 && fail.headers['retry-after'] === '10' && fail.headers['cache-control'] === 'no-store', 'route: a failed read is tried twice, then 503, retry-after 10');
   let release;
   const held = new Promise((r) => { release = r; });
   gates.set('70.1', held);
@@ -557,7 +557,7 @@ const isTile = (b, x, y) => b instanceof Uint8Array && b.length === CITY_HEIGHT_
   const p2 = svc.handle(q('v=1&x=71&y=1'));
   await new Promise((r) => setTimeout(r, 1));
   const busy = await svc.handle(q('v=1&x=72&y=1'));
-  check(busy.status === 429 && busy.headers['retry-after'] === '2', 'route: the single form answers 429 while maxPending reads run');
+  check(busy.status === 429 && busy.headers['retry-after'] === '2', 'route: the single form waits its turn, and answers 429 when none comes');
   const short = createCityHeightService({ read, maxPending: 1, batchWaitMs: 30 });
   gates.set('80.1', held);
   const blocker = short.handle(q('v=1&x=80&y=1'));

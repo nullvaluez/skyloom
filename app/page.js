@@ -1,4 +1,5 @@
 import LaunchHome from '@/components/title/LaunchHome';
+import { FIRST_PAINT } from '@/lib/fly/finish/screens/first-paint';
 import { destinationById } from '@/lib/fly/destinations';
 import { siteOrigin } from './site-origin';
 
@@ -26,5 +27,5 @@ export async function generateMetadata({ searchParams }) {
 }
 
 export default function Page() {
-  return <LaunchHome />;
+  return <><script dangerouslySetInnerHTML={{ __html: FIRST_PAINT }} /><LaunchHome /></>;
 }

@@ -2,9 +2,11 @@
 import { terrainArrivalCovered } from '@/lib/fly/critical-terrain-prewarm.mjs';
 import { withRunwayGeometry } from '@/lib/fly/runway-worker';
 import { oneRevealOn } from '@/lib/fly/one-reveal';
+import { behindCurtain } from '@/lib/fly/one-reveal-state';
 
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { Vector3 } from 'three';
 import { wrap } from 'comlink';
 import { SatSkylineEngine } from '@/lib/fly/toy-world/sat-skyline-engine';
 import { SAT_SKYLINE, SETTLE_CALM } from '@/lib/fly/fly-constants';
@@ -62,6 +64,7 @@ const ONE_REVEAL_GATE = oneRevealOn('gate');
  * scripts/verify-skyline.js alongside verify-sat-depth's total.
  */
 const LEAN_ENGINES = frameLeanOn('engines');
+const _look = new Vector3();
 
 export function SatSkylineLayer({ runtime, flight }) {
   const qualityTier = useFlyStore((s) => s.qualityTier);
@@ -105,6 +108,13 @@ export function SatSkylineLayer({ runtime, flight }) {
     // building of 384 tiles; a small pool of skyline workers keeps its arrival
     // at or ahead of the shipped mass. Stream off: one worker, as before.
     const extra = [];
+    // FINISH_PACE: more hands behind a curtain (finish/pace/far-ring.js), and the curtain waits for what one looks at.
+    engine.setHands(() => {
+      const w = new Worker(new URL('../../lib/fly/toy-world/vector-tile.worker.js', import.meta.url), { type: 'module' }), a = withRunwayGeometry(wrap(w));
+      a.init().catch(() => {});
+      return { api: a, end: () => w.terminate() };
+    });
+    const arrived = engine.far && runtime.arrivals?.expect('far city', () => engine.arrived(), { waitMs: 15000 });
     if (engine.standInsOn) {
       const n = Math.max(1, Math.min(4, engine.workerCount));
       for (let i = 1; i < n; i++) {
@@ -137,6 +147,8 @@ export function SatSkylineLayer({ runtime, flight }) {
     }
     if (process.env.NODE_ENV === 'development') window.__satSkyline = engine; // harness introspection
     return () => {
+      arrived?.();
+      engine.far?.dismiss();
       engine.dispose();
       worker.terminate();
       for (const e of extra) e.w.terminate();
@@ -162,6 +174,10 @@ export function SatSkylineLayer({ runtime, flight }) {
     const t = clock.elapsedTime;
     // WORLD PASS C (REACH): the camera's focal length in CSS px and the coastal
     // reflection's target (stream off: one latched boolean read, nothing else).
+    if (engine.far && camera?.isPerspectiveCamera) {
+      const e = camera.matrixWorld.elements, h = flight.heading, title = runtime.titleCam?.active || !Number.isFinite(h);
+      engine.far.frame(behindCurtain(), flight.pos, title ? _look.set(-e[8], 0, -e[10]) : _look.set(Math.sin(h), 0, -Math.cos(h)), Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect));
+    }
     if (engine.standInsOn && camera?.isPerspectiveCamera) engine.setStandInView(size.height / (2 * Math.tan((camera.fov * Math.PI) / 360)), runtime.origin?.anchor, size.height, runtime.coastalReflection, camera);
     nowRef.current = t;
     const eyeAgl = eyeAglVis(runtime, flight); // R24 B (GROUND_VIS)

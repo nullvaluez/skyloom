@@ -28,9 +28,12 @@ import { FAST_START_ACTIVE, launchPassOn } from '@/lib/fly/launch-pass';
 import { AircraftArt, LoadingPass, PassHeader, PreparingFlight } from './Boarding';
 import { MapSources } from '@/components/MapSources';
 import { titleSeed, sunElevationDeg } from '@/lib/fly/title-start';
+import { openingPlace, skyOverPlaces } from '@/lib/fly/finish/screens/good-view';
 import { formatLatLon, lightPhrase, tourStops, tourStep } from '@/lib/fly/title-tour';
-import { stillFor } from '@/lib/fly/stills-manifest.mjs';
+import { sizesOf, srcSetOf, stillFor } from '@/lib/fly/stills-manifest.mjs';
 import { FLEET_PRESENTATION } from '@/lib/fly/fleet-aircraft.mjs';
+import { FINISH_SCREENS_ON } from '@/lib/fly/finish-line';
+import { TitleWords } from '@/components/fly/finish/screens/TitleWords';
 import '@/components/fly/hud/title.css';
 import '@/components/fly/hud/cinema-title.css';
 import '@/components/fly/hud/flight-ui.css';
@@ -130,10 +133,6 @@ export const TITLE_MODES = [
   { key: 'ops', testid: 'title-takeoff-landing', label: 'Takeoff & Landing', desc: 'Real runways, worldwide.', Icon: PlaneTakeoff },
 ];
 
-function candidates(src) {
-  return [640, 1280, 1920].map(w => src[w] + ' ' + w + 'w').join(', ');
-}
-
 function TitleStill({ subject, sunElDeg, visible }) {
   const still = stillFor(subject?.destId, sunElDeg);
   return (
@@ -141,15 +140,15 @@ function TitleStill({ subject, sunElDeg, visible }) {
       style={{ '--live-fade': FAST_START_ACTIVE.liveFadeMs + 'ms' }}>
       <div className="tcn-shade-panel" style={still ? { backgroundImage: 'url(' + still.blur + ')' } : undefined}>
         {still && <picture key={still.src[1280]}>
-          {still.avif && <source type="image/avif" srcSet={candidates(still.avif)} sizes="100vw" />}
-          <img alt="" width="1280" height="720" src={still.src[1280]} srcSet={candidates(still.src)} sizes="100vw" fetchPriority="high" />
+          {still.avif && <source type="image/avif" srcSet={srcSetOf(still.avif)} sizes={sizesOf(still)} />}
+          <img alt="" width="1280" height="720" src={still.src[1280]} srcSet={srcSetOf(still.src)} sizes={sizesOf(still)} fetchPriority="high" />
         </picture>}
       </div>
     </div>
   );
 }
 
-export function TitleView({ device, view, contPass, aircraft, aircraftId, select: confirmChoice, modes = TITLE_MODES,
+function ClassicTitleView({ device, view, contPass, aircraft, aircraftId, select: confirmChoice, modes = TITLE_MODES,
   stops, here, step, motion, attributions, titleZ = 50, dwellMs = 48000,
   tick = noop, unlock = noop, markInput = noop, progress, shadePanel, routeMap, headingTape,
   covered, logbookOpen, bootReady, auto, hop, shade = 'down', shownKey, children, fast = false }) {
@@ -449,6 +448,10 @@ export function TitleView({ device, view, contPass, aircraft, aircraftId, select
   );
 }
 
+/** The words of the finish pass or the boarding pass before it: the same props, so nothing above them changes. */
+export const TitleView = FINISH_SCREENS_ON ? TitleWords : ClassicTitleView;
+const SHELL_BOOT = { pct: 0, caption: 'Preparing your flight' };
+
 // The flight plan validates saved setups before launch, including older saves.
 function preview(seed, place, device) {
   const { last, now } = seed;
@@ -487,6 +490,19 @@ export function TitleShell({ children }) {
   }, []);
   const [place, setPlace] = useState(initial.place);
   const [presentation, publish] = useState();
+  // Under tonight's sky the place of the last flight may show nothing but the inside of a cloud. The report comes while the
+  // photograph stands; once the engine has its place (flight-plan.js) it is too late.
+  useEffect(() => {
+    if (!FINISH_SCREENS_ON || window.__flyTitleSelection || !initial.place) return undefined;
+    let live = true;
+    skyOverPlaces(3000).then((report) => {
+      const best = report && openingPlace(initial.place, initial.now, report);
+      if (!live || !best || best.id === initial.place.id || window.__flyTitleSelection || window.__flyTitleTaken || useTitleShellStore.getState().intent) return;
+      window.__flyTitleSelection = best.id;
+      setPlace(best);
+    });
+    return () => { live = false; };
+  }, [initial]);
   const commit = useTitleShellStore(s => s.commit);
   const pending = useTitleShellStore(s => s.intent);
   const params = useMemo(() => preview(initial, place, device), [initial, place, device]);
@@ -501,7 +517,7 @@ export function TitleShell({ children }) {
       {children}
       <div data-fly-root="" data-flight-ui="" data-device={deviceAttr(device)} data-orient={device.orientation} data-touch={device.isTouch ? '1' : undefined}>
         {presentation === undefined ? (
-          <TitleView {...params} fast step={step} select={commit} motion="done" />
+          <TitleView {...params} fast step={step} select={commit} motion="done" boot={SHELL_BOOT} modes={TITLE_MODES} />
         ) : presentation}
       </div>
     </LiveTitle>

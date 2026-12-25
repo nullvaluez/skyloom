@@ -11,7 +11,7 @@ export function CinemaResourceRig({runtime}){
  useFrame(({scene,clock})=>{
    // This recursively inventories every geometry/material/uniform and creates
    // thousands of temporary entries. It is diagnostic work, not a frame task.
-   if(!graphicsReviewOn()||!runtime.cinemaEnvironment||clock.elapsedTime<next.current)return;
+   if(!graphicsReviewOn()||window.__flyNoInventory||!runtime.cinemaEnvironment||clock.elapsedTime<next.current)return;
    next.current=clock.elapsedTime+2;
    const composer=typeof window!=='undefined'?window.__flyComposer:null;
    // eslint-disable-next-line react-hooks/immutability -- runtime is the imperative simulation/telemetry handle, not React state.

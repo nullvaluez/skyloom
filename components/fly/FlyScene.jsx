@@ -14,6 +14,9 @@ import { createSimHold } from '@/lib/fly/sim-hold';
 import { installReviewPoses } from '@/lib/fly/airport-service/review-poses';
 import { connectGateToGate } from '@/lib/fly/gate-to-gate-runtime';
 import { cameraOwner, transitionMode } from '@/lib/fly/camera-mode';
+import { keep } from '@/lib/fly/finish/replaced';
+import { reviewCamera } from '@/lib/fly/finish/review-camera';
+import { FinishRoot, FinishWorld } from './finish/slots';
 import { CLOUD_ARRIVAL_ON } from '@/lib/fly/launch-pass';
 import { hasPilotSeat } from '@/lib/fly/pilot-seat';
 import { PilotCamera } from '@/lib/fly/pilot-camera';
@@ -39,6 +42,8 @@ import { stylizedEarthOn } from '@/lib/fly/stylized-earth';
 import { SatGroundDetailLayer } from './SatGroundDetailLayer';
 import { applyNearGroundMaterial } from '@/lib/fly/near-ground-material';
 import { applyNightGroundReceiver } from '@/lib/fly/night-ground';
+import { LAND_LIGHTS_GROUND, prepareLandTile } from '@/lib/fly/finish/land/tile-hook';
+import { fadeOver, groundTwin, groundTwinOn } from '@/lib/fly/finish/pace/ground-twin';
 import { applyDaylightSurface, updateDaylightDepth } from '@/lib/fly/daylight-depth';
 import { nearGroundOn } from '@/lib/fly/near-ground';
 import { createShadowCoverageState, selectShadowReceivers, resolveShadowFocus } from '@/lib/fly/shadow-coverage';
@@ -1172,7 +1177,7 @@ export function FlyScene({ runtime }) {
   const pilotAvailable = hasPilotSeat({ aircraftId });
   const draftCockpit = useFlyStore(s => s.screen==='hangar' ? s.hangarCockpitId : null);
   const pilotExterior = useRef(null);
-  const pilot = useMemo(() => new PilotCamera(aircraftId), [aircraftId]);
+  const pilot = useMemo(() => (runtime.pilot = new PilotCamera(aircraftId)), [runtime, aircraftId]);
   // Built ONCE with the pick that was resolved pre-mount (FlyMode resolves the
   // saved aircraft before the canvas exists, exactly like the map style/tier).
   const flight = useMemo(
@@ -1377,7 +1382,7 @@ export function FlyScene({ runtime }) {
     // Warp: hard-teleport the player behind a live track, matching its
     // heading and roughly its speed. Rebase + camera snap land the cut
     // clean; the WarpFlash overlay masks the tile stream-in beat.
-    runtime.warpTo = (hex) => {
+    runtime.warpTo = (hex, { behindM = WARP.behindM, aboveM = WARP.aboveM, asideM = 0, padMps = WARP.speedPadMps, kind } = {}) => {
       if (flight.operations?.grounded || menuOpen(useFlyStore.getState())) return false;
       const track = traffic.tracks.get(hex);
       // Round 8.5 (§B): no hard fix1 gate — the position warp only needs
@@ -1390,11 +1395,11 @@ export function FlyScene({ runtime }) {
       const k = mercatorScale(geoT.y);
       autopilot.disengage();
       flight.pos.set(
-        track.rx - Math.sin(yaw) * WARP.behindM * k,
+        track.rx - (Math.sin(yaw) * behindM - Math.cos(yaw) * asideM) * k,
         // ryd: spawn above where the target is DRAWN (round 8.5 H1) — the
         // player then physically flies at that (true-frame) altitude.
-        (track.ryd ?? track.ry) + WARP.aboveM,
-        track.rz + Math.cos(yaw) * WARP.behindM * k
+        (track.ryd ?? track.ry) + aboveM,
+        track.rz + (Math.cos(yaw) * behindM + Math.sin(yaw) * asideM) * k
       );
       flight.heading = yaw;
       flight.pitch = 0;
@@ -1406,7 +1411,7 @@ export function FlyScene({ runtime }) {
       const tSpeed = track.fix1
         ? Math.hypot(track.fix1.vE, track.fix1.vN)
         : flight.cfg.speeds.cruise;
-      flight.speed = Math.max(flight.cfg.speeds.slow, tSpeed + WARP.speedPadMps);
+      flight.speed = Math.max(flight.cfg.speeds.slow, tSpeed + padMps);
       const geo = engine.worldToGeo(flight.pos);
       flight.latDeg = geo.y;
       runtime.geo = geo; // the 1Hz poll key picks the new area up next tick
@@ -1415,7 +1420,7 @@ export function FlyScene({ runtime }) {
       chase.snap();
       const store = useFlyStore.getState();
       store.setInspectHex(null);
-      store.bumpWarpEpoch();
+      store.bumpWarpEpoch(kind);
       flight.operations?.warp(flight);
       return true;
     };
@@ -1658,11 +1663,12 @@ export function FlyScene({ runtime }) {
         // LOD_CROSSFADE is off.
         applyHillshade(m, HILLSHADE, attachLodFade(m));
         applyNearGroundMaterial(m, { surface: 'terrain' });
-        applyNightGroundReceiver(m, 'terrain');
+        if (!LAND_LIGHTS_GROUND) applyNightGroundReceiver(m, 'terrain');
         applyDaylightSurface(m, 'terrain');
         if (stylizedEarthOn()) applyEarthSurface(m);
         // R25 W0: D GROUND's outermost patch (identity unless r25On).
         applyR25Terrain(m);
+        prepareLandTile(m, model); // FINISH LINE
         // Round 11: tier-aware aniso, read imperatively so NEW tiles pick up
         // a live tier change without re-uploading the streamed field (no
         // degrade hitch; the field converges as tiles stream).
@@ -1680,7 +1686,7 @@ export function FlyScene({ runtime }) {
         // outstanding critical warm while the earlier models drain.
         if (gate && useFlyStore.getState().mapStyle === 'satellite') {
           gate.hold(m, onRemove => previewTerrainTile(model, m, {
-            patchBend: applyBendFade, daylight, onRemove,
+            patchBend: applyBendFade, daylight, onRemove, fadeOver, twin: groundTwinOn() ? groundTwin : null,
           }));
         }
       });
@@ -2204,12 +2210,14 @@ export function FlyScene({ runtime }) {
     // so photo/atlas/cinema/inspect stay unreachable until you are flying again.
     const crashing = crashRef.current.state !== 'idle';
     const controlsBlocked = paused || photoMode || crashing || flyState.inspectHex ||
-      flyState.atlasOpen || flyState.logbookOpen || menuOpen(flyState);
+      flyState.atlasOpen || flyState.logbookOpen || menuOpen(flyState) || !!runtime.stage?.mode; // stage: FINISH LINE
     if (controlsBlocked) input.neutralize();
     const runwayControl = operations.runway && operations.profile && operations.lowSpeed;
     input.syncRunwayPhase(runwayControl ? operations.phase : null);
     input.sampleGamepad(!controlsBlocked && (!operations.profile || flight.manualDynamics) && autopilot.mode === 'off');
     const cmd = input.read(!!flight.dynamics);
+    runtime.finishFlight?.input(cmd, { dt, paused, controlsBlocked, flyState }); // FINISH LINE
+    runtime.finishGame?.input(cmd, { dt, paused, controlsBlocked, flyState }); // FINISH LINE
     cmd.recover = input.consumePress('x') && !controlsBlocked && !runtime.arrival?.veil &&
       flyState.screen === 'flight' && autopilot.mode === 'off' && flight.fighterControls;
     if (!paused && pilotAvailable && input.consumePress('4')) {
@@ -2217,7 +2225,7 @@ export function FlyScene({ runtime }) {
     }
     cmd.toggleParkingBrake = !paused && input.consumePress('b');
     // GATE TO GATE: gear (G), reverse (R) and the camera cycle (V) exist only behind their flags.
-    cmd.gearToggle = !paused && opsFeel().enabled === true && input.consumePress('g');
+    cmd.gearToggle = !paused && (opsFeel().enabled === true || !!operations.referee) && input.consumePress('g');
     cmd.reverseToggle = !paused && (!!operations.runway || opsFeel().enabled === true) && input.consumePress('r');
     cmd.cameraCycle = !paused && cameraDirector().enabled === true && input.consumePress('v');
     for (let i=0;i<3;i++) if (!paused && input.consumePress(String(i+1))) cmd.powerPreset=i;
@@ -2506,6 +2514,7 @@ export function FlyScene({ runtime }) {
     }
     // GATE TO GATE: flight.presentation and the one operations event fan-out.
     runtime.presentation?.update(dt, flight, operations);
+    runtime.finishFlight?.frame(dt, { paused, worldHeld, opsOwnMotion, apCmd, flyState }); // FINISH LINE
 
     if(runtime.scenicRun || runtime.adventures?.controller.progress.active)runtime.adventures.tick(dt, engine.worldToGeo(flight.pos), {
       epoch: flyState.warpEpoch, held: paused || photoMode || flyState.screen !== 'flight' || flyState.atlasOpen || flyState.logbookOpen || flyState.adventureOpen || flyState.inspectHex || (typeof document !== 'undefined' && document.hidden),
@@ -2535,7 +2544,7 @@ export function FlyScene({ runtime }) {
         hit = { kind: 'terrain', topY: sampleContactGround(flight.pos.x, flight.pos.z) ?? flight.groundElev };
         operations.warp(flight);
       }
-      if (hit) {
+      if (hit && !runtime.finishFlight?.impact(hit)) { // FINISH LINE: true = handled there
         crash.state = 'tumbling';
         crash.t = 0;
         const wet = FLIGHT_IMMERSION_ON && flyState.mapStyle === 'satellite' && hit.kind === 'terrain' &&
@@ -2670,6 +2679,7 @@ export function FlyScene({ runtime }) {
     pilot.active = pilotNow;
     input.setPilotLook(pilotNow);
     if (pilotExterior.current) pilotExterior.current.visible = !pilotNow;
+    runtime.pilotView = pilotNow; // FINISH LINE
     if (owner === 'lounge') {
       runtime.airportWatch.updateCamera(dt, camera);
     } else if (owner === 'photo') {
@@ -2702,6 +2712,7 @@ export function FlyScene({ runtime }) {
       chase.update(dt, renderView(flight), camera, cmd.freeLook, mercatorScale(flight.latDeg), runtime.groundImmersion, paused);
     }
     cameraTransition.update(camera,pilotNow ? 'pilot' : transitionMode(runtime, flyState),flyState.warpEpoch,dt,reduceCameraMotion);
+    reviewCamera(camera, flight, mercatorScale(flight.latDeg));
     camera.position.x -= origin.anchor.x;
     camera.position.z -= origin.anchor.z;
 
@@ -3748,7 +3759,7 @@ export function FlyScene({ runtime }) {
   return (
     <>
       {/* Pre-HDRI fallback; the SkyDome is the real sky in every style */}
-      <GroundImmersionRig runtime={runtime} flight={flight} />
+      {keep('GroundImmersionRig') && <GroundImmersionRig runtime={runtime} flight={flight} />}
       <color attach="background" args={[mood.bg]} />
       {/* Aerial haze doubles as the horizon cap that bounds tile loads */}
       <fogExp2 attach="fog" args={mood.fog} />
@@ -3762,8 +3773,8 @@ export function FlyScene({ runtime }) {
           cinemaActive ? (
             <>
               {/* TRUE EARTH (PHYS_SKY): the atmosphere tables, before the IBL bake reads them. */}
-              {PHYS_SKY_TEXT_ACTIVE && <AtmosphereRig runtime={runtime} />}
-              <CinemaEnvironmentRig runtime={runtime} />
+              {keep('AtmosphereRig') && PHYS_SKY_TEXT_ACTIVE && <AtmosphereRig runtime={runtime} />}
+              {keep('CinemaEnvironmentRig') && <CinemaEnvironmentRig runtime={runtime} />}
             </>
           ) : <SatEnvironment runtime={runtime} bucket={hdriBucket} />
         ) : (
@@ -3780,7 +3791,7 @@ export function FlyScene({ runtime }) {
       {/* Round 16: satellite gets the star field + a moon at last (R13 built
           the shader terms then forced them to 0 here). They ride the live
           uNight weight — exactly 0 in daylight — so a day frame is unchanged. */}
-      <SkyDome
+      {keep('SkyDome') && <SkyDome
         composited={cinemaActive && immersiveOn('clouds')}
         horizon={dome.horizon}
         zenith={dome.zenith}
@@ -3790,12 +3801,12 @@ export function FlyScene({ runtime }) {
         stars
         midColor={dome.mid ?? null}
         moon={mapStyle === 'toy' ? _MOON_PROP : _SAT_MOON_PROP}
-      />
+      />}
 
       <hemisphereLight ref={hemiRef} args={mood.hemi} />
-      {cinemaActive && <CinemaShadowRig runtime={runtime} sunRef={sunRef} />}
-      {cinemaActive && <CinemaResourceRig runtime={runtime} />}
-      {mapStyle === 'satellite' && <CoastalReflectionRig runtime={runtime} />}
+      {keep('CinemaShadowRig') && cinemaActive && <CinemaShadowRig runtime={runtime} sunRef={sunRef} />}
+      {keep('CinemaResourceRig') && cinemaActive && <CinemaResourceRig runtime={runtime} />}
+      {keep('CoastalReflectionRig') && mapStyle === 'satellite' && <CoastalReflectionRig runtime={runtime} />}
       {/* Round 8: position follows the style's key light (toy = moon) and
           the shadow map is tier-gated — 2048 is a HIGH-only luxury (P7). */}
       <directionalLight
@@ -3822,12 +3833,12 @@ export function FlyScene({ runtime }) {
 
       <group ref={worldRoot}>
         <primitive object={engine.object} />
-        <AirportOperationsLayer runtime={runtime} />
+        {keep('AirportOperationsLayer') && <AirportOperationsLayer runtime={runtime} />}
         {/* Observation lounge: the observed airport's set piece (absolute
             scene coordinates; renders only while a lounge is open). */}
         {mapStyle === 'satellite' && <ObservationWorld runtime={runtime} />}
         {/* GATE TO GATE: airfield areas in flight (OPS_AIRFIELD; renders nothing while off). */}
-        {mapStyle === 'satellite' && <AirportAreas runtime={runtime} />}
+        {keep('AirportAreas') && mapStyle === 'satellite' && <AirportAreas runtime={runtime} />}
         {/* Toy World vector chunks drape over the (flat-tan) tile ground */}
         {mapStyle === 'toy' && <ToyWorldLayer key={`ToyWorldLayer:${airportContentEpoch}`} runtime={runtime} flight={flight} />}
         {/* Round 13 Phase 3 CENTERPIECE: 3D extruded buildings in satellite,
@@ -3835,8 +3846,8 @@ export function FlyScene({ runtime }) {
             worldRoot so chunk meshes ride the -anchor rebase like the toy chunks
             (anchor-bend uBendCenter frame stays in sync). Gated satellite +
             enabled + tier≥medium → byte-noop (no worker/engine/draws) elsewhere. */}
-        {mapStyle === 'satellite' && stylizedEarthOn() && <EarthSurfaceLayer key={`EarthSurfaceLayer:${airportContentEpoch}`} runtime={runtime} />}
-        {mapStyle === 'satellite' && SAT_BUILDINGS.enabled && (qualityTier !== 'low' || satelliteVisualsOn()) && (
+        {keep('EarthSurfaceLayer') && mapStyle === 'satellite' && stylizedEarthOn() && <EarthSurfaceLayer key={`EarthSurfaceLayer:${airportContentEpoch}`} runtime={runtime} />}
+        {keep('SatBuildingLayer') && mapStyle === 'satellite' && SAT_BUILDINGS.enabled && (qualityTier !== 'low' || satelliteVisualsOn()) && (
           <SatBuildingLayer key={`SatBuildingLayer:${airportContentEpoch}`} runtime={runtime} flight={flight} />
         )}
         {/* Round 16 (A4): the satellite GROUND-LIGHT NETWORK (roads + runway
@@ -3845,28 +3856,28 @@ export function FlyScene({ runtime }) {
             the -anchor rebase, keeping the anchor-bend uBendCenter frame in sync.
             Same &&-chain shape as the buildings → off = no mount, no worker, no
             draws, no globals. */}
-        {mapStyle === 'satellite' && SAT_ROADS.enabled && (qualityTier !== 'low' || satelliteVisualsOn()) && (
+        {keep('SatRoadLayer') && mapStyle === 'satellite' && SAT_ROADS.enabled && (qualityTier !== 'low' || satelliteVisualsOn()) && (
           <SatRoadLayer key={`SatRoadLayer:${airportContentEpoch}`} runtime={runtime} flight={flight} />
         )}
         {/* Round 18 (A2): the DISTANT BLOCK-MASS skyline ring — the city past
             the detail bubble, and the city that survives the climb. Same
             &&-chain / same worldRoot reason as the two layers above. */}
-        {mapStyle === 'satellite' && SAT_SKYLINE.enabled && (qualityTier !== 'low' || satelliteVisualsOn()) && (
+        {keep('SatSkylineLayer') && mapStyle === 'satellite' && SAT_SKYLINE.enabled && (qualityTier !== 'low' || satelliteVisualsOn()) && (
           <SatSkylineLayer key={`SatSkylineLayer:${airportContentEpoch}`} runtime={runtime} flight={flight} />
         )}
         {/* HORIZON FILL (FLY_HORIZON_FILL.md): procedural stand-ins where the mapped
             rings have nothing to draw. The layer itself reads the latched flag
             and renders null while off (the shipped default), so this line is a
             no-op: no worker, no engine, no draws. Same worldRoot reason as above. */}
-        {mapStyle === 'satellite' && SAT_SKYLINE.enabled && (
+        {keep('HorizonFillLayer') && mapStyle === 'satellite' && SAT_SKYLINE.enabled && (
           <HorizonFillLayer key={`HorizonFillLayer:${airportContentEpoch}`} runtime={runtime} flight={flight} />
         )}
         {/* R22 (C CLUTTER): ground life — parked/moving cars + poles. Same
             &&-chain / worldRoot reason as the layers above; W0 stub renders
             null and CLUTTER.enabled is false, so this line is a no-op until
             C's merge. */}
-        {mapStyle === 'satellite' && <SatGroundDetailLayer key={`SatGroundDetailLayer:${airportContentEpoch}`} runtime={runtime} flight={flight} />}
-        {mapStyle === 'satellite' && CLUTTER.enabled && qualityTier !== 'low' && (
+        {keep('SatGroundDetailLayer') && mapStyle === 'satellite' && <SatGroundDetailLayer key={`SatGroundDetailLayer:${airportContentEpoch}`} runtime={runtime} flight={flight} />}
+        {keep('SatClutterLayer') && mapStyle === 'satellite' && CLUTTER.enabled && qualityTier !== 'low' && (
           <SatClutterLayer key={`SatClutterLayer:${airportContentEpoch}`} runtime={runtime} flight={flight} />
         )}
         {/* WILD EARTH FOREST mounts begin (absolute scene coordinates, inside worldRoot) */}
@@ -3875,17 +3886,19 @@ export function FlyScene({ runtime }) {
         {/* WILD EARTH TERRAIN mounts end */}
         {/* Round 17: keyed on the pick so a hangar swap is a clean remount —
             the old clone's graded materials dispose, the new GLB mounts. */}
-        {pilotAvailable ? <group ref={pilotExterior}><PlayerPlane key={aircraftId} flight={flight} aircraft={aircraft} /></group>
-          : <PlayerPlane key={aircraftId} flight={flight} aircraft={aircraft} />}
+        {keep('PlayerPlane') && (pilotAvailable ? <group ref={pilotExterior}><PlayerPlane key={aircraftId} flight={flight} aircraft={aircraft} /></group>
+          : <PlayerPlane key={aircraftId} flight={flight} aircraft={aircraft} />)}
+        <FinishWorld runtime={runtime} flight={flight} origin={origin} engine={engine} scene={scene} aircraft={aircraft} aircraftId={aircraftId} />
       </group>
-      {(pilotAvailable || draftCockpit) && <Suspense fallback={null}>
+      <FinishRoot runtime={runtime} flight={flight} origin={origin} engine={engine} scene={scene} aircraft={aircraft} aircraftId={aircraftId} />
+      {keep('PilotInterior') && (pilotAvailable || draftCockpit) && <Suspense fallback={null}>
         {[pilotAvailable && aircraftId, draftCockpit!==aircraftId && draftCockpit].filter(Boolean).map(id =>
           <PilotInterior key={id} aircraftId={id} runtime={runtime} pilot={id===aircraftId ? pilot : null} />
         )}
       </Suspense>}
 
       {/* Traffic writes rebased instance matrices — must stay OUTSIDE worldRoot */}
-      <TrafficLayer runtime={runtime} flight={flight} origin={origin} />
+      {keep('TrafficLayer') && <TrafficLayer runtime={runtime} flight={flight} origin={origin} />}
       <AirportLounge runtime={runtime} />
 
       {/* Clean airloom 3D letters at POIs — world objects, ALL styles.
@@ -3893,15 +3906,15 @@ export function FlyScene({ runtime }) {
           FlyCanvas's boundary hides+cleans the WHOLE scene (engine.dispose
           mid-flight — the disposed-TileMap spawn bug). */}
       <Suspense fallback={null}>
-        <PoiLetters runtime={runtime} flight={flight} origin={origin} />
+        {keep('PoiLetters') && <PoiLetters runtime={runtime} flight={flight} origin={origin} />}
       </Suspense>
       {/* Neon altitude tracers (airloom signature) — every style */}
-      <TrafficTracers runtime={runtime} flight={flight} origin={origin} />
+      {keep('TrafficTracers') && <TrafficTracers runtime={runtime} flight={flight} origin={origin} />}
 
       {/* PLAY PASS (FLY_PLAY_PASS.md): one block per workstream; a stream edits
           only its own block. */}
       {/* PLAY PASS ENCOUNTERS begin */}
-      {ENCOUNTER_FEEL_ACTIVE.enabled === true && <EncounterFeelRig runtime={runtime} />}
+      {keep('EncounterFeelRig') && ENCOUNTER_FEEL_ACTIVE.enabled === true && <EncounterFeelRig runtime={runtime} />}
       {/* PLAY PASS ENCOUNTERS end */}
 
       {/* PLAY PASS CITY begin */}
@@ -3919,12 +3932,12 @@ export function FlyScene({ runtime }) {
       {/* CT-4 NIGHT_LITE: only in Enhanced lighting, where FlyScene's own
           SatCityGlow mount is off (the two never double up); the device
           policy (touch or Low) is applied inside, per tier. */}
-      {NIGHT_LITE_ON && mapStyle === 'satellite' && satelliteVisualsOn('lighting') && (
+      {keep('SatNightLite') && NIGHT_LITE_ON && mapStyle === 'satellite' && satelliteVisualsOn('lighting') && (
         <SatNightLite runtime={runtime} flight={flight} origin={origin} engine={engine} />
       )}
       {/* SHIP PASS CITY mounts end */}
       {/* SHIP PASS LIGHT mounts begin */}
-      {TERRAIN_SHADOW_RIG && mapStyle === 'satellite' && <TerrainShadowRig runtime={runtime} engine={engine} />}
+      {keep('TerrainShadowRig') && TERRAIN_SHADOW_RIG && mapStyle === 'satellite' && <TerrainShadowRig runtime={runtime} engine={engine} />}
       {/* SHIP PASS LIGHT mounts end */}
       {/* SHIP PASS SKY mounts begin */}
       <ShipSkyDiag runtime={runtime} />
@@ -3954,7 +3967,7 @@ export function FlyScene({ runtime }) {
       {/* Round 8 (P5): procedural landmark monuments, +10 draws. Round 11:
           satellite mounts them too (daylight restyle, raw-DEM ground) — the
           key remounts cleanly on a style switch so materials never hot-swap */}
-      <LandmarkMonuments
+      {keep('LandmarkMonuments') && <LandmarkMonuments
         runtime={runtime}
         key={mapStyle}
         flight={flight}
@@ -3962,14 +3975,14 @@ export function FlyScene({ runtime }) {
         engine={engine}
         qualityTier={qualityTier}
         mapStyle={mapStyle}
-      />
+      />}
 
       {/* Round 20 (C): REAL models for the marquee monuments — ONE merged mesh
           (+1 draw) over the procedural archetypes above, which stay byte-
           identical and keep rendering instantly as the fallback. Keyed by
           mapStyle for the same reason LandmarkMonuments is: the two style
           grades are baked into the geometry, so a flip is a clean rebuild. */}
-      {MONUMENT_MODELS.enabled && (
+      {keep('MonumentModels') && MONUMENT_MODELS.enabled && (
         <MonumentModels
           runtime={runtime}
           key={`marquee-${mapStyle}`}
@@ -3991,18 +4004,18 @@ export function FlyScene({ runtime }) {
           whole cylinder off the aircraft. Satellite only (toy has no weather
           at all) and never on the low tier, where its cost is fill rate a
           draw gate cannot see. */}
-      {mapStyle === 'satellite' && WEATHER.enabled && qualityTier !== 'low' && (
+      {keep('PrecipLayer') && mapStyle === 'satellite' && WEATHER.enabled && qualityTier !== 'low' && (
         <PrecipLayer runtime={runtime} flight={flight} />
       )}
       {/* Round 17: props and gliders leave no contrail at all — the component
           is not mounted for them, so they cost zero ribbon draws. */}
-      {FLIGHT_IMMERSION_ON && mapStyle === 'satellite' && <WaterStrike runtime={runtime} origin={origin} />}
-      {aircraft.contrail.enabled && (
+      {keep('WaterStrike') && FLIGHT_IMMERSION_ON && mapStyle === 'satellite' && <WaterStrike runtime={runtime} origin={origin} />}
+      {keep('Contrail') && aircraft.contrail.enabled && (
         <Contrail flight={flight} origin={origin} aircraft={aircraft} runtime={runtime} />
       )}
       {/* Round 13 Phase 2: satellite player ground-contact disc (1 draw, low
           AGL only). Toy keeps its real cast shadow via the player's castShadow. */}
-      {mapStyle === 'satellite' && (
+      {keep('PlayerGroundShadow') && mapStyle === 'satellite' && (
         <PlayerGroundShadow
           flight={flight}
           origin={origin}
@@ -4017,7 +4030,7 @@ export function FlyScene({ runtime }) {
           off (the shipped default AND every fleet-pinned harness) the rig's
           only effect is that the disc mounts iff SAT_SHADOWS.catcher.enabled —
           the R19 condition, unchanged. */}
-      {satShadowsOn && (
+      {keep('SatDepthRig') && satShadowsOn && (
         <SatDepthRig
           runtime={runtime}
           flight={flight}

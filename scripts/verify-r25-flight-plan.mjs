@@ -93,7 +93,8 @@ const impOpt = async (rel) => {
 };
 const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8' });
 
-globalThis.window ??= { location: { search: '', href: 'http://localhost/' } };
+// The launches of the game before the finish-line pass; scripts/finish/verify-flight.mjs and verify-screens.mjs hold the new ones.
+globalThis.window ??= { location: { search: '', href: 'http://localhost/' }, __flyFinishFlightOverride: { enabled: false } };
 
 const C = await imp('lib/fly/fly-constants.js');
 const FP = await imp('lib/fly/flight-plan.js', RED);

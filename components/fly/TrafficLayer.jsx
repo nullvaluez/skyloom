@@ -30,6 +30,8 @@ import { faceCameraInto, getTrueScaleK } from '@/lib/fly/true-scale';
 import { registerSkyOverlay } from '@/lib/fly/sky-overlay-pass';
 import { cinemaOn } from '@/lib/fly/cinema-policy';
 import { AircraftLights } from '@/lib/fly/aircraft-lights';
+import { FINISH_EFFECTS_ON } from '@/lib/fly/finish-line';
+import { fleetGlow, withLamps } from '@/lib/fly/finish/effects/lamps';
 import { TouchdownSmoke } from '@/lib/fly/fleet-smoke';
 import { FLEET_VIEW } from '@/lib/fly/observation-config';
 import { getR25Sky } from '@/lib/fly/r25-sky';
@@ -128,7 +130,7 @@ export function TrafficLayer({ runtime, flight, origin }) {
   const leanList=useRef([]),leanState=useRef({ frame: -1, hidden: 0 });
   // Aircraft lights and touchdown smoke: sky overlays (drawn after the cloud
   // composite, depth-tested), one draw each.
-  const lights = useMemo(() => new AircraftLights(), []);
+  const lights = useMemo(() => (FINISH_EFFECTS_ON ? withLamps(new AircraftLights()) : new AircraftLights()), []);
   const smoke = useMemo(() => new TouchdownSmoke(), []);
   useEffect(() => lights.glow.overlay(), [lights]);
   useEffect(() => registerSkyOverlay(smoke.mesh), [smoke]);
@@ -327,7 +329,8 @@ export function TrafficLayer({ runtime, flight, origin }) {
     const wx = runtime.weather?.wx;
     _wind.x = (wx?.windX ?? 0) * 0.5; _wind.z = (wx?.windZ ?? 0) * 0.5;
     lights.begin(night);
-    detailed.shared.uFleetNight.value.set(night * 2.4, night * 1.6, 0.4 + night * 3, 0);
+    if (FINISH_EFFECTS_ON) fleetGlow(detailed.shared.uFleetNight.value, night); // FINISH LINE (EFFECTS)
+    else detailed.shared.uFleetNight.value.set(night * 2.4, night * 1.6, 0.4 + night * 3, 0);
     // The surface drawn under a point: the lounge's airport set (apron and
     // pier) inside its footprint while observing, else the refined terrain.
     const set = observing && runtime.airportSet?.site === watch.site ? runtime.airportSet : null;
@@ -340,7 +343,8 @@ export function TrafficLayer({ runtime, flight, origin }) {
       const g = runtime.engine.worldToGeo(_geoProbe), sample = runtime.engine.getGroundAt?.(g.x, g.y);
       return sample && Number.isFinite(sample.elev) ? sample.elev : null;
     };
-    detailed.update(items,flight,origin,liveState.qualityTier,liveState.inspectHex??runtime.targeting?.lockedHex,mapStyleNow==='satellite',runtime.explorerVisualTime??performance.now()/1000,{
+    detailed.update(runtime.others?.stand(items,camera,Math.min(delta||0,.1))??items,flight,origin,liveState.qualityTier, // FINISH LINE (SCREENS): who is looked at stands nearer
+      liveState.inspectHex??runtime.targeting?.lockedHex,mapStyleNow==='satellite',runtime.explorerVisualTime??performance.now()/1000,{
       camera, heightPx: _bufferSize.y || 1080, observing, selectedSet: _selected, modelRangeM,
       groundAt: runtime.engine ? groundUnder : null,
       airportY: observing ? watch.site?.groundY ?? null : null,
@@ -349,7 +353,7 @@ export function TrafficLayer({ runtime, flight, origin }) {
       // Parked scenery (observation/ParkedFleet.jsx) shares the fleet budget.
       reserve: observing ? runtime.parkedFleet ?? null : null,
     });
-    runtime.liveFleet=detailed.stats;
+    runtime.liveFleet=detailed.stats;runtime.liveCasters=detailed.shadows;
     runtime.retryLiveFleet=()=>{if(detailed.stats.compileFailed){detailed.stats.compileFailed=false;detailed.compiling=false;}};
     setTrafficSurface(meshes, mapStyleNow === 'satellite' && satelliteVisualsOn('models'));
     _fog.set(FOG_BY_STYLE[mapStyleNow] ?? SKY.fogColor);

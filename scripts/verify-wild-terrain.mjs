@@ -15,6 +15,7 @@ if (process.argv[2] === '--arm') {
   globalThis.window = { location: { search: '', href: 'http://localhost/' }, addEventListener() {} };
   window.__flyWildTerrainOverride = { enabled: process.argv[3] === 'on' };
   window.__flyWildCityOverride = { enabled: false }; // its own lines in the ground program: verify-wild-city.mjs
+  window.__flyFinishNatureOverride = { enabled: false }; // the finish line's relief takes this ground's scans out: scripts/finish/verify-nature.mjs
   const { ShaderLib, UniformsUtils } = await import('three');
   const { useFlyStore } = await import('../stores/fly-store.js');
   useFlyStore.setState({ mapStyle: 'satellite', visuals: 'enhanced', qualityTier: 'high', qualityPreset: 'high' });
@@ -109,7 +110,10 @@ const pass = (name) => { passed++; console.log('PASS ' + name); };
   pass('flag off: no wild text, key token, uniform or mesh change');
 
   const samplers = (t) => [...t.matchAll(/^\s*uniform (?:highp )?(sampler\w+) (\w+)/gm)].map((m) => m[2]).sort();
-  assert.deepEqual(samplers(on.fs), samplers(off.fs), 'no new sampler: the Ultra program already binds 16');
+  // FINISH LINE: the ground canvas has the unit that the night light map (uNGMap) left (finish/land/tile-hook.js).
+  // LAND's sea and SKY's table took the units of the old coast reflection and of the old scans (NATURE's relief array).
+  const swapped = new Set(['uLandCanvas', 'uSeaField', 'uSkyTable', 'uCoastReflection']), own = (t) => samplers(t).filter((u) => !swapped.has(u));
+  assert.deepEqual(own(on.fs), own(off.fs), 'no new sampler: the Ultra program already binds 16');
   assert.notEqual(on.key, off.key);
   assert.equal(on.fs.split('/*wt:land*/').length, 2);
   assert.equal(on.fs.split('/*wt:normal*/').length, 2);
@@ -120,7 +124,7 @@ const pass = (name) => { passed++; console.log('PASS ' + name); };
 
   // Only loops bounded by a uniform, or the compiler unrolls them into seconds.
   const land = on.fs.slice(on.fs.indexOf('/*wt:decl*/'), on.fs.indexOf('/*wt:end*/', on.fs.indexOf('/*wt:land*/')));
-  for (const [loop] of on.fs.slice(on.fs.indexOf('/*wt:land*/'), on.fs.indexOf('/*wt:end*/', on.fs.indexOf('/*wt:land*/'))).matchAll(/for \([^)]*\)[^)]*\)/g)) assert.match(loop, /uWildTerrain/);
+  for (const [loop] of on.fs.slice(on.fs.indexOf('/*wt:land*/'), on.fs.indexOf('/*wt:end*/', on.fs.indexOf('/*wt:land*/'))).matchAll(/for \([^)]*\)[^)]*\)/g)) assert.match(loop, /uWildTerrain|uEarthOn/);
   // Every horizontal cell size closes over the 4096 m phase period.
   for (const [, per] of land.matchAll(/4096\. \/ (\d+)\./g)) assert.equal(4096 % Number(per), 0);
   pass('pattern loops stay loops and every cell divides the phase period');

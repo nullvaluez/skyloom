@@ -20,6 +20,9 @@ import { sliceBarSec } from '@/lib/fly/pace-adapt';
 import { cadenceState } from '@/lib/fly/frame-api';
 import { startShaderKeeper } from '@/lib/fly/wild/shader-keeper';
 import { behindCurtain } from '@/lib/fly/one-reveal-state';
+import { groundTwinOn } from '@/lib/fly/finish/pace/ground-twin';
+import { FINISH_PACE_ON } from '@/lib/fly/finish-line';
+import { graphicsReviewOn } from '@/lib/fly/satellite-visuals';
 // Flag off: the identity (today's 24 ms bar).
 const SLICE_BAR = (base) => sliceBarSec(base, cadenceState().targetFps);
 
@@ -172,9 +175,13 @@ export function PrewarmRig({ runtime }) {
       covered: terrainArrivalCovered(runtime, typeof window !== 'undefined' ? window.__flyBoot : null, store.phase),
       available: (!!environment || performance.now() - gate.state.createdAt >= PREWARM.envWaitMs)
         && (!cinemaOn(store) || runtime.cinemaShadows != null),
-      compile: () => compileCriticalTerrain({ gl, camera, scene,
-        adoptWarmScene: (object) => runtime.adoptCinematicWarmScene?.(object),
-        onProfiles: (counts) => { gate.state.cascadeCounts = counts; } }),
+      compileTwin: groundTwinOn() ? () => compileCriticalTerrain({ gl, camera, scene, twin: true, adoptWarmScene: (object) => runtime.adoptCinematicWarmScene?.(object) }) : null,
+      compile: () => {
+        const full = () => compileCriticalTerrain({ gl, camera, scene,
+          adoptWarmScene: (object) => runtime.adoptCinematicWarmScene?.(object),
+          onProfiles: (counts) => { gate.state.cascadeCounts = counts; } });
+        return graphicsReviewOn() && window.__flyGroundTwinHold ? window.__flyGroundTwinHold.then(full) : full(); // a promise: the review looks at the twin until it resolves
+      },
     });
   }, -0.7);
 
@@ -221,7 +228,7 @@ export function PrewarmRig({ runtime }) {
   // lost context drops the retained registry programs. Flag off: no effect,
   // no timer, no subscription.
   useEffect(() => {
-    if (!PREWARM.enabled || !shipPassOn('SHADER_READY')) return undefined;
+    if (!PREWARM.enabled || FINISH_PACE_ON || !shipPassOn('SHADER_READY')) return undefined;
     const run = (reason, tiers) => {
       if (!prewarmState().started) return; // runPrewarm owns the boot warm
       queueRegistryWarm({ gl, camera, scene, tiers, reason });

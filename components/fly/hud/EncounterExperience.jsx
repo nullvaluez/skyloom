@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Camera, CheckCircle2, Info, LogOut, MapPin, Plane, X } from 'lucide-react';
 import { cockpitRebuild, pilotSeatSelected } from '@/lib/fly/pilot-seat';
 import { useFlyStore } from '@/stores/fly-store';
+import { FINISH_GAME_ON } from '@/lib/fly/finish-line';
 import { useEncounterStore } from '@/stores/encounter-store';
 import { useAdventureStore } from '@/stores/adventure-store';
 import { useDeviceLayout } from '@/hooks/use-device-layout';
@@ -337,7 +338,7 @@ function Nearby({ deck, runtime, encounter, lockState, lockedHex }) {
           </motion.section>
         )}
 
-        {offer && !active && !nearbyOpen && (
+        {offer && !active && !nearbyOpen && !FINISH_GAME_ON && ( // nobody is asked while he flies: N shows what is near
           <Invitation
             key={offer.id}
             offer={offer}

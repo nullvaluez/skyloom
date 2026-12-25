@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { Vector3, DoubleSide, MeshBasicMaterial } from 'three';
+import { Mesh, Vector3, DoubleSide, MeshBasicMaterial } from 'three';
 import { TileMap, TileSource, TileMesh, TileGeometry } from '../lib/fly/vendor/three-tile/index.js';
-import { TerrainGroundQuery } from '../lib/fly/terrain-ground-query.js';
+import { TerrainGroundQuery, armFastGroundQuery } from '../lib/fly/terrain-ground-query.js';
 
 const map=TileMap.create({imgSource:new TileSource({url:'https://fixture/{z}/{x}/{y}',minLevel:0,maxLevel:18}),minLevel:0});
 map.rotateX(-Math.PI/2);map.updateMatrixWorld(true);
@@ -52,6 +52,12 @@ const tile=leaves[0];tile.unloadModel();model(tile,770);map.updateMatrixWorld(tr
 // must select the highest actual intersection, not automatically the deepest.
 model(map.rootTile,900);map.updateMatrixWorld(true);sweep();console.log('PASS overlapping parent/child geometry keeps nearest-hit semantics');
 map.rootTile.unloadModel();
+// While the ground's program links, every tile carries a picture of itself. New ones have no world matrix yet.
+armFastGroundQuery(true);sweep();const before={...query.fastStats},falls=query.stats.fallbacks,previews=leaves.map(t=>{const p=new Mesh(t.model.geometry,new MeshBasicMaterial());p.userData.__terrainPreview=true;t.model.add(p);return p;});
+query._resetMemo();sweep();assert.equal(query.fastStats.reference,before.reference,'previews must not send queries the slow way');assert.equal(query.stats.fallbacks,falls);
+for(const p of previews)p.removeFromParent();
+armFastGroundQuery(false);
+console.log('PASS tiles under a preview answer as fast, and the same');
 for(const t of leaves){for(const [x,y] of [[-.5,0],[.5,0],[0,-.5],[0,.5],[0,0]]){
   const geo=map.world2geo(t.model.localToWorld(new Vector3(x,y,0)));compare(geo.x,geo.y);
 }}

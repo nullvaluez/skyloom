@@ -4,6 +4,8 @@
 import { useEffect, useRef } from 'react';
 import { FlyAudio } from '@/lib/fly/audio-engine';
 import { AVIATION_MOTION_ON } from '@/lib/fly/launch-pass';
+import { FINISH_FLIGHT_ON } from '@/lib/fly/finish-line';
+import { FlightAudio } from '@/lib/fly/finish/flight/audio/flight-audio';
 import { haptic } from '@/lib/fly/input-controller';
 import { ImmersiveAudio } from '@/lib/fly/immersive-audio';
 import { AirportAudio } from '@/lib/fly/airport-audio';
@@ -54,7 +56,7 @@ export function useFlyAudio(runtime) {
   const audioRef = useRef(null);
 
   useEffect(() => {
-    const audio = new FlyAudio();
+    const audio = FINISH_FLIGHT_ON ? new FlightAudio() : new FlyAudio();
     const immersion = new ImmersiveAudio(audio);
     // The observation lounge soundscape (room tone, PA chime, distant
     // aircraft through the glass). Published so the lounge runtime can play

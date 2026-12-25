@@ -16,6 +16,15 @@
   z-index: 19;
   pointer-events: none;
 }
+/* On the way these controls are hidden and come with the room (finish/screens/ui.css). The browser builds the programs of
+   their glass when it first draws them, and that stopped the picture for 0.8 s as the curtain opened. So at the start of the
+   way they are drawn for a moment, too faint to be seen, and nothing in them can be pressed. */
+@keyframes lounge-glass-first {
+  from { visibility: visible; opacity: 0.004; }
+  to { visibility: hidden; opacity: 0.004; }
+}
+body:has(.sk-passage:not([data-leaving])) .lounge { animation: lounge-glass-first 1.5s step-end; }
+body:has(.sk-passage:not([data-leaving])) .lounge * { pointer-events: none !important; }
 .lounge :focus-visible,
 .airport-browser :focus-visible {
   outline: 2px solid var(--t-cyan);

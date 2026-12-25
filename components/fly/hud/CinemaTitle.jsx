@@ -12,11 +12,11 @@ import { useFlyStore } from '@/stores/fly-store';
 import { useAdventureStore } from '@/stores/adventure-store';
 import { FRONT_DOOR } from '@/lib/fly/fly-constants';
 import { attributionsFor } from '@/lib/fly/tile-sources';
-import { CITIES } from '@/lib/fly/poi';
-import { OPERATIONS_AIRPORTS, airportById } from '@/lib/fly/operations-airports';
+import { km, placeAt } from '@/lib/fly/finish/screens/place';
+import { airportById } from '@/lib/fly/operations-airports';
 import { airportLabel } from '@/lib/fly/ops-labels.mjs';
 import { gateToGate } from '@/lib/fly/ops-flags';
-import { defaultDestination, nearestFeatured, readLastSetup } from '@/lib/fly/flight-plan';
+import { defaultDestination, readLastSetup } from '@/lib/fly/flight-plan';
 import { enterHangarFromTitle, freeFlightAvailable } from '@/lib/fly/front-door';
 import { aircraftName, isAircraftId } from '@/lib/fly/player-aircraft';
 import { adventureById } from '@/lib/fly/adventures.mjs';
@@ -45,6 +45,11 @@ import { useDeviceLayout } from '@/hooks/use-device-layout';
 import { CreditsPanel } from './CreditsPanel';
 import { GLASS_ON, stillMotion } from './LivingGlass';
 import { GlassSettingsSheet, GlassTitleCredits, SettingsSheet } from './TitleScreen';
+import { FINISH_SCREENS_ON } from '@/lib/fly/finish-line';
+import { Settings } from '@/components/fly/finish/screens/Settings';
+import { Credits } from '@/components/fly/finish/screens/Credits';
+import { takeControls } from '@/lib/fly/finish/screens/take-controls';
+import { SEEN, rankPlaces, skyOverPlaces } from '@/lib/fly/finish/screens/good-view';
 import './title.css';
 import './cinema-title.css';
 
@@ -83,7 +88,7 @@ const MIN_DOWN_MS = num(SHADE_CFG.minDownMs, 1100);
 const CAP_MS = num(SHADE_CFG.capSec, 30) * 1000;
 const SOUND = CFG.sound !== false;
 
-const DEG = Math.PI / 180;
+const OVERHEAD_M = 50000; // what one can call the sky over a place
 const pad2 = (n) => String(n).padStart(2, '0');
 
 // Page-lifetime memory: the entrance plays once per page load (exit to title
@@ -99,48 +104,6 @@ let entrancePlayed = false;
 function tourAutoAllowed() {
   if (typeof navigator === 'undefined' || navigator.webdriver !== true) return true;
   return typeof window !== 'undefined' && window.__flyTitleTourAuto === true;
-}
-
-function km(lat1, lon1, lat2, lon2) {
-  const dLat = (lat2 - lat1) * 111.32;
-  const dLon = (lon2 - lon1) * 111.32 * Math.cos(((lat1 + lat2) / 2) * DEG);
-  return Math.hypot(dLat, dLon);
-}
-
-/**
- * What the window is showing: a featured destination (its name, region and
- * line), an operations airport, or the nearest offline POI city. Offline and
- * keyless, like the Atlas.
- */
-function placeAt(lat, lon) {
-  const d = nearestFeatured(lat, lon, 25);
-  if (d) return { key: d.id, destId: d.id, name: d.name, region: d.region, blurb: d.blurb, tz: Number.isFinite(d.tz) ? d.tz : null };
-  for (const a of OPERATIONS_AIRPORTS) {
-    const p = a.a;
-    if (p && km(lat, lon, p.lat, p.lon) < 8) {
-      const l = airportLabel(a);
-      return { key: `airport:${a.id}`, destId: null, name: l?.name || a.name, region: `${l?.code || a.id} · Airfield`, blurb: null, tz: null };
-    }
-  }
-  let best = null;
-  let bestD = Infinity;
-  for (const c of CITIES) {
-    const k = km(lat, lon, c[1], c[2]);
-    if (k < bestD) {
-      bestD = k;
-      best = c;
-    }
-  }
-  if (!best) return { key: 'earth', destId: null, name: 'Somewhere on Earth', region: null, blurb: null, tz: null };
-  const near = bestD < 30;
-  return {
-    key: `city:${best[0]}`,
-    destId: null,
-    name: near ? best[0] : `Near ${best[0]}`,
-    region: near ? null : `${Math.round(bestD)} km out`,
-    blurb: null,
-    tz: Number.isFinite(best[3]) ? best[3] : null,
-  };
 }
 
 function clockAt(tz, lon) {
@@ -191,10 +154,11 @@ function useLiveView(runtime) {
         light: lightPhrase(sun?.sinEl),
         altFt: Number.isFinite(eyeY) && eyeY > 0 ? Math.round((eyeY * 3.28084) / 100) * 100 : null,
         traffic: Number.isFinite(tracks) && tracks > 0 ? tracks : 0,
+        overhead: (runtime?.traffic?.items ?? []).reduce((n, t) => n + (t.distM < OVERHEAD_M), 0),
         tempC: wx?.found && Number.isFinite(wx.tempC) ? Math.round(wx.tempC) : null,
         sky: wx?.found ? skyWord(wx.coverPct) : null,
       };
-      const sig = JSON.stringify([next.place.key, next.coords, next.time, next.light?.label, next.altFt, next.traffic, next.tempC, next.sky]);
+      const sig = JSON.stringify([next.place.key, next.coords, next.time, next.light?.label, next.altFt, next.traffic, next.overhead, next.tempC, next.sky]);
       setView((prev) => (prev && prev.sig === sig ? prev : { ...next, sig }));
     };
     tick();
@@ -483,6 +447,7 @@ function CinemaBody({ runtime }) {
     confirm();
     if (launchPassOn('FIRST_FLIGHT','skipHangar')) {
       const dest = destination ?? defaultDestination(runtime, useFlyStore.getState().spawn);
+      if (FINISH_SCREENS_ON && takeControls(runtime, { aircraftId: hereAircraft, dest })) return;
       if (runtime.launchSetup?.({ flightMode: 'free', aircraftId: hereAircraft, dest })) return;
     }
     enterHangarFromTitle('free', runtime);
@@ -509,18 +474,24 @@ function CinemaBody({ runtime }) {
     if (id === 'watch' && watch) return useFlyStore.setState({ airportBrowserOpen: true });
     return enterHangarFromTitle(id === 'ops' ? 'ops' : 'free', runtime);
   };
+  const [hop, setHop] = useState(null); // the stop the shade is opening onto
+  // Mounted over a ready world with nothing streaming: open from the first frame.
+  const [shade, setShade] = useState(() => (bootReady && !shadeWanted({ bootReady, staging: runtime?.staging, now: -Infinity, capMs: CAP_MS }) ? 'up' : 'down'));
+  const hopping = !!hop || shade === 'down';
   const select = FAST_START_ON || FIRST_FLIGHT_ON ? useTitleShellStore.getState().commit : run;
   const execute = useEffectEvent(run);
   useEffect(() => {
     const browsing = pending?.kind === 'mode' && pending.id === 'free' && !!runtime?.stageDestination;
     if (!(FAST_START_ON || FIRST_FLIGHT_ON) || (!bootReady && !browsing)) return;
+    // "Fly now" while a new place is loading waits for it, so the flight begins without a warp.
+    if (FINISH_SCREENS_ON && pending?.kind === 'fly' && hopping) return;
     useTitleShellStore.setState({ engine: 'ready', liveVisible: bootReady && (!isPhone || FAST_START_ACTIVE.phoneLive || watchRequested) });
     if (!pending) return;
     const intent = useTitleShellStore.getState().takeIntent();
     if (!intent) return;
     execute(intent.kind, intent.id);
     if (useFlyStore.getState().screen === 'title') useTitleShellStore.getState().resetPass();
-  }, [bootReady, pending, isPhone, runtime, watchRequested]);
+  }, [bootReady, pending, isPhone, runtime, watchRequested, hopping]);
   useEffect(() => () => {
     if ((FAST_START_ON || FIRST_FLIGHT_ON) && useFlyStore.getState().screen !== 'title') useTitleShellStore.getState().resetPass();
   }, []);
@@ -532,12 +503,15 @@ function CinemaBody({ runtime }) {
     // The dev sun pin, like the scene; unpinned, tourStops reads the clock itself.
     return tourStops({ style: mapStyle, now: Number.isFinite(pin) ? pin : undefined, minSunDeg: num(TOUR_CFG.minNightSunDeg, -4) });
   }, [mapStyle]);
+  // The tour goes by itself only to where something can be seen now. A player who asks for a place gets it.
+  const [seen, setSeen] = useState(null);
+  useEffect(() => {
+    if (!FINISH_SCREENS_ON) return;
+    skyOverPlaces(20000).then((report) => setSeen(new Set(rankPlaces(window.__flySunOverride ?? Date.now(), report ?? {}).filter((r) => r.score >= SEEN).map((r) => r.d.id))));
+  }, []);
   const auto = !reduced && tourAutoAllowed() && (isPhone ? TOUR_CFG.autoPhone === true : TOUR_CFG.autoDesktop !== false);
   const here = view ? tourIndexAt(stops, view.lat, view.lon) : -1;
-  const [hop, setHop] = useState(null); // the stop the shade is opening onto
   const [hopFrom, setHopFrom] = useState(null); // where that hop left from (the route map's arc)
-  // Mounted over a ready world with nothing streaming: open from the first frame.
-  const [shade, setShade] = useState(() => (bootReady && !shadeWanted({ bootReady, staging: runtime?.staging, now: -Infinity, capMs: CAP_MS }) ? 'up' : 'down'));
   const [stagePct, setStagePct] = useState(0);
   const [shownKey, setShownKey] = useState(0);
   const covered = settingsOpen || creditsOpen || logbookOpen || browserOpen || libraryOpen;
@@ -548,7 +522,7 @@ function CinemaBody({ runtime }) {
   }, [shade, auto, stops, here]);
   const live = useRef({});
   useEffect(() => {
-    live.current = { auto, covered, here, stops, bootReady, pos: view ? { lat: view.lat, lon: view.lon } : null };
+    live.current = { auto, covered, here, stops, bootReady, seen, pos: view ? { lat: view.lat, lon: view.lon } : null };
   });
   const hopRef = useRef(null);
   const shadeRef = useRef(shade);
@@ -639,8 +613,12 @@ function CinemaBody({ runtime }) {
           idleNeedMs: IDLE_MS,
         });
         if (ok && L.stops.length > 1) {
-          const to = tourStep(L.stops.length, L.here, 1);
-          if (to >= 0) hopTo(L.stops[to]);
+          let to = L.here;
+          for (let i = 0; i < L.stops.length; i++) {
+            to = tourStep(L.stops.length, to, 1);
+            if (!L.seen?.size || L.seen.has(L.stops[to].id)) break;
+          }
+          if (to !== L.here) hopTo(L.stops[to]);
         }
       }
     }, 250);
@@ -652,11 +630,18 @@ function CinemaBody({ runtime }) {
   const nextStop = stops[tourStep(stops.length, here, 1)];
   const progress = FAST_START_ON && !bootReady ? bootStatus :
     (!bootReady || !!hop) && <TitleLoadingStatus destination={hop?.name} progress={stagePct} />;
+  const finish = FINISH_SCREENS_ON && {
+    runtime, onStop: pickStop,
+    boot: !bootReady ? bootStatus : hop ? { pct: stagePct, caption: `Loading ${hop.name}` } : null,
+    // The settings are part of this title, not a sheet over it.
+    covered: creditsOpen || logbookOpen || browserOpen || libraryOpen,
+    settings: settingsOpen ? <Settings runtime={runtime} title onClose={() => useFlyStore.getState().setSettingsOpen(false)} /> : null,
+  };
   return (
     <TitlePresenter>
       <TitleView
         {...{ device, view, contPass, select, modes, stops, here, step, tick, unlock, markInput,
-          progress, covered, bootReady, auto, hop, shade, shownKey, attributions }}
+          progress, covered, bootReady, auto, hop, shade, shownKey, attributions, ...finish }}
         logbookOpen={logbookOpen || (FAST_START_ON && (browserOpen || libraryOpen))}
         fast={FAST_START_ON}
         motion={FAST_START_ON && !reduced ? 'done' : motion}
@@ -678,14 +663,15 @@ function CinemaBody({ runtime }) {
           />
         )}
       >
+        {FINISH_SCREENS_ON && creditsOpen && <Credits onClose={() => useFlyStore.getState().closeCredits()} />}
         {!GLASS_ON && settingsOpen && <SettingsSheet phone={isPhone} />}
         {!GLASS_ON && creditsOpen && !settingsOpen && (
           <div className="fly-title-modal" onClick={(e) => e.target === e.currentTarget && useFlyStore.getState().closeCredits()}>
             <CreditsPanel onClose={() => useFlyStore.getState().closeCredits()} />
           </div>
         )}
-        {GLASS_ON && <GlassSettingsSheet open={settingsOpen} phone={isPhone} />}
-        {GLASS_ON && <GlassTitleCredits open={creditsOpen && !settingsOpen} />}
+        {GLASS_ON && !FINISH_SCREENS_ON && <GlassSettingsSheet open={settingsOpen} phone={isPhone} />}
+        {GLASS_ON && !FINISH_SCREENS_ON && <GlassTitleCredits open={creditsOpen && !settingsOpen} />}
       </TitleView>
     </TitlePresenter>
   );
