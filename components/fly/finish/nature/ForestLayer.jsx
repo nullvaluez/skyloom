@@ -30,6 +30,7 @@ import { FINISH_LAND_ON } from '@/lib/fly/finish-line';
 import { frameData } from '@/lib/fly/finish/image/frame-block';
 import { openTexturePack } from '@/lib/fly/finish/texture-pack';
 import { FOREST_CFG, forestTier } from '@/lib/fly/finish/nature/forest-config';
+import { FAR_UNIFORMS } from '@/lib/fly/finish/nature/bare-crowns';
 import { CanopyMap } from '@/lib/fly/finish/nature/canopy-map';
 import { SUN_MAPS_ON } from '@/lib/fly/finish/light/gate';
 import { TreeShade } from '@/lib/fly/finish/light/tree-shade';
@@ -56,7 +57,7 @@ function createForest(runtime) {
   uniforms.uWfRows.value = engine.rows; uniforms.uWfPhoto.value = engine.photo; uniforms.uWfCover.value = cover;
   uniforms.uWfThin.value.set(tier.dense, tier.thin, tier.standDense, tier.standThin); uniforms.uWfHand.value.set(...tier.hand, ...tier.edge);
   uniforms.uWfSlope.value.set(...FOREST_CFG.slope); uniforms.uWfCast.value.set(...tier.cast); tier.lod.forEach((b, i) => uniforms.uNatLod.value[i].set(...b)); uniforms.uNatCast.value.set(...tier.castLod); uniforms.uNatBare.value.set(...tier.bare);
-  return { tier, uniforms, engine, ground, cover, table: new TreeTable(uniforms, tier.lines), canopy: new CanopyMap(uniforms), shade: SUN_MAPS_ON ? new TreeShade(uniforms) : null, epoch: null, draw: null, bake: null, trees: null, turf: null, weight: 0, there: 0, coverSig: null, vel: new Vector3(), last: null, bare: new Float32Array(2) };
+  return { tier, uniforms, engine, ground, cover, far: FAR_UNIFORMS, table: new TreeTable(uniforms, tier.lines), canopy: new CanopyMap(uniforms), shade: SUN_MAPS_ON ? new TreeShade(uniforms) : null, epoch: null, draw: null, bake: null, trees: null, turf: null, weight: 0, there: 0, coverSig: null, vel: new Vector3(), last: null, bare: new Float32Array(2) };
 }
 
 /** The two books of pictures, drawn one after the other. */

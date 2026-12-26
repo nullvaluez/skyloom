@@ -15,9 +15,9 @@ import './ui.css';
 import './pause.css';
 
 /** The local clock: the player's hour if one is set, else the time zone of the place. */
-function clock(place, lon) {
+function clock(place) {
   if (useFlyStore.getState().conditionsHour != null) return formatHour(getShownConditions().hour);
-  return new Date(Date.now() + (place.tz ?? Math.round(lon / 15)) * 3600e3).toISOString().slice(11, 16);
+  return new Date(Date.now() + place.tz * 3600e3).toISOString().slice(11, 16);
 }
 
 /** The pause: where you are, and what you can do. The camera has swung round to the aircraft (stage-camera.js). */
@@ -28,7 +28,7 @@ export function Pause({ runtime, onExit }) {
     const g = runtime.geo ?? { x: 0, y: 0, z: 0 };
     const where = placeAt(g.y, g.x);
     const ft = Math.round(hudModel(runtime).ft / 10) * 10;
-    return { place: where, facts: { ft: thousands(ft), time: clock(where, g.x) }, link: { kind: 'at', lat: g.y, lon: g.x, altFt: Math.min(45000, Math.max(500, ft)) } };
+    return { place: where, facts: { ft: thousands(ft), time: clock(where) }, link: { kind: 'at', lat: g.y, lon: g.x, altFt: Math.min(45000, Math.max(500, ft)) } };
   }, [runtime]);
   const store = useFlyStore.getState();
   const resume = () => runtime.titleCam?.leave ? runtime.titleCam.leave(() => store.setPhase('flying')) : store.setPhase('flying');

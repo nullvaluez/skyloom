@@ -42,6 +42,16 @@ register('../_node-resolve.mjs', import.meta.url);
     if (how === 'none') { assert.equal(seventh.status, 404, 'no such tile is an answer'); assert.deepEqual(asked.slice(6).map(of), ['services']); } else { assert.equal(seventh.status, 200, how); assert.deepEqual(asked.map(of).slice(0, 8), [...Array(6).fill("server"), "services", "server"], how); await fetchTile(photo(8)); assert.equal(of(asked.at(-1)), 'server', 'and is left alone'); }
     now += 80; open.forEach((f) => f()); await Promise.all(full); // the first name is the quick one
   }
+  { const told = [], tileAt = (z) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/1/2`;
+    globalThis.fetch = async (url, o = {}) => { told.push(o.priority); return { ok: true, status: 200 }; };
+    for (const [z, o] of [[17], [18], [16], [13], [17, { priority: 'high' }]]) await fetchTile(tileAt(z), o);
+    assert.deepEqual(told, ['low', 'low', undefined, undefined, 'high'], 'the finest ground stands behind what a first picture needs');
+    // Midtown, flying north-east: the tile he is over, the ones ahead of him, beside him and behind him.
+    const { lookFrom, underTheNose } = await import('../../lib/fly/finish/pace/lines.js'), rad = Math.PI / 180, lat = 40.7441, lon = -73.9866;
+    const tile = (north, east) => { const a = lat + north / 111320, o = lon + east / (111320 * Math.cos(lat * rad)), n = 2 ** 17; return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/17/${Math.floor((0.5 - Math.asinh(Math.tan(a * rad)) / 2 / Math.PI) * n)}/${Math.floor((o + 180) / 360 * n)}`; };
+    assert.equal(underTheNose(tile(0, 0)), false, 'before anybody has said where he is'); lookFrom(lat, lon, 45 * rad, 200);
+    assert.deepEqual([[0, 0], [600, 600], [2000, 2000], [700, -700], [-600, -600]].map(([n, e]) => underTheNose(tile(n, e))), [true, true, false, false, false], 'under the nose and a kilometre on');
+    lookFrom(lat, lon, 225 * rad, 200); assert.equal(underTheNose(tile(-600, -600)), true, 'after a turn'); told.length = 0; await fetchTile(tile(0, 0)); await fetchTile(tile(3000, 3000)); assert.deepEqual(told, [undefined, 'low']); }
   globalThis.fetch = real; globalThis.setTimeout = wait; performance.now = clock;
 }
 // The twin: same vertices to the last letter, so both programs give the same depth; live values shared with the tile; half the text's work gone.
@@ -87,7 +97,7 @@ register('../_node-resolve.mjs', import.meta.url);
 // "Has it linked?" is asked in the graphics process only at the start of a frame: anywhere else the answer waits for everything that was sent before.
 {
   const { installLinks } = await import('../../lib/fly/finish/pace/links.js'), DONE = 0x91b1, asked = [], ready = new Set(), met = [], programs = [], clock = performance.now; let now = 0, busy = false; performance.now = () => now;
-  const gl = { TIMEOUT_EXPIRED: 1, getExtension: () => ({}), fenceSync: () => ({}), deleteSync() {}, clientWaitSync: () => (busy ? 1 : 2), linkProgram() {}, deleteProgram() {}, getProgramParameter: (p, what) => { asked.push(p); return what === DONE ? ready.has(p) : 7; } };
+  const gl = { TIMEOUT_EXPIRED: 1, getExtension: () => ({}), fenceSync: () => ({}), deleteSync() {}, clientWaitSync: () => (busy ? 1 : 2), linkProgram() {}, deleteProgram() {}, getProgramParameter: (p, what) => { asked.push(p); now += gl.wait ?? 0; return what === DONE ? ready.has(p) : 7; } };
   const lane = installLinks({ getContext: () => gl, info: { programs } }), make = () => { const p = {}; gl.linkProgram(p); programs.push({ program: p, getUniforms: () => met.push(p) }); return p; }, frame = (ms = 16) => { now += ms; lane.startFrame(false); lane.endFrame(); }, linked = (p) => gl.getProgramParameter(p, DONE);
   frame(); const young = make(); assert.equal(linked(young), false); ready.add(young);
   assert.equal(linked(young), false, 'linked, but its uniforms are not here yet'); assert.equal(met.length, 0); frame(); assert.equal(met.length, 0, 'nor asked for before the card has finished a frame'); frame(); assert.deepEqual(met, [young]); assert.equal(linked(young), true);
@@ -97,7 +107,13 @@ register('../_node-resolve.mjs', import.meta.url);
   const gone = make(); for (let i = 0; i < 130; i++) make(); linked(gone); gl.deleteProgram(gone); asked.length = 0; for (let i = 0; i < 40; i++) frame(); assert.ok(!asked.includes(gone), 'nor one that is gone');
   const late = make(); ready.add(late); assert.equal(linked(late), false); busy = true; for (let i = 0; i < 100; i++) frame(); assert.ok(!met.includes(late), 'while the card still works on the last frame nobody asks');
   busy = false; frame(); assert.ok(met.includes(late), 'and then at once');
+  { // On a full card the first answer of a turn waits 20 ms, the others are there with it: eight programs must not take eight turns of four seconds.
+    const eight = Array.from({ length: 8 }, make); eight.forEach((p) => { ready.add(p); assert.equal(linked(p), false); }); let slow = true; const list = programs.splice(0); programs.push(...list.map((e) => ({ program: e.program, getUniforms: () => { if (slow) { slow = false; now += 20; } e.getUniforms(); } })));
+    busy = true; let ms = 0; for (; ms < 9000 && !eight.every((p) => met.includes(p)); ms += 16) { slow = true; frame(); } busy = false; assert.ok(ms < 2500, `eight programs on a full card after ${ms} ms`); }
   const alone = make(); ready.add(alone); now += 5000; linked(alone); assert.equal(linked(alone), true, 'without frames whoever asks gets it done');
+  { // Whoever draws without asking holds the picture, and is named. (Its first other question is the one that waits.)
+    const slow = make(); programs.at(-1).name = 'life-table'; gl.wait = 40; assert.deepEqual(lane.heldBy(), []); assert.equal(gl.getProgramParameter(slow, 0x8b86), 7); gl.wait = 0;
+    assert.deepEqual(lane.heldBy().map(({ name, ms, asked }) => [name, ms, asked]), [['life-table', 40, false]]); assert.equal(linked(slow), true, 'it has linked by then'); gl.getProgramParameter(slow, 0x8b86); assert.equal(lane.heldBy().length, 1); }
   assert.equal(gl.getProgramParameter(ground, 0x8b82), 7, 'other questions pass through'); lane.on = false; asked.length = 0; linked(ground); assert.equal(asked.length, 1); performance.now = clock;
 }
 // Compiled once. ANGLE builds a program when it links, on a thread of its own, for one colour target and for float attributes; at a first draw that is

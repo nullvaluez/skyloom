@@ -98,6 +98,19 @@ assert.equal(hung, CABLES.length);
   const [x, y, z] = sent[0];
   assert.ok(Math.abs(y) < 1e-4 && Math.abs(x * out[1] - z * out[0] - 4) < 1e-3, 'a quarter past points to the right');
 }
+// 8b. The lamps of a landmark go by the clocks of its town: the tower of Paris sparkles at the stroke of twelve, New York changes its colours then, and the windows of the homes stay lit that night, and only that night, until three.
+{
+  const { landmarkClock } = await import('../../lib/fly/finish/landmarks/night.js'), { holyNight, yearsNight } = await import('../../lib/fly/finish/homes/nights.js'), was = globalThis.window; globalThis.window = {};
+  const at = (lat, lon, utc) => { window.__flySunOverride = Date.parse(utc); return landmarkClock({ geo: { x: lon, y: lat } }); };
+  for (const [name, lat, lon, midnight] of [['Paris', 48.858, 2.294, '2026-12-31T23:00:00Z'], ['New York', 40.748, -73.986, '2027-01-01T05:00:00Z'], ['Tokyo', 35.659, 139.745, '2026-12-31T15:00:00Z'], ['Sydney', -33.857, 151.215, '2026-12-31T13:00:00Z']]) {
+    const t = Date.parse(midnight), say = (s) => at(lat, lon, new Date(t + s * 1000).toISOString()), before = say(-20), after = say(20);
+    assert.ok(before.month === 12 && before.day === 31 && !before.sparkle && before.hour > 23.9, `${name}, twenty seconds before twelve: ${JSON.stringify(before)}`);
+    assert.ok(after.month === 1 && after.day === 1 && after.sparkle === 1 && after.hour < 0.1, `${name}, twenty seconds after twelve: ${JSON.stringify(after)}`);
+    assert.equal(say(301).sparkle, 0, `${name}: five minutes, not longer`);
+  }
+  const ohio = (utc) => yearsNight(Date.parse(utc), -5); assert.deepEqual(['2026-12-31T22:59:00Z', '2026-12-31T23:01:00Z', '2027-01-01T07:59:00Z', '2027-01-01T08:01:00Z', '2026-12-31T06:00:00Z'].map(ohio), [false, true, true, false, false]);
+  assert.ok(holyNight(Date.parse('2026-12-25T06:00:00Z'), -83) && !holyNight(Date.parse('2027-01-01T06:00:00Z'), -83)); globalThis.window = was;
+}
 // 9. Nobody draws a place that is gone. Others keep its mesh on lists of their own and ask for its parent: LAND's look down
 // on the decks (land/decks.js) went on drawing three cities without their buffers after as many jumps.
 {

@@ -44,9 +44,9 @@ function reflect(sources) {
   return { uniforms, attributes };
 }
 
-// An array of the scene has one name in all contexts.
-const known = new WeakMap();
-let arrays = 0;
+// An array of the scene has one name in all contexts, and a constant one number, as on every card.
+const known = new WeakMap(), constant = {};
+let arrays = 0, constants = 0x100000;
 const tag = (o) => { if (o === null || typeof o !== 'object') return o; if (o.byteLength === 4) return 'blank'; /* each renderer's own 1x1 stand-in */ if (!known.has(o)) known.set(o, `${o.constructor.name}#${++arrays}`); return known.get(o); };
 
 /** What a buffer holds, in a word: whose array it came from, and a number made of all that stands in it now. A change that never reached the card shows. */
@@ -59,7 +59,7 @@ const bytesOf = (d, from = 0, n = d.length - from) => new Uint8Array(d.buffer, d
 
 export function recordingContext(canvas) {
   const S = { program: null, vao: null, unit: 0, units: [], array: null, framebuffer: null, fixed: new Map() }, draws = [], faults = [];
-  let made = 0, constants = 0x100000;
+  let made = 0;
   const thing = (kind) => ({ kind, id: ++made }), defaultVAO = { kind: 'vao', id: 0, attribs: new Map(), index: null };
   S.vao = defaultVAO;
   const copy = (v) => (typeof v === 'number' || typeof v === 'boolean' ? Number(v) : Array.from(v)), fixed = (k) => (...a) => { S.fixed.set(k, a.join()); };
@@ -118,7 +118,7 @@ export function recordingContext(canvas) {
     get(o, k) {
       if (k in o) return o[k];
       if (typeof k !== 'string') return undefined;
-      if (/^[A-Z][A-Z0-9_]*$/.test(k)) { const t = /^TEXTURE(\d+)$/.exec(k); return (o[k] = t ? 0x84c0 + Number(t[1]) : NAMED[k] ?? ++constants); }
+      if (/^[A-Z][A-Z0-9_]*$/.test(k)) { const t = /^TEXTURE(\d+)$/.exec(k); return (o[k] = t ? 0x84c0 + Number(t[1]) : NAMED[k] ?? (constant[k] ??= ++constants)); }
       return (o[k] = () => undefined);
     },
   });

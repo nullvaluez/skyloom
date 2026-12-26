@@ -25,6 +25,8 @@
 /* The finish pass's first paint: its night ground and its name, where the title will have them. */
 .first-words { display: none; }
 [data-finish-words] .launch-screen { background: #12181c; }
+[data-first-photo] .launch-screen { background: #12181c var(--first) center/cover no-repeat; } /* the title's photograph, one's own or ours (screens/first-paint.js) */
+[data-first-photo] .launch-screen::after { content: "\00a9  Esri, Maxar, Earthstar Geographics \00b7  \00a9  OpenStreetMap contributors"; position: absolute; right: 16px; bottom: 10px; color: #f6f7f3; font: 400 11px/1.4 system-ui, sans-serif; text-shadow: 0 0 4px #000a; }
 [data-finish-words] .launch-screen .loading-scene { display: none; }
 [data-finish-words] .first-words { --u: calc(min(100vh, 56.25vw) / 1080); display: block; position: absolute; color: #f6f7f3;
   left: calc(max(0px, (100vw - 1920 * var(--u)) / 2) + 64 * var(--u)); top: calc(44 * var(--u)); }

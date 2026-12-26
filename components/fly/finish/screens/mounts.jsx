@@ -84,9 +84,13 @@ export function Shell({ runtime, onExit }) {
   useFlightInput(runtime);
   useEffect(() => {
     if (!title || !FINISH_SCREENS_CFG.hall) return undefined;
-    const timer = setTimeout(fetchHall, 6000);
-    return () => clearTimeout(timer);
-  }, [title]);
+    // Its five megabytes come after the world in the picture, not in front of it.
+    const since = performance.now(), timer = setInterval(() => {
+      if (performance.now() - since < 45000 && (runtime.worldLoading !== false || runtime.arrivals?.missing(null).length)) return;
+      clearInterval(timer); fetchHall();
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [title, runtime]);
   // The way to a lounge ends in the room, not with the eye waiting high above it until its floor is found.
   useEffect(() => runtime.arrivals?.expect('lounge', () => !runtime.airportWatch?.active || (runtime.airportWatch.validated === true && runtime.loungeRoom?.shown !== false), { waitMs: 45000 }), [runtime]);
   return (

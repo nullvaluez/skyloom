@@ -35,7 +35,13 @@ def quad(folder, name, H, L, chest, belly, rump, wide, neck, head, coat, leg=Non
         a = 2 * math.pi * p; g = math.radians(graze); P = {1: (-g * .72 + .03 * math.sin(a), .10 * math.sin(a), 0), 2: (-g * .28 + .05 * math.sin(3 * a), .06 * math.sin(2 * a), 0), 3: (.05, 0, .28 * math.sin(2 * a) * max(0, math.sin(a))), FL: (.10, 0, 0), FR: (-.07, 0, 0), HL: (-.05, 0, 0), HR: (.05, 0, 0)}
         if more: P.update(more['eat'](p))
         return P
-    save(folder, name, out, bones, {'walk': (24, walk), 'eat': (24, eat)}, stride=round(S / .6, 3), tilt=round(L / 2, 3))
+    def run(p):  # a gallop: the hind pair, the fore pair, then all four gathered under the body, clear of the ground
+        a = 2 * math.pi * p; P = {0: (.085 * math.sin(a - .5), 0, .02 * math.sin(a) * sway, 0, .055 * H * math.sin(a + 2.2), 0), 1: (.10 - .13 * nod * math.sin(a + .3), 0, 0), 2: (-.06 + .07 * nod * math.sin(a + .9), 0, 0), 3: (.75 + .22 * math.sin(a + 1.), 0, .10 * math.sin(2 * a))}
+        for bone, ph, h, lean in ((HL, 0, .68 * Ht, .10), (HR, .90, .68 * Ht, .10), (FL, .56, .60 * H, .02), (FR, .44, .60 * H, .02)):
+            q = (p + ph) % 1; f = .5 - q / .26 if q < .26 else -.5 + (q - .26) / .74 - math.sin(2 * math.pi * (q - .26) / .74) / (2 * math.pi); up = 0 if q < .26 else math.sin(math.pi * (q - .26) / .74); P[bone] = (lean + f * 1.30 + .22 * up, 0, 0); P[bone + 1] = (-1.45 * up * (1 if bone in (FL, FR) else .80), 0, 0)
+        if more and 'run' in more: P.update(more['run'](p))
+        return P
+    save(folder, name, out, bones, {'walk': (24, walk), 'eat': (24, eat), 'run': (20, run)}, stride=round(S / .6, 3), tilt=round(L / 2, 3), runs=round(.60 * H * 2 * math.sin(.65) / .26, 3))
 
 
 def ears(at, long, wide, colour, bone=2, up=.5):

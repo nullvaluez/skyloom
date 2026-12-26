@@ -61,3 +61,4 @@ scripts/r24-out/
 
 # LOOK PASS: local dev-server log
 .look-dev.log
+__pycache__/

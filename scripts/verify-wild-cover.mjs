@@ -46,8 +46,8 @@ ok('and is not made twice', reads === 1);
 down = true; const lost = await load({ z: 14, bx: 9, by: 9 }); ok('a failure is never cached', lost.status === 503 && lost.headers.get('cache-control') === 'no-store'); down = false;
 const flood = await Promise.all(Array.from({ length: 40 }, (_, i) => load({ z: 14, bx: 100 + i, by: 3 }))); ok('a flood is turned away, not queued', flood.filter((r) => r.status === 429).length === 8 && flood.every((r) => r.status === 200 || r.headers.get('cache-control') === 'no-store'));
 const guard = providerGuard(3), asks = await Promise.all([1, 2, 3, 4].map(() => guard({ headers: new Headers() }, 'k', () => load({ z: 14, bx: 1, by: 2 })))); ok('one client is limited', asks.map((r) => r.status).join() === '200,200,200,429');
-const rule = (await import('../next.config.mjs')).default; const sources = (await rule.headers()).filter((h) => h.headers.some((x) => x.key === 'Cache-Control' && x.value.includes('s-maxage=3'))).map((h) => new RegExp('^' + h.source.replace(/:path(\(.*\))?\*?/, (_, g) => g ?? '.*') + '$'));
-ok('no site-wide header overrides that year', sources.length === 1 && !sources[0].test('/api/land-cover') && !sources[0].test('/api/city-height') && sources[0].test('/api/weather'));
+const rule = (await import('../next.config.mjs')).default; const sources = (await rule.headers()).filter((h) => h.headers.some((x) => /cache-control/i.test(x.key))).map((h) => new RegExp('^' + h.source.replace(/:path(\(.*\))?\*?/, (_, g) => g ?? '.*') + '$'));
+ok('no site-wide header overrides that year', sources.length > 0 && !sources.some((s) => s.test('/api/land-cover') || s.test('/api/city-height')));
 
 // 5. The client. A fake route, a fake map service (all grass) and a fake store.
 const saved = { fetch: globalThis.fetch, caches: globalThis.caches, OffscreenCanvas: globalThis.OffscreenCanvas, createImageBitmap: globalThis.createImageBitmap };

@@ -31,8 +31,7 @@ import { NextResponse } from 'next/server';
  *      claiming a hit.
  *
  * Registry data is near-static, so: a long CDN cache, a long in-process memo
- * (the /api/:path* s-maxage=3 header in next.config would otherwise cap the
- * edge TTL — the memo makes the real-world hit rate independent of it), and a
+ * (the memo makes the real-world hit rate independent of the edge), and a
  * shorter negative TTL so a freshly-registered tail appears within hours.
  *
  * NEVER throws to the client: total miss / all-upstreams-down both degrade to

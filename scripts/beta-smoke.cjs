@@ -109,7 +109,11 @@ async function ready(){for(let i=0;i<120;i++){try{if((await fetch(base)).ok)retu
   await page.getByTestId('hangar').waitFor();
   await page.getByLabel('Find an airport or runway').fill('LOWI');
   const picker=page.getByRole('region',{name:'Worldwide airports'});
-  await press(picker.getByRole('button',{name:/Innsbruck.*LOWI/}).first());
+  // The search answers with a row or with a reason: fail with the reason, not after five silent minutes.
+  const innsbruck=picker.getByRole('button',{name:/Innsbruck.*LOWI/}).first();
+  await innsbruck.or(picker.getByRole('alert')).first().waitFor();
+  if(!await innsbruck.count())throw Error('Airport search failed: '+await picker.getByRole('alert').innerText());
+  await press(innsbruck);
   await page.waitForFunction(()=>document.querySelector('#departure-airport')?.value.startsWith('LOWI:') ||
     document.querySelector('.airport-picker [role="alert"]'),null,{polling:100});
   const airportError=picker.getByRole('alert');

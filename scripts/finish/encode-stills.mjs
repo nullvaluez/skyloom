@@ -41,15 +41,16 @@ async function parts(raw, name, { shot, far, native: [mw, mh], aircraft }) {
 }
 const made = {};
 for (const [place, hours] of Object.entries(meta)) {
-  for (const [hour, { sunElDeg, sha, ...taken }] of Object.entries(hours)) {
-    const raw = path.join(dir, `${place}-${hour}.png`), name = `${place}-${hour}`, still = { src: {}, avif: {}, credit: CREDIT, sunElDeg, buildId: sha };
+  if (!Object.keys(hours).length) continue; // refused by the photographer
+  for (const [hour, { sunElDeg, climbs, sha, ...taken }] of Object.entries(hours)) {
+    const raw = path.join(dir, `${place}-${hour}.png`), name = `${place}-${hour}`, still = { src: {}, avif: {}, credit: CREDIT, sunElDeg, ...(climbs ? { climbs } : {}), buildId: sha };
     for (const [format, width, most] of FILES) still[format === 'avif' ? 'avif' : 'src'][width] = await encode(raw, name, format, width, most);
     const flies = await parts(raw, name, taken); if (flies) still.alive = flies;
     still.src[1920] = still.src[1280]; // only browsers of the past read these
     still.blur = `data:image/webp;base64,${(await sharp(raw).resize(18, 5).blur(1).webp({ quality: 50 }).toBuffer()).toString('base64')}`;
     (made[place] ??= {})[hour] = still;
   }
-  const card = path.join(dir, `${place}-gold.png`), line = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><rect y="600" width="1200" height="30" fill="#12181c" fill-opacity=".72"/><text x="16" y="620" font-family="Arial" font-size="12" fill="#e6e9e5">Skyloom · Imagery © Esri, Maxar, Earthstar Geographics · Terrain © Esri · Map © OpenStreetMap contributors</text></svg>`);
+  const card = path.join(dir, `${place}-${hours.gold ? 'gold' : 'day'}.png`), line = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><rect y="600" width="1200" height="30" fill="#12181c" fill-opacity=".72"/><text x="16" y="620" font-family="Arial" font-size="12" fill="#e6e9e5">Skyloom · Imagery © Esri, Maxar, Earthstar Geographics · Terrain © Esri · Map © OpenStreetMap contributors</text></svg>`);
   const { width, height } = await sharp(card).metadata(), w = Math.round((height * 1200) / 630); // the aircraft stands right of the middle
   await sharp(card).extract({ left: Math.min(width - w, Math.round((width - w) / 2 + height * 0.3)), top: 0, width: w, height }).resize(1200, 630).composite([{ input: line }]).jpeg({ quality: 86 }).toFile(path.join(out, `${place}-card.jpg`));
   made[place].card = `/stills/${place}-card.jpg`;

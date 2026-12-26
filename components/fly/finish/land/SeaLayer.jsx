@@ -8,8 +8,10 @@ import { cinemaEnvironment } from '@/lib/fly/cinema-frame';
 import { EARTH_UNIFORMS } from '@/lib/fly/earth-surface-material';
 import { SEA_UNIFORMS, SeaField } from '@/lib/fly/finish/land/sea-field';
 import { nightPalette } from '@/lib/fly/finish/land/night-palette';
+import { LAMP_WAVE, WAVE_ON } from '@/lib/fly/finish/land/lamp-wave';
 import { QuayLamps } from '@/lib/fly/finish/land/quay-lamps';
 import { clarityAt, murkAt } from '@/lib/fly/finish/land/region';
+import { BedMap } from '@/lib/fly/finish/sea/bed-map';
 import { Among } from '@/lib/fly/finish/land/by-name';
 import { SeaDrawing } from '@/lib/fly/finish/land/sea-drawing';
 import { Skyline } from '@/lib/fly/finish/land/skyline';
@@ -26,11 +28,14 @@ const STANDS = /^(wp-bridge-|landmark-|landmarks-[a-z]+$|monument-|land-boats|la
 export function SeaLayer({ runtime, flight }) {
   const gl = useThree((s) => s.gl), sea = useMemo(() => { const field = new SeaField(); return { field, over: new SeaDrawing(), skyline: new Skyline(field), look: new Vector3(), lamp: new Vector3(), windX: NaN, windZ: 0, shoreAt: -9, stands: new Among(stands), bodiesAt: -9, drift: 0, lane: 0, turn: null, epoch: null }; }, []);
   useEffect(() => {
-    sea.field.prepare(gl); sea.quay = new QuayLamps(gl);
-    const lost = () => { sea.field.reset(); sea.skyline.reset(); };
+    sea.field.prepare(gl); sea.quay = new QuayLamps();
+    sea.bed = new BedMap(() => runtime.engine?.imagerySource?.getUrl?.(0, 0, 1)?.replace(/\/tile\/\d+\/\d+\/\d+/, '/tile/{z}/{y}/{x}') ?? ''); sea.bed.start(gl);
+    const lost = () => { sea.field.reset(); sea.skyline.reset(); sea.bed.reset(); };
     gl.domElement.addEventListener('webglcontextrestored', lost);
-    return () => { gl.domElement.removeEventListener('webglcontextrestored', lost); sea.over.dispose(); sea.skyline.dispose(); sea.field.dispose(); sea.quay.dispose(); };
-  }, [gl, sea]);
+    // The curtain waits for the lagoon: without its bed a reef is dark blue water.
+    const arrived = runtime.arrivals?.expect('sea', () => sea.bed?.settled !== false, { waitMs: 9000 });
+    return () => { arrived?.(); gl.domElement.removeEventListener('webglcontextrestored', lost); sea.over.dispose(); sea.skyline.dispose(); sea.field.dispose(); sea.quay.dispose(); sea.bed.dispose(); sea.bed = null; };
+  }, [gl, sea, runtime]);
 
   // The drawn waves under a hull or a float: height (m), slope, how fast it rises. The more water round it, the more of them.
   useEffect(() => {
@@ -49,7 +54,7 @@ export function SeaLayer({ runtime, flight }) {
     if (!anchor || !field.ready) return;
     const now = clock.elapsedTime, dt = Math.min(delta, 0.1), wx = runtime.weather?.wx, k = trueHorizontalK(), U = SEA_UNIFORMS, epoch = useFlyStore.getState().warpEpoch;
     const windX = Number.isFinite(wx?.windX) ? wx.windX : 5, windZ = Number.isFinite(wx?.windZ) ? wx.windZ : 0;
-    if (epoch !== sea.epoch) { sea.epoch = epoch; sea.windX = NaN; sea.bodiesAt = -9; skyline.reset(); }
+    if (epoch !== sea.epoch) { sea.epoch = epoch; sea.windX = NaN; sea.bodiesAt = -9; skyline.reset(); sea.bed?.reset(); }
     const ease = Number.isFinite(sea.windX) ? 1 - Math.exp(-dt / 8) : 1;
     sea.windX = ease === 1 ? windX : sea.windX + (windX - sea.windX) * ease; sea.windZ += (windZ - sea.windZ) * ease;
     field.advance(dt, sea.windX, sea.windZ);
@@ -67,6 +72,7 @@ export function SeaLayer({ runtime, flight }) {
     if (low && now - sea.shoreAt > 2) { sea.shoreAt = now; sea.stands.of(scene); }
     camera.updateMatrixWorld(); camera.getWorldDirection(look);
     const lat = flight.latDeg ?? 0, lon = (flight.pos.x / (Math.PI * 6378137)) * 180;
+    sea.bed?.update({ renderer: gl, now, time: field.time, dt, eye: { x: camera.position.x + anchor.x, z: camera.position.z + anchor.z }, look, high: (camera.position.y - (flight.groundElev ?? 0)) / k, k, lat, lon, day: (Date.now() / 86400000) % 365.25, wind, windFrom: (Math.atan2(-sea.windX, sea.windZ) * 180) / Math.PI, clear: clarityAt(lat, lon), anchor, held: !!runtime.worldLoading, wet: (runtime.earthSurface?.nearWaterCells ?? 0) > 0 });
     sea.odd = !sea.odd; // the shore every other frame, the larger waves in between
     field.frame(gl, () => {
       if (bodies) {
@@ -74,14 +80,14 @@ export function SeaLayer({ runtime, flight }) {
         u.uRef.value = ref; u.uWind.value.set(U.uSeaWind.value.x, U.uSeaWind.value.y, U.uSeaWind.value.z, murkAt(lat, lon)); u.uMetre.value = (k * map.z) / map.w;
         material.blendAlpha = first ? 1 : 0.12; field.draw(gl, field.bodies, 4); sea.bodiesAt = now; sea.bodies = 1;
       }
-      U.uSeaEye.value.set(field.time % 1024, clarityAt(lat, lon), 0, low ? 1 + 2.4 * cinemaEnvironment.night : 0);
+      U.uSeaEye.value.set(field.time % 1024, clarityAt(lat, lon), 0, low ? 1 + 1.3 * cinemaEnvironment.night : 0); // by night the lamps of a shore stand in the water as columns, never brighter than what they mirror
       if (!low) return;
-      const level = (flight.groundElev ?? 0) > 12 ? flight.groundElev : 0, lamp = sea.lamp.fromArray(nightPalette(lat, lon).lamp).multiplyScalar(cinemaEnvironment.night);
+      const level = (flight.groundElev ?? 0) > 12 ? flight.groundElev : 0, lamp = sea.lamp.fromArray(nightPalette(lat, lon).lamp).multiplyScalar(WAVE_ON ? +(LAMP_WAVE.value.x > 0) : cinemaEnvironment.night);
       const steep = Math.abs(look.y) > 0.7, half = steep ? Math.PI : Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) + 0.25;
       if (sea.odd || runtime.worldLoading) skyline.update({ renderer: gl, scene, eye: camera.position, anchor, water: level, extra: runtime.land?.kits && sea.quay.update(runtime.land.kits, anchor, level, lamp, now), maps: runtime.groundMaps?.uniforms, ref, yaw: Math.atan2(look.z, look.x), halfView: half, now, roots: [runtime.satBuildings?.object, runtime.satSkyline?.object, runtime.horizonFill?.object, ...sea.stands.list] });
       skyline.place(anchor);
     }, sea.odd);
-    if (window.__flyStats) window.__flyStats.sea = { ...field.stats, skyline: skyline.stats, over: sea.over.stats };
+    if (window.__flyStats) window.__flyStats.sea = { ...field.stats, skyline: skyline.stats, over: sea.over.stats, bed: sea.bed?.stats };
   }, -0.83);
   return null;
 }

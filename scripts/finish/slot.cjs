@@ -33,8 +33,20 @@ function calm(fps) {
   };
 }
 
+/** Which program held a picture (lib/fly/finish/pace/links.js) stands in the log of every capture: the first dozen a page. */
+function listen() {
+  const { chromium } = require('playwright'), tell = (page) => { let n = 0; page.on('console', (m) => { const t = m.text(); if (/^held(?: \d+ ms by|:) /.test(t) && ++n <= 12) console.log(`  ${t}`); }); return page; };
+  const { launch, launchPersistentContext } = chromium, context = (c) => { c.pages().forEach(tell); c.on('page', tell); return c; };
+  chromium.launch = async function (...o) {
+    const browser = await launch.apply(this, o), { newContext } = browser;
+    browser.newContext = async function (...a) { return context(await newContext.apply(this, a)); }; // newPage() comes through here as well
+    return browser;
+  };
+  chromium.launchPersistentContext = async function (...o) { return context(await launchPersistentContext.apply(this, o)); };
+}
+
 /** What easy.json asks of this process. page: it opens browser pages itself. */
-function gentle(page = true) { const { fps } = easy(); if (!fps) return; os.setPriority(os.constants.priority.PRIORITY_LOW); if (page) try { calm(fps); } catch { /* no browser in this one */ } }
+function gentle(page = true) { if (page) try { listen(); } catch { /* no browser in this one */ } const { fps } = easy(); if (!fps) return; os.setPriority(os.constants.priority.PRIORITY_LOW); if (page) try { calm(fps); } catch { /* no browser in this one */ } }
 
 /** Free commit in GB, asked once in six seconds for all who wait. */
 function freeCommitGB() {

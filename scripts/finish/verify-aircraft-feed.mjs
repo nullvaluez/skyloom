@@ -22,6 +22,16 @@ check('a feed that is a minute and a half behind gives way to one that is not', 
 now += 200000; answer = { 'adsb.lol': { lag: 90, hex: 'aaaaaa' }, 'adsb.fi': { status: 500 }, 'airplanes.live': { status: 403 } }; const late = await ask();
 check('and is taken, as delayed, when no other answers', late.ac[0].hex === 'aaaaaa' && late.availability === 'delayed');
 now += 60000; asked.length = 0; await ask(); check('a feed that wants a key is left alone', !asked.some((a) => a.name === 'airplanes.live'));
+{
+  // Two aircraft over thinly flown land go; one feed wants a key, one counts its day.
+  const left = { n: 500 }, lol = []; let there = true;
+  globalThis.fetch = async (url) => { const who = /adsb\.lol/.test(url) ? 'lol' : /adsb\.fi/.test(url) ? 'fi' : 'live'; if (who === 'live') return new Response(null, { status: 403 }); if (who === 'lol') { left.n--; lol.push(now); }
+    return new Response(JSON.stringify({ now, ac: there ? [{ hex: 'abc123' }] : [] }), { headers: { 'content-type': 'application/json', ...(who === 'lol' ? { 'x-ratelimit-remaining': String(left.n), 'x-ratelimit-reset': '60000' } : {}) } }); };
+  now += 700000; const seen = await ask(61); there = false; let gone = null, last;
+  for (let s = 0; s < 1500; s += 3) { now += 3000; last = await ask(61); if (gone == null && !last.ac.length) gone = s + 3; }
+  check('who has left is gone when the feeds that can speak say so', seen.ac.length === 1 && gone != null && gone <= 30, `after ${gone} s`);
+  check('and an empty sky costs the counted feed little', lol.length <= 7 && last.availability === 'live', `${lol.length} questions in 25 minutes`);
+}
 Date.now = realNow; console.warn = warn;
 
 // ---- the sky ---------------------------------------------------------------------
@@ -48,6 +58,18 @@ const off = (t, at) => Math.abs(t.rx / K - 230 * at);
   check('the feed comes back: the one it knows is where it was drawn', off(e.tracks.get('abc123'), 1200.1) < 5 && e.tracks.get('gone01')?.stale === 0);
   for (let s = 203; s < 290; s += 3) e.ingest(batch(1000 + s, [row(1000 + s)], 0), 5 + s); e.update(295, null);
   check('and the one it no longer knows leaves in its own time', !e.tracks.has('gone01') && e.tracks.has('abc123'));
+}
+{
+  // After a jump every feed rests: the first answer is one our server has kept for 200 s.
+  const e = sky(); e.ingest({ ...batch(1000, [row(1000)], 0), keptSec: 200 }, 5); e.update(5.1, null);
+  check('an answer kept for 200 s shows its aircraft, where they are by now', e.items.length === 1 && off(e.items[0], 1200.1) < 30 && e.items[0].opacity === 1, e.items.length ? `${off(e.items[0], 1200.1).toFixed(0)} m off` : 'nobody there');
+  e.ingest(batch(1203, [row(1203)], 0), 8); e.update(8.1, null);
+  check('and the next fresh one moves nobody', off(e.items[0], 1203.1) < 30, `${off(e.items[0], 1203.1).toFixed(0)} m off`);
+}
+{
+  const e = sky(), b = batch(1000, [row(1000)], 0), a = new Float32Array(b.buffer); a[3] = 8; a[8] = 1; e.ingest(b, 5); // on the ground, 8 m/s
+  let way = 0; for (let s = 0; s <= 120; s += 0.5) { e.update(5 + s, null); way = (e.items[0].rx - a[0]) / K; }
+  check('who taxies waits when nobody hears him, and does not roll over the grass', way > 100 && way < 130, `${way.toFixed(0)} m in two minutes`);
 }
 {
   const e = sky(); e.ingest(batch(1000, [row(1000, { up: 10 })], 0), 5); let last = null, jump = 0;

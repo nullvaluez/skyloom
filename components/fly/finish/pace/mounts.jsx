@@ -4,6 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { installPaceScene, paceRoom } from '@/lib/fly/finish/pace/install';
 import { cadenceState } from '@/lib/fly/frame-api';
 import { FINISH_PACE_CFG } from '@/lib/fly/finish-line';
+import { lookFrom } from '@/lib/fly/finish/pace/lines';
 import { packBudget } from '@/lib/fly/finish/texture-pack';
 import { behindCurtain } from '@/lib/fly/one-reveal-state';
 import { useFlyStore } from '@/stores/fly-store';
@@ -29,7 +30,7 @@ function PaceRig({ runtime }) {
   useFrame(() => { const covered = behindCurtain(); paceRoom?.begin(1000 / (cadenceState().targetFps || 60), covered); gl.__flyLinks?.startFrame(covered); }, -1000);
   useFrame(() => { gl.__flyLinks?.endFrame(); paceRoom?.end(); }, 1001);
   // Nobody sees a long frame behind the curtain, so what has been decoded goes to the card at once.
-  useFrame(() => { packBudget.ms = behindCurtain() ? 12 : 2; if (FINISH_PACE_CFG.jump !== false) runtime.arrivals?.after(useFlyStore.getState().warpEpoch); });
+  useFrame(() => { const f = runtime.flight; if (f) lookFrom(f.latDeg, f.lonDeg, f.heading, f.agl); packBudget.ms = behindCurtain() ? 12 : 2; if (FINISH_PACE_CFG.jump !== false) runtime.arrivals?.after(useFlyStore.getState().warpEpoch); });
   return null;
 }
 

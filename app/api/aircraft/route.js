@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { providerURL } from '@/lib/fly/provider-config.mjs';
+import { TRAFFIC_CELL_DEG, trafficCell } from '@/lib/fly/traffic-cell.mjs';
 import { providerGuard } from '../provider-guard.mjs';
 
 const serveCell = providerGuard(60);
@@ -8,12 +9,25 @@ const serveCell = providerGuard(60);
 // fails over inside the client's ~12s abort budget.
 const ATTEMPT_TIMEOUT_MS = 3500;
 
-// Rate-limit cooldowns per source (module state — per server instance).
-const COOLDOWN_RATE_MS = 45_000;
-const COOLDOWN_FAIL_MS = 15_000;
+// Cooldowns per source (module state — per server instance), by how often in a row it has refused or failed.
+// adsb.fi answers again within six seconds of a 429: 45 s for the first one left a whole sky empty after a jump.
+const COOLDOWN_RATE_MS = [6_000, 12_000, 24_000, 45_000];
+const COOLDOWN_FAIL_MS = [15_000, 30_000, 60_000, 120_000];
+// The feeds allow one question a second. Whoever comes sooner waits for his turn; nobody waits longer than TURN_MAX_MS.
+const GAP_MS = 1_100;
+const TURN_MAX_MS = 2_500;
+// A feed that counts by the day (adsb.lol: 500) says how many are left. Its answers are shared for longer, it is not
+// asked where an answer is younger than KNOWN_MS, and its last ones are kept for places nobody has an answer for.
+const SHARE_COUNTED_MS = 8_000;
+const KNOWN_MS = 20_000;
+const RESERVE = 60;
+// All feeds agree that nobody flies here: not asked again for a while. A feed that counts by the day is taken at its word for longer.
+const EMPTY_MS = 15_000;
+const NOBODY_MS = 5 * 60_000;
 
-// Serve last-good payload when every upstream is cooling / down.
-const STALE_MAX_MS = 90_000;
+// Served when every feed rests or is down, with its age: the sky flies on from it for as long (TRAFFIC.quietMaxSec).
+const STALE_MAX_MS = 300_000;
+const CELLS_MAX = 500;
 
 // Everybody in one cell shares an answer this long. Next's own fetch cache may not do it: it hands out what it has
 // first, however old, and asks afterwards, so a cell last visited ten minutes ago threw every aircraft ten minutes back.
@@ -27,26 +41,36 @@ const COOLDOWN_KEY_MS = 10 * 60_000;
 const FRESH = { 'Cache-Control': 'no-cache', 'CDN-Cache-Control': 'public, s-maxage=3, stale-while-revalidate=10' };
 
 const cooldownUntil = new Map();
-/** @type {string | null} */
-let preferredSource = null;
+/** Feeds that want a key, until when: they cannot say anything, so nobody waits for their word. */
+const lockedUntil = new Map();
+/** When a counted feed last said "nobody", by cell. @type {Map<string, number>} */
+const nobodyAt = new Map();
+/** Refusals and failures in a row, by feed. */
+const strikes = new Map();
+/** When a feed may be asked next. */
+const freeAt = new Map();
+/** What is left of a day's allowance. @type {Map<string, { left: number, until: number }>} */
+const allowance = new Map();
+/** Cells where every feed said "nobody". @type {Map<string, { payload: object, ts: number, source: string }>} */
+const lastEmpty = new Map();
 /** @type {Map<string, { payload: object, ts: number, source: string }>} */
 const lastGood = new Map();
 
 /**
- * Keyless community readsb aggregators. Preference is sticky to the last
- * healthy source — adsb.lol often 420/429s or hangs >5s, so pinning a
- * working failover (adsb.fi / airplanes.live) avoids burning every poll
- * on a dead primary.
+ * Keyless community readsb aggregators, always asked in this order: adsb.fi
+ * counts by the second, adsb.lol by the day (500, December 2026), so it is
+ * the reserve; airplanes.live wants a key now (403). Whoever hangs or fails
+ * rests for longer each time, so a dead first one costs little.
  */
 const SOURCES = [
-  {
-    name: 'adsb.lol',
-    url: (lat, lon, dist) => providerURL(process.env.SKYLOOM_ADSB_LOL_URL || 'https://api.adsb.lol/v2/lat/{lat}/lon/{lon}/dist/{dist}',{lat,lon,dist}).toString(),
-  },
   {
     name: 'adsb.fi',
     url: (lat, lon, dist) =>
       providerURL(process.env.SKYLOOM_ADSB_FI_URL || 'https://opendata.adsb.fi/api/v2/lat/{lat}/lon/{lon}/dist/{dist}',{lat,lon,dist}).toString(),
+  },
+  {
+    name: 'adsb.lol',
+    url: (lat, lon, dist) => providerURL(process.env.SKYLOOM_ADSB_LOL_URL || 'https://api.adsb.lol/v2/lat/{lat}/lon/{lon}/dist/{dist}',{lat,lon,dist}).toString(),
   },
   {
     name: 'airplanes.live',
@@ -59,11 +83,33 @@ function isRateLimited(status) {
   return status === 429 || status === 420;
 }
 
-function orderedSources() {
-  if (!preferredSource) return SOURCES;
-  const pref = SOURCES.find((s) => s.name === preferredSource);
-  if (!pref) return SOURCES;
-  return [pref, ...SOURCES.filter((s) => s.name !== preferredSource)];
+/** A feed rests: longer each time, or as long as it asks for itself. */
+function rest(name, table, response) {
+  const n = strikes.get(name) ?? 0, asked = Number(response?.headers?.get?.('retry-after')) * 1000;
+  strikes.set(name, n + 1);
+  cooldownUntil.set(name, Date.now() + Math.max(table[Math.min(n, table.length - 1)], Math.min(asked || 0, 120_000)));
+}
+
+/** Keeps what a feed says about its day (x-ratelimit-remaining, -reset in seconds). */
+function count(name, response) {
+  const left = Number(response.headers.get('x-ratelimit-remaining') ?? NaN), reset = Number(response.headers.get('x-ratelimit-reset') ?? NaN);
+  if (Number.isFinite(left)) allowance.set(name, { left, until: Date.now() + (Number.isFinite(reset) ? reset : 3600) * 1000 });
+}
+const counted = (name) => { const a = allowance.get(name); return a && a.until > Date.now() ? a : null; };
+/** Whether a question to this feed is worth one of its day. */
+function worthIt(name, known) {
+  const day = counted(name);
+  if (!day) return true;
+  return known ? day.left >= RESERVE && Date.now() - known.ts > KNOWN_MS : day.left > 0;
+}
+
+/** Waits for this feed's turn; false when that would take too long. */
+async function turn(name) {
+  const now = Date.now(), at = Math.max(now, freeAt.get(name) ?? 0);
+  if (at - now > TURN_MAX_MS) return false;
+  freeAt.set(name, at + GAP_MS);
+  if (at > now) await new Promise((ok) => setTimeout(ok, at - now));
+  return true;
 }
 
 async function fetchWithTimeout(url, options = {}, timeoutMs = ATTEMPT_TIMEOUT_MS) {
@@ -80,7 +126,7 @@ function cacheKey(lat, lon, dist) {
   return `${lat}|${lon}|${dist}`;
 }
 
-/** Nearest last-good within ~0.1° when the exact cell has no cache. */
+/** The last good answer of this cell, or of a neighbour while it has none. */
 function findStale(lat, lon, dist) {
   const exact = lastGood.get(cacheKey(lat, lon, dist));
   const now = Date.now();
@@ -95,7 +141,7 @@ function findStale(lat, lon, dist) {
     const [eLat, eLon, eDist] = key.split('|');
     if (eDist !== String(dist)) continue;
     const d = Math.hypot(Number(eLat) - qLat, Number(eLon) - qLon);
-    if (d < bestD && d <= 0.1) {
+    if (d < bestD && d < TRAFFIC_CELL_DEG * 1.5) {
       bestD = d;
       best = entry;
     }
@@ -106,7 +152,7 @@ function findStale(lat, lon, dist) {
 function softUnavailable(lastStatus, stale) {
   if (stale) {
     return NextResponse.json(
-      { ...stale.payload, stale: true, availability: 'delayed', error: 'serving_stale' },
+      { ...stale.payload, stale: true, availability: 'delayed', error: 'serving_stale', ageMs: Date.now() - stale.ts },
       {
         status: 200,
         headers: {
@@ -153,11 +199,8 @@ export async function GET(request) {
       !Number.isInteger(+dist) || +dist < 1 || +dist > 250) {
     return NextResponse.json({ error: 'Invalid coordinates or radius' }, { status: 400 });
   }
-  // Round to ~5km (0.05°) so fly-mode motion reuses
-  // our last-good map. At 100–250nm radius this offset is noise; 0.01° was
-  // still minting a fresh upstream URL every couple seconds in flight.
-  const qLat = (Math.round(Number(lat) * 20) / 20).toFixed(2);
-  const qLon = (Math.round(Number(lon) * 20) / 20).toFixed(2);
+  const qLat = trafficCell(lat).toFixed(2);
+  const qLon = trafficCell(lon).toFixed(2);
   const radius = String(Number(dist));
   const key = cacheKey(qLat, qLon, radius);
   return serveCell(request, key, () => loadTraffic(qLat, qLon, radius, key));
@@ -167,7 +210,9 @@ async function loadTraffic(qLat, qLon, dist, key) {
 
   const now = Date.now();
   const shared = lastGood.get(key);
-  if (shared && now - shared.ts < SHARE_MS) return NextResponse.json(shared.payload, { headers: { ...FRESH, 'x-adsb-source': shared.source } });
+  if (shared && now - shared.ts < (counted(shared.source) ? SHARE_COUNTED_MS : SHARE_MS)) return NextResponse.json(shared.payload, { headers: { ...FRESH, 'x-adsb-source': shared.source } });
+  const nobody = lastEmpty.get(key);
+  if (nobody && now - nobody.ts < EMPTY_MS) return NextResponse.json(nobody.payload, { headers: { ...FRESH, 'x-adsb-source': nobody.source, 'x-adsb-empty': 'all-sources' } });
   let lastStatus = 0;
   let attempted = 0;
   // First source that answered 200 with a valid but EMPTY aircraft list. Held
@@ -177,20 +222,24 @@ async function loadTraffic(qLat, qLon, dist, key) {
   let emptyCandidate = null;
   /** The least late of the feeds that lag. @type {{ payload: object, source: string, lag: number } | null} */
   let late = null;
+  /** How many feeds could say anything at all about this cell. */
+  let asleep = 0;
+  const known = findStale(qLat, qLon, dist);
 
-  for (const source of orderedSources()) {
-    if ((cooldownUntil.get(source.name) ?? 0) > now) continue;
+  for (const source of SOURCES) {
+    if ((lockedUntil.get(source.name) ?? 0) > Date.now()) continue;
+    if (counted(source.name) && Date.now() - (nobodyAt.get(key) ?? -Infinity) < NOBODY_MS) continue;
+    if ((cooldownUntil.get(source.name) ?? 0) > Date.now() || !worthIt(source.name, known) || !(await turn(source.name))) { asleep += 1; continue; }
     attempted += 1;
     try {
       const upstreamUrl = source.url(qLat, qLon, dist);
       const response = await fetchWithTimeout(upstreamUrl, { cache: 'no-store' });
+      count(source.name, response);
 
       if (!response.ok) {
         lastStatus = response.status;
-        cooldownUntil.set(
-          source.name,
-          Date.now() + (isRateLimited(response.status) ? COOLDOWN_RATE_MS : response.status === 401 || response.status === 403 ? COOLDOWN_KEY_MS : COOLDOWN_FAIL_MS)
-        );
+        if (response.status === 401 || response.status === 403) lockedUntil.set(source.name, Date.now() + COOLDOWN_KEY_MS);
+        else rest(source.name, isRateLimited(response.status) ? COOLDOWN_RATE_MS : COOLDOWN_FAIL_MS, response);
         console.warn(`ADS-B source ${source.name} ${response.status} — failing over`);
         continue;
       }
@@ -204,10 +253,11 @@ async function loadTraffic(qLat, qLon, dist, key) {
           ? data.aircraft
           : null;
       if (!ac) {
-        cooldownUntil.set(source.name, Date.now() + COOLDOWN_FAIL_MS);
+        rest(source.name, COOLDOWN_FAIL_MS);
         console.warn(`ADS-B source ${source.name} returned no aircraft array — failing over`);
         continue;
       }
+      strikes.delete(source.name);
 
       const payload = { ...data, ac, aircraft: undefined, source: source.name, retrievedAt: Date.now(), availability: 'live' };
 
@@ -222,9 +272,7 @@ async function loadTraffic(qLat, qLon, dist, key) {
       // Accepting that as success is a TOTAL live-traffic kill, not a
       // degradation: the client engine's stale ladder only ever ages tracks
       // out, so a run of empty batches deletes every aircraft in the sky
-      // (measured 281 -> 253 -> 0). And because `preferredSource` is sticky,
-      // one empty answer pinned the broken source to the FRONT of the
-      // rotation, so the two healthy aggregators were never even asked.
+      // (measured 281 -> 253 -> 0).
       //
       // So an empty result is held as a CANDIDATE and the rotation continues.
       // Only if every source agrees the cell is empty do we return it — over
@@ -234,6 +282,7 @@ async function loadTraffic(qLat, qLon, dist, key) {
       // cooling every source over quiet airspace would strand the rotation.
       if (ac.length === 0) {
         if (!emptyCandidate) emptyCandidate = { payload, source: source.name };
+        if (counted(source.name)) { nobodyAt.delete(key); nobodyAt.set(key, Date.now()); if (nobodyAt.size > CELLS_MAX) nobodyAt.delete(nobodyAt.keys().next().value); }
         console.warn(`ADS-B source ${source.name} returned 0 aircraft — trying next source`);
         continue;
       }
@@ -245,16 +294,16 @@ async function loadTraffic(qLat, qLon, dist, key) {
         continue;
       }
 
-      preferredSource = source.name;
       // Only NON-EMPTY payloads become last-good. Caching an empty one would
       // poison the stale path, which exists to hold the last real frame
       // through an outage.
+      lastGood.delete(key);
       lastGood.set(key, { payload, ts: Date.now(), source: source.name });
 
-      // Bound the stale map (fly crosses many cells).
-      if (lastGood.size > 80) {
-        const oldest = [...lastGood.entries()].sort((a, b) => a[1].ts - b[1].ts);
-        for (let i = 0; i < oldest.length - 60; i++) lastGood.delete(oldest[i][0]);
+      // Nobody gets an answer older than STALE_MAX_MS, so nobody keeps one. A map holds its keys in the order they came.
+      for (const [cell, entry] of lastGood) {
+        if (lastGood.size <= CELLS_MAX && Date.now() - entry.ts < STALE_MAX_MS) break;
+        lastGood.delete(cell);
       }
 
       return NextResponse.json(payload, {
@@ -265,20 +314,19 @@ async function loadTraffic(qLat, qLon, dist, key) {
       });
     } catch (error) {
       lastStatus = error.name === 'AbortError' ? 504 : 502;
-      cooldownUntil.set(source.name, Date.now() + COOLDOWN_FAIL_MS);
+      rest(source.name, COOLDOWN_FAIL_MS);
       console.warn(`ADS-B source ${source.name} ${error.name ?? 'error'} — failing over`);
     }
   }
 
   if (late) return NextResponse.json(late.payload, { headers: { ...FRESH, 'x-adsb-source': late.source } });
 
-  // Every reachable source agreed the cell is empty. That is a real answer —
-  // return it, but do NOT pin `preferredSource` to whoever said it first: if
-  // one aggregator is empty because it is broken rather than because the sky
-  // is, pinning it would put it back at the head of the rotation and make the
-  // outage self-sustaining. Leaving the preference alone lets the last
-  // genuinely healthy source keep the lead.
+  // Every feed that could be asked agreed that the cell is empty. That is a
+  // real answer. It is kept only when no feed was asleep: one that is empty
+  // because it is broken must not speak for the others.
   if (emptyCandidate) {
+    if (known && asleep) return softUnavailable(lastStatus, known); // somebody flew here a minute ago
+    if (!asleep) { lastEmpty.set(key, { ...emptyCandidate, ts: Date.now() }); if (lastEmpty.size > 80) lastEmpty.delete(lastEmpty.keys().next().value); }
     return NextResponse.json(emptyCandidate.payload, {
       headers: {
         ...FRESH,
@@ -293,5 +341,5 @@ async function loadTraffic(qLat, qLon, dist, key) {
     console.warn('ADS-B all sources cooling — serving stale/empty');
   }
 
-  return softUnavailable(lastStatus, findStale(qLat, qLon, dist));
+  return softUnavailable(lastStatus, known);
 }

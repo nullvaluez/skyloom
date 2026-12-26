@@ -54,7 +54,7 @@ function NewModel({ id, slug, livery, gear = 1, canopy = 0, lights = 0, env, onR
   useFrame((_, dt) => {
     if (!hero) return;
     hero.pose({ flex: -gear, gear: 1 - gear, folded: gear > 0.004 ? 0 : 1, door: gear > 0.02 ? 1 : 0, canopy, droop: gear, nozzle: 0.55 }, dt);
-    hero.u.uLamp.value.set(3 * lights, 5 * lights, 1.2 * lights, 0.06);
+    hero.u.uLamp.value.set(3 * lights, 5 * lights, 1.2 * lights, 0.06); hero.u.uBeacon.value.setScalar(3 * lights);
     hero.u.uCabin.value = 0.05 + 0.7 * lights;
     hero.u.uPaintGlow.value = 0.5 * lights;
   });

@@ -6,9 +6,9 @@
  * The first visit is a real first one: the profile is empty, and a line in every shader (the same one for all visits of this profile) keeps the
  * graphics driver from knowing any program from earlier runs. --title goes through the title screen and presses its first button as soon
  * as it can be pressed; without it the game opens in the air. --slow=4 makes the main thread four times slower (not the shader compiler).
- * --alone: every GPU slot, for a number to hand in. --shot: a picture the moment the curtain is up, one 3 s and one 20 s later, to raw/visit-*.png.
+ * --brief: ends a second after the curtain. --up=10: the browser has been open for ten seconds and has drawn. --alone: every GPU slot, for a number to hand in. --shot: a picture the moment the curtain is up, one 3 s and one 20 s later, to raw/visit-*.png.
  * The texts of all programs of the first visit go to raw/visit-shaders/, for the compile lab.
- * --profile  names the long tasks and the work before the curtain, for the first visit (needs a build with FLY_SOURCE_MAPS=1).
+ * --profile  names the long tasks and the work before the curtain, for the first visit (needs a build with FLY_SOURCE_MAPS=1; --build=DIR says where it lies).
  * --gpu  for the first visit: the shaders that the graphics process compiled a second time on its main thread, while everything stood still (pace-watch.cjs, graphics).
  * --fade  holds the full ground program back until the curtain of the first visit is up, films the change from a standing aircraft
  *         (raw/fade-*.jpg) and says how long every frame of it took, which programs linked and how large the steps in the picture were.
@@ -16,7 +16,7 @@
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { chromium } = require('playwright'), { watch, sample, graphics, named, askers, filmFade, fadeReport } = require('./pace-watch.cjs');
 const args = Object.fromEntries(process.argv.slice(2).map((s) => { const [k, ...v] = s.replace(/^--/, '').split('='); return [k, v.join('=') || true]; }));
-const [width, height] = String(args.size || '1600x900').split('x').map(Number), out = path.resolve(args.out || path.join(__dirname, '../../../../../.graphics-review/finish/pace/raw')), dirOf = path.join(__dirname, '../..', `.next-serve${args.port || 3509}`, 'static', 'chunks');
+const [width, height] = String(args.size || '1600x900').split('x').map(Number), out = path.resolve(args.out || path.join(__dirname, '../../../../../.graphics-review/finish/pace/raw')), dirOf = path.join(args.build || path.join(__dirname, '../..', `.next-serve${args.port || 3509}`), 'static', 'chunks');
 
 (async () => {
   await require('./slot.cjs').take('gpu', !!args.alone);
@@ -29,6 +29,8 @@ const [width, height] = String(args.size || '1600x900').split('x').map(Number), 
       if (args.slow) { const c = await ctx.newCDPSession(page); await c.send('Emulation.setCPUThrottlingRate', { rate: Number(args.slow) }); }
       const u = new URL(`http://127.0.0.1:${args.port || 3509}`); u.searchParams.set('graphicsReview', '1'); if (args.flags) u.searchParams.set('flags', args.flags);
       const cdp = (args.profile || args.gpu) && visit === 1 ? await ctx.newCDPSession(page) : null, gpu = cdp && args.gpu ? await graphics(page, cdp) : null;
+      // A player's browser is open already and has its graphics process: a new one takes some six seconds to make its first context, and the page waits for that.
+      if (args.up) { await page.goto('data:text/html,<canvas id=c></canvas><script>c.getContext("webgl2").clear(16384)</script>'); await page.waitForTimeout(Number(args.up) * 1000); }
       const t0 = Date.now(); await page.goto(u.href, { waitUntil: 'commit', timeout: 120000 });
       const stop = cdp && args.profile ? await sample(page, cdp) : null;
       let pressed = 0;
@@ -37,7 +39,7 @@ const [width, height] = String(args.size || '1600x900').split('x').map(Number), 
       const shot = (name) => (args.shot ? page.screenshot({ path: path.join(out, `visit-${visit}-${name}.png`), timeout: 60000 }).catch(() => {}) : null);
       await page.waitForTimeout(900); await shot('open');
       if (args.fade && visit === 1) { fadeReport(await page.evaluate(filmFade), out); }
-      await page.waitForTimeout(3000); await shot('3s'); await page.waitForTimeout(17000); await shot('20s'); await page.waitForTimeout(Math.max(0, Number(args.after || 25) - 21) * 1000);
+      if (!args.brief) { await page.waitForTimeout(3000); await shot('3s'); await page.waitForTimeout(17000); await shot('20s'); await page.waitForTimeout(Math.max(0, Number(args.after || 25) - 21) * 1000); }
       await gpu?.();
       const seen = await stop?.(); if (seen) fs.writeFileSync(path.join(out, 'visit.cpuprofile'), JSON.stringify(seen.profile));
       const v = await page.evaluate(() => { const V = window.__visit, paint = performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? 0; const net = performance.getEntriesByType('resource').filter((e) => e.startTime < V.marks.curtain).map((e) => [new URL(e.name).pathname.split('.').pop().slice(0, 5), e.transferSize, e.decodedBodySize, e.startTime, e.responseEnd]); return { ...V, paint, net, heap: performance.memory.usedJSHeapSize / 1e6 }; });

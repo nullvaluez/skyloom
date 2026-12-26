@@ -48,7 +48,9 @@ import { GlassSettingsSheet, GlassTitleCredits, SettingsSheet } from './TitleScr
 import { FINISH_SCREENS_ON } from '@/lib/fly/finish-line';
 import { Settings } from '@/components/fly/finish/screens/Settings';
 import { Credits } from '@/components/fly/finish/screens/Credits';
+import { patience } from '@/lib/fly/finish/screens/own-still';
 import { takeControls } from '@/lib/fly/finish/screens/take-controls';
+import { hoursAhead } from '@/lib/fly/finish/newyear/when';
 import { SEEN, rankPlaces, skyOverPlaces } from '@/lib/fly/finish/screens/good-view';
 import './title.css';
 import './cinema-title.css';
@@ -150,7 +152,7 @@ function useLiveView(runtime) {
         lon,
         place: c.place,
         coords: formatLatLon(lat, lon),
-        time: clockAt(c.place.tz, lon),
+        time: clockAt(hoursAhead(lat, lon), lon),
         light: lightPhrase(sun?.sinEl),
         altFt: Number.isFinite(eyeY) && eyeY > 0 ? Math.round((eyeY * 3.28084) / 100) * 100 : null,
         traffic: Number.isFinite(tracks) && tracks > 0 ? tracks : 0,
@@ -569,6 +571,7 @@ function CinemaBody({ runtime }) {
       lastPoll = now;
       const L = live.current;
       const h = hopRef.current;
+      const capMs = patience(CAP_MS, !!useTitleShellStore.getState().intent); // FINISH LINE (SCREENS): while a photograph of the place stands there it goes on until the world is whole
       if (h) {
         if (!h.staged && now - h.closedAt >= DOWN_MS) {
           h.staged = true;
@@ -581,14 +584,14 @@ function CinemaBody({ runtime }) {
         if (h.staged && hopRef.current) {
           const mine = s && s.key === h.dest.id;
           setStagePct(mine ? Math.round((s.progress || 0) * 100) : 100);
-          const done = !mine || s.ready || now - s.since >= CAP_MS;
+          const done = !mine || s.ready || now - s.since >= capMs;
           if (done && now - h.closedAt >= MIN_DOWN_MS) {
             hopRef.current = null;
             setHop(null);
           }
         }
       }
-      const want = !!hopRef.current || shadeWanted({ bootReady: L.bootReady, staging: runtime?.staging, now, capMs: CAP_MS });
+      const want = !!hopRef.current || shadeWanted({ bootReady: L.bootReady, staging: runtime?.staging, now, capMs });
       const next = want ? 'down' : 'up';
       if (next !== shadeRef.current) {
         shadeRef.current = next;
@@ -599,7 +602,8 @@ function CinemaBody({ runtime }) {
         }
       }
       const tabHidden = typeof document !== 'undefined' && document.hidden;
-      if (!want && !L.covered && !tabHidden) shownMs.current += dt;
+      // FINISH LINE (PACE): a place whose world still comes in has hardly been seen; the tour does not travel on from it.
+      if (!want && !L.covered && !tabHidden) shownMs.current += runtime?.arrivals?.missing(null).some((n) => n !== 'programs' && n !== 'shadows') ? dt / 4 : dt;
       if (!hopRef.current && !want && !useTitleShellStore.getState().intent) {
         const ok = tourMayAdvance({
           auto: L.auto,

@@ -122,31 +122,46 @@ function change(w, rnd) {
 }
 
 const empty = (d) => (d.call.includes('Elements') ? d.args[1] : d.args[2]) === 0; // three asks for no pieces only by itself
+/**
+ * Targets and pictures without an array have a number, in the order in which they were made. three makes the program of an object with nothing to draw
+ * and binds what belongs to it, the lane does not: from then on all its numbers are smaller. So a number says nothing by itself: what counts is that
+ * f34 of three is f33 of the lane at every use, and that nothing else is.
+ */
+function handles() {
+  const there = new Map(), back = new Map(), NAME = /\b[ft]\d+\b/g;
+  const one = (x, y) => { if (!there.has(x) && !back.has(y)) { there.set(x, y); back.set(y, x); } return there.get(x) === y && back.get(y) === x; };
+  const same = (x, y) => { if (typeof x !== 'string' || typeof y !== 'string') return x === y; const a = x.match(NAME) ?? [], b = y.match(NAME) ?? []; return a.length === b.length && x.replace(NAME, '#') === y.replace(NAME, '#') && a.every((n, i) => one(n, b[i])); };
+  return Object.assign(same, { there });
+}
+{
+  const same = handles();
+  check('a number counts through its use: f34 is f33 always, and nothing else is', same('f34', 'f33') && same('t2,f34', 't9,f33') && !same('f34', 'f34') && !same('f33', 'f33') && !same('t2', 't2') && !same('Uint8Array#3', 'Uint8Array#4') && same('canvas', 'canvas'));
+}
 // three leaves the normal matrix of the last main pass in place for the shadows. With two renderers on one scene that is the other one's.
-function compare(a, b, label, shadowNormals = true) {
+function compare(a, b, label, same, shadowNormals = true) {
   const A = a.filter((d) => !empty(d)), B = b.filter((d) => !empty(d));
   if (A.length !== B.length) { if (process.env.PACE_DEBUG) { const f = (d) => d.map((x) => `${x.target}:${x.program.length}:${x.index ?? x.buffers.map((b) => b[2])[0]}`), p = f(A), q = f(B); console.log('only three:', p.filter((x) => !q.includes(x))); console.log('only the lane:', q.filter((x) => !p.includes(x))); } return `${label}: ${A.length} draws by three, ${B.length} by the lane`; }
   for (let i = 0; i < A.length; i++) {
     const x = A[i], y = B[i];
     if (x.program !== y.program && process.env.PACE_DEBUG) { const p = x.program.split('\n'), q = y.program.split('\n'); let n = 0; for (let j = 0; j < Math.max(p.length, q.length) && n < 8; j++) if (p[j] !== q[j]) { n++; console.log(j, '<', p[j], '>', q[j]); } console.log(A.map((d) => d.program.length + (empty(d) ? '-' : '')).join(' ')); console.log(B.map((d) => d.program.length).join(' ')); }
     // The edges of a wireframe are made by each renderer for itself: its lines (mode 1) have an index of their own.
-    for (const k of ['call', 'program', 'target', 'state', 'index']) if (x[k] !== y[k] && !(k === 'index' && x.args[0] === 1)) return `${label}, draw ${i}: ${k} ${k === 'program' ? 'differs' : `${x[k]} | ${y[k]}`}`;
+    for (const k of ['call', 'program', 'target', 'state', 'index']) if (!(k === 'target' ? same(x[k], y[k]) : x[k] === y[k]) && !(k === 'index' && x.args[0] === 1)) return `${label}, draw ${i}: ${k} ${k === 'program' ? 'differs' : `${x[k]} | ${y[k]}`}`;
     if (JSON.stringify(x.args) !== JSON.stringify(y.args)) return `${label}, draw ${i}: arguments ${x.args} | ${y.args}`;
     if (JSON.stringify(x.buffers) !== JSON.stringify(y.buffers)) return `${label}, draw ${i}: buffers ${JSON.stringify(x.buffers)} | ${JSON.stringify(y.buffers)}`;
-    for (const k of Object.keys(x.uniforms)) if ((shadowNormals || k !== 'normalMatrix' || x.target === 'canvas') && JSON.stringify(x.uniforms[k]) !== JSON.stringify(y.uniforms[k])) return `${label}, draw ${i}: ${k} ${JSON.stringify(x.uniforms[k])} | ${JSON.stringify(y.uniforms[k])}`;
+    for (const k of Object.keys(x.uniforms)) if ((shadowNormals || k !== 'normalMatrix' || x.target === 'canvas') && !same(typeof x.uniforms[k] === 'string' ? x.uniforms[k] : JSON.stringify(x.uniforms[k]), typeof y.uniforms[k] === 'string' ? y.uniforms[k] : JSON.stringify(y.uniforms[k]))) return `${label}, draw ${i}: ${k} ${JSON.stringify(x.uniforms[k])} | ${JSON.stringify(y.uniforms[k])}`;
   }
   return null;
 }
 
 const SEEDS = Number(process.env.PACE_SEEDS || 12), FRAMES = Number(process.env.PACE_FRAMES || 24);
-let problem = null, faults = 0, short = 0, long = 0, skipped = 0, total = 0; const why = {};
+let problem = null, renamed = 0, handled = 0, faults = 0, short = 0, long = 0, skipped = 0, total = 0; const why = {};
 for (let seed = 1; seed <= SEEDS && !problem; seed++) {
   const rnd = random(seed * 7919), w = world(rnd), a = make(false), b = make(true), camera = new T.PerspectiveCamera(60, 16 / 9, 0.1, 2000), mirror = new T.PerspectiveCamera(40, 1, 0.1, 500);
   // three learns a camera's depth direction while it draws with it the first time; the two renderers share the cameras.
   for (const c of [camera, mirror, w.sun.shadow.camera]) { c._reversedDepth = true; c.updateProjectionMatrix(); }
   mirror.position.set(3, -4, 5);
   const targets = [a, b].map(() => new T.WebGLRenderTarget(64, 64, { type: T.HalfFloatType })), inner = [a, b].map(() => new T.WebGLRenderTarget(32, 32));
-  const doNested = rnd() < 0.5;
+  const doNested = rnd() < 0.5, same = handles();
   for (let frame = 0; frame < FRAMES && !problem; frame++) {
     for (let i = Math.floor(rnd() * 5); i > 0; i--) change(w, rnd);
     rnd.hold = rnd(); camera.position.x = Math.sin(frame) * 3; camera.updateMatrixWorld(); mirror.updateMatrixWorld();
@@ -159,12 +174,13 @@ for (let seed = 1; seed <= SEEDS && !problem; seed++) {
       if (frame % 3 === 0) r.renderer.render(w.scene, mirror);
     });
     total += a.draws.length;
-    problem = compare(a.draws, b.draws, `seed ${seed} frame ${frame}`);
+    problem = compare(a.draws, b.draws, `seed ${seed} frame ${frame}`, same);
   }
+  renamed += [...same.there].filter(([x, y]) => x !== y).length; handled += same.there.size;
   short += b.lane.stats.short; long += b.lane.stats.long; skipped += b.lane.stats.empty; faults += b.faults.length;
   for (const [k, v] of Object.entries(b.lane.stats.why)) why[k] = (why[k] ?? 0) + v;
 }
-check(`every draw equal, ${SEEDS} worlds of ${FRAMES} frames, ${total} draws`, !problem, problem);
+check(`every draw equal, ${SEEDS} worlds of ${FRAMES} frames, ${total} draws; ${renamed} of ${handled} targets and empty pictures have another number`, !problem, problem);
 check('nothing is bound that has been deleted', faults === 0, `${faults} times`);
 // This world shows every material to the canvas and to a target and switches lights: far more changes than the game makes.
 check('a good part takes the short way', short > 0.25 * long, `${short} short, ${long} long`);
@@ -183,7 +199,7 @@ check('a good part takes the short way', short > 0.25 * long, `${short} short, $
     r.draws.length = 0;
     try { for (let i = 0; i < 3; i++) r.renderer.render(scene, camera); } catch (e) { errors.push(e.message); }
   }
-  const [a, b] = sides, bad = errors[0] ?? compare(a.draws, b.draws, 'card'), offsets = [...new Set(b.draws.map((d) => d.args.join()))];
+  const [a, b] = sides, bad = errors[0] ?? compare(a.draws, b.draws, 'card', handles()), offsets = [...new Set(b.draws.map((d) => d.args.join()))];
   check(`an index that lives on the card only, ${b.draws.length} draws, ${b.lane.stats.short} the short way`, !bad && b.draws.length === 12 && b.lane.stats.short > 0 && offsets.length === 2, bad ?? offsets.join(' | '));
 }
 console.log(`  ${short} short, ${long} by three, ${skipped} empty ones left out; by three because: ${Object.entries(why).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${v}`).join(', ')}`);
@@ -211,12 +227,12 @@ function forest(w, rnd) {
   };
 }
 {
-  let bad = null, draws = 0, moved = 0, nodes = 0;
+  let bad = null, draws = 0, moved = 0, nodes = 0, renumbered = 0;
   for (let seed = 1; seed <= SEEDS && !bad; seed++) {
     const rnd = random(seed * 104729), w = world(rnd), step = forest(w, rnd), a = make(false), b = make(true), camera = new T.PerspectiveCamera(60, 16 / 9, 0.1, 2000), mirror = new T.PerspectiveCamera(40, 1, 0.1, 500);
     for (const c of [camera, mirror, w.sun.shadow.camera]) { c._reversedDepth = true; c.updateProjectionMatrix(); }
     mirror.position.set(4, 9, -70); mirror.lookAt(0, 0, -40);
-    const inner = [a, b].map(() => new T.WebGLRenderTarget(32, 32)), stray = new T.Group(); stray.add(new T.Mesh(w.box(), new T.MeshStandardMaterial())); stray.position.z = -20; stray.traverse((o) => { o.frustumCulled = false; });
+    const inner = [a, b].map(() => new T.WebGLRenderTarget(32, 32)), same = handles(), stray = new T.Group(); stray.add(new T.Mesh(w.box(), new T.MeshStandardMaterial())); stray.position.z = -20; stray.traverse((o) => { o.frustumCulled = false; });
     // LAND's far shore: the scene with another list of children for one render, some of them no part of the tree, with and without their own shadows.
     const instead = (R, list, shadows) => { const { children } = w.scene, was = R.shadowMap.autoUpdate; w.scene.children = list; R.shadowMap.autoUpdate = shadows; stray.position.x += 1; try { R.render(w.scene, mirror); } finally { w.scene.children = children; R.shadowMap.autoUpdate = was; } };
     const lane = installScene(b.renderer, w.scene);
@@ -233,11 +249,12 @@ function forest(w, rnd) {
         r.renderer.render(w.scene, camera);
         if (frame % 2) instead(r.renderer, list, shadows);
       }
-      draws += a.draws.length; bad = compare(a.draws, b.draws, `seed ${seed} frame ${frame}`, false);
+      draws += a.draws.length; bad = compare(a.draws, b.draws, `seed ${seed} frame ${frame}`, same, false);
+      if (frame === FRAMES - 1) renumbered += [...same.there].filter(([x, y]) => x !== y).length;
       nodes += lane.index.nodes.length; moved += lane.index.moved.reduce((s, x) => s + (x & 1), 0);
     }
   }
-  check(`the indexed scene draws the same, ${draws} draws`, !bad, bad ?? '');
+  check(`the indexed scene draws the same, ${draws} draws; ${renumbered} targets have another number`, !bad, bad ?? '');
   console.log(`  ${((100 * moved) / nodes).toFixed(0)} % of the matrices were made again`);
 }
 
@@ -265,11 +282,11 @@ function forest(w, rnd) {
   const kit = { full: true, share: new Uint8Array(SHARE * SHARE * 2), polys: { data: new Float32Array(POLY * 90), ground: 30, piers: 60, dry: 60, end: 90 }, strips: cells(STRIP, 3), glow: cells(STRIP, 1), walls: cells(WALL, 2), shores: cells(WALL, 1), lamps: cells(LAMP, 1) };
   const canvas = new GroundCanvas(), geometry = new KitGeometry(kit, 4823, 6160, 2.4), sides = [make(false), make(true)];
   canvas.camera._reversedDepth = true; canvas.camera.updateProjectionMatrix();
-  let bad = null, polygons = 0;
+  let bad = null, polygons = 0; const same = handles();
   for (let i = 0; i < 24 && !bad; i++) {
     const zoom = 14 + (i % 5), page = { zoom, x: (4823 << (zoom - 14)) + (i % 2 ** (zoom - 14)), y: 6160 << (zoom - 14), level: zoom % 5 };
     for (const r of sides) { r.draws.length = 0; canvas.paint(r.renderer, page, geometry, i); }
-    polygons += sides[0].draws.filter((d) => d.call === 'drawArrays' && d.args[2] >= 30).length; bad = compare(sides[0].draws, sides[1].draws, `page ${i}`);
+    polygons += sides[0].draws.filter((d) => d.call === 'drawArrays' && d.args[2] >= 30).length; bad = compare(sides[0].draws, sides[1].draws, `page ${i}`, same);
   }
   check(`the ground canvas gets every strip and polygon, ${polygons} polygons`, !bad && polygons === 72, bad ?? '');
 }

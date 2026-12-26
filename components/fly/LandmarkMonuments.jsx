@@ -53,6 +53,8 @@ function makeHaloTexture() {
 
 const ARCH_COUNT = LANDMARK_ARCHETYPES.length;
 const HALO_POOL = ARCH_COUNT * LANDMARKS_3D.poolPerArchetype;
+/** Old models that still stand where CITY builds what the map knows: a waypoint the player asked for, two fairy-tale castles that are ones. A castle of four cones on Angkor Wat, the Pentagon or the White House is none. St. Peter's keeps its old dome until its own form is built: without it the map's parts read as an office tower. */
+const STAY = new Set(['Information Entropy', 'Walt Disney World', 'Disneyland', 'Stonehenge', "St. Peter's Basilica"]);
 
 /**
  * Round 8 (P5): procedural landmark monuments — the TownGlow recipe applied
@@ -266,6 +268,7 @@ export function LandmarkMonuments({ flight, origin, engine, qualityTier, mapStyl
         if (n >= LANDMARKS_3D.poolPerArchetype) break;
         const d = Math.hypot(poi.wx - px, poi.wz - pz);
         if (d > LANDMARKS_3D.maxRangeM) continue;
+        if (cinematic && FINISH_CITY_ON && !STAY.has(poi.name) && !MONUMENT_MANIFEST.some((m) => m.poi === poi.name)) continue;
         // A mapped architectural footprint is a better representation than a generic
         // marker tower. Real model fallbacks keep their existing suppression contract.
         if (cinematic && ['spire','crownTower','tower'].includes(poi.lm) && !MONUMENT_MANIFEST.some(m => m.poi === poi.name)) {

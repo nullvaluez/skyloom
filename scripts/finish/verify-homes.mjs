@@ -73,6 +73,13 @@ assert.ok(Math.abs(yard.mean[1] - 104) < 6 && yard.open.some((v) => v > 250));
   assert.ok(halls.every((h) => h.use) && new Set(halls.map((h) => h.use)).size > 3); assert.ok(mesh.n > 40 * halls.length && mesh.n < 700 * halls.length, `${mesh.n} vertices`); assert.ok(Math.max(...mesh.idx) < mesh.n && mesh.idx.length % 3 === 0); for (const [k, [Type, size]] of Object.entries(FIELDS)) assert.ok(mesh[k] instanceof Type && mesh[k].length === mesh.n * size, k); assert.equal(solid.length % 4, 0);
 }
 
+// A roof stands to its street as it does on the photograph (there the street has 143, here it comes out at 111): paint a third darker made the dark ones black in full sun (n86). Never pink.
+{
+  const { roofTone, shingles } = await import('../../lib/fly/finish/homes/roof-look.js'), linear = (v) => ((v / 255 + 0.055) / 1.055) ** 2.4;
+  for (let m = 60, was = 0; m < 200; m += 2) { const v = roofTone(m); assert.ok(v >= was && v >= 68 && v <= 124, `${m}: ${v}`); was = v; if (m > 86 && m < 160) { const here = (linear(v) * 1.16) / linear(111), there = linear(m) / linear(143); assert.ok(here / there > 0.72 && here / there < 1.5, `a roof of ${m} on the photograph stands to its street as ${here.toFixed(2)}, there as ${there.toFixed(2)}`); } }
+  for (const rgb of [[150, 118, 112], [92, 88, 90], [168, 150, 141], [84, 92, 104]]) { const [r, g, b] = shingles(rgb); assert.ok(r <= 1.13 * g && g > 0.94 * Math.min(r, b), `${rgb} becomes ${[r, g, b].map(Math.round)}`); }
+}
+
 // Nobody lives inside an airport's fence, nor does it get our lamps: with the west half of the tile an airport, only the east half has homes.
 {
   const ring = [[0, 0], [2048, 0], [2048, 4096], [0, 4096], [0, 0]].map(([x, y]) => ({ x, y })), field = { length: 1, feature: () => ({ type: 3, properties: { class: 'aerodrome' }, loadGeometry: () => [ring] }) };

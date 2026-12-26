@@ -138,6 +138,7 @@ import { CinemaCamera, canEngageCinema } from '@/lib/fly/cinema-camera';
 import { PhotoCamera } from '@/lib/fly/photo-camera';
 import { TrafficEngine, mercatorWorldXZ, pictureSec } from '@/lib/fly/traffic-engine';
 import { FINISH_FLIGHT_ON } from '@/lib/fly/finish-line';
+import { SUN_MAPS_ON } from '@/lib/fly/finish/light/gate';
 import { registerRuntimeActions, clearRuntimeActions } from '@/lib/fly/runtime-bus';
 import { Targeting } from '@/lib/fly/targeting';
 import { Autopilot } from '@/lib/fly/autopilot';
@@ -3820,7 +3821,7 @@ export function FlyScene({ runtime }) {
         intensity={mood.sunIntensity}
         color={mood.sunColor}
         castShadow={
-          (mapStyle === 'toy' && TOY.shadows && qualityTier !== 'low') || satShadowsOn
+          (mapStyle === 'toy' && TOY.shadows && qualityTier !== 'low') || (satShadowsOn && !SUN_MAPS_ON) // FINISH_LIGHT draws maps of its own; with this on, every program of the first second was made once for nothing
         }
         target={sunTarget}
         shadow-mapSize-width={shadowRig.mapSize}

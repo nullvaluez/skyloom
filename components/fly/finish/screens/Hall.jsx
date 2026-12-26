@@ -79,7 +79,7 @@ export function Hall({ runtime, origin, id }) {
 
   return (
     <>
-      <group ref={group} matrixAutoUpdate={false} visible={false} userData-warmForLaunch>
+      <group ref={group} name="hall" matrixAutoUpdate={false} visible={false} userData-warmForLaunch>
         {set && <group ref={room} key={set.name}>{set.meshes.map((m) => <primitive key={m.name} object={m} dispose={null} />)}<primitive object={set.probe.sky} dispose={null} /></group>}
         {[...new Set([shown, id])].filter(Boolean).map((which) => (
           <group key={which} ref={(g) => { if (g) roots.current[which] = g; else delete roots.current[which]; }} visible={which === shown} userData-warmForLaunch={which !== shown} position-y={aircraftFacts(which).clearanceM}>

@@ -6,6 +6,7 @@ import { wrap } from 'comlink';
 import { fetchAircraftByLocation } from '@/lib/api';
 import { trafficStatus } from '@/lib/fly/data-status.mjs';
 import { TRAFFIC } from '@/lib/fly/fly-constants';
+import { trafficCell } from '@/lib/fly/traffic-cell.mjs';
 import { mercatorWorldXZ } from '@/lib/fly/traffic-engine';
 import { useFlyStore } from '@/stores/fly-store';
 
@@ -13,9 +14,8 @@ import { useFlyStore } from '@/stores/fly-store';
  * Fly-mode traffic polling: its own worker instance (classify + project off
  * the main thread) and its own React Query — deliberately NOT
  * useAircraftByLocation, which couples to map-store zoom and rounds keys
- * differently. Query key = player position rounded to queryKeyRoundDeg so
- * flying inside a ~5km cell reuses the cache; the fetch itself uses the
- * freshest full-precision runtime.geo. Results flow into runtime.traffic
+ * differently. Query key = the player's traffic cell, so flying inside it
+ * reuses the cache; the fetch asks for the same cell. Results flow into runtime.traffic
  * (TrafficEngine) — never through React state.
  */
 export function useFlyTraffic(runtime, enabled) {
@@ -60,12 +60,11 @@ export function useFlyTraffic(runtime, enabled) {
   const [keyPos, setKeyPos] = useState(null);
   useEffect(() => {
     if (!enabled) return undefined;
-    const round = (v) => Math.round(v / TRAFFIC.queryKeyRoundDeg) * TRAFFIC.queryKeyRoundDeg;
     const id = setInterval(() => {
       const geo = runtime.geo; // Vector3(lon, lat, altM)
       if (!geo) return;
-      const lat = round(geo.y);
-      const lon = round(geo.x);
+      const lat = trafficCell(geo.y);
+      const lon = trafficCell(geo.x);
       setKeyPos((prev) => (prev && prev.lat === lat && prev.lon === lon ? prev : { lat, lon }));
     }, 1000);
     return () => clearInterval(id);
@@ -118,6 +117,7 @@ export function useFlyTraffic(runtime, enabled) {
         lastServerNow.current = data.now;
         const feedMs = data.now < 1e11 ? data.now * 1000 : data.now;
         if (Number.isFinite(data.retrievedAt)) batch.lagSec = Math.min(120, Math.max(0, (data.retrievedAt - feedMs) / 1000));
+        if (data.ageMs > 0) batch.keptSec = data.ageMs / 1000;
         runtime.traffic.ingest(batch, performance.now() / 1000);
         useFlyStore.getState().setTrafficStats(runtime.traffic.size, Date.now());
       })

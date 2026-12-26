@@ -11,7 +11,7 @@ export default function NewYearWorld({ runtime }) {
   const [night] = useState(() => new NewYear(runtime, eveOf(window.location.search)));
   useEffect(() => {
     const undo = night.meshes.map((m) => toNative(m));
-    undo.push(addStage({ name: 'newyear scene', order: 320, run: (ctx) => night.keep(ctx) }), addStage({ name: 'newyear light', order: 410, run: (ctx) => night.light(ctx) }));
+    undo.push(addStage({ name: 'newyear scene', order: 320, run: (ctx) => night.keep(ctx) }), addStage({ name: 'newyear light', order: 410, run: (ctx) => night.light(ctx) }), addStage({ name: 'newyear clouds', order: 705, run: (ctx) => night.sky(ctx) }));
     if (graphicsReviewOn()) window.__flyNewYear = night;
     return () => { undo.forEach((off) => off()); night.dispose(); };
   }, [night]);

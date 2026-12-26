@@ -34,11 +34,12 @@ import { THINGS } from '@/lib/fly/finish/homes/props-shader';
 import { YARD_UNIFORMS } from '@/lib/fly/finish/homes/plot-shader';
 import { buildQuarter } from '@/lib/fly/finish/homes/quarter/model';
 import { QUARTER } from '@/lib/fly/finish/homes/quarter/quarter-shader';
-import { createSmoke } from '@/lib/fly/finish/homes/smoke';
+import { breath, createSmoke } from '@/lib/fly/finish/homes/smoke';
 import { createGarlands } from '@/lib/fly/finish/homes/garlands';
 import { createWraps } from '@/lib/fly/finish/homes/wraps';
 import { fetchAgain } from '@/lib/fly/finish/fetch-again';
-import { zoneAt } from '@/lib/fly/finish/newyear/when';
+import { hoursAhead } from '@/lib/fly/finish/newyear/when';
+import { holyNight, yearsNight } from '@/lib/fly/finish/homes/nights';
 import { useFlyStore } from '@/stores/fly-store';
 
 /** Share of lit rooms by solar hour: at supper most, past midnight few. */
@@ -50,13 +51,11 @@ const FIRES = [[0, 0.4], [2, 0.18], [5, 0.2], [7.5, 0.6], [11, 0.5], [15, 0.45],
 const BANDS = [[0, REACH.near], [REACH.near, REACH.middle], [REACH.middle, REACH.rise[1]]];
 
 /** What the clocks on the towers say, 0 to 12: the time people there go by. */
-const zone = { at: null, hours: 0 };
-function clockHour(lat, lon) { const at = Math.round(lat) * 1000 + Math.round(lon); if (at !== zone.at) Object.assign(zone, { at, hours: zoneAt(lat, lon) }); return (((window.__flySunOverride ?? Date.now()) / 3600000 + zone.hours) % 12 + 12) % 12; }
+const clockHour = (lat, lon) => { const ms = window.__flySunOverride ?? Date.now(); return (((ms / 3600000 + hoursAhead(lat, lon, ms)) % 12) + 12) % 12; };
 
 /** The weeks people hang up lights. */
 const festive = (ms) => { const d = new Date(ms); return d.getUTCMonth() === 11 || (d.getUTCMonth() === 0 && d.getUTCDate() < 7); };
-/** From noon on 24 December to noon on the 26th by the place's own sun: strings of light burn through the night as in all these weeks, and behind two windows in five somebody is still up. */
-const holyNight = (ms, lon) => { const h = (ms + lon * 240000 - Date.UTC(new Date(ms).getUTCFullYear(), 11, 24, 12)) / 3600000; return h > 0 && h < 48; };
+/** Behind two windows in five somebody is still up. */
 const AWAKE = 0.42;
 /** Under a high full moon the land is bright: lamps, windows and strings of light burn stronger by as much, or they would drown in it. */
 const againstMoon = (light) => 1 + 2.2 * (light ? (0.21 * light.moon[0] + 0.72 * light.moon[1] + 0.07 * light.moon[2]) * Math.max(0, light.moonDir[1]) : 0);
@@ -133,6 +132,7 @@ function makeThings(uniforms, i) {
 function makeHalls(uniforms, geometry) {
   const { color, depth } = createHomeMaterials(uniforms, { value: new Vector4(0, 1e6, 0, 0) }, HALLS, { value: new Vector4(0, 1100, 0, 0) }), mesh = new Mesh(geometry, color);
   Object.assign(mesh, { name: 'homes-halls', frustumCulled: false, castShadow: true, receiveShadow: true, customDepthMaterial: depth, visible: false, raycast() {} });
+  mesh.userData.warmForLaunch = 'first'; // composer-preflight.js: shown only once there are some, but asked for at once
   return { mesh, dispose() { color.dispose(); depth.dispose(); } };
 }
 /** A sheet of small pictures: the letters of the signs (glyphs.js), the lit figures on the lawns (lights.js). Until it is here they are blank. */
@@ -199,7 +199,7 @@ export function HomesLayer({ runtime, flight }) {
     const heightAt = (x, z) => runtime.engine?.getElevationAt(MathUtils.RAD2DEG * (x / 6378137), MathUtils.RAD2DEG * Math.atan(Math.sinh(-z / 6378137))) ?? null;
     const off = registerBuildingLayer(runtime, (columns, x, z, radius, bottom) => { engine.collect(columns, x, z, radius, bottom, heightAt); towers.collect(columns, x, z, radius, bottom, heightAt); });
     runtime.homes = { get ready() { return engine.settled; }, stats: engine.stats, get tiles() { return engine.tiles; }, get lamps() { return homes.levels[4]; }, far, supply, towers }; // lamps: LIGHT mirrors them in wet streets
-    const arrived = runtime.arrivals?.expect('homes', () => engine.arrived(flight.pos.x, flight.pos.z, flight.heading, mercatorScale(flight.latDeg ?? 0)), { waitMs: 16000 }), housed = runtime.arrivals?.expect('houses', () => !!homes.ground && supply.arrived(0.5), { waitMs: 25000 }); // the true ones, nine to ten seconds on a full PC; and simple ones in the nearer half of the view, for which nothing but the map must come
+    const arrived = runtime.arrivals?.expect('homes', () => engine.arrived(flight.pos.x, flight.pos.z, flight.heading, mercatorScale(flight.latDeg ?? 0)), { waitMs: 16000 }), housed = runtime.arrivals?.expect('houses', () => !!homes.ground?.ready && supply.arrived(0.5), { waitMs: 25000 }); // the true ones, nine to ten seconds on a full PC; and simple ones in the nearer half of the view, for which nothing but the map must come
     return () => { off?.(); arrived?.(); housed?.(); supply.dispose(); homes.supply = null; if (towers.mesh) parent?.remove(towers.mesh); towers.dispose(); homes.towers = null; gl.domElement.removeEventListener('webglcontextrestored', restored); for (const l of homes.levels) { parent?.remove(...drawn(l)); l.dispose(); } homes.levels = []; homes.ground = null; parent?.remove(far.mesh, far.crowns, far.sun, far.flashes); far.dispose(); homes.far = null; engine.dispose(); homes.engine = null; homes.mask.dispose(); homes.mask = null; for (const t of sheets) t.dispose(); delete runtime.homes; };
   }, [flight, gl, homes, runtime]);
 
@@ -211,7 +211,7 @@ export function HomesLayer({ runtime, flight }) {
     homes.last = [p.x, p.z];
     engine.update({ x: p.x, z: p.z, vx: vel[0], vz: vel[1], heading: flight.heading, look: Math.atan2(-to[8], to[10]), k, agl: p.y - (flight.groundElev ?? 0), now: clock.elapsedTime, dt, curtain: !!runtime.worldLoading, photo: homes.photo ??= runtime.engine?.imagerySource?.getUrl?.(0, 0, 1)?.replace(/\/tile\/\d+\/\d+\/\d+/, '/tile/{z}/{y}/{x}') });
     if (runtime.land?.canvas && engine.canvas !== runtime.land.canvas) engine.paintInto(runtime.land.canvas);
-    if (engine.low) homes.supply.update({ x: p.x, z: p.z, vx: vel[0], vz: vel[1], heading: flight.heading, look: Math.atan2(-to[8], to[10]), k, reach: FAR.gone, now: clock.elapsedTime });
+    if (engine.low) homes.supply.update({ x: p.x, z: p.z, vx: vel[0], vz: vel[1], heading: flight.heading, look: Math.atan2(-to[8], to[10]), k, reach: FAR.gone, photo: homes.photo, now: clock.elapsedTime });
     if (window.__flyStats) window.__flyStats.homes = engine.stats;
     homes.spent = performance.now() - t0;
   }, -45);
@@ -219,13 +219,14 @@ export function HomesLayer({ runtime, flight }) {
   // After every camera rig and NATURE's height maps, before the shadow maps.
   useFrame(({ camera, clock }, dt) => {
     const t0 = performance.now(), { engine, uniforms: U, levels } = homes, anchor = runtime.origin?.anchor, ground = runtime.groundMaps;
-    if (!engine || !anchor || !ground?.ready || !group.current) return;
-    if (homes.ground !== ground) { // the materials share the height maps' uniforms
+    if (!engine || !anchor || !ground || !group.current) return;
+    if (homes.ground !== ground) { // the materials share the height maps' uniforms. They are made before the heights are there: their programs take the compiler up to ten seconds.
       homes.ground = ground; Object.assign(U, ground.uniforms); homes.far.dress(U); group.current.add(homes.towers.open(gl, U));
       for (const l of levels) { group.current.remove(...drawn(l)); l.dispose(); }
       homes.levels = [0, 1, 2].map((i) => makeLevel(U, i)); homes.levels.push(makeLevel(U, 3, homes.levels[1])); homes.levels.push(makeLamps(U), makeThings(U, 0), makeThings(U, 1), makeHalls(U, engine.halls.geometry), makeFestive('homes-wraps', createWraps(U)), makeSmoke(U), makeFestive('homes-garlands', createGarlands(U))); homes.levels.push(...makeTown(U)); for (const l of homes.levels) group.current.add(...drawn(l));
       engine.version++;
     }
+    if (!ground.ready) return;
     const k = mercatorScale(flight.latDeg ?? 0);
     engine.upload(gl, runtime.worldLoading);
     engine.lists(camera.position.x + anchor.x, camera.position.z + anchor.z, k, { near: homes.levels[0], middle: homes.levels[1], far: homes.levels[2], lights: homes.levels[3], lamps: homes.levels[4], wraps: homes.levels[8], smoke: homes.levels[9], garlands: homes.levels[10], town: homes.levels.slice(11, 14) });
@@ -238,14 +239,14 @@ export function HomesLayer({ runtime, flight }) {
     group.current.position.set(anchor.x, 0, anchor.z); // rows are relative to the floating origin: this cancels the parent's shift
     U.uHomeEye.value.copy(camera.position); U.uHomeK.value = k;
     engine.slots.forEach((t, i) => { const v = U.uHomeTile.value[i]; if (t) v.set((t.tx - 8192) * SPAN - anchor.x, (t.ty - 8192) * SPAN - anchor.z, SPAN, t.birth); else v.w = 0; });
-    const hour = solarHour(runtime.sun, runtime.geo?.y ?? flight.latDeg ?? 40), when = window.__flySunOverride ?? Date.now(), holy = holyNight(when, (flight.pos.x / (Math.PI * 6378137)) * 180), lit = lampsLit(cinemaEnvironment); // lamps, windows, strings and candles come on together, with the streets
-    U.uHomeNight.value.set(lit * againstMoon(runtime.sky?.light), Math.max(curveAt(EVENING, hour), holy ? AWAKE : 0), SKY_UNIFORMS.uSkyWet.value, clock.elapsedTime % 3600);
+    const hour = solarHour(runtime.sun, runtime.geo?.y ?? flight.latDeg ?? 40), when = window.__flySunOverride ?? Date.now(), lon = (flight.pos.x / (Math.PI * 6378137)) * 180, holy = holyNight(when, lon), up = holy || yearsNight(when, hoursAhead(flight.latDeg ?? 0, lon, when)), lit = lampsLit(cinemaEnvironment); // lamps, windows, strings and candles come on together, with the streets
+    U.uHomeNight.value.set(lit * againstMoon(runtime.sky?.light), Math.max(curveAt(EVENING, hour), up ? AWAKE : 0), SKY_UNIFORMS.uSkyWet.value, clock.elapsedTime % 3600);
     U.uHallOpen.value = curveAt(OPEN, hour); homes.fair = U.uHomeFestive.value > 0 && hour > 14 && hour < 23;
     const [, , , lights, lamps, , , , wraps, smoke, garlands] = homes.levels, dark = U.uHomeNight.value.x > 0.02; U.uHomeFestive.value = holy ? 2 : festive(when) ? 1 : 0;
     for (const l of [lights, wraps, garlands]) { l.mesh.visible = dark && l.all > 0 && U.uHomeFestive.value > 0; l.mesh.userData.warmForLaunch = dark && U.uHomeFestive.value > 0; } // over a city none hangs, but the next jump may go to a suburb: their programs are asked for by then
     lights.near.visible = lights.mesh.visible; lamps.mesh.visible = dark && lamps.all > 0;
     const wx = runtime.weather?.wx, known = (v, usual) => (Number.isFinite(v) ? v : usual), cold = MathUtils.clamp((13 - known(wx?.tempC, runtime.season?.tempC ?? 8)) / 10, 0, 1), low = 0.38; // between houses and trees the wind is a third of what it is above
-    smoke.own.uSmoke.value.set(known(wx?.windX, 3) * low, known(wx?.windZ, 1.5) * low, clock.elapsedTime % 3600, cold * curveAt(FIRES, hour)); smoke.mesh.visible = smoke.all > 0 && smoke.own.uSmoke.value.w > 0.01;
+    smoke.own.uSmoke.value.set(known(wx?.windX, 3) * low, known(wx?.windZ, 1.5) * low, clock.elapsedTime % 3600, cold * curveAt(FIRES, hour)); smoke.mesh.visible = smoke.all > 0 && smoke.own.uSmoke.value.w > 0.01; smoke.own.uBreath.value = breath(known(wx?.tempC, 2), known(wx?.report?.humidityPct, 72), Math.hypot(smoke.own.uSmoke.value.x, smoke.own.uSmoke.value.y));
     smoke.own.uGlow.value.copy(lamps.tint).multiplyScalar(0.10 * lit);
     CITY_UNIFORMS.uCitySnow.value = runtime.season?.snow ?? 0; // the roofs CITY draws lie under the same snow
     if (homes.tinted !== engine.version) { homes.tinted = engine.version; YARD_UNIFORMS.uYardMean.value.w = runtime.season?.leaf ?? 1; dressCrowns(homes.far, runtime, flight.latDeg ?? 0, (flight.pos.x / (Math.PI * 6378137)) * 180); U.uThingCold.value = coldNow(flight.latDeg ?? 0) ? 1 : 0; lamps.tint.fromArray(nightPalette(flight.latDeg ?? 0, (flight.pos.x / (Math.PI * 6378137)) * 180).lamp); }

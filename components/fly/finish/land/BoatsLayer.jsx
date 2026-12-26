@@ -77,7 +77,7 @@ export function BoatsLayer({ runtime, flight }) {
     const { fleet, pose, origin, ship, at, tint, own: U, points, rows, written } = b, k = trueHorizontalK(), px = flight.pos.x, pz = flight.pos.z, dt = state.cameraMode === 'photo' ? 0 : Math.min(delta, 0.1), night = Math.min(1, cinemaEnvironment.night * 1.4);
     if (state.warpEpoch !== b.epoch) { b.epoch = state.warpEpoch; fleet.reset(); b.heights.clear(); }
     const low = flight.pos.y - (flight.groundElev ?? 0) < 4500; b.group.visible = low; if (!low) return;
-    fleet.update({ x: px, z: pz, k, dt, night, lanes: kits.ferries(), fresh: (x, z) => kits.fresh(x, z), room: (x, z) => Math.min(kits.room(x, z), runtime.deck ? Math.hypot(x - runtime.deck.pos.x, z - runtime.deck.pos.z) / k - 900 : Infinity) }); // PHYSICS: the ship at sea is given a wide berth
+    fleet.update({ x: px, z: pz, k, dt, night, lanes: kits.ferries(), fresh: (x, z) => kits.fresh(x, z), room: (x, z) => runtime.season?.ice > 0.5 && kits.fresh(x, z) ? 0 : Math.min(kits.room(x, z), runtime.deck ? Math.hypot(x - runtime.deck.pos.x, z - runtime.deck.pos.z) / k - 900 : Infinity) }); // PHYSICS: the ship at sea is given a wide berth
     b.night.value = night;
     origin.x = Math.round(px / 1000) * 1000; origin.z = Math.round(pz / 1000) * 1000; b.group.position.set(origin.x, 0, origin.z);
     const own = (flight.latDeg > 40.4 && flight.latDeg < 41 && px < -8.18e6 && px > -8.27e6) ? PAINT.newYork : PAINT.other;

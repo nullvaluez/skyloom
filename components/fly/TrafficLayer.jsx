@@ -39,6 +39,7 @@ import { worldToSite } from '@/lib/fly/lounge-site';
 import { createTrafficOperatorPaint, attachTrafficOperatorPaint, detachTrafficOperatorPaint, bindTrafficOperatorGeometry, writeTrafficOperatorPaint } from '@/lib/fly/traffic-operator-paint';
 import { frameLeanOn } from '@/lib/fly/frame-lean';
 import { leanEmptyInstances } from '@/lib/fly/frame-loop-lean';
+import { asPicture } from '@/lib/fly/finish/pace/when-linked';
 
 // FRAME LEAN (stream R): resolved once. Off = the frame loop at HEAD, untouched.
 const LEAN_LOOP = frameLeanOn('loop');
@@ -307,7 +308,10 @@ export function TrafficLayer({ runtime, flight, origin }) {
     if (mapStyleNow === 'satellite' && detailed.prepare() && !detailed.stats.ready && !detailed.compiling) {
       detailed.compiling=true;
       runtime.inspectModel?.warm();
-      renderer.compileAsync(detailed.group,camera,scene).then(()=>{if(!detailed.disposed){detailed.stats.ready=true;runtime.liveFleetReady=true;}}).catch(()=>{detailed.stats.compileFailed=true;});
+      // As it will be drawn: into the picture, not onto the canvas, or three makes other programs than the ones that are drawn.
+      const target=renderer.getRenderTarget();renderer.setRenderTarget(asPicture());
+      try{renderer.compileAsync(detailed.group,camera,scene).then(()=>{if(!detailed.disposed){detailed.stats.ready=true;runtime.liveFleetReady=true;}}).catch(()=>{detailed.stats.compileFailed=true;});}
+      finally{renderer.setRenderTarget(target);}
     }
     const ax = origin.anchor.x;
     const az = origin.anchor.z;
@@ -329,7 +333,7 @@ export function TrafficLayer({ runtime, flight, origin }) {
     const wx = runtime.weather?.wx;
     _wind.x = (wx?.windX ?? 0) * 0.5; _wind.z = (wx?.windZ ?? 0) * 0.5;
     lights.begin(night);
-    if (FINISH_EFFECTS_ON) fleetGlow(detailed.shared.uFleetNight.value, night); // FINISH LINE (EFFECTS)
+    if (FINISH_EFFECTS_ON) fleetGlow(detailed.shared.uFleetNight.value, night, runtime.sun?.sinEl); // FINISH LINE (EFFECTS)
     else detailed.shared.uFleetNight.value.set(night * 2.4, night * 1.6, 0.4 + night * 3, 0);
     // The surface drawn under a point: the lounge's airport set (apron and
     // pier) inside its footprint while observing, else the refined terrain.

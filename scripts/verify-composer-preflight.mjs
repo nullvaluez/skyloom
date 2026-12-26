@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
-import { BackSide, BoxGeometry, DirectionalLight, DoubleSide, Group, Mesh, MeshDepthMaterial, MeshStandardMaterial, PerspectiveCamera, Scene, ShaderMaterial, Texture, WebGLRenderTarget } from 'three';
+import { BackSide, BoxGeometry, DirectionalLight, DoubleSide, Group, InstancedMesh, Mesh, MeshDepthMaterial, MeshStandardMaterial, PerspectiveCamera, Scene, ShaderMaterial, Texture, WebGLRenderTarget } from 'three';
 import { createComposerPreflight, shadowWarmMaterial } from '../lib/fly/composer-preflight.js';
+import { SUN_MAPS_ON } from '../lib/fly/finish/light/gate.js';
+import { behindCurtain, setRevealCovered } from '../lib/fly/one-reveal-state.js';
 import { ultraPaths } from '../lib/fly/ultra-cpu.js';
 import { createCriticalTerrainGate, previewTerrainTile } from '../lib/fly/critical-terrain-prewarm.mjs';
 import { KawaseBlurPass, MipmapBlurPass, Pass } from 'postprocessing';
@@ -56,9 +58,9 @@ check('exact color/depth/post batches wait for links without rendering or repare
   const f = fixture(), parent = f.object.parent;
   assert.equal(f.warm.prepare(), false); assert.equal(f.warm.state.status, 'compiling');
   assert.equal(f.object.parent, parent); assert.equal(f.gl.getRenderTarget(), null);
-  assert.equal(f.gl.calls.length, 4, 'Color, empty/lighted depth, and actual screen pass');
+  assert.equal(f.gl.calls.length, SUN_MAPS_ON ? 3 : 4, 'Color, empty/lighted depth (the sun\'s own maps always have the lights), and actual screen pass');
   assert.equal(f.gl.calls[0].objects[0].geometry, f.geometry);
-  assert.equal(f.gl.calls[3].target, null, 'Screen encoding must use the default framebuffer');
+  assert.equal(f.gl.calls.at(-1).target, null, 'Screen encoding must use the default framebuffer');
   const calls = f.gl.calls.length;
   for (let i = 0; i < 10; i++) assert.equal(f.warm.prepare(), false);
   assert.equal(f.gl.calls.length, calls, 'Pending stable frames do not recompile');
@@ -76,9 +78,9 @@ check('compile batches use indexed live lights without revisiting world geometry
   f.scene.fog = { isFog: true };
   f.scene.traverseVisible = () => assert.fail('the renderer should only visit indexed lights');
   f.gl.ready = true; f.warm.prepare();
-  const [color, darkDepth, litDepth] = f.gl.calls;
+  const [color, darkDepth, litDepth] = SUN_MAPS_ON ? [f.gl.calls[0], null, f.gl.calls[1]] : f.gl.calls;
   assert.deepEqual(color.lights, [f.light]);
-  assert.deepEqual(darkDepth.lights, []);
+  if (darkDepth) assert.deepEqual(darkDepth.lights, []);
   assert.deepEqual(litDepth.lights, [f.light]);
   assert.equal(color.world.environment, f.scene.environment);
   assert.equal(color.world.fog, f.scene.fog);
@@ -87,7 +89,7 @@ check('compile batches use indexed live lights without revisiting world geometry
   const first = f.gl.calls.length;
   f.warm.prepare();
   assert.deepEqual(f.gl.calls[first].lights, [nested]);
-  assert.deepEqual(f.gl.calls[first + 2].lights, [nested]);
+  assert.deepEqual(f.gl.calls[first + (SUN_MAPS_ON ? 1 : 2)].lights, [nested]);
   f.scene.environment.dispose(); f.dispose();
 });
 
@@ -198,7 +200,7 @@ check('renderer-owned transparent side version bumps do not trigger per-frame co
   }
   assert.equal(f.gl.calls.length, before);
   f.material.needsUpdate = true; f.warm.prepare();
-  assert.equal(f.gl.calls.length, before + 3, 'An external change between draws still prepares the material');
+  assert.equal(f.gl.calls.length, before + (SUN_MAPS_ON ? 2 : 3), 'An external change between draws still prepares the material');
   f.dispose();
 });
 
@@ -215,7 +217,9 @@ check('title prepares the selected aircraft without showing it or warming dorman
   assert.ok(f.warm.prepare());
   assert.ok(f.gl.inspected > 0);
   assert.equal(player.visible, false);
-  const batch = f.gl.calls[0].objects;
+  // Behind everything one sees: the post chain has been asked for before it.
+  const sourceOf = o => o.source ?? Object.getPrototypeOf(o), asked = f.gl.calls.findIndex(c => c.objects.some(o => sourceOf(o) === f.object)), batch = f.gl.calls[asked].objects;
+  assert.ok(asked > 0 && f.gl.calls.slice(0, asked).every(c => c.objects.length));
   assert.equal(batch.length, 1);
   checkSource(batch[0], f.object);
   const count = f.gl.calls.length;
@@ -224,6 +228,23 @@ check('title prepares the selected aircraft without showing it or warming dorman
   assert.equal(f.gl.calls.length, count);
   gear.material.dispose();
   f.dispose();
+});
+
+check('what one sees is asked for first, the ground before all, and what waits hidden does not hold up the first picture', () => {
+  const f = fixture(), player = new Group(), hangar = new Mesh(f.geometry, new MeshStandardMaterial()), tile = new Mesh(f.geometry, new MeshStandardMaterial());
+  hangar.material.customProgramCacheKey = () => 'hangar'; tile.material.customProgramCacheKey = () => 'tile'; tile.material.userData.__r25Ground = {};
+  player.visible = false; player.userData.warmForLaunch = true; player.add(hangar); f.scene.add(player); f.scene.add(tile);
+  f.gl.programBlocked = key => key.includes('hangar'); f.gl.ready = true;
+  const sourceOf = o => o.source ?? Object.getPrototypeOf(o);
+  assert.ok(f.warm.prepare(), 'only the hidden one is still linking');
+  assert.equal(sourceOf(f.gl.calls[0].objects[0]), tile);
+  assert.ok(f.gl.calls.findIndex(c => c.objects.some(o => sourceOf(o) === hangar)) > 0);
+  f.warm.didRender(); player.visible = true;
+  assert.ok(f.warm.prepare()); f.warm.beforeRender();
+  assert.equal(hangar.visible, false, 'shown before its program is there it is held back, nothing else');
+  f.warm.afterRender(); assert.equal(hangar.visible, true);
+  f.gl.programBlocked = null; f.warm.prepare(); f.warm.beforeRender(); assert.equal(hangar.visible, true); f.warm.afterRender();
+  hangar.material.dispose(); tile.material.dispose(); f.dispose();
 });
 
 check('hidden ancestors, camera layers and held materials warm on their first eligible frame', () => {
@@ -238,6 +259,25 @@ check('hidden ancestors, camera layers and held materials warm on their first el
   before = f.gl.calls.length; otherLayer.layers.set(0); f.warm.prepare(); assert.equal(f.gl.calls.length, before + 1);
   before = f.gl.calls.length; held.material.visible = true; f.warm.prepare(); assert.equal(f.gl.calls.length, before + 1);
   dormant.material.dispose(); otherLayer.material.dispose(); held.material.dispose(); f.dispose();
+});
+
+check('what has nothing to draw yet is asked for last and holds nobody up; hidden things wait until the curtain is up, then a few come in every picture', () => {
+  const f = fixture(), sourceOf = o => o.source ?? Object.getPrototypeOf(o), asked = o => f.gl.calls.findIndex(c => c.objects.some(x => sourceOf(x) === o));
+  const own = (name, o) => { o.material.customProgramCacheKey = () => name; f.scene.add(o); return o; };
+  const ships = own('ships', new InstancedMesh(f.geometry, new MeshStandardMaterial(), 4)); ships.count = 0;
+  const hall = new Group(), shown = new Mesh(f.geometry, new MeshStandardMaterial()); shown.name = 'hero-skin'; shown.material.customProgramCacheKey = () => 'hall'; hall.name = 'hall'; hall.visible = false; hall.userData.warmForLaunch = true; hall.add(shown); f.scene.add(hall);
+  f.gl.programBlocked = key => key.includes('ships'); f.gl.ready = true; setRevealCovered(true);
+  try {
+    assert.equal(f.warm.prepare(), true, 'the first picture does not wait for ships that are not there');
+    assert.equal(asked(ships), f.gl.calls.length - 1, 'behind everything one sees, the post chain included');
+    if (behindCurtain()) { assert.equal(asked(shown), -1, 'the aircraft in the hall is not asked for behind the curtain'); f.warm.didRender(); f.warm.prepare(); assert.equal(asked(shown), -1); }
+    ships.count = 3; assert.equal(f.warm.prepare(), true); f.warm.beforeRender(); assert.equal(ships.visible, false, 'there now, still linking: kept out of the picture'); f.warm.afterRender();
+  } finally { setRevealCovered(false); }
+  f.warm.didRender(); f.warm.prepare(); assert.ok(asked(shown) > 0, 'once it is up they are asked for');
+  const before = f.gl.calls.length; for (let i = 0; i < 20; i++) f.warm.prepare(); assert.equal(f.gl.calls.length, before, 'once');
+  { const real = performance.now, many = Array.from({ length: 6 }, (_, i) => own(`pool ${i}`, Object.assign(new InstancedMesh(f.geometry, new MeshStandardMaterial(), 1), { count: 0 }))); let now = 0; performance.now = () => (now += 2);
+    try { f.warm.prepare(); assert.ok(many.some(o => asked(o) < 0) && many.some(o => asked(o) > 0), 'a few in a picture'); for (let i = 0; i < 6; i++) f.warm.prepare(); assert.ok(many.every(o => asked(o) > 0), 'and all in the end'); } finally { performance.now = real; } many.forEach(o => o.material.dispose()); }
+  ships.material.dispose(); shown.material.dispose(); f.dispose();
 });
 
 check('repeated visibility changes reuse warm color and depth programs until the scene changes', () => {
@@ -260,7 +300,7 @@ check('repeated visibility changes reuse warm color and depth programs until the
   const whileHidden = f.gl.calls.length;
   f.object.visible = true;
   assert.equal(f.warm.prepare(), true);
-  assert.equal(f.gl.calls.length, whileHidden + 3, 'The returning object still needs the new lighting variant');
+  assert.equal(f.gl.calls.length, whileHidden + (SUN_MAPS_ON ? 2 : 3), 'The returning object still needs the new lighting variant');
   f.scene.environment.dispose();
   f.dispose();
 });
@@ -283,7 +323,7 @@ check('a hidden transparent mesh warms a revised shader key when it returns', ()
   f.object.visible = true;
   assert.equal(f.warm.prepare(), true);
   assert.equal(f.warm.state.heldObjects, 1);
-  assert.equal(f.gl.calls.length, calls + 3);
+  assert.equal(f.gl.calls.length, calls + (SUN_MAPS_ON ? 2 : 3));
   f.gl.programBlocked = null;
   assert.equal(f.warm.prepare(), true);
   assert.equal(f.warm.state.heldObjects, 0);
@@ -336,10 +376,10 @@ check('detached shader links do not block first draw or a later scene-wide trans
 
 check('material/layout, environment, light visibility and screen-target changes invalidate appropriate work', () => {
   const f = fixture(); f.gl.ready = true; f.warm.prepare();
-  let before = f.gl.calls.length; f.material.needsUpdate = true; f.warm.prepare(); assert.equal(f.gl.calls.length, before + 3);
-  before = f.gl.calls.length; f.object.instanceColor = {}; f.warm.prepare(); assert.equal(f.gl.calls.length, before + 3);
-  before = f.gl.calls.length; f.scene.environment = new Texture(); f.warm.prepare(); assert.equal(f.gl.calls.length, before + 4);
-  before = f.gl.calls.length; f.light.visible = false; f.warm.prepare(); assert.equal(f.gl.calls.length, before + 4);
+  let before = f.gl.calls.length; f.material.needsUpdate = true; f.warm.prepare(); assert.equal(f.gl.calls.length, before + (SUN_MAPS_ON ? 2 : 3));
+  before = f.gl.calls.length; f.object.instanceColor = {}; f.warm.prepare(); assert.equal(f.gl.calls.length, before + (SUN_MAPS_ON ? 2 : 3));
+  before = f.gl.calls.length; f.scene.environment = new Texture(); f.warm.prepare(); assert.equal(f.gl.calls.length, before + (SUN_MAPS_ON ? 3 : 4));
+  before = f.gl.calls.length; f.light.visible = false; f.warm.prepare(); assert.equal(f.gl.calls.length, before + (SUN_MAPS_ON ? 3 : 4));
   before = f.gl.calls.length; f.pass.renderToScreen = false; f.warm.invalidatePosts(); f.warm.prepare();
   assert.equal(f.gl.calls.length, before + 1); assert.equal(f.gl.calls.at(-1).target, f.composer.inputBuffer);
   f.scene.environment.dispose(); f.dispose();
@@ -359,7 +399,7 @@ check('depth proxies preserve custom hooks and r185 alpha/side/displacement rule
 
 check('context restore re-arms exact programs and disposal detaches scene listeners', () => {
   const f = fixture(); f.gl.ready = true; f.warm.prepare(); const before = f.gl.calls.length;
-  f.gl.ready = false; f.gl.restore(); assert.equal(f.warm.prepare(), false); assert.equal(f.gl.calls.length, before + 4);
+  f.gl.ready = false; f.gl.restore(); assert.equal(f.warm.prepare(), false); assert.equal(f.gl.calls.length, before + (SUN_MAPS_ON ? 3 : 4));
   f.dispose(); const listenerCount = Object.values(f.scene._listeners ?? {}).reduce((sum, values) => sum + values.length, 0);
   assert.equal(listenerCount, 0); assert.equal(f.warm.prepare(), false);
 });

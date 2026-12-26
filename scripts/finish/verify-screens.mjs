@@ -202,9 +202,94 @@ const { Ink, INK, lumaUnder } = await lib('finish/screens/hud-ink.js');
       seen.push(at.x / -at.z / Math.tan((shot.fov * Math.PI) / 360));
     }
     check('what a place is known for stands between the words and the aircraft all through the first shot', seen.every((x) => x > inBox(560) && x < inBox(1130)), seen.map((x) => x.toFixed(2)).join(' '));
+    // A seat of the place's own: the same is true of its first picture, and the photograph flies the very way the live camera takes from there.
+    const { DESTINATIONS } = await lib('destinations.js'), { RAILS, moved } = await lib('finish/screens/still-way.js'), RAD = Math.PI / 180; let wrong = '';
+    for (const d of DESTINATIONS) {
+      const own = d.title.shots?.[0]; if (!own) continue;
+      const s = composeShot(0, 0, [0.5, 0.4, 0.5], (own.face ?? d.title.faceDeg) * RAD, d.title.shots), bearing = (own.face ?? d.title.faceDeg) * RAD, w = ((s.turn ?? 1) * RAILS.speed) / RAILS.radiusM, r = RAILS.speed / w, h0 = s.heading - (w * RAILS.shotSec) / 2, dist = 40;
+      const pose = (q) => { const h = h0 + w * q, e = new Vector3(), o = new Quaternion(); shotPose({ ...s, az: s.az + s.drift * (q / RAILS.shotSec - 0.5), dist }, new Vector3((Math.cos(h0) - Math.cos(h)) * r, 0, -(Math.sin(h) - Math.sin(h0)) * r), h, 1, e, o); return { e, o }; };
+      const a = pose(0), b = pose(0.6), out = moved({ az: s.az, el: s.el, dist, fov: s.fov, nx: s.nx, ny: s.ny, drift: s.drift, turn: s.turn ?? 1 }, 0.6), way = b.e.clone().sub(a.e).applyQuaternion(a.o.clone().invert());
+      at.set(Math.sin(bearing), 0, -Math.cos(bearing)).applyQuaternion(a.o.clone().invert()); const x = at.x / -at.z / Math.tan((s.fov * RAD) / 2);
+      if (s.nx < inBox(1180) || s.nx > inBox(1580) || !(x > inBox(420) && x < inBox(1200)) || Math.hypot(way.x - out.move[0], way.y - out.move[1], way.z - out.move[2]) > 0.02) wrong += ` ${d.id}: aircraft ${s.nx.toFixed(2)}, sight ${x.toFixed(2)}, off the way by ${Math.hypot(way.x - out.move[0], way.y - out.move[1], way.z - out.move[2]).toFixed(3)} m`;
+    }
+    check('every seat shows its place clear of words and wing, and the photograph flies the way of the live camera', !wrong, wrong);
+  }
+  {
+    // One's own photographs: the same place, aircraft and light, for a screen of that shape; an old one makes room for a new one.
+    const { added, patience, pick, useOwnStill, wall } = await lib('finish/screens/own-still.js'), now = Date.UTC(2026, 11, 26, 16), one = { lat: 40.16, lon: -83.08, el: 21, craft: 'Talon', aspect: 32 / 9, url: 'a', at: now - 9 * 864e5 }, ask = { lat: 40.165, lon: -83.082, el: 24, craft: 'Talon', aspect: 32 / 9, now };
+    const again = added([one], { ...one, el: 23, url: 'b' }), many = Array.from({ length: 40 }, (_, i) => ({ ...one, lat: i, url: `${i}` })).reduce((l, e) => added(l, e).list, []);
+    check('one\'s own photograph greets one over the same place in the same light, else ours', pick([one], ask) === one && pick([one], { ...ask, el: 5 }) === null && pick([one], { ...ask, craft: 'Vector' }) === null && pick([one], { ...ask, lat: 40.5 }) === null && pick([{ ...one, aspect: 16 / 9 }], ask) === null && pick([one], { ...ask, aspect: 16 / 9 }) === one);
+    check('a newer one takes its place, and they never pile up', again.list.length === 1 && again.list[0].url === 'b' && again.gone.length === 1 && again.gone[0].url === 'a' && many.length === 24 && many[0].url === '39');
+    check('last winter\'s snow greets nobody in May', pick([{ ...one, at: now - 140 * 864e5 }], ask) === null && pick([{ ...one, at: undefined }], ask) === null && pick([{ ...one, at: now - 30 * 864e5 }], ask) !== null);
+
+    // The real hook under a small stand-in for React, through a tour that comes back.
+    const { default: React } = await import('react'), inner = React.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, before = [inner.H, globalThis.window, globalThis.localStorage, globalThis.caches, URL.createObjectURL, URL.revokeObjectURL];
+    const P = { A: [40.7, -74.02], B: [48.858, 2.294], C: [35.68, 139.76] }, store = new Map(), photo = (n, no) => ({ id: n, lat: P[n][0], lon: P[n][1], el: 20, climbs: false, craft: 'Talon', aspect: 3.56, at: now, url: `${n}${no}`, blur: `soft ${n}` });
+    let list = [photo('A', 1), photo('B', 1)], cells = [], cell = 0, dirty = false, later = [];
+    for (const e of list) store.set(e.url, e.url);
+    const put = (k, v) => Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true });
+    inner.H = {
+      useState(first) { const k = cell++; if (!(k in cells)) cells[k] = typeof first === 'function' ? first() : first; return [cells[k], (v) => { cells[k] = v; dirty = true; }]; },
+      useEffect(run, deps) { const k = cell++, was = cells[k]; if (was && deps.every((d, i) => d === was.deps[i])) return; later.push(() => { was?.off?.(); cells[k] = { deps, off: run() }; }); },
+    };
+    put('localStorage', { getItem: () => JSON.stringify(list), setItem() {} });
+    put('caches', { open: async () => ({ match: async (u) => (store.has(u) ? { blob: async () => store.get(u) } : undefined) }) });
+    const dead = new Set(); let made = 0;
+    URL.createObjectURL = (b) => `${b}#${++made}`; URL.revokeObjectURL = (u) => dead.add(u);
+    put('window', { innerWidth: 5120, innerHeight: 1440, __flySunOverride: now, __flyFirstPhoto: { url: 'A1', src: 'A1#0' } });
+    const draw = (n, called = n) => { let r, turns = 0; do { dirty = false; cell = 0; r = useOwnStill({ lat: P[n][0], lon: P[n][1] }, 20, 'Talon', called); if (!dirty) later.splice(0).forEach((f) => f()); else later = []; } while (dirty && ++turns < 9); return r; };
+    const show = async (n, called) => { const at = draw(n, called); await new Promise((r) => { setTimeout(r, 5); }); const r = draw(n, called); return `${at?.src ? at.src.split('#')[0] : at ? 'soft' : '-'}>${r?.src ? r.src.split('#')[0] : r ? 'soft' : '-'}`; };
+    const tour = []; for (const n of ['A', 'B', 'A', 'B', 'C', 'B']) tour.push(await show(n));
+    check('the tour comes back to every place, and its photograph hangs there again', tour.join(' ') === 'A1>A1 soft>B1 A1>A1 soft>B1 ->- soft>B1', tour.join(' '));
+    cells = []; const anew = [await show('B')]; { const r = added(list, photo('B', 2)); list = r.list; r.gone.forEach((e) => store.delete(e.url)); store.set('B2', 'B2'); }
+    anew.push(await show('B')); anew.push(await show('B', 'Paris, France')); for (const n of ['A', 'B', 'A', 'B']) anew.push(await show(n));
+    check('a place whose photograph was taken anew meanwhile shows the new one, and changes nothing while one looks', anew.join(' ') === 'soft>B1 B1>B1 B1>B1 A1>A1 soft>B2 A1>A1 soft>B2', anew.join(' '));
+    inner.H = before[0]; ['window', 'localStorage', 'caches'].forEach((k, i) => { if (before[i + 1] === undefined) delete globalThis[k]; else put(k, before[i + 1]); }); [URL.createObjectURL, URL.revokeObjectURL] = before.slice(4);
+    const dark = patience(30000, false); wall.photo = true; const hangs = patience(30000, false), chosen = patience(30000, true); wall.photo = false;
+    check('75 seconds behind a photograph, 30 over a dark ground or when somebody waits', dark === 30000 && hangs === 75000 && chosen === 30000);
   }
   check('the low shot sees a lit side for nearly every sun', turned >= 20, `${turned} of 24`);
   check('an open panel moves the paused aircraft aside', pauseRoom(16 / 9, 1).nx > pauseRoom(16 / 9, 0).nx && pauseRoom(32 / 9, 1).nx > pauseRoom(32 / 9, 0).nx);
+}
+
+// The first photograph, up while the HTML is read, is the one the title will show: any hour, any day, any screen.
+{
+  const vm = await import('node:vm'), { FIRST_PAINT } = await lib('finish/screens/first-paint.js'), { pickTitleSpot, sunElevationDeg } = await lib('title-start.js'), { stillFor } = await lib('stills-manifest.mjs'), { destinationById } = await lib('destinations.js');
+  const paint = (now, { store = {}, search = '', w = 5120, h = 1440 } = {}) => {
+    const root = { set: {}, setAttribute(k, v) { this.set[k] = v; }, style: { setProperty() {} } }, got = [];
+    const window = { __flySunOverride: now, innerWidth: w, innerHeight: h, devicePixelRatio: 1 };
+    vm.runInNewContext(FIRST_PAINT, { window, location: { search }, URLSearchParams, matchMedia: () => ({ matches: false }), localStorage: { getItem: (k) => store[k] ?? null }, document: { documentElement: root }, Image: class { set src(v) { got.push(v); this.onload(); } } });
+    return { root, url: got[0], photo: window.__flyFirstPhoto };
+  };
+  /** The own photograph it puts on the screen out of a list, or null. */
+  const own = async (now, list, last, aircraft) => {
+    const caches = { open: async () => ({ match: async (u) => ({ blob: async () => u }) }) }, window = { __flySunOverride: now, innerWidth: 5120, innerHeight: 1440, devicePixelRatio: 1, caches };
+    const store = { 'fly-last-setup-v1': JSON.stringify(last), 'fly-own-stills-v1': JSON.stringify(list), 'fly-aircraft': aircraft };
+    vm.runInNewContext(FIRST_PAINT, { window, caches, URL: { createObjectURL: (b) => b }, location: { search: '' }, URLSearchParams, matchMedia: () => ({ matches: false }), localStorage: { getItem: (k) => store[k] ?? null }, document: { documentElement: { setAttribute() {}, style: { setProperty() {} } } }, Image: class {} });
+    await new Promise((r) => { setImmediate(r); });
+    return window.__flyFirstPhoto?.url ?? null;
+  };
+  let asked = 0, off = 0; const start = Date.parse('2026-12-26T00:00:00Z');
+  for (let i = 0; i < 1500; i++) { const now = start + i * 5.87 * 36e5, d = pickTitleSpot({ now }), s = stillFor(d.id, sunElevationDeg(d, now), now), p = paint(now); asked++; if (!s?.avif || !p.url?.startsWith(s.avif[640].replace('-640.avif', '-'))) off++; }
+  check('a first visit sees at once the photograph its title opens with', off <= asked * 0.02, `${asked - off} of ${asked}`); // the rest: two places that score alike
+  const saved = (dest, more = {}) => ({ store: { 'fly-last-setup-v1': JSON.stringify({ v: 1, aircraftId: 'fighter', flightMode: 'free', dest, ...more }) } });
+  check('who flew over Sydney sees Sydney', /\/sydney-/.test(paint(start, saved({ id: 'sydney', ...destinationById('sydney') })).url) && /\/sydney-/.test(paint(start, saved('sydney')).url));
+  check('a place of one\'s own without a photograph stays dark, and so do a runway and a link', [saved({ id: 'poi:home', name: 'Home', lat: 40.1, lon: -83.1 }), saved(null, { flightMode: 'ops' }), { search: '?fly=rio' }].every((o) => !paint(start, o).url));
+  {
+    // One's own: the first paint takes the same one as the title, or none as the title does.
+    const { pick } = await lib('finish/screens/own-still.js'), { sunClimbs } = await lib('stills-manifest.mjs'), { aircraftName } = await lib('player-aircraft.js'), home = { lat: 40.1, lon: -83.1 };
+    let state = 7; const chance = () => (state = (state * 16807) % 2147483647) / 2147483647, of = (list) => list[Math.floor(chance() * list.length)];
+    let wrong = 0, some = 0, example = '';
+    for (let i = 0; i < 600; i++) {
+      const now = start + i * 5.87 * 36e5, el = sunElevationDeg(home, now), ship = of(['fighter', 'military', 'concorde']);
+      const list = Array.from({ length: 5 }, (_, k) => { const s = of(['fighter', 'military', 'concorde']); return { id: 'poi:home', ...home, el: Math.round((el + 16 * (chance() - 0.5)) * 10) / 10, climbs: chance() < 0.5, craft: aircraftName(s), ship: s, aspect: of([16 / 9, 3.56]), at: now - chance() * 60 * 864e5, url: `p${k}`, blur: '' }; });
+      const said = await own(now, list, { v: 1, aircraftId: chance() < 0.5 ? ship : 'glider', flightMode: 'free', dest: { id: 'poi:home', ...home } }, ship);
+      const mine = pick(list, { ...home, el, craft: aircraftName(ship), aspect: 5120 / 1440, climbs: sunClimbs(home, now), now })?.url ?? null;
+      if (mine) some++; if (said !== mine) { wrong++; example ||= `${new Date(now).toISOString()} first ${said}, title ${mine}`; }
+    }
+    check('of one\'s own photographs the first paint takes the one the title takes: aircraft, light, morning or evening, season', wrong <= 6 && some > 100, `${wrong} of 600 differ (${some} with a photograph); ${example}`); // the two suns differ by a tenth of a degree
+  }
+  check('a small screen asks for a small picture', /-1280\.avif$/.test(paint(start, { w: 1280, h: 720 }).url), paint(start, { w: 1280, h: 720 }).url);
 }
 
 // The title opens where something can be seen at this hour under this sky.

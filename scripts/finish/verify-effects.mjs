@@ -326,6 +326,17 @@ const { Matrix4, Vector3 } = await import('three');
   const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
   check('three draws the largest order first where depth is reversed', /if \( reversedDepth \) \{[^}]*transparent\.reverse\(\)/.test(read('../../node_modules/three/build/three.module.js')));
   check('so the hot air, which holds the picture without the flame, comes first', /haze\.renderOrder = renderer\.capabilities\.reversedDepthBuffer \? 99 : -99/.test(read('../../lib/fly/finish/effects/fire.js')));
+  {
+    // Photo mode, close behind a nozzle that leaves the picture on the right and at the top: hot air reads what was copied of THIS picture, and nothing beyond.
+    const { Matrix4, PerspectiveCamera } = await import('three'), { Fire } = await import('../../lib/fly/finish/effects/fire.js'), { PICTURE } = await import('../../lib/fly/finish/effects/grab.js');
+    const screen = { width: 5120, height: 1440 }, camera = new PerspectiveCamera(40, 5120 / 1440, 0.1, 1e5), fire = new Fire([{ pos: [0, 0, 6], radius: 0.5 }], true), held = [];
+    const renderer = { capabilities: { reversedDepthBuffer: true }, getRenderTarget: () => screen, setRenderTarget() {}, initRenderTarget() {}, compileAsync: () => new Promise(() => {}), copyFramebufferToTexture() {} };
+    camera.position.set(-9, -3, 22); camera.lookAt(-15, -7, 6); camera.updateMatrixWorld(true); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+    for (const x of [-4, 0, 0.7]) { fire.haze.matrixWorld.copy(new Matrix4().makeTranslation(x, x * 0.4, 0)); fire.haze.visible = true; fire.rect.fill(-1); fire.before(renderer, camera); if (fire.rect[2] > 0) held.push([...fire.h.uHeld.value.toArray(), ...PICTURE.uPictureAt.value.toArray(), ...fire.rect]); }
+    const inside = held.every(([x0, y0, x1, y1, ax, ay, rx, ry, rw, rh]) => x0 === ax + 0.5 && y0 === ay + 0.5 && x1 === rx + rw - 0.5 && y1 === ry + rh - 0.5 && x1 <= screen.width - 0.5 && y1 <= screen.height - 0.5);
+    const { fragmentShader } = fire.haze.material, reads = [...fragmentShader.matchAll(/(?:texelFetch\(uDepth, ivec2\(to\)|textureLod\(uPicture, \(to)/g)];
+    check('hot air at the edge of the picture reads nothing from beyond it', held.length === 3 && inside && held.some((h) => h[2] === 5119.5) && held.some((h) => h[3] === 1439.5) && reads.length === 2 && fragmentShader.match(/uPicture,/g).length === 2 && /vec2 to = clamp\(gl_FragCoord\.xy \+ push .*, uHeld\.xy, uHeld\.zw\);/.test(fragmentShader), JSON.stringify(held));
+  }
   const { hotMetal } = await import('../../lib/fly/finish/effects/light.js');
   const c = { setRGB(r, g, b) { Object.assign(this, { r, g, b }); } };
   const after = (s) => { hotMetal(c, Math.exp(-s / 1.3)); return c.r; };

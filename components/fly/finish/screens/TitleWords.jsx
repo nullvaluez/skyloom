@@ -7,6 +7,7 @@ import { sizesOf, srcSetOf, stillFor } from '@/lib/fly/stills-manifest.mjs';
 import { useScreen } from '@/lib/fly/finish/screens/focus-stack';
 import { drawnSky } from '@/lib/fly/finish/screens/there';
 import { wake } from '@/lib/fly/finish/screens/still-alive';
+import { useOwnStill, wall } from '@/lib/fly/finish/screens/own-still';
 import { inkStill, useWordInk } from '@/lib/fly/finish/screens/word-ink';
 import { FINISH_GAME_ON, FINISH_SCREENS_CFG } from '@/lib/fly/finish-line';
 import { NowOnEarth } from '../game/NowOnEarth';
@@ -31,8 +32,11 @@ function useDrawnSky(runtime, live) {
 }
 
 /** The still of the place, until its live world takes over and whenever a new one is loading. */
-function Still({ place, sunElDeg, shown, craft, quiet }) {
-  const still = stillFor(place?.destId, sunElDeg);
+function Still({ place, at, sunElDeg, shown, craft, quiet }) {
+  const own = useOwnStill(at, sunElDeg, craft, place?.destId ?? place?.name), still = own ? null : stillFor(place?.destId, sunElDeg); // one's own photograph of the place, else one of ours
+  const first = globalThis.window?.__flyFirstPhoto, stands = !!first && (own ? !!first.url && first.src === own.src : !!first.still && !!still?.avif?.[640]?.startsWith(first.still + '-')); // it is on the screen since the HTML was read (first-paint.js): no soft one in between
+  const hangs = !!(own?.src || still);
+  useEffect(() => { wall.photo = hangs; return () => { wall.photo = false; }; }, [hangs]);
   const box = useRef(null);
   const ink = () => {
     const img = box.current?.querySelector('img');
@@ -57,7 +61,8 @@ function Still({ place, sunElDeg, shown, craft, quiet }) {
     return () => clearTimeout(t);
   }, [shown]);
   return (
-    <div ref={box} className="sk-still" data-shown={shown ? '' : undefined} data-wide={still?.avif?.[3840] ? '' : undefined} aria-hidden="true" style={{ '--fade': `${FAST_START_ACTIVE.liveFadeMs}ms`, '--blur': still ? `url(${still.blur})` : 'none' }}>
+    <div ref={box} className="sk-still" data-shown={shown ? '' : undefined} data-wide={own || still?.avif?.[3840] ? '' : undefined} aria-hidden="true" style={{ '--fade': `${FAST_START_ACTIVE.liveFadeMs}ms`, '--blur': stands ? 'var(--first)' : own || still ? `url(${(own ?? still).blur})` : 'none' }}>
+      {own?.src && <img key={own.src} alt="" src={own.src} decoding="sync" fetchPriority="high" onLoad={ink} />}
       {still && (
         <picture key={still.src[1280]}>
           {still.avif && <source type="image/avif" srcSet={srcSetOf(still.avif)} sizes={sizesOf(still)} />}
@@ -129,7 +134,7 @@ export function TitleWords({ runtime, view, contPass, aircraft, select: confirm,
       data-shade={shade} data-ui={away ? 'hidden' : 'shown'} data-waiting={waiting ? '' : undefined} data-still={still ? '' : undefined} data-pass-state={passState}
       hidden={logbookOpen} tabIndex={-1}
       onPointerDownCapture={(e) => { unlock(); markInput(e); }} onPointerDown={() => away && setAway(false)} onPointerMove={markInput}>
-      <Still place={place} sunElDeg={view?.light?.el} shown={shade !== 'up' || !liveVisible} craft={aircraft} quiet={motion === 'still'} />
+      <Still place={place} at={hop ?? view} sunElDeg={view?.light?.el} shown={shade !== 'up' || !liveVisible} craft={aircraft} quiet={motion === 'still'} />
       <div className="sk-title-words" inert={away || covered || undefined}>
         <h1 className="sk-brand">Skyloom</h1>
         <nav className="sk-title-top" aria-label="More">

@@ -26,6 +26,28 @@ await check('a timed-out runway selection retries once and shares the region req
    assert.equal(attempts,2);
  }finally{globalThis.fetch=original;}
 });
+await check('the list of all runways survives one failed request of whatever kind, and a second one is told to whoever asks',async()=>{
+ const original=globalThis.fetch;
+ let attempts=0,reason='TimeoutError',broken=1;
+ globalThis.fetch=async url=>{
+   if(++attempts<=broken)throw new DOMException('Slow response',reason);
+   return original(url);
+ };
+ try{
+   const slow=await import('../lib/fly/runway-catalog.js?slow');
+   assert.equal((await slow.runwayIndex()).length,index.length);
+   assert.equal(attempts,2);
+   attempts=0;reason='NetworkError';
+   const cut=await import('../lib/fly/runway-catalog.js?cut');
+   assert.equal((await cut.runwayIndex()).length,index.length);
+   assert.equal(attempts,2);
+   attempts=0;broken=2;
+   const offline=await import('../lib/fly/runway-catalog.js?offline');
+   await assert.rejects(offline.runwayIndex(),{name:'NetworkError'});
+   assert.equal(attempts,2);
+   assert.equal((await offline.runwayIndex()).length,index.length); // asked anew once the line is back (finish/airports/engine.js, after ten seconds)
+ }finally{globalThis.fetch=original;calls.set('/data/runways/v1/index.json',1);}
+});
 await check('simultaneous index readers share one fetch',async()=>{await Promise.all([catalog.runwayIndex(),catalog.runwayIndex()]);assert.equal(calls.get('/data/runways/v1/index.json'),1);});
 await check('a fifth region evicts the least recently used of four',async()=>{const regions=[...new Set(index.map(a=>a.region))].slice(0,5);for(const id of regions)await catalog.loadRunwayRegion(id);const url=`/data/runways/v1/regions/${regions[0]}.json`,before=calls.get(url);await catalog.loadRunwayRegion(regions[0]);assert.equal(calls.get(url),before+1);});
 const selected=await catalog.ensureAirport('KJFK');

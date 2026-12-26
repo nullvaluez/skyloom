@@ -6,6 +6,7 @@ import { Vector3 } from 'three';
 import { cinemaEnvironment } from '@/lib/fly/cinema-frame';
 import { GroundCanvas, LAND_UNIFORMS } from '@/lib/fly/finish/land/canvas';
 import { StreetKits } from '@/lib/fly/finish/land/kits';
+import { WAVE_ON, setLampWave } from '@/lib/fly/finish/land/lamp-wave';
 import { lampsLit, nightPalette } from '@/lib/fly/finish/land/night-palette';
 import { regionAt } from '@/lib/fly/finish/land/region';
 import { TerrainOrder } from '@/lib/fly/finish/land/terrain-order';
@@ -53,7 +54,7 @@ export function GroundCanvasLayer({ runtime, flight }) {
     }
     kits.update(now);
     canvas.filter(gl);
-    const lit = lampsLit(cinemaEnvironment) * (land.palette.pavement / PAVEMENT);
+    const lit = (WAVE_ON ? +(setLampWave(cinemaEnvironment, anchor) > 0) : lampsLit(cinemaEnvironment)) * (land.palette.pavement / PAVEMENT);
     LAND_UNIFORMS.uLandLamp.value.fromArray(land.palette.lamp).multiplyScalar(lit);
     LAND_UNIFORMS.uLandMix.value.x = 1;
     land.order.update(runtime.engine?.map, camera, now);

@@ -49,7 +49,7 @@ const alone = (s, y, sec) => {
   const { StageCamera } = await imp('finish/screens/stage-camera.js');
   const { connectFlightOperations } = await imp('operations-runtime.js');
   const dest = destinationById('yosemite');
-  const out = async (base, staged) => {
+  const out = async (base, staged, own) => { // own: a seat of its own for the title, low and a few kilometres aside
     const scene = (lon, lat, y) => { const p = projectAirportPoint(lon, lat); return new Vector3(p.x, y, p.z); };
     const engine = { object: null, map: new EventDispatcher(), _anchor: new Vector3(), geoToWorld: scene, getElevationAt: () => dest.groundM, notifyWarp() {},
       worldToGeo: (v) => new Vector3((v.x / 6378137) * D, (2 * Math.atan(Math.exp(-v.z / 6378137)) - Math.PI / 2) * D, v.y) };
@@ -58,7 +58,7 @@ const alone = (s, y, sec) => {
     const cloudAt = (x, y) => (y > base && y < base + 900 ? 1 : 0);
     const runtime = { engine, camera, flight, simHold: { add() {}, remove() {}, set() {} }, worldLoading: false, worldReadiness: { ready: true }, origin: { anchor: new Vector3() }, sky: { cloudBaseM: base, cloudTopM: base + 900, cover: 0.85, light: { sunDir: [0.3, 0.4, 0.5] }, cloudAt } };
     const off = connectFlightOperations({ runtime, flight, engine, operations: new FlightOperations(), input: { neutralize() {} }, autopilot: { disengage() {} }, chase: { snap() {} }, rebase() {}, crashSys: { disarm() {} }, crashRef: { current: {} } });
-    useFlyStore.setState({ screen: 'title', spawn: { dest }, aircraftId: 'fighter' });
+    useFlyStore.setState({ screen: 'title', spawn: { dest: { ...dest, title: { ...dest.title, ...own } } }, aircraftId: 'fighter' });
     flight.pos.copy(scene(dest.lon, dest.lat, dest.altM));
     flight.groundElev = dest.groundM;
     const title = (runtime.titleCam = new StageCamera(runtime, () => dest.groundM));
@@ -78,9 +78,12 @@ const alone = (s, y, sec) => {
     off();
     return { seen, y: gone ? flight.pos.y : NaN, curtain: useFlyStore.getState().warpEpoch !== warpEpoch };
   };
-  const low = await out(2743);
-  const away = await out(2743, low.seen);
-  const clear = await out(9000);
+  const plain = { altM: undefined, at: undefined, shots: undefined }, seat = { ...plain, altM: 1800, at: [dest.lat + 0.03, dest.lon] };
+  const low = await out(2743, 0, plain);
+  const away = await out(2743, low.seen, plain);
+  const clear = await out(9000, 0, plain);
+  const aside = [await out(2743, 0, seat), await out(9000, 0, seat)];
   check('out of the hall it flies under the deck, from the height of the title and without a curtain; under a clear sky from the height written down', [low, away].every((o) => o.y < 2743 && Math.abs(o.y - o.seen) < 1 && !o.curtain) && clear.y === dest.altM && !clear.curtain, `${low.y.toFixed(0)} m, ${away.y.toFixed(0)} m, ${clear.y.toFixed(0)} m`);
+  check('and so it does where the title has a seat of its own, lower and 3 km aside', aside.every((o) => !o.curtain && Math.abs(o.seen - 1800) < 30) && Math.abs(aside[0].y - low.y) < 1 && aside[1].y === dest.altM, aside.map((o) => `title ${o.seen.toFixed(0)} m, flight ${o.y.toFixed(0)} m${o.curtain ? ', CURTAIN' : ''}`).join('; '));
 }
 process.exit();

@@ -79,17 +79,8 @@ const nextConfig = {
           },
         ],
       },
-      {
-        // These two answer with map data that never changes and say so
-        // themselves; a rule here would replace their year with 3 seconds.
-        source: '/api/:path((?!land-cover|city-height).*)',
-        headers: [
-          {
-            key: 'Cache-Control',
-            value: 'public, s-maxage=3, stale-while-revalidate=10',
-          },
-        ],
-      },
+      // No rule for /api: one here replaces what a route says for itself, and every route does
+      // (weather stood for 3 seconds instead of ten minutes, a grant of rights was cached).
       // SHIP PASS RL-8 (OFFLINE_SHELL): the worker script itself is never
       // cached by HTTP, so a new version (or the kill switch) reaches
       // returning players on their next visit.

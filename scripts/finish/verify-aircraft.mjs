@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import facts from '../../lib/fly/finish/aircraft/facts.js';
 import { readMeshes } from '../../lib/fly/finish/aircraft/hero.js';
 import { createRig, solveParts } from '../../lib/fly/finish/aircraft/hero-rig.js';
-import { heroGear, heroSlug } from '../../lib/fly/finish/aircraft/models.js';
+import { heroGear, heroId, heroSlug, lampGlass } from '../../lib/fly/finish/aircraft/models.js';
 import { decodeTraffic, JETS } from '../../lib/fly/finish/aircraft/traffic-models.js';
 import { airframeLayout } from '../../lib/fly/fleet-layout.js';
 import { FLEET_FAMILIES } from '../../lib/fly/fleet-types.js';
@@ -31,6 +31,11 @@ for (const [slug, f] of Object.entries(facts)) {
   const file = readFileSync(path.join(dir, `${slug}.glb`));
   const model = JSON.parse(readFileSync(path.join(dir, `${slug}.json`)));
   const meshes = readMeshes(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), model.unit);
+  // The light of a position lamp burns on its glass: they stood up to 2.7 m apart, and the Talon carried a white dot in the middle of its tail.
+  const [side, tail] = lampGlass(heroId(slug)) ?? [], glass = { green: [], white: [] };
+  { const { position: p, _rig: r } = meshes.hard.geometry.attributes; for (let i = 0; i < p.count; i++) { const kind = model.palette[Math.round(r.getY(i) * 255)]?.[5]; if (kind === 3 || kind === 4) glass[kind === 3 ? 'green' : 'white'].push([p.getX(i), p.getY(i), p.getZ(i)].map((v) => v * model.unit)); } }
+  const off = (at, list) => Math.min(...list.map((q) => Math.hypot(...q.map((v, k) => v - at[k]))));
+  check(`${slug}: its lamps burn on their glass`, side && off(side, glass.green) < 0.3 && off(tail, glass.white) < 0.15, side && `${off(side, glass.green).toFixed(2)} and ${off(tail, glass.white).toFixed(2)} m off`);
   const parts = model.parts;
   const matrices = new Float32Array(parts.length * 16);
   /** Bounds of the vertices one test accepts, in the pose k. */

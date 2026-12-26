@@ -58,6 +58,10 @@ const COOLDOWN_FAIL_MS = 30_000;
 // Current conditions are published every 10-15 minutes upstream.
 const MEMO_HIT_MS = 10 * 60 * 1000;
 const MEMO_MISS_MS = 2 * 60 * 1000;
+// While nobody answers, the last report of a place stands in for so long: weather changes by the hour, not by the refusal.
+const KEEP_MS = 60 * 60 * 1000;
+// What stands in, and "nothing found because somebody failed", is asked again this soon.
+const AGAIN_S = 30;
 const MEMO_MAX = 500;
 
 // Contact-bearing UA — the R15 planespotters lesson (a bare UA is how you
@@ -170,7 +174,7 @@ const SOURCES = [
     url: (lat, lon) => {
       const url=providerURL((process.env.SKYLOOM_WEATHER_URL || 'https://api.open-meteo.com/v1/forecast')+`?latitude=${lat}&longitude=${lon}` +
       '&current=temperature_2m,cloud_cover,wind_speed_10m,wind_direction_10m,' +
-      'precipitation,snowfall,visibility,weather_code,relative_humidity_2m,cloud_cover_low,cloud_cover_mid,cloud_cover_high,cape&hourly=precipitation&past_hours=6&forecast_hours=1&wind_speed_unit=ms&timezone=UTC');
+      'precipitation,snowfall,visibility,weather_code,relative_humidity_2m,cloud_cover_low,cloud_cover_mid,cloud_cover_high,cape,snow_depth&hourly=precipitation&past_hours=6&forecast_hours=1&wind_speed_unit=ms&timezone=UTC');
       if(process.env.SKYLOOM_WEATHER_KEY)url.searchParams.set('apikey',process.env.SKYLOOM_WEATHER_KEY);
       return url.toString();
     },
@@ -205,6 +209,8 @@ const SOURCES = [
         low: num(c.cloud_cover_low), mid: num(c.cloud_cover_mid), high: num(c.cloud_cover_high), // percent, by height
         cape: num(c.cape), code: num(c.weather_code), baseM: null,
         wetMm: recentRainMm(data.hourly?.precipitation),
+        // Snow on the ground (m), and where that was asked: height above the sea (m), latitude, longitude.
+        snowM: num(c.snow_depth), groundM: num(data.elevation), snowAt: [num(data.latitude), num(data.longitude)],
         metarRaw: null,
         station: null,
       };
@@ -303,11 +309,13 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = ATTEMPT_TIMEOUT_M
 function memoGet(key) {
   const hit = memo.get(key);
   if (!hit) return null;
-  if (Date.now() - hit.ts > hit.ttl) {
-    memo.delete(key);
-    return null;
-  }
-  return hit.data;
+  return Date.now() - hit.ts > hit.ttl ? null : hit.data;
+}
+
+/** The last report of this place, if there is one from within the hour. */
+function lastReport(key) {
+  const hit = memo.get(key);
+  return hit?.data.found && Date.now() - hit.ts < KEEP_MS ? hit.data : null;
 }
 
 function memoSet(key, data) {
@@ -320,12 +328,13 @@ function memoSet(key, data) {
   }
 }
 
-function respond(data, cached) {
-  const maxAge = data.found ? 600 : 120;
+function respond(data, cached, maxAge = data.found ? 600 : 120) {
   const ageMs=data.observedAt==null?null:Math.max(0,Date.now()-data.observedAt);
   return NextResponse.json({...data,availability:!data.found?'unavailable':ageMs==null||ageMs>90*60*1000?'delayed':'live',ageMs}, {
     headers: {
-      'Cache-Control': `public, s-maxage=${maxAge}, stale-while-revalidate=1800`,
+      // The browser asks every time; the cache in front of us answers for everybody over the same place.
+      'Cache-Control': 'no-cache',
+      'CDN-Cache-Control': `public, s-maxage=${maxAge}, stale-while-revalidate=${maxAge}`,
       'x-weather-source': data.source || 'none',
       'x-weather-cache': cached ? 'HIT' : 'MISS',
     },
@@ -361,11 +370,10 @@ async function loadWeather(cLat, cLon, key) {
   if (cached) return respond(cached, true);
 
   const now = Date.now();
-  let attempted = 0;
+  let failed = 0;
 
   for (const source of orderedSources()) {
-    if ((cooldownUntil.get(source.name) ?? 0) > now) continue;
-    attempted += 1;
+    if ((cooldownUntil.get(source.name) ?? 0) > now) { failed += 1; continue; }
     try {
       const response = await fetchWithTimeout(source.url(cLat, cLon), {
         headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
@@ -373,6 +381,7 @@ async function loadWeather(cLat, cLon, key) {
       });
 
       if (!response.ok) {
+        failed += 1;
         cooldownUntil.set(source.name, Date.now() + COOLDOWN_FAIL_MS);
         console.warn(`weather ${source.name} ${response.status} — failing over`);
         continue;
@@ -392,14 +401,19 @@ async function loadWeather(cLat, cLon, key) {
       memoSet(key, data);
       return respond(data, false);
     } catch (error) {
+      failed += 1;
       cooldownUntil.set(source.name, Date.now() + COOLDOWN_FAIL_MS);
       console.warn(`weather ${source.name} ${error?.name ?? 'error'} — failing over`);
     }
   }
 
+  // Somebody refused: what was true here a while ago is nearer to the sky than nothing.
+  const last = failed ? lastReport(key) : null;
+  if (last) return respond(last, true, AGAIN_S);
+
   // A real miss (open ocean, both sources thin) is worth a short negative
-  // memo; "everyone was cooling" is not — retry as soon as they are back.
+  // memo; a refusal is not — retry as soon as they are back.
   const miss = { found: false, source: null, retrievedAt: Date.now(), observedAt: null, cell: { lat: cLat, lon: cLon } };
-  if (attempted > 0) memoSet(key, miss);
-  return respond(miss, false);
+  if (!failed) memoSet(key, miss);
+  return respond(miss, false, failed ? AGAIN_S : undefined);
 }

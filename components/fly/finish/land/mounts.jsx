@@ -10,6 +10,7 @@ import { QuaysLayer } from './QuaysLayer';
 import { SeaLayer } from './SeaLayer';
 import { SteamLayer } from './SteamLayer';
 import { StreetLifeLayer } from './StreetLifeLayer';
+import { SprayLayer } from '../sea/SprayLayer';
 
 // Everything FINISH_LAND mounts (../slots.jsx). World: inside worldRoot, absolute scene
 // coordinates. Root: at the scene root, coordinates relative to origin.anchor. Shell: DOM.
@@ -30,6 +31,6 @@ export function World({ runtime, flight }) {
 /** At the scene's own origin: these vertex shaders work in scene coordinates. */
 export function Root({ runtime, flight }) {
   const satellite = useFlyStore((s) => s.mapStyle === 'satellite');
-  return satellite ? <><StreetLifeLayer runtime={runtime} flight={flight} /><CarpetLayer runtime={runtime} flight={flight} /><QuaysLayer runtime={runtime} flight={flight} /></> : null;
+  return satellite ? <><StreetLifeLayer runtime={runtime} flight={flight} /><CarpetLayer runtime={runtime} flight={flight} /><QuaysLayer runtime={runtime} flight={flight} /><SprayLayer flight={flight} /></> : null;
 }
 export const Shell = null;

@@ -92,8 +92,8 @@ export function EarthMap({ runtime, take = 'Fly there', onTake, onClose }) {
       const line = medal && courses().find((c) => c.placeId === p.dest.id && c.medal === medal);
       if (line) coursePath(line.id).then((path) => { if (!gone && runtime.medals) coins.push(runtime.medals.add({ place: () => view.medalAt(p), die: { path, size: 256 }, medal, phase: p.lon })); });
     }
-    const off = subscribeRecords(() => setOffers(nowOnEarth()));
-    return () => { gone = true; off(); for (const c of coins) runtime.medals?.remove(c); view.words = null; view.close(); };
+    const tell = () => setOffers(nowOnEarth()), off = subscribeRecords(tell), clock = setInterval(tell, 20000); // the minutes left run down here as well
+    return () => { gone = true; off(); clearInterval(clock); for (const c of coins) runtime.medals?.remove(c); view.words = null; view.close(); };
   }, [view, runtime, here, won]);
   // The likeliest next stop: its land cover can be on its way.
   useEffect(() => { const id = setTimeout(warmPlace, 400, chosen?.lat, chosen?.lon); return () => clearTimeout(id); }, [chosen]);

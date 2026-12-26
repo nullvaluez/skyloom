@@ -59,7 +59,7 @@ def tracks(M, foil, ws, size=1., length=.62, at=.70, depth=.10, flaps=()):
     """flap-track fairings under a wing, at the span fractions ws. flaps = (part, from, to): the rear half hangs on that flap and goes down with it"""
     zc = M.info['zc']
     for w in ws:
-        q = foil.point(np.array(w), np.array(at), -1); st = np.linspace(0, 1, 22); ln = length * foil.chord(np.array(w)); r_ = np.sin(PI * st ** .8) ** .7; p = body_loft(st * ln + (q[2] - .22 * ln) + zc, zc, st * 0 + q[0], q[1] - .16 * size - depth * st, (.05 + .27 * r_) * size, (.06 + .40 * r_) * size, st * 0 + 2.3, 33); flap = next((n for n, a, b in flaps if a < w < b), None); i = int(np.argmin(np.abs(p.P[:, 0, 2] - foil.point(np.array(w), np.array(at + .055), 0)[2]))) if flap else None; M.add('airframe', 'skin', 'track', rows_of(p, 0, i and i + 1), 'track', True, True)
+        q = foil.point(np.array(w), np.array(at), -1); st = np.linspace(0, 1, 22); ln = length * foil.chord(np.array(w)); r_ = np.sin(PI * st ** .8) ** .7; p = body_loft(st * ln + (q[2] - .22 * ln) + zc, zc, st * 0 + q[0], q[1] - .16 * size - depth * st, (.05 + .27 * r_) * size, (.06 + .40 * r_) * size, st * 0 + 2.3, 33); p.P[..., 1] = np.minimum(p.P[..., 1], .5 * (q[1] + foil.point(np.array(w), np.array(at), 1)[1])); flap = next((n for n, a, b in flaps if a < w < b), None); i = int(np.argmin(np.abs(p.P[:, 0, 2] - foil.point(np.array(w), np.array(at + .055), 0)[2]))) if flap else None; M.add('airframe', 'skin', 'track', rows_of(p, 0, i and i + 1), 'track', True, True)
         if flap: M.add(flap, 'skin', 'track', rows_of(p, i, None), 'track', True, True); [M.add(n, 'rail', 'track', cap(p.P[i], (0, 0, d)), None, True) for n, d in (('airframe', 1), (flap, -1))]
 
 

@@ -68,7 +68,8 @@ const save = () => fs.writeFileSync(path.join(out, 'report.json'), JSON.stringif
     }, { quality: args.quality || 'ultra', sun: utcFor(POSES[first.name], first.time), aircraft: g.aircraft, live: typeof args.wx === 'string', hud: !!args.hud });
     if (typeof args.init === 'string') await page.addInitScript({ content: fs.readFileSync(args.init, 'utf8') });
     if (!args.traffic) await page.route('**/api/aircraft?**', r => r.fulfill({ json: { ac: [], now: Date.now(), total: 0, source: 'review' } }));
-    await page.route('**/api/weather**', r => r.fulfill({ json: typeof args.wx === 'string' ? JSON.parse(args.wx) : { found: false } }));
+    await page.route('**/api/weather**', r => { // the place that was asked for stands in the answer, or the game waits for its sky until the time is up
+      const q = new URL(r.request().url()).searchParams; return r.fulfill({ json: { ...(typeof args.wx === 'string' ? JSON.parse(args.wx) : { found: false }), retrievedAt: Date.now(), cell: { lat: Number(q.get('lat')), lon: Number(q.get('lon')) } } }); });
     const u = new URL(url); u.searchParams.set('graphicsReview', '1'); if (args.flags) u.searchParams.set('flags', args.flags); if (typeof args.query === 'string') for (const [k, v] of new URLSearchParams(args.query)) u.searchParams.set(k, v);
     await page.goto(u.href, { waitUntil: 'domcontentloaded', timeout: 180000 });
     await page.waitForFunction(() => !!window.__fly?.operations && !!window.__flyStore && !!window.__fly.engine?.object, undefined, { timeout: 240000 });
@@ -87,8 +88,8 @@ const save = () => fs.writeFileSync(path.join(out, 'report.json'), JSON.stringif
         await page.evaluate(({ p, sun }) => { const r = window.__fly; window.__flyStore.getState().setCameraMode('chase'); window.__reviewCamera = null; window.__hold = null; window.__flySunOverride = sun; r.warpToGeo(p[0], p[1], { altM: p[2], headingRad: p[3] * Math.PI / 180, name: null }); r.autopilot?.disengage?.();
           const f = r.flight; window.__hold = { x: f.pos.x, y: p[2], z: f.pos.z, heading: p[3] * Math.PI / 180, v: 0 }; r.chaseCam?.snap?.(); }, { p, sun });
         await page.waitForTimeout(2500);
-        settled = await page.waitForFunction(() => { const r = window.__fly; if (!r || r.worldLoading || !r.terraStats?.sharp || r.landmarks?.ready === false) return false; for (const k of ['satBuildings', 'satSkyline', 'satRoads', 'satVeg']) { const q = r[k]?.stats; if (q && ['queued', 'building', 'sampling', 'draping', 'births', 'dying'].some(f => Number(q[f] || 0) !== 0)) return false; } return true; }, undefined, { timeout: Number(args.world || 60000), polling: 500 }).then(() => true, () => false);
-        console.log(`POSE ${s.name} settled=${settled} ${Date.now() - t0} ms`); last = s.name;
+        settled = await page.waitForFunction(() => { const r = window.__fly; if (!r || r.worldLoading || !r.terraStats?.sharp || r.landmarks?.ready === false) return false; if (r.arrivals?.missing(null).some((n) => n !== 'programs' && n !== 'shadows' && !(n === 'weather' && window.__weatherPinned))) return false; for (const k of ['satBuildings', 'satSkyline', 'satRoads', 'satVeg']) { const q = r[k]?.stats; if (q && ['queued', 'building', 'sampling', 'draping', 'births', 'dying'].some(f => Number(q[f] || 0) !== 0)) return false; } return true; }, undefined, { timeout: Number(args.world || 150000), polling: 500 }).then(() => true, () => false);
+        console.log(`POSE ${s.name} settled=${settled} ${Date.now() - t0} ms${settled ? '' : ' still missing: ' + await page.evaluate(() => window.__fly.arrivals?.missing(null).join(' ')).catch(() => '?')}`); last = s.name;
       } else await page.evaluate(v => { window.__flySunOverride = v; }, sun);
       await page.evaluate(({ view, orbit }) => { const st = window.__flyStore.getState(), r = window.__fly; st.selectF35View?.(view === 'cockpit'); window.__reviewCamera = orbit ? { ...orbit } : null;
         // Builds without the review camera hook: hold the photo rig instead (the simulation pauses).

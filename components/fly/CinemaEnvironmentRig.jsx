@@ -1,6 +1,6 @@
 'use client';
 /* eslint-disable react-hooks/immutability -- This imperative R3F driver owns the live reflection targets and runtime metrics outside React render state. */
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { BackSide, CubeUVReflectionMapping, HalfFloatType, Mesh, OrthographicCamera, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, WebGLRenderTarget } from 'three';
 import { CINEMA_GLSL, CINEMA_UNIFORMS, cinemaEnvironment } from '@/lib/fly/cinema-frame';
@@ -27,7 +27,7 @@ function display(size){
 /** A fixed-size, owned environment. Visible sky and IBL evaluate identical radiance. */
 export function CinemaEnvironmentRig({runtime}) {
   const gl=useThree(s=>s.gl),scene=useThree(s=>s.scene),rig=useRef(null);
-  useEffect(()=>{
+  useLayoutEffect(()=>{ // before the first frame: whatever compiles without an environment is made a second time
     const previous={environment:scene.environment,intensity:scene.environmentIntensity};
     const sky=new Scene(),geometry=new SphereGeometry(10,24,12);
     const ground=PHOTO_LIGHT_ON&&PHYS_SKY_TEXT_ACTIVE?createPhotoGroundProbe():null;

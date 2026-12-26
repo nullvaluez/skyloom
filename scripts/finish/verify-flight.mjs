@@ -389,6 +389,30 @@ for (const [name, sec, limit, cmd] of [['a loop', 22, 60, (t) => ({ pitch: t < 1
   let low = 0;
   q.run(0.3, {}, () => { low = Math.min(low, q.chase.shake.drop.x); }).run(0.6, {});
   check('at touchdown the eye drops .25 to .6 m and is back within a second', low < -0.25 && low > -0.6 && Math.abs(q.chase.shake.drop.x) < 0.03, `${low.toFixed(2)} m`);
+  // A blow swings: it comes within 40 ms and dies away. What stands in the very next picture and is gone in the one after is a picture in the wrong place (the film of n84 had one every five seconds, at every bump).
+  {
+    const { Shake } = await imp('finish/flight/camera/shake.js');
+    const { Euler, Quaternion } = await import('three');
+    const calm = { events: [], low: 0, tas: 190, eas: 150, wake: 0, race: 0, buffet: 0, transonic: 0, highG: 0, n: 1, turb: 0, grounded: false, wheels: [{}, {}] };
+    const swing = (state, sec, events = []) => {
+      const shake = new Shake(), seen = [];
+      for (let i = 0; i < sec * 60; i++) {
+        const q1 = new Quaternion();
+        shake.apply({ ...calm, ...state, events: i === 6 ? events : [] }, q1, 1 / 60, 55, false);
+        const e = new Euler().setFromQuaternion(q1, 'YXZ');
+        seen.push([e.x, e.y, e.z, shake.drop.x]);
+      }
+      let worst = 0;
+      for (let k = 0; k < 4; k++) {
+        const line = seen.map((v) => v[k]), whole = Math.max(...line) - Math.min(...line);
+        if (whole > 1e-5) for (let i = 1; i < line.length; i++) worst = Math.max(worst, Math.abs(line[i] - line[i - 1]) / whole);
+      }
+      return worst;
+    };
+    const blows = { bump: { force: 1 }, 'burner-on': {}, touchdown: { sink: 3 }, bounce: { sink: 2 }, tyre: {}, trap: {}, shot: {}, wake: { force: 1 } };
+    const worst = Object.entries(blows).map(([type, more]) => [type, swing({}, 0.9, [{ type, ...more }])]).concat(Object.entries({ buffet: 1, turb: 1, race: 1, transonic: 1, highG: 1 }).map(([k, v]) => [k, swing({ [k]: v }, 20)])).sort((u, v) => v[1] - u[1])[0];
+    check('no term of the camera goes further than a third of its swing from one picture to the next', worst[1] < 1 / 3, `${worst[0]} ${(100 * worst[1]).toFixed(0)} %`);
+  }
   // The ground may be refined upward past an aircraft that is low: no number of the camera may break on it.
   const g = createStage({ y: 30, ground: () => 40 }).run(0.5, {});
   check('ground above the aircraft for a moment leaves the camera whole', Number.isFinite(g.chase.shown.off.length()) && !Number.isNaN(g.chase.low));

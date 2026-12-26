@@ -84,4 +84,11 @@ for (const name of ['high', 'ultra']) { // Full tropical tiles, the largest ther
   for (const speed of [150, 250]) await fly({ tier, lat: -3, speed, seconds: 150, step: .1, ground: flat, lines: { near: 49, far: 110 }, each: (q, t) => { if (t > 15) for (const o of q.uploads) if (o.slot < 0) { const key = `${speed}${o.key}`; if (!since.has(key)) since.set(key, t); worst = Math.max(worst, t - since.get(key)); } } });
   ok(`the ${name} tree texture has room for full tropical forest in flight`, worst < 3, `longest wait ${worst.toFixed(1)} s`);
 }
+{ // A jump while the place one left is still being asked for, and its answers never come: the new place does not stand in line behind them.
+  const asked = [], rows = { length: 10 * ROW_W * 4, subarray: () => null }, tier = C.WILD_FOREST.high, worker = { forestAhead: async () => {}, forestPhoto: async () => ({ data: null, judged: true, leaf: 1, green: 1 }), buildTile: () => { asked.push(now); return now < 4 ? new Promise(() => {}) : Promise.resolve({ wildForest: { rows, blocks: new Uint32Array(128), nearIds: null, nearAt: null, cover: null, stats: { trees: 1, forms: [], ms: 1 } } }); } };
+  let now = 0; const e = new ForestEngine({ cfg: C.WILD_FOREST, tier, lines: tier.lines, ground: flat, photoSource: () => ({ getUrl: () => 'x' }), reference: null }); e._copy = () => {}; e.setWorkers(worker, worker);
+  for (; now < 14; now += .05) { e.update(now, now < 4 ? 2.2e6 : 5.2e6, 0, 0, 0, 1); for (let i = 0; i < 3; i++) e.upload(null); await null; await null; await new Promise(setImmediate); }
+  const first = asked.find((t) => t >= 4) - 4, live = [...e.tiles.values()].filter((t) => t.state === 'live').length;
+  ok('after a jump the new place is asked for at once, whatever became of the old one', first < 2 && live === e.tiles.size && live > 10, `first after ${first.toFixed(1)} s, ${live} of ${e.tiles.size} tiles stand`);
+}
 console.log(fail ? `${fail} FAILED` : 'ALL PASS'); process.exit(fail ? 1 : 0);

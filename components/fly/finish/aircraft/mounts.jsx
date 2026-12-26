@@ -16,6 +16,7 @@ import { registerSkyOverlay } from '@/lib/fly/sky-overlay-pass';
 import { poseAircraftRig } from '@/lib/fly/aircraft-pose';
 import { renderView } from '@/lib/fly/render-view';
 import { aircraftFacts, heroSlug } from '@/lib/fly/finish/aircraft/manifest';
+import { lampGlass } from '@/lib/fly/finish/aircraft/models';
 import { createRig } from '@/lib/fly/finish/aircraft/hero-rig';
 import { addBounce, updateBounce } from '@/lib/fly/finish/aircraft/hero-light';
 import { flying, heroPrograms } from '@/lib/fly/finish/aircraft/hero';
@@ -24,13 +25,14 @@ import { MOVER, picture, tagMover } from '@/lib/fly/finish/image/api';
 import { Plume } from '@/lib/fly/finish/aircraft/plume';
 import { FINISH_EFFECTS_ON } from '@/lib/fly/finish-line';
 import { hotMetal } from '@/lib/fly/finish/effects/light';
+import { beaconTurn } from '@/lib/fly/finish/effects/lamps';
 import { PropDisc } from '@/lib/fly/finish/aircraft/prop';
 import { paintOf, useHero } from './HeroAircraft';
 import { SleighMount } from './SleighMount';
 
 const eye = new Vector3();
 const sunBody = new Vector3();
-const toBody = new Quaternion();
+const toBody = new Quaternion(), toHull = new Quaternion();
 
 export function World(props) {
   const slug = heroSlug(props.aircraftId);
@@ -103,7 +105,7 @@ function FlyingHero({ runtime, flight, aircraft, aircraftId, slug }) {
   useEffect(() => {
     if (!hero) return undefined;
     const f = aircraftFacts(aircraftId);
-    const anchors = { id: aircraftId, tips: f.tips, engines: f.engines.map((e) => e.pos), lights: { tail: f.lights.tail, landing: f.lights.landing } };
+    const anchors = { id: aircraftId, tips: f.tips, engines: f.engines.map((e) => e.pos), lights: { tail: f.lights.tail, landing: f.lights.landing }, glass: lampGlass(aircraftId) };
     anchors.wear = (key) => hero.wear(paintOf(aircraftId, key)); // a paint tried on in flight, not saved
     anchors.drawPaints = () => hero.drawPaints(); // GAME: ahead of a paint that is about to be put on
     flight.playerRig = group.current; // world-readiness.js: the aircraft stands
@@ -149,7 +151,10 @@ function FlyingHero({ runtime, flight, aircraft, aircraftId, slug }) {
     const phase = (performance.now() * 0.00105) % 1;
     const flash = phase < 0.05 || (phase > 0.16 && phase < 0.21) ? 1 : 0;
     hero.u.uLamp.value.set(2.5 + 16 * night, s.surf.gear > 0.5 ? 7 : 40 * flash, 5 * night, 0.012 * (runtime.sky.light.sky[1] + 0.02));
-    hero.u.uSheen.value = Math.min(1e4, 0.32 / (picture.exposure * Math.max(1e-6, night ** 3)));
+    const red = flight.presentation?.lights?.beacon === false ? 0 : 22 + 20 * night, clock = performance.now() / 1000;
+    hero.u.uBeacon.value.set(0.12 + red * beaconTurn(clock, 0), 0.12 + red * beaconTurn(clock, 0.5)); // dark red glass between two flashes
+    hero.u.uSheen.value = Math.min(1.7, 0.32 / Math.max(1e-6, night ** 3)) / picture.exposure; // a low sun lying in a flat wing turns it to gold, not to a white plate with a cut end
+    hero.u.uSunHull.value.fromArray(night > 0.5 ? runtime.sky.light.moonDir : runtime.sky.light.sunDir).applyQuaternion(toHull.copy(g.quaternion).invert());
     hero.u.uCabin.value = 0.03 + 1.1 * night;
     hero.u.uPaintGlow.value = 1.2 * night;
     // The simpler level only where its error (4 mm on a 20 m jet) is well below a pixel.

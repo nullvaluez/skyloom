@@ -8,6 +8,7 @@ import { wildWeather } from '@/lib/fly/wild-earth';
 import {
   computeTargets,
   createWeatherState,
+  keepsSky,
   proceduralWeather,
   snapWeather,
 } from '@/lib/fly/weather-model';
@@ -257,7 +258,7 @@ export function useFlyWeather(runtime, enabled = true) {
       if (!res.ok) throw new Error(`weather ${res.status}`);
       return res.json();
     },
-    refetchInterval: WEATHER.poll.refetchMs,
+    refetchInterval: (q) => (q.state.error || q.state.data?.found === false ? WEATHER.poll.againMs : WEATHER.poll.refetchMs),
     refetchIntervalInBackground: false,
     staleTime: WEATHER.poll.staleMs,
     gcTime: 30 * 60 * 1000,
@@ -272,6 +273,7 @@ export function useFlyWeather(runtime, enabled = true) {
   useEffect(() => {
     if (!on || composing || !data || data === lastData.current) return;
     lastData.current = data;
+    if (keepsSky(runtime.weather?.data, data, WEATHER.cellDeg)) return;
     publishPayload(runtime, data);
     refreshTargets(); // don't wait up to a second for the first real sky
     // Behind the curtain the new sky simply stands; in the open it comes as weather does.
