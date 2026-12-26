@@ -23,7 +23,7 @@ const { WakeBatch, WakeHistory } = await import('../lib/fly/aircraft-wake.js');
 const { SKY_VIEW } = await import('../lib/fly/observation-config.js');
 const { SkyTrails } = await import('../lib/fly/fleet-trails.js');
 useFlyStore.setState({ mapStyle:'satellite', visuals:'enhanced', screen:'flight', chaseFraming:'world' });
-const fighters = ['fighter','military','warbird-jet','warbird-prop','f35'];
+const fighters = ['fighter','military','warbird-jet','warbird-prop','f35','shrike'];
 const neutral = { turn:0, pitch:0, roll:0, speedPreset:'cruise' };
 const make = id => {
   const f = new FlightModel(resolveAircraft(id).cfg);
@@ -34,7 +34,7 @@ function run(f, hz, seconds, cmd = neutral) {
   for (let i=0; i<hz*seconds; i++) f.step(1/hz, cmd, false);
 }
 
-assert.equal(PLAYER_AIRCRAFT.length,13);
+assert.equal(PLAYER_AIRCRAFT.length,15);
 for (const {id} of PLAYER_AIRCRAFT) {
   const director = createCameraDirector();
   const state = {screen:'flight',cameraMode:'chase',aircraftId:id,f35PilotSeat:false};
@@ -188,7 +188,7 @@ for (const id of fighters) {
   assert.ok(mission.retry(jet));
   assert.ok(mission.advance(1/60,jet,roll),id+' dedicated landing practice retains control');
 }
-console.log('PASS five fighters carry turn load, exit automatic approaches and roll through 360° both ways');
+console.log('PASS six aerobatic aircraft carry turn load, exit automatic approaches and roll through 360° both ways');
 
 // Use the actual runway controller up to the handoff, including go-around
 // from practice. Then start the same measured loop with room to dive.
@@ -303,7 +303,7 @@ for (const id of fighters) {
     sampleGround:()=>0,satBuildings:{queryColumns:()=>[column]}});
   assert.equal(hit?.kind,'building',id+' outer wing must collide during Recover');
 }
-console.log('PASS five fighters, interrupted verticals and swept wing collisions during recovery');
+console.log('PASS six aerobatic aircraft, interrupted verticals and swept wing collisions during recovery');
 
 const impulses = new Map();
 for (const {id} of PLAYER_AIRCRAFT) {
@@ -339,7 +339,7 @@ const blocked={wasPowered:false,surge:-.4};
 assert.equal(boostResponse(blocked,{boosting:true},.05,true,.5),0);
 assert.equal(reheatLevel(.71,true),0);
 assert.equal(reheatLevel(1,true),1);
-console.log('PASS all 13 cruise baselines, acceleration, release, hold and charge cut at 30/60/144 Hz');
+console.log('PASS all 15 cruise baselines, acceleration, release, hold and charge cut at 30/60/144 Hz');
 
 const weather={tempC:15,windZ:5}, wind=skyTrailWind(weather,1.3,{});
 const near=new WakeHistory(), ribbon=new WakeBatch(1), sky=new SkyTrails({maxTrails:1,points:64,flight:true});

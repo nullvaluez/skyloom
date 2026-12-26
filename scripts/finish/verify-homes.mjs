@@ -73,6 +73,16 @@ assert.ok(Math.abs(yard.mean[1] - 104) < 6 && yard.open.some((v) => v > 250));
   assert.ok(halls.every((h) => h.use) && new Set(halls.map((h) => h.use)).size > 3); assert.ok(mesh.n > 40 * halls.length && mesh.n < 700 * halls.length, `${mesh.n} vertices`); assert.ok(Math.max(...mesh.idx) < mesh.n && mesh.idx.length % 3 === 0); for (const [k, [Type, size]] of Object.entries(FIELDS)) assert.ok(mesh[k] instanceof Type && mesh[k].length === mesh.n * size, k); assert.equal(solid.length % 4, 0);
 }
 
+// Columbus, 26 December: CITY's detailed ring covered a whole group of far boxes, and every shop and flat in it was gone in one picture, for the ring has none and HOMES' store was full.
+{
+  const { createStandInPreparation, advanceStandInPreparation, uncoveredDistance } = await import('../../lib/fly/toy-world/sat-stand-in-prep.js'), { groupStandIns } = await import('../../lib/fly/toy-world/worker/stand-in-group.js'), { HALL_COVER } = await import('../../lib/fly/finish/homes/hall-cover.js'), { HALL_BIT } = await import('../../lib/fly/finish/homes/hall-kinds.js');
+  const part = (bit) => ({ si: { n: 1, pos: new Float32Array([0, 0]), dim: new Float32Array([90, 20, 12, 0]), col: new Uint8Array(8), gnd: new Uint8Array([bit, 0, 0, 0]), size: new Float32Array([90]) }, dx: 300, dz: 300 }), grid = new Float32Array(4), cover = { uArchitectureNearFade: { value: 1 }, uArchitectureTileCount: { value: 1 }, uArchitectureTileK: { value: [1] }, uArchitectureTiles: { value: [{ x: -2000, y: -2000, z: 2000, w: 2000 }] } };
+  const made = (bit) => { const job = createStandInPreparation([part(bit)], grid, 1, 4000, null, -1, 1, true, true); advanceStandInPreparation(job, Infinity); const side = Math.sqrt(job.result.halls.length), far = groupStandIns({ parts: [part(bit)], grid, gridN: 1, gspan: 4000, side, radii: true, halls: true }); assert.deepEqual(far.halls, job.result.halls); return job.result; }, away = ({ occupied, halls }) => uncoveredDistance(occupied, 0, 0, 0, 0, 1, cover, null, halls);
+  const { uHallAt, uHallK } = HALL_COVER; uHallAt.value.set(-4000, -4000, 1000, 0); for (const v of uHallK.value) v.set(0, 0, 0, 0);
+  assert.equal(away(made(0)), Infinity, 'a house under the ring is hidden'); assert.ok(away(made(HALL_BIT)) < 500, 'a hall nobody else draws is not'); assert.ok(away(made(HALL_BIT | 5)) < 500);
+  for (const v of uHallK.value) v.set(1, 1, 1, 1); assert.equal(away(made(HALL_BIT)), Infinity, "HOMES' own hall stands there"); for (const v of uHallK.value) v.set(0.5, 0.5, 0.5, 0.5); assert.ok(away(made(HALL_BIT)) < 500, 'it is still rising'); uHallAt.value.set(0, 0, 0, 0);
+}
+
 // A roof stands to its street as it does on the photograph (there the street has 143, here it comes out at 111): paint a third darker made the dark ones black in full sun (n86). Never pink.
 {
   const { roofTone, shingles } = await import('../../lib/fly/finish/homes/roof-look.js'), linear = (v) => ((v / 255 + 0.055) / 1.055) ** 2.4;

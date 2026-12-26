@@ -10,7 +10,7 @@ import { buildF35Interior } from '@/lib/fly/f35-interior';
 import { createPanoramicDisplays } from '@/lib/fly/panoramic-displays';
 import { createPilotDisplays } from '@/lib/fly/pilot-displays';
 import { buildFleetInterior } from '@/lib/fly/fleet-interior';
-import { openShade } from '@/lib/fly/finish/cockpit/light';
+import { openShade, withoutLamps } from '@/lib/fly/finish/cockpit/light';
 import { cockpitFrame, DEPTH_MIN, inBand } from '@/lib/fly/finish/cockpit/scene-pass';
 import { MOVER, jitterMatrix, picture, setMover } from '@/lib/fly/finish/image/api';
 import { useFlyStore } from '@/stores/fly-store';
@@ -231,7 +231,7 @@ function PilotInteriorPass({ runtime, pilot, aircraftId, inPicture = false }) {
         // The world's own light and the same adapted shade as the modelled interiors, less what a cabin hides.
         const { air } = runtime.sky, exposure = picture.exposure;
         const key = light.sun[1] >= light.moon[1] ? light.sun : light.moon;
-        const shade = openShade(runtime.sky, exposure);
+        const shade = withoutLamps(openShade(runtime.sky, exposure));
         sun.color.fromArray(key).multiplyScalar(air.sunEye); sun.intensity = 1;
         fill.color.fromArray(shade.up); fill.groundColor.fromArray(shade.down); fill.intensity = .42*shade.lift;
         bounce.color.fromArray(shade.down); bounce.intensity = .18*shade.lift;

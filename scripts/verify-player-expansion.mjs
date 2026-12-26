@@ -31,7 +31,7 @@ const EXPECTED={
   c17:{length:53,span:51.75,engines:[[-8.3,-.43,-3.25],[-17.1,-.72,1.65],[8.3,-.43,-3.25],[17.1,-.72,1.65]],wheels:[6,6,2]},
   concorde:{length:61.66,span:25.56,engines:[[-5.75,-1.76,21.15],[-3.65,-1.76,21.15],[3.65,-1.76,21.15],[5.75,-1.76,21.15]],wheels:[4,4,2]},
 };
-const PLAYER_IDS=['fighter','military','warbird-jet','warbird-prop','prop','glider','bizjet','airliner','cargo','flying-wing',...Object.keys(EXPECTED)];
+const PLAYER_IDS=['fighter','military','warbird-jet','warbird-prop','prop','glider','bizjet','airliner','cargo','flying-wing','bane','shrike',...Object.keys(EXPECTED)];
 const near=(actual,want,tolerance,label)=>assert.ok(Math.abs(actual-want)<=tolerance,`${label}: ${actual} != ${want} ± ${tolerance}`);
 const storage=()=>{const map=new Map();return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)};};
 const receipt=JSON.parse(fs.readFileSync(new URL('../public/models/adventure-fleet-v1.json',import.meta.url),'utf8'));
@@ -83,9 +83,9 @@ function connectedComponents(geometry){
   return new Set([...used].map(find)).size;
 }
 
-test('all thirteen hangar choices survive content policy, adventure validation and guest backup restore',()=>{
+test('all hangar choices survive content policy, adventure validation and guest backup restore',()=>{
   assert.deepEqual(player.PLAYER_AIRCRAFT.map(p=>p.id).sort(),PLAYER_IDS.slice().sort());
-  assert.equal(new Set(player.PLAYER_AIRCRAFT.map(p=>p.id)).size,13);
+  assert.equal(new Set(player.PLAYER_AIRCRAFT.map(p=>p.id)).size,15);
   assert.deepEqual(adventureGeometry.ADVENTURE_AIRCRAFT_IDS.slice().sort(),PLAYER_IDS.slice().sort());
   assert.deepEqual(Object.keys(access.CONTENT).filter(k=>k.startsWith('aircraft:')).map(k=>k.slice(9)).sort(),PLAYER_IDS.slice().sort());
   const route=adventures.ADVENTURES[0];
@@ -122,7 +122,7 @@ test('fleet receipts are complete, unique, nonempty and point to shipped assets'
   }
 });
 
-test('both sizes of all thirteen default models match the current build receipt',async()=>{
+test('both sizes of all default models match the current build receipt',async()=>{
   const expected=PLAYER_IDS.flatMap(id=>['hero','mobile'].map(lod=>`${id}/${lod}`));
   assert.deepEqual(current.map(r=>`${r.id}/${r.lod}`).sort(),expected.sort());
   for(const row of current){

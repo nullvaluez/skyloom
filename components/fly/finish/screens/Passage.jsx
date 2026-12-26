@@ -1,10 +1,12 @@
 'use client';
 /* eslint-disable react-hooks/immutability -- runtime is the imperative simulation handle, not React state. */
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { clockAt, skyWords, sunWords, weatherOf } from '@/lib/fly/finish/screens/there';
 import { placeAt } from '@/lib/fly/finish/screens/place';
 import { useFlyStore } from '@/stores/fly-store';
 import { useWordInk } from '@/lib/fly/finish/screens/word-ink';
+import { EARTH_CREDIT } from '@/lib/fly/tile-sources';
 import './ui.css';
 
 const SOON_MS = 8000; // from here on a way is long enough to say more
@@ -55,6 +57,7 @@ export function Passage({ runtime, epoch, stage, name, children }) {
     if (!geo) return undefined;
     const way = runtime.passage = { key: epoch, lat: geo.y, lon: geo.x, headingRad: runtime.flight?.heading ?? 0, leaving: false, from: runtime.passageFrom ?? null };
     runtime.passageFrom = null;
+    runtime.jumpNow?.(way); // before the next picture of the world is drawn
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the place is known only once the flight has been moved
     setAt({ lat: way.lat, lon: way.lon });
     const { arrival } = useFlyStore.getState();
@@ -64,11 +67,13 @@ export function Passage({ runtime, epoch, stage, name, children }) {
     };
   }, [runtime, epoch]);
   useEffect(() => { if (leaving && runtime?.passage) runtime.passage.leaving = true; }, [runtime, leaving]);
-  return (
-    <div ref={root} data-sk="" className="sk-passage" data-testid="warp-hold" data-stage={stage} data-leaving={leaving ? '' : undefined}>
+  const words = (
+    <div ref={root} data-sk="" className="sk-passage" data-falls={runtime?.jumpNow ? '' : undefined} data-testid="warp-hold" data-stage={stage} data-leaving={leaving ? '' : undefined}>
       {name && <h2 className="sk-name">{name}</h2>}
       <span className="sr-only" role="status">{leaving ? 'Arrived' : `On the way to ${name ?? 'the next place'}`}</span>
+      <p className="sk-credit sk-low-credit">{EARTH_CREDIT}</p>
       <div className="sk-passage-more">{at && !leaving && <There {...at} name={name} />}{children}</div>
     </div>
   );
+  return runtime?.jumpNow ? createPortal(words, document.body) : words; // the fall stands before the game's own canvas, these words before the fall
 }

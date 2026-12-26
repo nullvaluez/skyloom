@@ -55,6 +55,7 @@ import { worldPassOn, worldPassConfig } from '@/lib/fly/world-pass';
 import { frameLeanOn } from '@/lib/fly/frame-lean';
 import { FINISH_CITY_ON } from '@/lib/fly/finish-line';
 import { feederOf } from '@/lib/fly/finish/city/feeder';
+import { nearHands } from '@/lib/fly/finish/city/hands';
 
 const LEAN_ENGINES = frameLeanOn('engines');
 
@@ -212,7 +213,7 @@ export function SatBuildingLayer({ runtime, flight }) {
     // WORLD PASS B (ARRIVAL): extra building workers. Off: none, one worker as before.
     const extra = [];
     const arrival = worldPassOn('arrival');
-    const poolSize = arrival ? Math.max(1, worldPassConfig('arrival').workers | 0) : 1;
+    const poolSize = arrival ? nearHands(Math.max(1, worldPassConfig('arrival').workers | 0)) : 1;
     const live = new Set(); // r2: every worker this mount made (replacements included)
     let disposeRt = null; // r2: the compile target (arrival only)
     // r2: a building worker on demand (the pool's replacements too): its `error`

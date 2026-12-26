@@ -110,6 +110,42 @@ try {
     console.log('PASS every service speaks for its own cache time');
   }
 
+  now+=91000;
+  { // Thunder forty miles off, under a clear sky here: the answer says where it stands, and only what is reported counts.
+    const own={current:{time:'2026-10-07T12:00',cloud_cover:0,wind_speed_10m:3,wind_direction_10m:180}}, codes=[0,95,81,81,3,0,61,0]; let places;
+    globalThis.fetch=async(url)=>{const at=new URL(url).searchParams.get('latitude');if(at.includes(','))places=new URL(url).searchParams;return response(at.includes(',')?at.split(',').map((lat,i)=>({latitude:+lat,longitude:130+i,current:{weather_code:codes[i],precipitation:i===7?0:1,cape:i===3?300:2600}})):own);};
+    result=await (await weather.GET(request('weather','lat=-12.4&lon=130.9'))).json();
+    assert.equal(result.cloudCoverPct,0);assert.deepEqual(result.storms.map(s=>s.lon),[131,132]);assert.equal(result.storms[0].force,1);
+    const lons=places.get('longitude').split(','),off=places.get('latitude').split(',').map((lat,i)=>111.2*Math.hypot(lat- -12.5,(lons[i]-131)*Math.cos(12.5*Math.PI/180)));
+    assert.equal(off.length,8,'the free service counts places');assert(off.filter(d=>d<30).length>=4&&off.filter(d=>d>60).length>=4,`a storm is not lost on the way in: asked ${off.map(d=>d.toFixed(0))} km off`);
+    globalThis.fetch=async(url)=>{if(new URL(url).searchParams.get('latitude').includes(','))throw Error('offline');return response(own);};
+    result=await (await weather.GET(request('weather','lat=-20&lon=100'))).json();assert.equal(result.found,true);assert.deepEqual(result.storms,[]);
+    console.log('PASS a reported thunderstorm round about is told with its place, and its absence costs the report nothing');
+  }
+
+  { // The places round about answer too late once: such a report is short-lived, for this place and for another one asked in the same half minute.
+    now+=91000;const own={current:{time:'2026-10-07T12:00',cloud_cover:40,wind_speed_10m:3,wind_direction_10m:180}};let late=true,asked=0;
+    globalThis.fetch=async(url)=>{const at=new URL(url).searchParams.get('latitude');if(!at.includes(','))return (asked++,response(own));if(late)throw new DOMException('late','AbortError');return response(at.split(',').map((lat)=>({latitude:+lat,longitude:100,current:{weather_code:95}})));};
+    const ask=async(q)=>{const r=await weather.GET(request('weather',q)),j=await r.json();return `${j.storms.length} storms, ${r.headers.get('cdn-cache-control').split(', ')[1]}`;};
+    assert.equal(await ask('lat=35&lon=-97'),'0 storms, s-maxage=120','a report that knows nothing of the storms round about is not kept for ten minutes');late=false;
+    now+=5000;assert.equal(await ask('lat=41.9&lon=-87.6'),'0 storms, s-maxage=120');now+=5000;assert.equal(await ask('lat=35&lon=-97'),'0 storms, s-maxage=120','nor is it by the copy');assert.equal(asked,2);
+    {const {readFileSync}=await import('node:fs'),again=readFileSync(new URL('../hooks/use-fly-weather.js',import.meta.url),'utf8').match(/refetchInterval: .*/)[0];
+    assert(/stormsLate[^?]*\? WEATHER\.poll\.againMs/.test(again),'and the page asks for it again soon, not after ten minutes');}
+    now+=121000;assert.equal(await ask('lat=35&lon=-97'),'8 storms, s-maxage=600','two minutes later the storms are there');now+=300000;assert.equal(await ask('lat=35&lon=-97'),'8 storms, s-maxage=600');assert.equal(asked,3);
+    console.log('PASS one late answer about the storms does not empty the horizon for ten minutes');
+  }
+
+  { // Headers, and then a body that never ends (as fetch does it, the signal ends the body too): neither the places round about nor the first service may hold the report up.
+    now+=91000;const own={current:{time:'2026-10-07T12:00',cloud_cover:40,wind_speed_10m:3,wind_direction_10m:180}},metar=[{icaoId:'KOKC',cover:'BKN',clouds:[{cover:'BKN',base:3000}],visib:10,wdir:180,wspd:9,temp:20,lat:36,lon:-101,rawOb:'KOKC'}];
+    const stalls=(o)=>new Response(new ReadableStream({start(c){o.signal.addEventListener('abort',()=>c.error(o.signal.reason));}}));
+    const within=(q,ms)=>{let timer;return Promise.race([weather.GET(request('weather',q)).then(r=>r.json()),new Promise(r=>{timer=setTimeout(()=>r(null),ms);})]).finally(()=>clearTimeout(timer));};
+    globalThis.fetch=async(url,o)=>new URL(url).searchParams.get('latitude')?.includes(',')?stalls(o):response(own);
+    result=await within('lat=36&lon=-98',3000);assert(result?.found&&result.stormsLate,'the report of the place does not wait for the storms round about');
+    now+=91000;globalThis.fetch=async(url,o)=>/metar/.test(url)?response(metar):stalls(o);
+    result=await within('lat=36&lon=-101',6500);assert.equal(result?.source,'metar','a service that stalls in the middle is passed over like one that is down');
+    console.log('PASS a body that never ends holds nobody up');
+  }
+
   globalThis.fetch=async()=>{throw Error('invalid coordinates reached upstream');};
   const invalid=await weather.GET(request('weather','lat=bad&lon=150'));assert.equal((await invalid.json()).found,false);
   console.log('PASS invalid positions never become a fabricated weather observation');
@@ -118,15 +154,16 @@ try {
 
   now+=91000;
   for (const [kind, route] of [['weather',weather],['aircraft',traffic]]) {
-    let attempts=0;
-    globalThis.fetch=async()=>{
-      attempts++;
+    let attempts=0, rings=0; // the places round about are asked for thunder in one request of their own
+    globalThis.fetch=async(url)=>{
+      if (/latitude=[^&]*(,|%2C)/.test(String(url))) rings++; else attempts++;
       return response(kind==='aircraft' ? {now:now/1000,ac:[{hex:'123456'}]}
         : {current:{time:'2026-10-07T12:00',cloud_cover:25,wind_speed_10m:3,wind_direction_10m:180}});
     };
     const requests = Array.from({length:6},()=>route.GET(request(kind,'lat=33&lon=-80')));
     const bodies=await Promise.all(requests.map(async r=>(await r).json()));
     assert.equal(attempts,1);
+    assert.equal(rings,kind==='weather'?1:0);
     assert(bodies.every(v=>JSON.stringify(v)===JSON.stringify(bodies[0])));
     if (kind==='aircraft') assert.equal(bodies[0].availability,'live');
     else assert.equal(bodies[0].found,true);

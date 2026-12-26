@@ -12,6 +12,7 @@ const T = await import('three');
 const { recordingCanvas } = await import('./fixtures/recording-gl.mjs');
 const { installSubmit } = await import('../../lib/fly/finish/pace/submit.js');
 const { installScene, sceneIndex } = await import('../../lib/fly/finish/pace/scene.js');
+const { installLinks } = await import('../../lib/fly/finish/pace/links.js');
 const { auditDraws, auditScene } = (await import('./pace-audit.cjs')).default;
 
 let failed = 0, passed = 0;
@@ -273,6 +274,42 @@ function forest(w, rnd) {
   };
   const three = run(false), ours = run(true), i = three.out.findIndex((x, k) => x !== ours.out[k]);
   check(`what a hook or a change out of sight writes reaches the card in the same picture, ${ours.own} the short way`, i < 0 && ours.own > 20, i < 0 ? '' : `picture ${i}: ${three.out[i]} | ${ours.out[i]}`);
+}
+
+/** What has nothing to draw has no program. In the picture in which it gets something it asks for one, and nobody stands still for it: it is left out until its program has linked.
+ *  The same for the sun's maps, whose materials nobody else asks for. Whoever is not patient (a picture that is made once and kept) draws at once, as three does. */
+{
+  const camera = new T.PerspectiveCamera(60, 16 / 9, 0.1, 2000); camera._reversedDepth = true; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  const canvas = recordingCanvas(), gl = canvas.getContext(), answer = gl.getProgramParameter, begin = gl.linkProgram; let slow = [], waits = 0; const begun = [];
+  gl.getProgramParameter = (p, what) => { const late = slow.some((s) => p.text.includes(s)); if (what === 0x91b1) return !late; if (late) waits++; return answer(p, what); };
+  gl.linkProgram = (p) => { begin(p); begun.push(p.text.match(/LATE_\w+/)?.[0] ?? ''); };
+  const renderer = new T.WebGLRenderer({ canvas, context: gl, reversedDepthBuffer: true }); renderer.debug.checkShaderErrors = false; renderer.shadowMap.enabled = true;
+  const links = (renderer.__flyLinks = installLinks(renderer)), lane = installSubmit(renderer), scene = new T.Scene(), sun = new T.DirectionalLight(); sun.castShadow = true; sun.position.set(0, 50, 0); scene.add(sun);
+  for (const c of [sun.shadow.camera]) { c._reversedDepth = true; c.updateProjectionMatrix(); }
+  const paint = (name) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: `// ${name}\nin vec3 position;void main(){gl_Position=vec4(position,1.);}`, fragmentShader: 'precision highp float;out vec4 c;void main(){c=vec4(1.);}' });
+  const floor = new T.Mesh(new T.PlaneGeometry(4, 4), new T.MeshStandardMaterial()), pool = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), paint('LATE_pool'), 8);
+  pool.count = 0; for (const o of [floor, pool]) { o.frustumCulled = false; o.position.z = -10; scene.add(o); }
+  const drawn = (name) => gl.draws.filter((d) => d.program.includes(name)).length, times = (name) => begun.filter((n) => n === name).length;
+  const picture = (patient = camera) => { gl.draws.length = 0; links.startFrame(false); lane.left = 0; lane.patient = patient; renderer.render(scene, camera); lane.patient = null; links.endFrame(); return gl.draws.length; };
+  for (let i = 0; i < 4; i++) picture();
+  const quiet = times('LATE_pool'); slow = ['LATE_']; pool.count = 3;
+  const first = [picture(), lane.left, drawn('LATE_pool'), times('LATE_pool'), waits]; for (let i = 0; i < 3; i++) picture();
+  const still = [lane.left, drawn('LATE_pool'), times('LATE_pool'), waits]; slow = []; for (let i = 0; i < 3; i++) picture();
+  const plain = make(false), there = [lane.left, drawn('LATE_pool'), times('LATE_pool'), waits], ours = gl.draws.slice(); for (let i = 0; i < 2; i++) { plain.draws.length = 0; plain.renderer.render(scene, camera); }
+  check('what gets something to draw asks first, holds up no picture and is drawn once it has linked', quiet === 0 && first.join() === '1,1,0,1,0' && still.join() === '1,0,1,0' && there.join() === '0,1,1,0', JSON.stringify({ quiet, first, still, there }));
+  const other = compare(plain.draws, ours, 'after it', handles()); check('and then every draw is three\'s again', !other, other);
+  { // A program that never links, or whose turn never comes: it is named, and once the driver itself says yes it is drawn, turn or no turn.
+    const real = performance.now, lost = new T.Mesh(floor.geometry, paint('LATE_never')); let ahead = 0; performance.now = () => real.call(performance) + ahead; lost.name = 'the lost one'; lost.frustumCulled = false; scene.add(lost); slow = ['LATE_never'];
+    picture(); ahead = 40000; picture(); const names = lane.stillOut(), out = drawn('LATE_never'); slow = []; const { startFrame } = links; links.startFrame = () => {}; ahead = 80000; picture();
+    check('what is out of the picture for long is named, and comes when the driver says that it has linked', names.length === 1 && /the lost one for 4\d s/.test(names[0]) && out === 0 && drawn('LATE_never') === 1, JSON.stringify([names, out, drawn('LATE_never')]));
+    links.startFrame = startFrame; performance.now = real; scene.remove(lost); waits = 0; }
+  slow = ['LATE_once']; const once = new T.Mesh(floor.geometry, paint('LATE_once')); once.frustumCulled = false; scene.add(once); picture(null);
+  check('a picture that is made once gets it at once', drawn('LATE_once') === 1 && lane.left === 0 && waits > 0, `${drawn('LATE_once')} drawn, ${waits} waits`);
+  // The sun's maps are drawn within the picture, with a lens of their own.
+  waits = 0; slow = ['LATE_shade']; floor.castShadow = true; floor.customDepthMaterial = paint('LATE_shade'); const inner = renderer.shadowMap.render, lens = sun.shadow.camera; let short = 0;
+  renderer.shadowMap.render = function render(...a) { const { patient, left } = lane; lane.patient = lens; try { inner.apply(renderer.shadowMap, a); } finally { lane.patient = patient; } short = lane.left - left; };
+  picture(); const dark = [short, drawn('LATE_shade'), times('LATE_shade'), waits]; slow = []; for (let i = 0; i < 3; i++) picture();
+  check('a shadow map stands without what has not linked, and says so', dark.join() === '1,0,1,0' && short === 0 && drawn('LATE_shade') === 1, JSON.stringify({ dark, short, drawn: drawn('LATE_shade') }));
 }
 
 /** LAND's ground canvas paints its pages once and keeps them: a draw left out there is missing for good. */

@@ -65,6 +65,18 @@ for (const f of files) {
   assert.equal(lights, LIGHTS[f] ?? 0, `${f}: another light in the world makes all its programs anew; into a scene of its own, and into this list`);
 }
 
+// What is transparent and seen from both sides three draws twice, back faces first: two programs, two draws, and at each of them the name of its program is put together anew, .05 to .1 ms
+// a thing and picture. Only what stands in front of itself needs that. What is flat, or only adds light, says forceSinglePass: true and gives the same picture in one draw.
+const TWICE = { [`${F}airports/near.js`]: 'boxes of glass', [`${F}cockpit/glass.js`]: 'the canopy', [`${F}nature/bare-crowns.js`]: 'cards that cross' };
+for (const f of files.filter((x) => x.includes('/finish/'))) {
+  const text = bare(readFileSync(path.join(ROOT, f), 'utf8'));
+  for (const m of text.matchAll(/Material\(\{/g)) {
+    let i = m.index + m[0].length; for (let deep = 1; i < text.length && deep; i++) deep += text[i] === '{' ? 1 : text[i] === '}' ? -1 : 0;
+    const said = text.slice(m.index, i);
+    assert.ok(!/side: DoubleSide/.test(said) || !/transparent: true/.test(said) || /forceSinglePass/.test(said) || f in TWICE, `${f}: transparent and from both sides, so it is drawn twice: forceSinglePass: true, or a reason in this list`);
+  }
+}
+
 // The question itself, against a renderer that links when it is told to.
 {
   const { DoubleSide, Mesh, BufferGeometry, MeshBasicMaterial, OrthographicCamera, Scene, Object3D } = await import('three');

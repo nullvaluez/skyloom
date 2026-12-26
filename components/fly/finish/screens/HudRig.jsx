@@ -18,7 +18,7 @@ import { playerSettings } from '@/lib/fly/finish/screens/player-settings';
 import { forgetInks, inkWords } from '@/lib/fly/finish/screens/word-ink';
 import { MedalPress } from '@/lib/fly/finish/screens/medal';
 import { MapView } from '@/lib/fly/finish/screens/map-view';
-import { PassageView } from '@/lib/fly/finish/screens/passage';
+import { passageView } from '@/lib/fly/finish/arrival/jump';
 
 const UNITS_SEC = 20;
 const PLACE_SEC = 3.6; // the name of a place just reached stands
@@ -59,7 +59,7 @@ export function HudRig({ runtime }) {
     const release = labels.attach();
     const api = createHudApi();
     const prompts = createPrompts();
-    rig.current = { batch, luma, press: new MedalPress(renderer), way: new PassageView(renderer), labels, api, prompts, radius: new Radius(), frames: -1, last: 0, inkAt: 0, cut: '', cutAt: 0, fade: 0, dip: 0, wall: 0, up: 0, words: 1, low: 0, thrust: 1, throttle: 0, horizon: 0, ladder: 0, alarm: false, place: { name: '', shown: '', left: 0, alpha: 0, next: 0 }, ms: new Float32Array(300), at: 0 };
+    rig.current = { batch, luma, press: new MedalPress(renderer), way: passageView(renderer, runtime), labels, api, prompts, radius: new Radius(), frames: -1, last: 0, inkAt: 0, cut: '', cutAt: 0, fade: 0, dip: 0, wall: 0, up: 0, words: 1, low: 0, thrust: 1, throttle: 0, horizon: 0, ladder: 0, alarm: false, place: { name: '', shown: '', left: 0, alpha: 0, next: 0 }, ms: new Float32Array(300), at: 0 };
     runtime.hud = api;
     runtime.prompts = prompts;
     runtime.luma = luma;

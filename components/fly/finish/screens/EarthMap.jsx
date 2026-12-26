@@ -18,6 +18,8 @@ import { useFlyAtlasStore } from '@/stores/fly-atlas-store';
 import { useFlyStore } from '@/stores/fly-store';
 import { Key } from './Key';
 import { Line } from './Line';
+import { MapSources } from '@/components/MapSources';
+import { EARTH_CREDIT, attributionsFor } from '@/lib/fly/tile-sources';
 import './ui.css';
 import './map.css';
 
@@ -154,6 +156,7 @@ export function EarthMap({ runtime, take = 'Fly there', onTake, onClose }) {
 
   return (
     <div ref={root} data-sk="" data-sk-screen="" className="sk-map" data-testid="atlas" data-overlay="map" role="dialog" aria-modal="true" aria-label="Map of the Earth" tabIndex={-1} {...hands}>
+      <div className="sk-credit sk-low-credit"><MapSources sources={attributionsFor('satellite')} summary={EARTH_CREDIT} /></div>
       <div ref={words} className="sk-map-words">
         <input ref={field} className="sk-map-find" type="search" name="place" autoComplete="off" spellCheck={false} placeholder="Type to find a place" aria-label="Find a city, an airport or a landmark" data-testid="atlas-search" data-sk-nav="under"
           value={query} onChange={(e) => { if (/^mm$/i.test(e.target.value)) close(); else { setQuery(e.target.value); setNotice(''); } }} onKeyDown={(e) => { if (e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation(); if (results.length) choose(results[0]); }} />

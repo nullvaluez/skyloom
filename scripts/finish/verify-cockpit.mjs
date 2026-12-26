@@ -13,7 +13,7 @@ const { MODELLED, seatLens, SEATS } = await load('seats.js');
 const { geometriesOf } = await load('assets.js');
 const { unpackInterior } = await load('unpack.js');
 const { FONT, fontField } = await load('font.js');
-const { PARTS } = await load('material.js');
+const { partsOf } = await load('material.js');
 const { createGlassState, stepGlass } = await load('glass-state.js');
 const { card, cautions, createCard, createReach, createSwing, newness, reach, sway } = await load('living.js');
 const { createWiper, sincePass, stepWiper, SWEEP } = await load('wiper.js');
@@ -175,7 +175,7 @@ check('the aircraft opens and shuts, whatever the frame rate', slow.wrong + quic
 
 const dir = path.join(root, 'public/finish/cockpit');
 check('names on the displays end with a whole word', ['Christ the Redeemer', 'One World Trade Center', 'Union City NJ', 'Manhattan'].map((n) => short(n, 13)).join() === 'CHRIST,ONE WORLD,UNION CITY NJ,MANHATTAN');
-check('every interior the game may show is shipped', Object.values(MODELLED).every((id) => existsSync(path.join(dir, `${id}.bin`)) && existsSync(path.join(dir, `${id}-map/pack.json`))), Object.values(MODELLED).join());
+check('every interior the game may show is shipped', Object.values(MODELLED).every((id) => existsSync(path.join(dir, `${id}.bin`)) && existsSync(path.join(dir, `${id}${/2$/.test(id) ? '-skin' : '-map'}/pack.json`))), Object.values(MODELLED).join());
 const font = fontField();
 const shipped = readFileSync(path.join(dir, 'font.bin'));
 check('the font field is the shipped one', Buffer.compare(Buffer.from(font.data), shipped.subarray(0, font.data.length)) === 0 && shipped.length === FONT.cols * FONT.rows * FONT.cell ** 2);
@@ -189,7 +189,7 @@ for (const f of readdirSync(dir).filter((n) => n.endsWith('.bin') && n !== 'font
   const part = solid.getAttribute('position').array;
   let parts = 0;
   for (let i = 3; i < part.length; i += 4) parts = Math.max(parts, part[i] & 63);
-  if (['vector.bin', 'f35.bin', 'umbra.bin'].includes(f)) check(`${f} opens to its last wall and keeps its displays`, frontOf(1) - 0.05 > info.centre[2] + info.half[2] && pagesOf(solid, info).index.count >= 6, `wall at ${(info.centre[2] + info.half[2]).toFixed(2)} m, ${pagesOf(solid, info).index.count / 3} triangles of glass`);
-  check(`${f} is whole and inside its budget`, top < info.vertices && info.opaque / 3 <= 320000 && raw.length < 8e6 && parts < PARTS && parts < Object.keys(info.parts).length, `${info.opaque / 3} triangles, ${(raw.length / 1e6).toFixed(1)} MB, ${parts} moving parts`);
+  if (['vector.bin', 'f35.bin', 'umbra.bin', 'bane.bin', 'shrike.bin'].includes(f)) check(`${f} opens to its last wall and keeps its displays`, frontOf(1) - 0.05 > info.centre[2] + info.half[2] && pagesOf(solid, info).index.count >= 6, `wall at ${(info.centre[2] + info.half[2]).toFixed(2)} m, ${pagesOf(solid, info).index.count / 3} triangles of glass`);
+  check(`${f} is whole and inside its budget`, top < info.vertices && info.opaque / 3 <= 320000 && raw.length < 8e6 && parts < partsOf(info) && parts < Object.keys(info.parts).length, `${info.opaque / 3} triangles, ${(raw.length / 1e6).toFixed(1)} MB, ${parts} moving parts`);
 }
 process.exitCode = bad ? 1 : 0;

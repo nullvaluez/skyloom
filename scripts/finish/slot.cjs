@@ -35,7 +35,7 @@ function calm(fps) {
 
 /** Which program held a picture (lib/fly/finish/pace/links.js) stands in the log of every capture: the first dozen a page. */
 function listen() {
-  const { chromium } = require('playwright'), tell = (page) => { let n = 0; page.on('console', (m) => { const t = m.text(); if (/^held(?: \d+ ms by|:) /.test(t) && ++n <= 12) console.log(`  ${t}`); }); return page; };
+  const { chromium } = require('playwright'), tell = (page) => { let n = 0; page.on('console', (m) => { const t = m.text(); if (/^held(?: \d+ ms by|:) /.test(t) && (++n <= 12 || /ten seconds/.test(t))) console.log(`  ${t}`); }); return page; };
   const { launch, launchPersistentContext } = chromium, context = (c) => { c.pages().forEach(tell); c.on('page', tell); return c; };
   chromium.launch = async function (...o) {
     const browser = await launch.apply(this, o), { newContext } = browser;

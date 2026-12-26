@@ -276,8 +276,23 @@ check('what has nothing to draw yet is asked for last and holds nobody up; hidde
   f.warm.didRender(); f.warm.prepare(); assert.ok(asked(shown) > 0, 'once it is up they are asked for');
   const before = f.gl.calls.length; for (let i = 0; i < 20; i++) f.warm.prepare(); assert.equal(f.gl.calls.length, before, 'once');
   { const real = performance.now, many = Array.from({ length: 6 }, (_, i) => own(`pool ${i}`, Object.assign(new InstancedMesh(f.geometry, new MeshStandardMaterial(), 1), { count: 0 }))); let now = 0; performance.now = () => (now += 2);
-    try { f.warm.prepare(); assert.ok(many.some(o => asked(o) < 0) && many.some(o => asked(o) > 0), 'a few in a picture'); for (let i = 0; i < 6; i++) f.warm.prepare(); assert.ok(many.every(o => asked(o) > 0), 'and all in the end'); } finally { performance.now = real; } many.forEach(o => o.material.dispose()); }
+    try { f.warm.prepare(); assert.ok(many.some(o => asked(o) < 0) && many.some(o => asked(o) > 0), 'a few in a picture');
+      f.warm.beforeRender(); assert.ok(many.every(o => o.visible === (asked(o) > 0)), 'three would make the programs of the others in the draw: they are kept out of it'); f.warm.afterRender(); assert.ok(many.every(o => o.visible));
+      for (let i = 0; i < 6; i++) f.warm.prepare(); assert.ok(many.every(o => asked(o) > 0), 'and all in the end'); } finally { performance.now = real; } many.forEach(o => o.material.dispose()); }
   ships.material.dispose(); shown.material.dispose(); f.dispose();
+});
+
+check('whoever changes one thing for another is told that the new one is whole when all its parts have been asked for and have linked, not before', () => {
+  const f = fixture(), next = new Group(), parts = Array.from({ length: 6 }, (_, i) => { const m = new Mesh(f.geometry, new MeshStandardMaterial()); m.material.customProgramCacheKey = () => `part ${i}`; next.add(m); return m; });
+  f.gl.ready = true; f.warm.prepare(); f.warm.didRender(); next.visible = false; next.userData.warmForLaunch = true; f.scene.add(next); f.gl.programBlocked = key => key.includes('part 5');
+  const real = performance.now, asked = o => f.gl.calls.some(c => c.objects.some(x => (x.source ?? Object.getPrototypeOf(x)) === o)); let now = 0; performance.now = () => (now += 2);
+  try {
+    f.warm.prepare(); assert.ok(parts.some(asked) && !parts.every(asked), 'a few in a picture'); assert.equal(f.warm.whole(next), false, 'some of it nobody has asked for');
+    for (let i = 0; i < 6; i++) f.warm.prepare(); assert.ok(parts.every(asked)); assert.equal(f.warm.whole(next), false, 'one is still linking');
+    f.gl.programBlocked = null; f.warm.prepare(); assert.equal(f.warm.whole(next), true);
+    parts[0].visible = false; parts[0].material = new MeshStandardMaterial(); f.warm.prepare(); assert.equal(f.warm.whole(next), true, 'what is not shown does not count');
+  } finally { performance.now = real; }
+  parts.forEach(o => o.material.dispose()); f.dispose();
 });
 
 check('repeated visibility changes reuse warm color and depth programs until the scene changes', () => {

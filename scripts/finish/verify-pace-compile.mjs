@@ -35,7 +35,7 @@ async function longest() {
   const read = (name, limit, material, target = null) => { const s = new T.Scene(), m = new T.Mesh(geometry, material); m.receiveShadow = true; s.add(m); texts.length = 0; renderer.setRenderTarget(target); renderer.compile(s, new T.PerspectiveCamera(), scene); return { name, limit, texts: Object.fromEntries(texts.slice(-2)) }; };
   const sky = (name, fragmentShader, glslVersion = T.GLSL3) => read(name, LIMIT, new T.ShaderMaterial({ name, glslVersion, vertexShader: SKY.SCREEN_VERTEX, fragmentShader, uniforms: {}, toneMapped: false }), env);
   const ground = buildR25TerrainTwin(), { buildSeaMaterial } = await import('../../lib/fly/finish/land/sea-drawing.js');
-  return [sky('sky-march', SKY.MARCH_FRAGMENT), sky('sky-trace', SKY.TRACE_FRAGMENT), sky('sky-rebuild', SKY.REBUILD_FRAGMENT), sky('sky-composite', SKY.COMPOSITE_FRAGMENT, null), read('the light ground', LIMIT, groundTwin(ground), env), read('the sea over the ground', LIMIT, buildSeaMaterial(), env), read('the full ground', GROUND, ground, env)];
+  return [sky('sky-march', SKY.MARCH_FRAGMENT), sky('sky-trace', SKY.TRACE_FRAGMENT), sky('sky-rebuild', SKY.REBUILD_FRAGMENT), sky('sky-composite', SKY.COMPOSITE_FRAGMENT, null), read('the light ground', LIMIT, groundTwin(ground), env), read('the sea over the ground', LIMIT, buildSeaMaterial(), env), read('rivers and lakes over the ground', LIMIT, buildSeaMaterial(true), env), read('the full ground', GROUND, ground, env)];
 }
 
 const { chromium } = await import('playwright'), browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist'] });

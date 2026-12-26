@@ -10,7 +10,7 @@ import { SEA_UNIFORMS, SeaField } from '@/lib/fly/finish/land/sea-field';
 import { nightPalette } from '@/lib/fly/finish/land/night-palette';
 import { LAMP_WAVE, WAVE_ON } from '@/lib/fly/finish/land/lamp-wave';
 import { QuayLamps } from '@/lib/fly/finish/land/quay-lamps';
-import { clarityAt, murkAt } from '@/lib/fly/finish/land/region';
+import { clarityAt, murkAt, siltAt } from '@/lib/fly/finish/land/region';
 import { BedMap } from '@/lib/fly/finish/sea/bed-map';
 import { Among } from '@/lib/fly/finish/land/by-name';
 import { SeaDrawing } from '@/lib/fly/finish/land/sea-drawing';
@@ -30,7 +30,7 @@ export function SeaLayer({ runtime, flight }) {
   useEffect(() => {
     sea.field.prepare(gl); sea.quay = new QuayLamps();
     sea.bed = new BedMap(() => runtime.engine?.imagerySource?.getUrl?.(0, 0, 1)?.replace(/\/tile\/\d+\/\d+\/\d+/, '/tile/{z}/{y}/{x}') ?? ''); sea.bed.start(gl);
-    const lost = () => { sea.field.reset(); sea.skyline.reset(); sea.bed.reset(); };
+    const lost = () => { sea.field.reset(); sea.skyline.reset(); sea.bed.restore(gl); };
     gl.domElement.addEventListener('webglcontextrestored', lost);
     // The curtain waits for the lagoon: without its bed a reef is dark blue water.
     const arrived = runtime.arrivals?.expect('sea', () => sea.bed?.settled !== false, { waitMs: 9000 });
@@ -44,8 +44,9 @@ export function SeaLayer({ runtime, flight }) {
       const k = trueHorizontalK(), at = EARTH_UNIFORMS.uEarthMaterialPhase.value, open = MathUtils.smoothstep(room, 60, 1700);
       return surfaceAt((x - anchor.x) / k + at.x, (z - anchor.z) / k + at.y, amp, phase, [open * open, 0.2 + 0.8 * open], out);
     };
-    return () => { delete runtime.waterSurfaceAt; };
-  }, [runtime, sea]);
+    if (/[?&]surf=1/.test(window.location.search)) runtime.breakersNear = (reach, each) => sea.bed?.breakersNear(flight.pos.x, flight.pos.z, reach, sea.field.time, each); // for the ear (../sea/surf-voice.js); off until somebody has listened to it
+    return () => { delete runtime.waterSurfaceAt; delete runtime.breakersNear; };
+  }, [runtime, sea, flight]);
 
   // After every camera rig and the ground canvas, before the shadow maps.
   useFrame(({ camera, scene, clock }, delta) => {
@@ -72,12 +73,14 @@ export function SeaLayer({ runtime, flight }) {
     if (low && now - sea.shoreAt > 2) { sea.shoreAt = now; sea.stands.of(scene); }
     camera.updateMatrixWorld(); camera.getWorldDirection(look);
     const lat = flight.latDeg ?? 0, lon = (flight.pos.x / (Math.PI * 6378137)) * 180;
-    sea.bed?.update({ renderer: gl, now, time: field.time, dt, eye: { x: camera.position.x + anchor.x, z: camera.position.z + anchor.z }, look, high: (camera.position.y - (flight.groundElev ?? 0)) / k, k, lat, lon, day: (Date.now() / 86400000) % 365.25, wind, windFrom: (Math.atan2(-sea.windX, sea.windZ) * 180) / Math.PI, clear: clarityAt(lat, lon), anchor, held: !!runtime.worldLoading, wet: (runtime.earthSurface?.nearWaterCells ?? 0) > 0 });
+    // The swell goes by the wind of the report, once that is this place's: the drawn one is still on its way from the last.
+    const told = wx?.report, near = (a, b) => Math.abs(a - b) < 0.6, known = !!told?.cell && near(told.cell.lat, lat) && near(told.cell.lon, lon), blows = known && Number.isFinite(told.windMps) && Number.isFinite(told.windDirDeg);
+    sea.bed?.update({ known, renderer: gl, now, time: field.time, dt, eye: { x: camera.position.x + anchor.x, z: camera.position.z + anchor.z }, look, high: (camera.position.y - (flight.groundElev ?? 0)) / k, k, lat, lon, day: (Date.now() / 86400000) % 365.25, wind: blows ? told.windMps : wind, windFrom: blows ? told.windDirDeg : (Math.atan2(-sea.windX, sea.windZ) * 180) / Math.PI, clear: clarityAt(lat, lon), anchor, held: !!runtime.worldLoading, wet: (runtime.earthSurface?.nearWaterCells ?? 0) > 0 });
     sea.odd = !sea.odd; // the shore every other frame, the larger waves in between
     field.frame(gl, () => {
       if (bodies) {
         const { u } = field.bodies, material = field.bodies.children[0].material, first = sea.bodiesAt < 0 || runtime.worldLoading;
-        u.uRef.value = ref; u.uWind.value.set(U.uSeaWind.value.x, U.uSeaWind.value.y, U.uSeaWind.value.z, murkAt(lat, lon)); u.uMetre.value = (k * map.z) / map.w;
+        u.uRef.value = ref; u.uWind.value.set(U.uSeaWind.value.x, U.uSeaWind.value.y, U.uSeaWind.value.z, murkAt(lat, lon)); u.uSilt.value.fromArray(siltAt(lat, lon)); u.uMetre.value = (k * map.z) / map.w;
         material.blendAlpha = first ? 1 : 0.12; field.draw(gl, field.bodies, 4); sea.bodiesAt = now; sea.bodies = 1;
       }
       U.uSeaEye.value.set(field.time % 1024, clarityAt(lat, lon), 0, low ? 1 + 1.3 * cinemaEnvironment.night : 0); // by night the lamps of a shore stand in the water as columns, never brighter than what they mirror

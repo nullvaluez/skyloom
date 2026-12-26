@@ -29,6 +29,10 @@ check('nothing untagged over 150 m is brick', many({ hM: 260 }).every((c) => !BR
 check('mapped glass is a glass front', many({ tag: '#5a81a0', hM: 90 }).every((c) => GLASS.includes(c.family)));
 check('a green or black tower is glass, a low green shed is not', [{ tag: '#90b993', hM: 80 }, { tag: '#1b1c1e', hM: 80 }].every((q) => many(q).every((c) => GLASS.includes(c.family))) && !GLASS.includes(ask({ tag: '#90b993', hM: 8 }).family));
 check('a dark gold tower is glass between bronze, a low one of that colour is not', many({ tag: '#745e20', hM: 423 }).every((c) => GLASS.includes(c.family) && c.rgb[0] < 0.12) && !GLASS.includes(ask({ tag: '#745e20', hM: 40 }).family));
+// Who maps a mint-green house writes the web's word for it, and that is a signal colour: two houses beside Red Square stood in poison green.
+const shown = (rgb) => rgb.map((v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)), deep = (rgb) => { const s = shown(rgb); return 1 - Math.min(...s) / Math.max(...s); };
+const loud = ['#98fb98', '#90ee90', '#00ff7f', '#7fffd4', '#00ff00', '#32cd32', '#3cb371', '#adff2f', '#40e0d0'].filter((tag) => many({ tag, hM: 18 }).some((c) => deep(c.rgb) > 0.27));
+check('no wall is poison green, whatever word the map has for it', !loud.length, loud.join(' ')); check('a wall painted mint, sky blue or ochre keeps its colour', deep(ask({ tag: '#a8c9ae', hM: 18 }).rgb) > 0.1 && deep(ask({ tag: '#87ceeb', hM: 18 }).rgb) > 0.22 && deep(ask({ tag: '#e0a458', hM: 18 }).rgb) > 0.4);
 const red = many({ tag: '#bd8161' });
 check('mapped brick stays red or buff, never grey', red.every((c) => c.rgb[0] > 1.5 * c.rgb[2]));
 const all = [...many({}), ...many({ tag: '#dcd1b4' }), ...many({ tag: '#ff0000' }), ...many({ tag: '#000000', hM: 6 }), ...many({ hM: 260 })];

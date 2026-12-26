@@ -1,5 +1,5 @@
 /**
- * The table of thirteen: every type flown here, next to what is published of its counterpart (fixtures/published.mjs), and what makes each
+ * The fleet table: every type flown here, next to what is published of its counterpart (fixtures/published.mjs), and what makes each
  * of them itself. Prints the table with --table. A published speed is moved to our weight and wing by the root of the wing loadings, a
  * take-off run by weight, wing, lift and thrust; nothing else is touched.
  */
@@ -191,7 +191,7 @@ if (process.argv.includes('--table')) {
   console.log('|---|---|---|---|---|---|---|---|---|---|---|---|');
   for (const id of TYPES) {
     const r = rows[id];
-    const p = PUBLISHED[id];
+    const p = PUBLISHED[id] ?? { like: 'Skyloom original' };
     const b = (v) => (v == null ? '' : ` (${v})`);
     console.log(`| ${id} | ${p.like} | ${f(r.ref)}${b(p.ref && f(p.ref * loaded(id, p, p.refM ?? p.m)))} | ${f(r.vs1)}${b(p.vs1 && f(p.vs1 * loaded(id, p, p.stallM ?? p.m)))} | ${f(r.low)}${b(p.low)} | ${r.mach ? (p.high ? `${f(r.high)} kt (${p.high})` : `M ${f(r.mach, 2)}${b(p.mach)}`) : `glide ${f(r.glide)}${b(p.glide)}`} | ${f(r.climb, 1)}${b(p.climb)} | ${f(r.off?.m)}${b(p.off && f(runFor(id, p)))} | ${f(r.land.m)}${b(p.stop)} | ${f(r.roll)} | ${f(r.lean.bank)}, ${f(r.lean.t90, 2)} s | ${f(r.lean.radius)} |`);
   }

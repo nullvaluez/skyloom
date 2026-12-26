@@ -152,7 +152,7 @@ const { Ink, INK, lumaUnder } = await lib('finish/screens/hud-ink.js');
       }
     }
   }
-  check(`the numbers keep clear of the wings (${ids.length} aircraft, 24 banks)`, ids.length === 13 && !close, close);
+  check(`the numbers keep clear of the wings (${ids.length} aircraft, 24 banks)`, ids.length === 15 && !close, close);
   quads.length = 0;
   drawHeading(batch, v, { hdgDeg: 6 });
   const words = quads.map((q) => q[4]).filter(Boolean);
@@ -255,23 +255,26 @@ const { Ink, INK, lumaUnder } = await lib('finish/screens/hud-ink.js');
 // The first photograph, up while the HTML is read, is the one the title will show: any hour, any day, any screen.
 {
   const vm = await import('node:vm'), { FIRST_PAINT } = await lib('finish/screens/first-paint.js'), { pickTitleSpot, sunElevationDeg } = await lib('title-start.js'), { stillFor } = await lib('stills-manifest.mjs'), { destinationById } = await lib('destinations.js');
-  const paint = (now, { store = {}, search = '', w = 5120, h = 1440 } = {}) => {
+  const paint = (now, { store = {}, search = '', w = 5120, h = 1440, falls = false } = {}) => { // falls: the fall to Earth stands there instead of a photograph (FINISH_ARRIVAL)
     const root = { set: {}, setAttribute(k, v) { this.set[k] = v; }, style: { setProperty() {} } }, got = [];
-    const window = { __flySunOverride: now, innerWidth: w, innerHeight: h, devicePixelRatio: 1 };
-    vm.runInNewContext(FIRST_PAINT, { window, location: { search }, URLSearchParams, matchMedia: () => ({ matches: false }), localStorage: { getItem: (k) => store[k] ?? null }, document: { documentElement: root }, Image: class { set src(v) { got.push(v); this.onload(); } } });
-    return { root, url: got[0], photo: window.__flyFirstPhoto };
+    const window = { __flySunOverride: now, innerWidth: w, innerHeight: h, devicePixelRatio: 1, __flyFinishArrivalOverride: falls ? undefined : { enabled: false } };
+    vm.runInNewContext(FIRST_PAINT, { window, location: { search, pathname: '/' }, URLSearchParams, matchMedia: () => ({ matches: false }), localStorage: { getItem: (k) => store[k] ?? null }, document: { documentElement: root }, Image: class { set src(v) { got.push(v); this.onload(); } } });
+    return { root, url: got[0], photo: window.__flyFirstPhoto, place: window.__flyFirstPlace };
   };
   /** The own photograph it puts on the screen out of a list, or null. */
   const own = async (now, list, last, aircraft) => {
-    const caches = { open: async () => ({ match: async (u) => ({ blob: async () => u }) }) }, window = { __flySunOverride: now, innerWidth: 5120, innerHeight: 1440, devicePixelRatio: 1, caches };
+    const caches = { open: async () => ({ match: async (u) => ({ blob: async () => u }) }) }, window = { __flyFinishArrivalOverride: { enabled: false }, __flySunOverride: now, innerWidth: 5120, innerHeight: 1440, devicePixelRatio: 1, caches };
     const store = { 'fly-last-setup-v1': JSON.stringify(last), 'fly-own-stills-v1': JSON.stringify(list), 'fly-aircraft': aircraft };
-    vm.runInNewContext(FIRST_PAINT, { window, caches, URL: { createObjectURL: (b) => b }, location: { search: '' }, URLSearchParams, matchMedia: () => ({ matches: false }), localStorage: { getItem: (k) => store[k] ?? null }, document: { documentElement: { setAttribute() {}, style: { setProperty() {} } } }, Image: class {} });
+    vm.runInNewContext(FIRST_PAINT, { window, caches, URL: { createObjectURL: (b) => b }, location: { search: '', pathname: '/' }, URLSearchParams, matchMedia: () => ({ matches: false }), localStorage: { getItem: (k) => store[k] ?? null }, document: { documentElement: { setAttribute() {}, style: { setProperty() {} } } }, Image: class {} });
     await new Promise((r) => { setImmediate(r); });
     return window.__flyFirstPhoto?.url ?? null;
   };
   let asked = 0, off = 0; const start = Date.parse('2026-12-26T00:00:00Z');
   for (let i = 0; i < 1500; i++) { const now = start + i * 5.87 * 36e5, d = pickTitleSpot({ now }), s = stillFor(d.id, sunElevationDeg(d, now), now), p = paint(now); asked++; if (!s?.avif || !p.url?.startsWith(s.avif[640].replace('-640.avif', '-'))) off++; }
   check('a first visit sees at once the photograph its title opens with', off <= asked * 0.02, `${asked - off} of ${asked}`); // the rest: two places that score alike
+  let elsewhere = 0; for (let i = 0; i < 1500; i++) { const now = start + i * 5.87 * 36e5, p = paint(now, { falls: true }); if (p.url || p.place?.id !== pickTitleSpot({ now }).id) elsewhere++; }
+  check('the fall to Earth goes to the place the title opens on, and no photograph stands before it', elsewhere <= 30, `${elsewhere} of 1500`);
+  check('a link falls to its own place; one to an airport or a journey to the title\'s, where the world loads', paint(start, { falls: true, search: '?fly=rio' }).place?.id === 'rio' && paint(start, { falls: true, search: '?at=46.5,8.1,6000' }).place?.lat === 46.5 && ['?watch=KCMH', '?journey=x'].every((search) => paint(start, { falls: true, search }).place?.id === pickTitleSpot({ now: start }).id) && !paint(start, { falls: true, search: '?captureTitle=1' }).place);
   const saved = (dest, more = {}) => ({ store: { 'fly-last-setup-v1': JSON.stringify({ v: 1, aircraftId: 'fighter', flightMode: 'free', dest, ...more }) } });
   check('who flew over Sydney sees Sydney', /\/sydney-/.test(paint(start, saved({ id: 'sydney', ...destinationById('sydney') })).url) && /\/sydney-/.test(paint(start, saved('sydney')).url));
   check('a place of one\'s own without a photograph stays dark, and so do a runway and a link', [saved({ id: 'poi:home', name: 'Home', lat: 40.1, lon: -83.1 }), saved(null, { flightMode: 'ops' }), { search: '?fly=rio' }].every((o) => !paint(start, o).url));
@@ -327,7 +330,7 @@ const { Ink, INK, lumaUnder } = await lib('finish/screens/hud-ink.js');
   const { FIRST_PAINT } = await lib('finish/screens/first-paint.js');
   const shown = (search, tier, coarse) => {
     let on = false;
-    vm.runInNewContext(FIRST_PAINT, { URLSearchParams, location: { search }, localStorage: { getItem: () => tier }, matchMedia: () => ({ matches: coarse }), document: { documentElement: { setAttribute: () => { on = true; } } } });
+    vm.runInNewContext(FIRST_PAINT, { URLSearchParams, location: { search, pathname: '/' }, localStorage: { getItem: () => tier }, matchMedia: () => ({ matches: coarse }), document: { documentElement: { setAttribute: () => { on = true; } } } });
     return on;
   };
   check('first paint: on for a desktop', shown('', null, false) && shown('?flags=-FINISH_SKY', 'ultra', false));
@@ -412,6 +415,18 @@ const { Ink, INK, lumaUnder } = await lib('finish/screens/hud-ink.js');
   check('a skip goes behind the dark and comes out behind the tail', !skips.length, skips.join(', '));
   check('the hall turns while no door is in the picture', !open.length, open.join(', '));
   check('the last picture of the hall is the first of the flight', !cuts.length, cuts.join(', '));
+  // Another aircraft and another place in the same dark moment: one of the two was thrown away, the doors stayed shut and the launch waited for them for ever (the walk through n91, 26 December).
+  const lost = [];
+  for (const order of [['aircraft', 'place'], ['place', 'aircraft']]) {
+    const stage = {}, camera = new PerspectiveCamera(40, 32 / 9, 2.5, 1000), here = { pos: new Vector3(4.8e6, 700, -2.6e6), heading: 0 }, came = [];
+    const hall = new HallStage({ staging: null, origin: { anchor: { x: 4.8e6, z: -2.6e6 } }, titleCam: { handOver() {} } }, stage), run = (sec) => { for (let t = 0; t < sec; t += 1 / 60) hall.update(1 / 60, here, camera, 1.2); };
+    run(1); hall.show('fighter'); run(2); hall.close(); run(2);
+    const does = { aircraft: () => { came.push('aircraft'); hall.show('military'); }, place: () => { came.push('place'); hall.shut = false; } };
+    for (const what of order) hall.blink(does[what], what);
+    run(2); hall.launch(() => came.push('go')); run(8);
+    if (came.length !== 3 || !came.includes('go')) lost.push(`${order.join(' then ')}: only ${came.join(', ')}`);
+  }
+  check('two changes in one dark moment both happen, and the launch goes', !lost.length, lost.join('; '));
   const flight = { pos: new Vector3(0, 700, 0) };
   const g = hallFrame(new Matrix4(), flight.pos, 0, 1.2, 2);
   check('the floor lies under the wheels at any latitude', Math.abs(new Vector3(0, 2, 0).applyMatrix4(g).y - 700) < 1e-9);

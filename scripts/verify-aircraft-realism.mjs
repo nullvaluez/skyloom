@@ -71,7 +71,7 @@ for(const[id,def]of Object.entries(defs))for(const low of [false,true]){
     const b=new Box3().setFromObject(root,true),size=b.getSize(new Vector3());
     assert.ok(Math.abs(size.z-def.length)<def.length*.09,`${id} length ${size.z}`);
     assert.ok(Math.abs(size.x-def.span)<def.span*.03,`${id} span ${size.x}`);
-    for(const names of Object.values(def.parts||{}))for(const name of (Array.isArray(names)?names:names?[names]:[]))assert.ok(root.getObjectByName(name),name);
+    for(const names of Object.values({...def.parts,hinges:Object.keys(def.parts?.hinges||{})}))for(const name of (Array.isArray(names)?names:names?[names]:[]))assert.ok(root.getObjectByName(name),name);
     let triangles=0,draws=0;const materials=new Map(),a=new Vector3(),b0=new Vector3(),c=new Vector3();
     root.traverse(o=>{if(!o.isMesh)return;draws++;const g=o.geometry,p=g.attributes.position,n=g.attributes.normal,ix=g.index,count=ix?.count??p.count;triangles+=count/3*(o.isInstancedMesh?o.count:1);
       for(const attr of Object.values(g.attributes))for(const v of attr.array)assert.ok(Number.isFinite(v),`${id} finite attribute`);

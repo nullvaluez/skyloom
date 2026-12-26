@@ -407,16 +407,24 @@ These are deliberate, and the owner should know them before release:
 | 26 Dec 01:32 | Pictures taken too early | Woods, walls and the far city can come up to 95 s after a jump on a busy PC, and some pictures judged that night had shown an unfinished world. The photo tool (`5fd654a6`) and the film tool now wait until everything has come and name what is missing |
 | 26 Dec 01:53 | Live traffic, second cure `42af1133` | **The published game has this fault.** In ten minutes of flight all feeds were at rest 25 times. adsb.fi refuses two questions within a second but answers again after six; it was shut out for 45. adsb.lol counts 500 questions a day now. So: adsb.fi first, one question a second, short rests that grow, adsb.lol as the reserve. On Netlify all players shared one allowance of 60 questions a minute; each has his own now. Eleven questions to the real feeds, two jumps and the map between them: all answered live. Held by `verify-provider-adapters.mjs` |
 | 26 Dec 07:45 | **Published: build n90 with the cured ruins** | White clouds in the sun and a golden hour with white gold, snow white in the sun and blue in the shade, rain out to 100 km, never a black sky. Lagoons, reefs and breakers, Paris under zinc, far winter woods as crowns, frozen lakes, geese. A blow swings the camera, hot air behind the nozzles, the launch without a curtain, one's own photograph on the title. Live traffic that comes back within seconds, no standstill after a jump. Angkor Wat, Giza and Shanghai looked at in a production build of the ruins; the smoke test passed on the card with n90. Known faults: the Roman Forum is bare and church towers are missing in tiles where nobody lives (one empty list handed over twice, `homes/far.worker.js`); at dawn the old street pattern of `night-lights-atlas.js` lies on water; St. Peter's and the Kremlin still read as office blocks; the frame rate is where it was (95 % of pictures within 25 ms) |
+| 26 Dec 11:00 | Documents only | CLAUDE.md is 4 KB instead of 125; the switches and the traps stand in [docs/switches.md](docs/switches.md) and [docs/traps.md](docs/traps.md) |
+| 26 Dec 15:58 | Build n96 (`8bc2cf1f`), "Feel" | The owner named what was still wonky: cockpits, contrails, the loading screen. The cabin glows by night, its sight is light on glass and its gloves are cloth; trails are bodies of ice with a sun in them; one falls to Earth while the game loads. B-9 Bane and S-48 Shrike stand in the hangar. 173 of 173 checks, as fast as n91 |
+| 26 Dec 17:14 | A block of land 250 m high over Columbus' airport (`2bf8119f`) | One of 25 arrivals. A tile's preview shares its shape; taken off between two pictures it had no place any more and got the airport's height on top of its own: 497 m instead of 249. Now only the tile itself is levelled |
+| 26 Dec 17:40 | Airfields are no mirror (`64ae1c7b`) | Into a low sun grass shone up to seven times its own light. Seen in the game at 15:38 and at noon, both arms |
+| 26 Dec 18:06 | Houses that came late (`816914e3`, `30c13068`) | "The buildings aren't loading anymore?" At 780 knots over Tokyo whole squares of the town stayed bare on a busy PC: a tile there is one and a half to two seconds of work, and two workers do it all. A tile now costs a sixth less with the same result to the last bit. More workers (`FINISH_CITY.hands`) are written but **off**: in the first flight with ten of them the page crashed on a PC short of memory |
+| 26 Dec 18:25 | **Published: build n98** (`5dab7bdd`) | Everything since n90, listed at the top of section 11. 173 of 173 checks, smoke:beta 28 of 28, smoke:ultra in all five profiles, a walk of 21 steps through the running game. Not measured on it: frame rate (n96, before the last city and airport cures: as fast as n91). Known and still in it: in a fast flight over a dense town houses can stay behind by whole squares |
 
 ## 11. Where to pick up
 
-**State on 26 December, morning.** `main` holds build n90 with the cured ruins, in the middle of round five ("Into 2027"). Published with n78: walls that keep their colour at a low sun, shadows of trees out to 6 km, a clear sky when the report says clear, small bumps in the air, houses, village towers and trees of the country one is in, thirty-one world landmarks, New Year's shows by country.
+**State on 26 December, evening.** `main` holds build n98. Published with it since n90: the fall to Earth while the game loads, contrails of ice, the cabin by night with its sight and gloves, B-9 Bane and S-48 Shrike, lagoons that keep their sun, rivers and lakes with water of their own, airfields without glare.
 
 **Off on purpose, because nobody has seen or heard them in the game:** the sound of New Year (`FINISH_NEWYEAR.sound`), the title photograph that flies (`FINISH_SCREENS.alive`), hoarfrost (`FINISH_NATURE.frost`), Las Vegas and Chicago (`off` in `landmarks/sites.js`).
 
 ### Known faults
 
-- Frame rate has not been measured since build n51. New since then: clouds, far houses and trees, their shadows, the detailed airliners, everything of round four.
+- Frame rate, 26 December, quiet PC, 5120x1440, build n96: over Midtown 47 pictures a second and 46 % of them late, main thread 18.9 ms; over Columbus 58.7 and 13 %, 15.1 ms.
+- After a jump the far city and the skyline still come 10 to 20 seconds later than the houses near by.
+- In a fast jet over a dense town (Tokyo, Vienna) houses can stay behind by whole squares when the PC is busy. `FINISH_CITY.hands` is the way out once the memory of a worker is known.
 - The photographs on the title still show the game before the Finish Line pass.
 - Herds, geese and hawks are placed and counted, but not a pixel of them has been seen.
 - The Pyramid of the Sun is sunk into its own hill (the height data contains the pyramid); outlines of ruins stand as apartment houses beside it.
@@ -424,9 +432,15 @@ These are deliberate, and the owner should know them before release:
 - Far winter woods look like pebbles in low views; far clouds sometimes have a ruled edge.
 - New land costs about 3.6 ms a picture while it streams; a first visit takes 20 to 30 seconds to open.
 
-### Next: six teams
+### Next
 
-Light and air, places, living earth, you are there, sea with storm and night (lagoons and reefs are done, not merged), great cities (Paris under zinc is done, not merged). Then the test "Where am I?" on forty places without names: nine of twenty were right on build n66, wanted are 32 of 40.
+1. **The looks of cities wait to be seen.** `lib/fly/finish/atlas/city-look.js` holds finished looks for Cairo, the towns of India, China, Barcelona, Rio, Mumbai and more; `SEEN` lets only New York and Paris into the game. Build with `NEXT_PUBLIC_FLY_ALL_LOOKS=1`, look at each by day and at the golden hour, put the right ones on the list.
+2. The second edition of the cabins (`FINISH_CABINS`), painted and baked in Blender: on `finish/seat`, the Vector's is judged good.
+3. Twelve airliners to fly: `finish/airliners`. The A320 has been seen in the running game, the others only in the lab.
+4. The lounge in the language of the other screens: `finish/lounge`, behind `FINISH_SCREENS.lounge`.
+5. A first picture that lies in the page, and a calmer dive: `finish/loading`. Trails that do not twist for an eye on their line: `finish/trails`. Main thread over Midtown: `finish/smooth5`. None of the three is proven yet.
+6. New Year's Eve is on the 31st: look at the shows by country once more before it.
+7. The test "Where am I?" on forty places without names: nine of twenty were right on build n66, wanted are 32 of 40.
 
 ### How to work on it
 

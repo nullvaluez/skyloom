@@ -129,7 +129,8 @@ async function ready(){for(let i=0;i<120;i++){try{if((await fetch(base)).ok)retu
   const moduleId=workerModule?.split('.')[0];
   // Webpack splits the worker module from its executable bootstrap. Loading
   // the module chunk alone only registers factories and cannot answer RPCs.
-  const workerFile=moduleId&&readdirSync(chunks).find(f=>{if(!f.endsWith('.js'))return false;const code=readFileSync(path.join(chunks,f),'utf8');const group=code.match(/Promise\.all\(\[([\d,]+)\]\.map\([\w$]+\.e,[\w$]+\)\)/)?.[1].split(',');return code.includes('importScripts(')&&(code.includes(`.e(${moduleId})`)||group?.includes(moduleId));});
+  // The minifier writes chunk 6000 as 6e3 in that list: no worker was found on GitHub on 26 December.
+  const workerFile=moduleId&&readdirSync(chunks).find(f=>{if(!f.endsWith('.js'))return false;const code=readFileSync(path.join(chunks,f),'utf8');const group=code.match(/Promise\.all\(\[([\de,]+)\]\.map\([\w$]+\.e,[\w$]+\)\)/)?.[1].split(',').map(n=>String(Number(n)));return code.includes('importScripts(')&&(code.includes(`.e(${moduleId})`)||group?.includes(moduleId));});
   check('production vector worker asset located',!!workerFile,workerFile);
   const worker=await page.evaluate(async file=>{
     const w=new Worker('/_next/static/chunks/'+file);let n=0;
@@ -183,7 +184,17 @@ async function ready(){for(let i=0;i<120;i++){try{if((await fetch(base)).ok)retu
     }});
   });
   try{
-    const [download]=await Promise.all([page.waitForEvent('download'),press(page.getByTestId('photo-shutter'))]);
+    // A picture may take the software card longer than the fifteen seconds the shutter waits for one: then a player presses again.
+    const shutter=page.getByTestId('photo-shutter'),failed=page.getByText('capture failed',{exact:true}).first();
+    await failed.waitFor({state:'hidden'});
+    const arrives=page.waitForEvent('download');arrives.catch(()=>{});
+    let download=null;
+    for(let n=0;!download&&n<(software?12:1);n++){
+      await press(shutter);
+      download=await Promise.race([arrives,failed.waitFor().then(()=>null,()=>null)]);
+      if(!download)await failed.waitFor({state:'hidden'});
+    }
+    if(!download)throw Error('every photograph failed');
     await download.saveAs(path.join(OUT,'flight-memory.png'));
     const bytes=readFileSync(path.join(OUT,'flight-memory.png'));
     const photoDownload={filename:download.suggestedFilename(),bytes:bytes.length,png:bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))};

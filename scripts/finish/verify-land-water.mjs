@@ -4,6 +4,25 @@ import { register } from 'node:module';
 register('../_node-resolve.mjs', import.meta.url);
 const { amplitudes, breaking, CASCADES, grown, LATTICE, phases, slopeVariance, surfaceAt, WAVES, whitecaps } = await import('../../lib/fly/finish/land/waves.js');
 const { Fleet, TRAIL } = await import('../../lib/fly/finish/land/fleet.js');
+const { Quays } = await import('../../lib/fly/finish/land/quays.js');
+
+// On the first frame there may be neither a land kit nor a height map.
+// Three uploads uniforms even for an empty draw range.
+{
+  const quays = new Quays();
+  assert.equal(quays.group.visible, false);
+  quays.update({ maps: null });
+  assert.equal(quays.group.visible, false);
+  const layers = Array.from({ length: 3 }, () => ({ w: -1 }));
+  const maps = Object.fromEntries(['uWfHeights', 'uWfNowAt', 'uWfWasAt', 'uWfGround', 'uWfReach'].map(name => [name, { value: layers }]));
+  quays.update({ renderer: { properties: { get: () => ({}) } }, maps, kits: { seaside: () => [] }, anchor: { x: 0, z: 0 }, eye: { x: 0, y: 1, z: 0 },
+    bend: { uBendCenter: { value: { x: 0, y: 0 } }, uBendK: { value: 0 } }, x: 0, z: 0, k: 1, dt: 0, now: 0 });
+  assert.equal(quays.group.visible, true);
+  assert.equal(quays.uniforms.uWfNowAt.value, layers);
+  assert.equal(quays.uniforms.uWfWasAt.value, layers);
+  quays.dispose();
+}
+
 const { VESSELS, vesselGeometry } = await import('../../lib/fly/finish/land/boat-models.js');
 
 // Every wave fits its tile, and the tile the 4,096 m the floating origin carries.

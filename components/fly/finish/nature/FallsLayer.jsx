@@ -23,7 +23,7 @@ export function FallsLayer({ runtime, flight }) {
     const groundAt = (x, z) => runtime.engine?.getGroundAt?.((x / R) * (180 / Math.PI), Math.atan(Math.sinh(-z / R)) * (180 / Math.PI))?.elev, ground = near.map((f) => askGround(f, groundAt));
     // The rock is drawn finer as one comes near: follow it when it has moved.
     const same = near.length === L.near.length && near.every((f, i) => f === L.near[i] && ground[i].every((h, j) => Math.abs(h - L.ground[i][j]) < 1.2 || !Number.isFinite(h) && !Number.isFinite(L.ground[i][j])));
-    const of = runtime.season?.of, month = of ? of.fall : 0; U.uFlow.value = month ? 0.72 : 1; U.uIce.value = of ? iceAt(of, ground[0].find(Number.isFinite) ?? 0) : 0; U.uK.value = near[0].k;
+    const of = runtime.season?.of, month = of ? of.fall : 0; U.uFlow.value = 1 - 0.28 * month; U.uIce.value = of ? iceAt(of, ground[0].find(Number.isFinite) ?? 0) : 0; U.uK.value = near[0].k;
     if (same) return;
     L.near = near; L.ground = ground;
     const made = buildFalls(near.map((f, i) => ({ f, ground: ground[i] })), near[0].x, near[0].z); mesh.geometry.dispose();

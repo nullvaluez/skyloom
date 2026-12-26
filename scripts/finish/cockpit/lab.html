@@ -25,8 +25,11 @@ const LIGHT = {
 const D = Math.PI / 180;
 const quad = (fragmentShader, uniforms) => { const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'in vec3 position; out vec2 v; void main() { v = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'precision highp float; in vec2 v; out vec4 o;' + fragmentShader, uniforms, depthTest: false, depthWrite: false }); const s = new THREE.Scene(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false; s.add(q); return s; };
 const display_ = { uCurve: { value: new THREE.Vector4(1.65, 1.17, .62, -2.2) } };
-const u = { inv: { value: new THREE.Matrix4() }, z: { value: new THREE.Vector3() }, h: { value: new THREE.Vector3() }, g: { value: new THREE.Vector3() }, sd: { value: new THREE.Vector3() }, sc: { value: new THREE.Vector3() }, t: { value: target.texture }, a: { value: sum.texture }, p: { value: null }, w: { value: null }, on: { value: 0 }, e: { value: 1 }, uC: display_.uCurve };
-const world = quad('uniform mat4 inv; uniform vec3 z, h, g, sd, sc; uniform sampler2D w; uniform float e, on; uniform vec4 uC; void main() { if (on > .5) { vec3 k = clamp(texture(w, v).rgb, .002, .995); o = vec4(.18 * exp2(log2((1. / k - 1.) / uC.y) / -uC.x) / e, 1.); return; } vec4 p = inv * vec4(v * 2. - 1., .5, 1.); vec3 d = normalize(p.xyz); vec3 c = d.y > 0. ? mix(h, z, sqrt(min(d.y * 1.4, 1.))) * 1.6 : mix(h * 1.2, g * .35, min(-d.y * 5., 1.)); c += sc * 40. * smoothstep(.99995, .99999, dot(d, sd)); o = vec4(c, 1.); }', u);
+const u = { inv: { value: new THREE.Matrix4() }, z: { value: new THREE.Vector3() }, h: { value: new THREE.Vector3() }, g: { value: new THREE.Vector3() }, sd: { value: new THREE.Vector3() }, sc: { value: new THREE.Vector3() }, t: { value: target.texture }, a: { value: sum.texture }, p: { value: null }, m: { value: null }, was: { value: null }, got: { value: null }, w: { value: null }, on: { value: 0 }, e: { value: 1 }, uC: display_.uCurve };
+const world = quad('uniform mat4 inv; uniform vec3 z, h, g, sd, sc; uniform sampler2D w, m; uniform float e, on; uniform vec4 uC; void main() { if (on > 1.5) { o = vec4(texture(m, v).rgb, 1.); return; } if (on > .5) { vec3 k = clamp(texture(w, v).rgb, .002, .995); o = vec4(.18 * exp2(log2((1. / k - 1.) / uC.y) / -uC.x) / e, 1.); return; } vec4 p = inv * vec4(v * 2. - 1., .5, 1.); vec3 d = normalize(p.xyz); vec3 c = d.y > 0. ? mix(h, z, sqrt(min(d.y * 1.4, 1.))) * 1.6 : mix(h * 1.2, g * .35, min(-d.y * 5., 1.)); c += sc * 40. * smoothstep(.99995, .99999, dot(d, sd)); o = vec4(c, 1.); }', u);
+// The light that the game's display stage turns into the photograph of the world, found by trying: what came out too dark gets more.
+const guess = [0, 1].map(() => new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, depthBuffer: false }));
+const better = quad('uniform sampler2D w, was, got; void main() { vec3 a = texture(was, v).rgb, want = texture(w, v).rgb + .004, is = texture(got, v).rgb + .004; o = vec4(clamp(a * clamp(pow(want / is, vec3(1.1)), .4, 2.5), 0., 60.), 1.); }', u);
 const add = quad('uniform sampler2D t; uniform float e; void main() { vec3 c = texelFetch(t, ivec2(gl_FragCoord.xy), 0).rgb * e / .6; o = vec4(c / (1. + max(c.r, max(c.g, c.b))) / 8., 1.); }', u);
 add.children[0].material.transparent = true; add.children[0].material.blending = THREE.CustomBlending; add.children[0].material.blendDst = THREE.OneFactor; add.children[0].material.blendSrc = THREE.OneFactor;
 const display = createDisplay(); // the game's own
@@ -39,25 +42,38 @@ const run = { origin: { anchor: new THREE.Vector3() }, seat: { active: true, bod
   flightState: { tas: 180, pos: new THREE.Vector3(0, 975, 0), agl: 960, vel: new THREE.Vector3(113, .5, -140), heading: 39 * D, n: 1, throttle: .55, reheat: 0, gamma: 0.003, track: 39 * D, mach: .53, spool: .62, surf: { gear: 0 }, stick: { x: 0, y: 0 }, oat: 282 },
   poiSlots: [], traffic: { items: [] }, sky: { air: { inCloud: 0, sunEye: 1, tempC: 9, rain: 0, snow: 0, humid: .5, turb: 0, flash: { power: 0, dir: [0, 1, 0], color: [.75, .85, 1] } }, light: {}, windX: 5, windZ: 0 } };
 let it, id;
-window.lab = {
+function match(env) {
+  if (!u.on.value) return;
+  const shot = (match.shot ??= new THREE.FramebufferTexture(W, H)); let at = 0; u.on.value = 1; u.m.value = null; gl.setRenderTarget(guess[0]); gl.render(world, cam);
+  for (let i = 0; i < 24; i++) { display.render(gl, guess[at], env); gl.setRenderTarget(null); gl.copyFramebufferToTexture(shot); u.was.value = guess[at].texture; u.got.value = shot; at ^= 1; gl.setRenderTarget(guess[at]); gl.render(better, cam); }
+  u.m.value = guess[at].texture; u.on.value = 2;
+}
+window.lab = { gl, target, sum, picture, display,
+  /** The mean and the worst of a target: finds the step that went black. */
+  mean(t) { const half = t.texture.type === THREE.HalfFloatType, a = new (half ? Uint16Array : Float32Array)(t.width * t.height * 4); gl.readRenderTargetPixels(t, 0, 0, t.width, t.height, a); const m = [0, 0, 0, 0]; let bad = 0; for (let i = 0; i < a.length; i++) { const x = half ? THREE.DataUtils.fromHalfFloat(a[i]) : a[i]; if (Number.isFinite(x)) m[i & 3] += x / a.length * 4; else bad++; } return { mean: m.map((x) => +x.toFixed(4)), bad }; },
   async world(url) { u.w.value = await new THREE.TextureLoader().loadAsync(url); u.on.value = 1; },
-  async load(name) { id = name; it = window.it = await Interior.load(gl, name, new AbortController().signal); },
+  async load(name) {
+    id = name; it = window.it = await Interior.load(gl, name, new AbortController().signal, (window.laps = {}));
+    // The display stage draws nothing before its programs have linked.
+    for (let i = 0; i < 600 && !display.quads.every((q) => q.linkedAt === q.fullscreenMaterial.version); i++) { display.render(gl, picture, { night: 0, day: 1 }); await new Promise((r) => setTimeout(r, 10)); }
+  },
   show(view, set) {
     const [name, look = ''] = view.split('/'), [yaw = 0, pitch = 0, fov = 0, az, el] = look.split(':').filter((s) => s !== '').map(Number), L = LIGHT[name], { light, air } = run.sky, a = (az ?? L.az + 39) * D, h = (el ?? L.el) * D;
     const dir = [Math.sin(a) * Math.cos(h), Math.sin(h), -Math.cos(a) * Math.cos(h)];
-    Object.assign(light, { sunDir: dir, moonDir: dir, sun: L.sun, moon: L.moon ?? [0, 0, 0], sky: L.sky, ground: L.ground, zenith: L.zenith, horizon: L.horizon }); air.sunEye = L.eye ?? 1; shown.exposure = L.exposure; shown.sunDeg = L.deg ?? L.el; run.flightState.surf.gear = 0;
-    const lens = seatLens(SEATS[{ vector: 'fighter', mustang: 'warbird-prop', talon: 'military', dart: 'warbird-jet', stratoliner: 'airliner', skylark: 'prop', whisper: 'glider', leviathan: 'cargo', meridian: 'bizjet', umbra: 'flying-wing' }[id] ?? id] ?? SEATS.fighter, W / H); run.seat.fovDeg = fov || lens.fovDeg; run.seat.head.setFromEuler(e.set(lens.tilt * -1 + pitch * D, -yaw * D, 0, 'YXZ')); run.seat.eyeShift.set(0, 0, 0);
+    Object.assign(light, { sunDir: L.moon ? [0, Math.sin((L.deg ?? -20) * D), -Math.cos((L.deg ?? -20) * D)] : dir, moonDir: dir, sun: L.sun, moon: L.moon ?? [0, 0, 0], sky: L.sky, ground: L.ground, zenith: L.zenith, horizon: L.horizon }); air.sunEye = L.eye ?? 1; shown.exposure = L.exposure; shown.sunDeg = L.deg ?? L.el; run.flightState.surf.gear = 0;
+    const lens = seatLens(SEATS[{ vector: 'fighter', mustang: 'warbird-prop', talon: 'military', dart: 'warbird-jet', stratoliner: 'airliner', skylark: 'prop', whisper: 'glider', leviathan: 'cargo', meridian: 'bizjet', umbra: 'flying-wing' }[id.replace(/2$/, '')] ?? id.replace(/2$/, '')] ?? SEATS.fighter, W / H); run.seat.fovDeg = fov || lens.fovDeg; run.seat.head.setFromEuler(e.set(lens.tilt * -1 + pitch * D, -yaw * D, 0, 'YXZ')); run.seat.eyeShift.set(0, 0, 0);
     const sky = run.sky; Object.assign(air, { rain: 0, inCloud: 0, tempC: 9, flash: { power: 0, dir: [0, 1, 0], color: [.75, .85, 1] } }); if (it.canopy) Object.assign(it.canopy.state, { wet: 0, ice: 0, mist: 0, soak: null }); if (set) new Function('it', 'sky', 'run', 'THREE', 'view', set)(it, sky, run, THREE, view);
     for (let i = 0; i < 7; i++) it.update(gl, run, run.seat, W / H, performance.now() + 1e6 * (i + 1), i ? .1 : 5);
     const turn = new THREE.Matrix4().makeRotationFromQuaternion(q.copy(body).multiply(run.seat.head)), t = Math.tan(run.seat.fovDeg * D / 2);
     u.inv.value.copy(turn).multiply(new THREE.Matrix4().set(t * W / H, 0, 0, 0, 0, t, 0, 0, 0, 0, 0, -1, 0, 0, 0, 1)); u.z.value.fromArray(light.zenith); u.h.value.fromArray(light.horizon); u.g.value.fromArray(light.ground); u.sd.value.fromArray(dir); u.sc.value.fromArray(light.sun); u.e.value = L.exposure;
+    const env = { night: Number(L.sun[1] < L.moon?.[1]), day: 1 }; match(env);
     gl.setClearColor(0, 0); gl.setRenderTarget(sum); gl.clear(true, false, false);
     for (const [x, y] of SHIFTS) {
       window.labJitter = (m) => { const n = m.elements; for (let c = 0; c < 4; c++) { n[c * 4] += n[c * 4 + 3] * x * 2 / W; n[c * 4 + 1] += n[c * 4 + 3] * y * 2 / H; } return m; };
       gl.setRenderTarget(target); gl.clear(); gl.render(world, cam); it.depth(gl, target); it.color(gl, target); gl.setRenderTarget(sum); gl.render(add, cam);
     }
     u.p.value = picture.texture; gl.setRenderTarget(picture); gl.render(open_, cam);
-    it.glass(gl, picture); display.render(gl, picture, { night: Number(L.sun[1] < L.moon?.[1]), day: 1 }); gl.setRenderTarget(null); it.overlay(gl, run, depthTexture); gl.getContext().finish();
+    it.glass(gl, picture); display.render(gl, picture, env); gl.setRenderTarget(null); it.overlay(gl, run, depthTexture); gl.getContext().finish();
   },
   /** Milliseconds of the graphics card for every call at the owner's size (3416x960 inside, 5120x1440 on the glass): the median of n, and the least. Other work on the card makes the median too high, never the least too low. */
   async cost(n) {

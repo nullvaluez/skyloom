@@ -28,6 +28,12 @@ const same = (a, b, name = '') => {
     const list = buffersOf(group); assert.equal(new Set(list).size, list.length, 'every buffer changes hands once'); assert.ok(list.includes(group.m.ax.buffer) && list.includes(group.anchor.buffer));
   }
 }
+// Hands by the threads of the processor: a small one has as many as ever, a large one enough to keep up with a jet over Tokyo; and never so many tiles on their way that they grow old in the queue.
+{
+  const { handsFor, nearHands, farHands, onTheWay } = await import('../../lib/fly/finish/city/hands.js'), count = (threads) => [handsFor(threads, 6, [2, 5]), handsFor(threads, 6, [3, 5])];
+  assert.deepEqual([4, 8, 12, 16, 32, 64].map(count), [[2, 3], [2, 3], [2, 3], [3, 3], [5, 5], [5, 5]]); assert.deepEqual([onTheWay(2, 6), onTheWay(5, 6), onTheWay(3, 8)], [6, 8, 8]);
+  assert.deepEqual([nearHands(2), farHands(3)], [2, 3], 'off: as many as ever, until the memory of one is known');
+}
 // The ring: behind a curtain what one looks at, the nearest first, by more hands; in flight as ever.
 {
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { hardwareConcurrency: 24 } }); // a machine with four threads hires nobody

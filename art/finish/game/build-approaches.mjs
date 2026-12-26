@@ -43,7 +43,7 @@ const box = place(-LANDING.aimM);
 const slope = Math.tan(3 / D);
 
 // ---- the way in ----
-const survey = readSurvey(path.join(ROOT, `../../../.graphics-review/finish/game/survey/${source.survey}/report.json`));
+const survey = readSurvey(args.survey ?? path.join(ROOT, `../../../.graphics-review/finish/game/survey/${source.survey}/report.json`));
 const g0 = toGeo(zero.x, zero.z);
 const f = frameAt(+g0.lat.toFixed(4), +g0.lon.toFixed(4));
 const local = (p) => ({ x: (p.x - f.x) / f.k, z: (p.z - f.z) / f.k });

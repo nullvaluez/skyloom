@@ -1,9 +1,15 @@
 .sk-title { position: fixed; z-index: 51; background: var(--night); }
-.sk-title:not([data-shade="down"]) { background: none; }
+.sk-title:not([data-shade="down"]), .sk-title[data-falls] { background: none; }
+.sk-title[data-falls] .sk-title-words::before { opacity: .55; } /* the fall holds its own light back under the words */
+.sk-boot[data-falls] { position: fixed; z-index: 51; background: none; pointer-events: none; }
+.sk-boot[data-falls] button { pointer-events: auto; }
+.sk-passage[data-falls] { position: fixed; z-index: 51; }
 .sk-title-words { transition: opacity .3s; }
 .sk-title[data-ui="hidden"] .sk-title-words { opacity: 0; }
 /* The foot of the picture is graded down over its whole width: its small rows stand on any city. FOOT in word-ink.js knows these numbers. */
 .sk-title-words::before { content: ""; position: absolute; inset: 54% 0 0; pointer-events: none; background: linear-gradient(to top, rgb(9 12 14 / .74), rgb(9 12 14 / .6) 24%, rgb(9 12 14 / .3) 56%, rgb(9 12 14 / .09) 82%, transparent); }
+/* One ink from space to the ground: where it is bright behind the words the light is held back, wide and soft, as a graduated filter does it. --shade: word-ink.js, and while one falls arrival/client.js. */
+.sk-shade { position: absolute; inset: 0; pointer-events: none; opacity: var(--shade, 0); will-change: opacity; transition: opacity .9s; background: radial-gradient(ellipse calc(1300 * var(--u)) calc(800 * var(--u)) at calc(var(--edge) + 300 * var(--u)) 58%, rgb(8 18 32), rgb(8 18 32 / .88) 30%, rgb(8 18 32 / .54) 56%, rgb(8 18 32 / .2) 79%, transparent), linear-gradient(rgb(8 18 32 / .75), rgb(8 18 32 / .3) 9%, transparent 20%); }
 .sk-still { position: absolute; inset: 0; isolation: isolate; background: var(--night) var(--blur) center/cover; opacity: 0; visibility: hidden; transition: opacity var(--fade), visibility 0s linear var(--fade); pointer-events: none; overflow: hidden; }
 .sk-still[data-shown] { opacity: 1; visibility: visible; transition: opacity .25s; }
 /* Taller than the screen: the photographs carry their own credit strip at the foot. */
@@ -37,6 +43,9 @@
 .sk-title .loading-choices p { margin: 0 0 calc(8 * var(--u)); }
 .sk-title .loading-choices div { display: flex; gap: calc(24 * var(--u)); }
 .sk-title .loading-choices button { text-decoration: underline; text-underline-offset: .25em; }
+/* The ways out of a load that stands still: in the row of "Fly now", which is kept free for them. */
+.sk-boot .sk-ways { font-size: calc(26 * var(--u)); color: var(--soft); pointer-events: auto; }
+.sk-boot .sk-ways button { margin-right: calc(28 * var(--u)); text-decoration: underline; text-underline-offset: .25em; }
 /* The cover of a flight that starts without the title. */
 .sk-boot { position: absolute; inset: 0; z-index: 40; background: var(--night); transition-property: opacity; }
 .sk-boot[data-compact] { background: none; pointer-events: none; }

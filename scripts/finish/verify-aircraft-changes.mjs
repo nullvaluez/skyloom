@@ -35,10 +35,10 @@ check('BufferGeometry tells when it goes', typeof new BufferGeometry().dispose =
 
 await show('vector', 0); await show('f35', 0); await settle();
 const before = kept();
-const tour = ['talon', 'dart', 'mustang', 'skylark', 'whisper', 'meridian', 'umbra', 'concorde', 'talon', 'vector', 'f35'];
+const tour = ['talon', 'dart', 'mustang', 'skylark', 'whisper', 'meridian', 'umbra', 'concorde', 'bane', 'shrike', 'talon', 'vector', 'f35'];
 for (const slug of tour) await show(slug, 20); // faster than the large pictures are asked for
 await settle();
-check('ten quick changes: as many textures and geometries as before', JSON.stringify(kept()) === JSON.stringify(before), `${JSON.stringify(before)} -> ${JSON.stringify(kept())}`);
+check('quick changes: as many textures and geometries as before', JSON.stringify(kept()) === JSON.stringify(before), `${JSON.stringify(before)} -> ${JSON.stringify(kept())}`);
 decodeMs = 700; // the large set is asked for and arrives after the aircraft has gone
 for (const slug of ['talon', 'dart', 'mustang', 'vector', 'f35']) await show(slug, 1500);
 decodeMs = 5; await settle(); await settle();

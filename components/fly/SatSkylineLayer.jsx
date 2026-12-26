@@ -28,6 +28,7 @@ import { useFlyStore } from '@/stores/fly-store';
 import { frameLeanOn } from '@/lib/fly/frame-lean';
 // SHIP PASS CITY (CT-2): CITY_RANGE resolved per tier through the device policy.
 import { cityRangeFor } from '@/lib/fly/city-range';
+import { farHands } from '@/lib/fly/finish/city/hands';
 // SHIP PASS CITY (CT-5): NIGHT_RHYTHM's occupancy / twilight uniform.
 import { NIGHT_RHYTHM_ON, updateNightRhythm } from '@/lib/fly/night-rhythm';
 // R24 B (GROUND_VIS, recon A6/T8) — AGL fade bands read the DAMPED ground.
@@ -116,7 +117,7 @@ export function SatSkylineLayer({ runtime, flight }) {
     });
     const arrived = engine.far && runtime.arrivals?.expect('far city', () => engine.arrived(), { waitMs: 15000 });
     if (engine.standInsOn) {
-      const n = Math.max(1, Math.min(4, engine.workerCount));
+      const n = farHands(Math.max(1, Math.min(4, engine.workerCount)));
       for (let i = 1; i < n; i++) {
         const w = new Worker(new URL('../../lib/fly/toy-world/vector-tile.worker.js', import.meta.url), { type: 'module' });
         const a = withRunwayGeometry(wrap(w));

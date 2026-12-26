@@ -5,6 +5,8 @@
  *
  *   node scripts/finish/verify-atlas.mjs
  */
+import fs from 'node:fs';
+import { parse } from 'acorn';
 import { COLUMNS, recordOf } from '../../lib/fly/finish/atlas/all.js';
 import { BORDERS } from '../../lib/fly/finish/atlas/borders.js';
 import { factsOf, placeOf } from '../../lib/fly/finish/atlas/index.js';
@@ -37,6 +39,14 @@ for (const [name, lat, lon, country, region, city] of POINTS) {
 // Every name a table uses exists, and every region leads up to the world.
 const known = new Set(['world', ...Object.keys(REGIONS), ...Object.keys(FAMILIES), ...Object.keys(CITIES), ...Object.values(REGIONS).map((r) => `~${r[1]}`), ...BORDERS.pairs.match(/\b[A-Z]{3}/g)]);
 for (const [column, table] of Object.entries(COLUMNS)) { check(table.world, `${column} has no word for the whole world`); for (const k of Object.keys(table)) check(known.has(k), `${column}: nobody is called ${k}`); }
+// Nobody stands twice in one table: the second entry would win and the first be forgotten, without a word. Read from the text, since the table itself no longer knows.
+const twice = (node, file) => {
+  if (!node || typeof node !== 'object') return; if (Array.isArray(node)) { for (const n of node) twice(n, file); return; }
+  if (node.type === 'ObjectExpression') { const seen = new Set(); for (const { key, computed } of node.properties) { const name = !key || computed ? null : key.name ?? key.value; if (name === null) continue; check(!seen.has(name), `${file}: ${name} stands twice in one table`); seen.add(name); } }
+  for (const k of Object.keys(node)) if (k !== 'type') twice(node[k], file);
+};
+const HERE = new URL('../../lib/fly/finish/atlas/', import.meta.url);
+for (const file of fs.readdirSync(HERE)) if (file.endsWith('.js')) twice(parse(fs.readFileSync(new URL(file, HERE), 'utf8'), { ecmaVersion: 'latest', sourceType: 'module' }).body, file);
 for (const [k, [up]] of Object.entries(REGIONS)) check(up === 'world' || known.has(up), `${k} belongs to ${up}, which is nothing`);
 for (const [k, [, , , of]] of Object.entries(CITIES)) check(REGIONS[of], `${k} lies in ${of}, which is no region`);
 for (const [k, [lat, lon]] of Object.entries(CITIES)) if (k !== 'brooklyn' && k !== 'parisSuburb') check(placeOf(lat, lon).city === k && placeOf(lat, lon).chain.at(-1) === k, `the middle of ${k} is ${placeOf(lat, lon).city}`);

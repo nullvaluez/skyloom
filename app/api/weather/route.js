@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { providerURL, observationTime } from '@/lib/fly/provider-config.mjs';
 import { providerGuard } from '../provider-guard.mjs';
+import { thunders } from '@/lib/fly/finish/sky/weather.js';
 
 const serveCell = providerGuard(24);
 
@@ -63,6 +64,13 @@ const KEEP_MS = 60 * 60 * 1000;
 // What stands in, and "nothing found because somebody failed", is asked again this soon.
 const AGAIN_S = 30;
 const MEMO_MAX = 500;
+
+// A thunderstorm is seen from sixty kilometres off, so eight places round the player's own, near and far by turns, are asked whether it thunders there: one request for
+// all, three fields, kept a quarter of an hour, and by cells twice as wide as the weather's. What they say stands on the horizon as a cloud
+// (lib/fly/finish/sky/storm.js); a miss is an empty list and the answer never waits long for it.
+const RING = Array.from({ length: 8 }, (_, i) => [i % 2 ? 70 : 28, (i * Math.PI) / 4 + 0.2]);
+const RING_CELL_DEG = 0.5, RING_TIMEOUT_MS = 1800, RING_HIT_MS = 15 * 60 * 1000;
+const rings = new Map();
 
 // Contact-bearing UA — the R15 planespotters lesson (a bare UA is how you
 // discover a 403 six months later). Public repo URL, no personal details.
@@ -296,11 +304,46 @@ function orderedSources() {
   return SOURCES;
 }
 
+/** The places of the ring round a cell, [lat, lon]. */
+function ringOf(lat, lon) {
+  const wide = 111.2 * Math.max(0.05, Math.cos((lat * Math.PI) / 180));
+  return RING.map(([km, way]) => [Math.max(-89.9, Math.min(89.9, lat + (km / 111.2) * Math.cos(way))), ((lon + (km / wide) * Math.sin(way) + 540) % 360) - 180]);
+}
+
+/** Where it thunders round about: { storms: [{ lat, lon, force 0..1 }], late: nobody has answered just now }. Never throws. */
+async function stormsRound(cLat, cLon) {
+  const snapped = (v) => Math.round(v / RING_CELL_DEG) * RING_CELL_DEG, lat = snapped(cLat), lon = snapped(cLon), key = `${lat},${lon}`, kept = rings.get(key);
+  if (kept && Date.now() < kept.until) return kept;
+  let storms = null;
+  if ((cooldownUntil.get('ring') ?? 0) <= Date.now()) {
+    try {
+      const list = ringOf(lat, lon), at = (i) => list.map((p) => p[i].toFixed(2)).join(',');
+      const url = providerURL((process.env.SKYLOOM_WEATHER_URL || 'https://api.open-meteo.com/v1/forecast') + `?latitude=${at(0)}&longitude=${at(1)}&current=weather_code,precipitation,cape&timezone=UTC`);
+      if (process.env.SKYLOOM_WEATHER_KEY) url.searchParams.set('apikey', process.env.SKYLOOM_WEATHER_KEY);
+      const response = await fetchWithTimeout(url.toString(), { headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' }, cache: 'no-store' }, RING_TIMEOUT_MS);
+      if (!response.data) throw new Error(String(response.status));
+      storms = [response.data].flat().slice(0, RING.length).flatMap((p, i) => {
+        const force = thunders({ code: p?.current?.weather_code, precipMm: p?.current?.precipitation, cape: p?.current?.cape });
+        return force > 0 ? [{ lat: num(p.latitude) ?? list[i][0], lon: num(p.longitude) ?? list[i][1], force: Math.round(force * 100) / 100 }] : [];
+      });
+    } catch (error) {
+      cooldownUntil.set('ring', Date.now() + COOLDOWN_FAIL_MS);
+      console.warn(`weather ring ${error?.name ?? 'error'}`);
+    }
+  }
+  rings.set(key, { storms: storms ?? kept?.storms ?? [], late: !storms, until: Date.now() + (storms ? RING_HIT_MS : MEMO_MISS_MS) });
+  if (rings.size > MEMO_MAX) rings.delete(rings.keys().next().value);
+  return rings.get(key);
+}
+
+/** { ok, status, data: the JSON or null }. The body is read here, under the same clock: one that never ends would hold up everybody over the same place. */
 async function fetchWithTimeout(url, options = {}, timeoutMs = ATTEMPT_TIMEOUT_MS) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { ...options, signal: controller.signal });
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    const data = response.ok ? await response.json().catch((error) => { if (controller.signal.aborted) throw error; return null; }) : null;
+    return { ok: response.ok, status: response.status, data };
   } finally {
     clearTimeout(timeoutId);
   }
@@ -318,8 +361,11 @@ function lastReport(key) {
   return hit?.data.found && Date.now() - hit.ts < KEEP_MS ? hit.data : null;
 }
 
+/** Whether a report holds for the full time: one that could not say whether it thunders round about is asked again as soon as a miss. */
+const whole = (data) => data.found && !data.stormsLate;
+
 function memoSet(key, data) {
-  memo.set(key, { data, ts: Date.now(), ttl: data.found ? MEMO_HIT_MS : MEMO_MISS_MS });
+  memo.set(key, { data, ts: Date.now(), ttl: whole(data) ? MEMO_HIT_MS : MEMO_MISS_MS });
   if (memo.size > MEMO_MAX) {
     const oldest = [...memo.entries()].sort((a, b) => a[1].ts - b[1].ts);
     for (let i = 0; i < oldest.length - Math.floor(MEMO_MAX * 0.75); i++) {
@@ -328,7 +374,7 @@ function memoSet(key, data) {
   }
 }
 
-function respond(data, cached, maxAge = data.found ? 600 : 120) {
+function respond(data, cached, maxAge = whole(data) ? 600 : 120) {
   const ageMs=data.observedAt==null?null:Math.max(0,Date.now()-data.observedAt);
   return NextResponse.json({...data,availability:!data.found?'unavailable':ageMs==null||ageMs>90*60*1000?'delayed':'live',ageMs}, {
     headers: {
@@ -369,7 +415,8 @@ async function loadWeather(cLat, cLon, key) {
   const cached = memoGet(key);
   if (cached) return respond(cached, true);
 
-  const now = Date.now();
+  // Round about it is asked at the same time, for nothing: whatever becomes of that question, the report of the place itself stands.
+  const now = Date.now(), round = stormsRound(cLat, cLon).catch(() => ({ storms: [], late: true }));
   let failed = 0;
 
   for (const source of orderedSources()) {
@@ -387,16 +434,17 @@ async function loadWeather(cLat, cLon, key) {
         continue;
       }
 
-      const raw = await response.json().catch(() => null);
-      const rec = source.normalize(raw, cLat, cLon);
+      const rec = source.normalize(response.data, cLat, cLon);
       if (!rec) continue; // legitimate no-data (empty bbox) — next source, no cooldown
 
+      const { storms, late } = await round;
       const data = {
         found: true,
         retrievedAt: Date.now(),
         source: source.name,
         cell: { lat: cLat, lon: cLon },
         ...rec,
+        storms, stormsLate: late,
       };
       memoSet(key, data);
       return respond(data, false);

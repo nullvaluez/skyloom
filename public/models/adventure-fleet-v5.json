@@ -206,5 +206,37 @@
     "triangles": 4164,
     "draws": 13,
     "bytes": 188044
+  },
+  {
+    "id": "bane",
+    "lod": "hero",
+    "url": "/models/player-bane-hero-v5.glb",
+    "triangles": 14916,
+    "draws": 11,
+    "bytes": 468336
+  },
+  {
+    "id": "bane",
+    "lod": "mobile",
+    "url": "/models/player-bane-mobile-v5.glb",
+    "triangles": 3889,
+    "draws": 11,
+    "bytes": 155280
+  },
+  {
+    "id": "shrike",
+    "lod": "hero",
+    "url": "/models/player-shrike-hero-v5.glb",
+    "triangles": 14704,
+    "draws": 9,
+    "bytes": 505224
+  },
+  {
+    "id": "shrike",
+    "lod": "mobile",
+    "url": "/models/player-shrike-mobile-v5.glb",
+    "triangles": 3556,
+    "draws": 9,
+    "bytes": 138960
   }
 ]

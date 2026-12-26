@@ -258,7 +258,7 @@ export function useFlyWeather(runtime, enabled = true) {
       if (!res.ok) throw new Error(`weather ${res.status}`);
       return res.json();
     },
-    refetchInterval: (q) => (q.state.error || q.state.data?.found === false ? WEATHER.poll.againMs : WEATHER.poll.refetchMs),
+    refetchInterval: (q) => (q.state.error || q.state.data?.found === false || q.state.data?.stormsLate ? WEATHER.poll.againMs : WEATHER.poll.refetchMs),
     refetchIntervalInBackground: false,
     staleTime: WEATHER.poll.staleMs,
     gcTime: 30 * 60 * 1000,

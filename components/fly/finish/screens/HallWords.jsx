@@ -26,7 +26,7 @@ import { Line } from './Line';
 import './ui.css';
 import './hall.css';
 
-const CLASS = { fighter: 'Interceptor', military: 'Tactical jet', 'warbird-jet': 'Classic jet', 'warbird-prop': 'Warbird', prop: 'Light aircraft', glider: 'Glider', bizjet: 'Business jet', airliner: 'Airliner', cargo: 'Heavy transport', 'flying-wing': 'Stealth wing', f35: 'Stealth fighter', c17: 'Strategic airlift', concorde: 'Supersonic airliner' };
+const CLASS = { bane: 'Stealth bomber', shrike: 'Stealth fighter', fighter: 'Interceptor', military: 'Tactical jet', 'warbird-jet': 'Classic jet', 'warbird-prop': 'Warbird', prop: 'Light aircraft', glider: 'Glider', bizjet: 'Business jet', airliner: 'Airliner', cargo: 'Heavy transport', 'flying-wing': 'Stealth wing', f35: 'Stealth fighter', c17: 'Strategic airlift', concorde: 'Supersonic airliner' };
 const START = { apron: 'From the apron', runway: 'On the runway', approach: 'On final approach' };
 const VIEWS = [['quarter', 'All of it'], ['front', 'The nose'], ['side', 'The side'], ['rear', 'The tail'], ['canopy', 'The canopy'], ['field', 'The doorway']];
 const FACTS = [['maxKt', 'Top speed', 'knots'], ['turnDps', 'Turn', 'degrees a second'], ['climbFpm', 'Climb', 'feet a minute']];
@@ -91,7 +91,7 @@ function Places({ h, pick, done, map }) {
 }
 
 let shapes = null;
-/** All thirteen from above at one true scale: the shortest way to say how large a 747 is. */
+/** All aircraft from above at one true scale: the shortest way to say how large a 747 is. */
 function Fleet({ id, pick }) {
   const [paths, setPaths] = useState(shapes);
   useEffect(() => {

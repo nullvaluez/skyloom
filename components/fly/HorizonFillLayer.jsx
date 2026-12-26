@@ -10,6 +10,7 @@ import { CarpetEngine, buildCarpetPrewarm } from '@/lib/fly/horizon-fill/carpet-
 import { registerPrewarm } from '@/lib/fly/prewarm-registry';
 import { mayFinalize } from '@/lib/fly/finalize-pace';
 import { satelliteVisualsOn } from '@/lib/fly/satellite-visuals';
+import { FINISH_PACE_ON } from '@/lib/fly/finish-line';
 import { eyeAglVis, groundElevVis } from '@/lib/fly/ground-vis';
 import { useFlyStore } from '@/stores/fly-store';
 
@@ -56,6 +57,15 @@ function HorizonFillCarpet({ runtime, flight }) {
       lighting: satelliteVisualsOn('lighting'),
     });
   }, [runtime]);
+  // Its program is 160 KB long and takes ten seconds on a first visit. It began when the first chunk had come, five seconds after the engine stood, and
+  // the curtain waited for it: a chunk of nothing, never shown, asks for it at once and keeps it (warmForLaunch 'first', composer-preflight.js).
+  const first = useMemo(() => {
+    if (!FINISH_PACE_ON) return null;
+    const mesh = buildCarpetPrewarm({ reachCfg: worldPassConfig('reach'), lighting: satelliteVisualsOn('lighting'), distantCity: engine.distantCity });
+    mesh.visible = false; mesh.userData.warmForLaunch = 'first';
+    return mesh;
+  }, [engine]);
+  useEffect(() => () => { first?.geometry.dispose(); first?.material.dispose(); }, [first]);
   const nowRef = useRef(0);
   const statsAtRef = useRef(0);
 
@@ -145,5 +155,5 @@ function HorizonFillCarpet({ runtime, flight }) {
     }
   }, -44);
 
-  return <primitive object={engine.object} />;
+  return <>{first && <primitive object={first} />}<primitive object={engine.object} /></>;
 }

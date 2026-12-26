@@ -9,6 +9,12 @@ const {PLAYER_AIRCRAFT, resolveAircraft}=await import('../lib/fly/player-aircraf
 const {FlightModel}=await import('../lib/fly/flight-model.js');
 const {FlightOperations}=await import('../lib/fly/flight-operations.js');
 const {airportFrame,airportPoint,RUNWAY_MINIMA}=await import('../lib/fly/operations-airports.js');
+const {Euler,Quaternion,Triangle,Vector3}=await import('three');
+const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+const {aircraftPresentation}=await import('../lib/fly/cinematic-earth.js');
+const {attachVectorControls,fleetAnimator}=await import('../lib/fly/fleet-animation.js');
+const {createEngineExhaust}=await import('../lib/fly/aircraft-presentation.js');
+const {heroFacts}=await import('../lib/fly/finish/aircraft/models.js');
 const fleet=PLAYER_AIRCRAFT.map(a=>resolveAircraft(a.id));
 const cmd={turn:0,pitch:0,boost:false,speedPreset:'cruise'};
 
@@ -120,3 +126,75 @@ for(const {id,cfg} of fleet){
     assert.ok(Math.max(...results)-Math.min(...results)<.01);
   });
 }
+
+// Medium, Low and phones: the lightweight models of the aircraft.
+const lightweight=async(id,phone)=>{
+  const entry=aircraftPresentation(resolveAircraft(id),phone,{mapStyle:'satellite',visuals:'enhanced'});
+  const b=fs.readFileSync(new URL('../public'+entry.url,import.meta.url));
+  const {scene}=await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
+  if(id==='fighter')attachVectorControls(scene);
+  return {entry,scene};
+};
+const vertices=(scene,node)=>{
+  scene.updateMatrixWorld(true);const out=[];
+  node.traverse(o=>{if(!o.isMesh)return;const p=o.geometry.attributes.position;for(let i=0;i<p.count;i++)out.push(new Vector3().fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld));});
+  return out;
+};
+/** How far the front edge leaves its place, m: the foremost vertex in each of six strips of the span. */
+const lift=(rest,now)=>{
+  const xs=rest.map(p=>p.x),lo=Math.min(...xs),step=(Math.max(...xs)-lo)/6;let most=0;
+  for(let k=0;k<6;k++){let front=-1;rest.forEach((p,i)=>{if(p.x>=lo+step*k-1e-6&&p.x<=lo+step*(k+1)+1e-6&&(front<0||p.z<rest[front].z))front=i;});if(front>=0)most=Math.max(most,Math.abs(now[front].y-rest[front].y));}
+  return most;
+};
+const SWEPT={bane:['elevon-1-left','elevon-1-right','elevon-0-left','elevon-0-right'],shrike:['aileron-left','aileron-right']};
+
+for(const phone of [false,true])for(const [id,names] of Object.entries(SWEPT)){
+  test(`${id}/${phone?'mobile':'hero'}: at full stick the swept surfaces turn in the wing and not out of it`,async()=>{
+    const {entry,scene}=await lightweight(id,phone),nodes=names.map(n=>scene.getObjectByName(n)),rest=nodes.map(o=>vertices(scene,o));
+    const animate=fleetAnimator(scene,entry.parts);
+    for(const [lateral,pull] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      animate({dynamics:{active:true,lateral,pull}},1/60);
+      nodes.forEach((o,i)=>{const m=lift(rest[i],vertices(scene,o));assert.ok(m<.15,`${names[i]} leaves the wing by ${m.toFixed(2)} m`);});
+    }
+    const {parts}=JSON.parse(fs.readFileSync(new URL(`../public/finish/aircraft/${id}/${id}.json`,import.meta.url)));
+    for(const n of names)assert.ok(new Vector3(...entry.parts.hinges[n]).normalize().distanceTo(new Vector3(...parts.find(p=>p.name===n).axis))<.002,`${n}: the hinge of the large model`);
+  });
+}
+
+test('every part without a hinge of its own turns about its own x or y, as it always did',async()=>{
+  for(const {id} of fleet)for(const phone of [false,true]){
+    const {entry,scene}=await lightweight(id,phone),{ailerons,elevators,rudder}=entry.parts;
+    assert.deepEqual(Object.keys(entry.parts.hinges??{}).sort(),(SWEPT[id]??[]).slice().sort(),id);
+    fleetAnimator(scene,entry.parts)({dynamics:{active:true,lateral:.8,pull:.6}},1/60);
+    const bank=.8*.38,is=(n,x,y=0)=>{if(n&&!SWEPT[id]?.includes(n))for(const o of scene.getObjectsByProperty('name',n))assert.ok(o.quaternion.angleTo(new Quaternion().setFromEuler(new Euler(x,y,0)))<1e-6,`${id}: ${n}`);};
+    ailerons.forEach((n,i)=>is(n,(i?1:-1)*bank*.7));elevators.forEach(n=>is(n,-.6*.3));[rudder].flat().forEach(n=>is(n,0,bank*.3));
+  }
+});
+
+test('the tail strobe and the landing lamps of an aircraft that names their places sit on its skin; one without a high fin at its tail names them',async()=>{
+  for(const {id} of fleet)for(const phone of [false,true]){
+    const {entry,scene}=await lightweight(id,phone);
+    if(!entry.lights){assert.ok(!['flying-wing','bane','shrike'].includes(id),`${id}: its strobe hangs in the air at the height of its highest point`);continue;}
+    scene.updateMatrixWorld(true);
+    const triangle=new Triangle(),near=new Vector3();
+    for(const place of [entry.lights.tail,...entry.lights.landing]){
+      const lamp=new Vector3(...place);let gap=Infinity;
+      scene.traverse(o=>{if(!o.isMesh)return;const {index,attributes:{position:p}}=o.geometry;
+        for(let i=0;i<(index?.count??p.count);i+=3){for(const [k,v] of [[0,triangle.a],[1,triangle.b],[2,triangle.c]])v.fromBufferAttribute(p,index?index.getX(i+k):i+k).applyMatrix4(o.matrixWorld);gap=Math.min(gap,triangle.closestPointToPoint(lamp,near).distanceTo(lamp));}});
+      assert.ok(gap<.3,`${id}: a lamp ${gap.toFixed(2)} m off the skin`);
+    }
+  }
+});
+
+test('no afterburner flame is much wider than its nozzle',()=>{
+  const table=fs.readFileSync(new URL('../components/fly/PlayerPlane.jsx',import.meta.url),'utf8').match(/const plumeRadius = \{([^}]*)\}/)[1];
+  const plume=Object.fromEntries([...table.matchAll(/'?([\w-]+)'?: ([\d.]+)/g)].map(m=>[m[1],+m[2]]));
+  assert.ok(plume.military>0);
+  for(const {id,afterburner:cfg} of fleet){
+    if(!cfg?.enabled)continue;
+    const exhaust=createEngineExhaust([[0,0,0]],cfg.scale??1,plume[id]??cfg.radius),{radius}=heroFacts(id).engines[0];
+    exhaust.mesh.geometry.computeBoundingBox();
+    const wide=exhaust.mesh.geometry.boundingBox.max.x;exhaust.dispose();
+    assert.ok(wide<1.25*radius,`${id}: flame ${wide.toFixed(2)} m, nozzle ${radius} m`);
+  }
+});

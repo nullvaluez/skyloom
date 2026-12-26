@@ -137,9 +137,10 @@ function FlyingHero({ runtime, flight, aircraft, aircraftId, slug }) {
     poseAircraftRig(g, renderView(flight), flight.presentation, { latDeg: flight.latDeg });
     g.visible = !!hero && playerVisible({ titleHidden, observing, parked }) && !runtime.stage?.heroShown && !runtime.cockpit?.open; // COCKPIT: open while its pilot looks through it
     g.userData.warmForLaunch = !!runtime.stage?.heroShown; // SCREENS: its twin stands in the hall meanwhile
-    if (!hero || !g.visible) return;
-    flying(slug);
+    // A loaded aircraft can outlive its flight service by one frame during a switch.
     const s = runtime.flightState;
+    if (!hero || !g.visible || !s) return;
+    flying(slug);
     const dt = store.phase === 'paused' || store.cameraMode === 'photo' ? 0 : Math.min(delta, 0.1);
     rig.k.seat = runtime.pilotView ? 1 : 0; // the seat view brings its own cabin and canopy
     hero.pose(rig.update(s, dt, flight.presentation?.onStrip ? flight.presentation : null), dt);

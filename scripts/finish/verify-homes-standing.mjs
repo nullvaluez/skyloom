@@ -27,4 +27,9 @@ f.setTile(4411, 6192, { n: PAGE, rows }); camera.position.set(0, 300, 0.3 * S); 
 const look = (near, wood) => { f.update(renderer, camera, { x, z }, k, { dt: 1, curtain: true, near: () => near, wood: () => wood, ground: 0 }); return [f.mesh.geometry.instanceCount, f.crowns.geometry.instanceCount]; };
 assert.deepEqual(look(0, 0), [PAGE, PAGE], 'house and tree'); assert.deepEqual(look(0, 1), [PAGE, 0], 'NATURE\'s trees have come'); assert.deepEqual(look(1, 1), [0, 0], 'the true house has come'); assert.deepEqual(look(1, 0.5), [0, PAGE], 'the trees still come');
 f.forget(4411, 6192); assert.deepEqual(look(0, 0), [0, 0]); f.dispose();
+// The worker itself, with a browser's rule: what it hands over is gone, so no two answers may share it. The sea, the desert, the inner city: most tiles of a flight say that nobody lives there, and with one empty list for all of them every one but the first failed, with its church towers and its ruins.
+const words = [], wire = globalThis.fetch; Object.assign(globalThis, { self: globalThis, postMessage: (m, hand) => words.push(structuredClone(m, { transfer: hand })) });
+globalThis.fetch = async (url) => (String(url).endsWith('/planet') ? new Response(JSON.stringify({ tiles: ['https://map.test/{z}/{x}/{y}.pbf'] })) : new Response(null, { status: 204 }));
+await import('../../lib/fly/finish/homes/far.worker.js'); for (let i = 0; i < 4; i++) await globalThis.onmessage({ data: { id: `n${i}`, x: 100 + i, y: 6000, base: [0, 0] } }); globalThis.fetch = wire;
+assert.deepEqual(words.map((w) => w.error ?? w.n), [0, 0, 0, 0], 'nobody lives there: an answer every time');
 console.log(`PASS  homes standing: ${all} tiles, the picture after ${order.length}`);

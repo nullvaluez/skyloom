@@ -2,7 +2,9 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { FAST_START_ACTIVE } from '@/lib/fly/launch-pass';
-import { FLIGHT_PLAN } from '@/lib/fly/fly-constants';
+import { FIRST_PAINT } from '@/lib/fly/finish/screens/first-paint';
+import { FIRST_EARTH, FIRST_FALL } from '@/lib/fly/finish/arrival/first-fall';
+import { FINISH_ARRIVAL, FLIGHT_PLAN } from '@/lib/fly/fly-constants';
 import { DESTINATIONS } from '@/lib/fly/destinations';
 import { hoursOf } from '@/lib/fly/stills-manifest.mjs';
 import { solarPosition } from '@/lib/fly/sun-model';
@@ -19,6 +21,10 @@ function preloadTitle(data, solar, choose) {
   }
   if (!(window.__flyFastStartOverride?.enabled ?? enabled) || window.__flyTitleBypass) return;
   if (['at','watch','fly','journey','captureTitle'].some(k => query.has(k))) return;
+  // The fall to Earth stands in its place (lib/fly/finish/arrival/first-fall.js; the same test as in first-paint.js).
+  const asked = query.getAll('flags').join(',').toUpperCase().split(',');
+  if (data.falls && window.__flyFinishArrivalOverride?.enabled !== false && window.__flyFinishScreensOverride?.enabled !== false && !asked.includes('-FINISH_ARRIVAL') && !asked.includes('-FINISH_SCREENS')
+    && !/^(low|medium)$/.test(localStorage.getItem('fly-quality-tier')) && !matchMedia('(pointer: coarse)').matches) return;
   const pin = query.get('sunUtc');
   const time = pin && (/^\d+$/.test(pin) ? Number(pin) : Date.parse(pin));
   const now = window.__flySunOverride ?? (Number.isFinite(time) ? time : Date.now());
@@ -55,7 +61,7 @@ function titleScript() {
     widths: Object.keys(still.avif).map(Number),
   });
   const data = {
-    enabled: FAST_START_ACTIVE.enabled, credits,
+    enabled: FAST_START_ACTIVE.enabled, falls: FINISH_ARRIVAL.enabled, credits,
     key: FLIGHT_PLAN.lastSetupKey, cfg: FLIGHT_PLAN.titleSpot,
     stops: DESTINATIONS.map(({ id, name, lat, lon }) => ({ id, name, lat, lon, shots: hoursOf(id).filter(s => s.avif).map(source) })),
   };
@@ -163,6 +169,10 @@ export default function RootLayout({ children }) {
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground`}
       >
+        {/* In front of the page itself, whose words come in a later piece of the stream: the first picture stands with the first bytes. The second script puts the live one over it, beside the body. */}
+        <script dangerouslySetInnerHTML={{ __html: FIRST_PAINT }} />
+        <div id="sk-first" aria-hidden="true" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: FIRST_EARTH }} />
+        <script dangerouslySetInnerHTML={{ __html: FIRST_FALL }} />
         <Providers>
           {children}
         </Providers>

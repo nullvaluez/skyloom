@@ -19,6 +19,7 @@ const TERRAIN_ATTRIBUTIONS = [
   { label: '© OpenMapTiles', href: 'https://www.openmaptiles.org/' },
   { label: 'Tiles © OpenFreeMap', href: 'https://openfreemap.org' },
   { label: 'Night lights: NASA Black Marble (VIIRS) via GIBS', href: 'https://earthdata.nasa.gov/gibs' },
+  { label: 'Earth from space: NASA Blue Marble, and VIIRS (NOAA-20, NOAA-21) of the day before, from the Global Imagery Browse Services (GIBS), part of ESDIS', href: 'https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api' },
   { label: 'Terrain © Esri', href: 'https://www.esri.com/en-us/legal/terms/data-attributions' },
   { label: 'Flight data © adsb.lol', href: 'https://adsb.lol' },
   { label: 'Flight data © adsb.fi', href: 'https://adsb.fi' },

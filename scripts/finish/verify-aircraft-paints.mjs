@@ -9,7 +9,7 @@ const check = (name, ok, detail = '') => { if (!ok) bad++; console.log(`${ok ? '
 const hex = /^#[0-9a-f]{6}$/;
 const drawn = new Set(Object.values(DRAWN));
 
-check('all thirteen aircraft have paints', Object.keys(PAINTS).sort().join() === Object.keys(PRESET_LIVERIES).sort().join(), Object.keys(PAINTS).join());
+check('all hangar aircraft have paints', Object.keys(PAINTS).sort().join() === Object.keys(PRESET_LIVERIES).sort().join(), Object.keys(PAINTS).join());
 for (const [id, rows] of Object.entries(PAINTS)) {
   check(`${id}: one that honours, one that is bold`, rows.map((r) => r.kind).join() === 'heritage,bold', rows.map((r) => r.kind).join());
   for (const r of rows) {
@@ -22,7 +22,7 @@ for (const [id, rows] of Object.entries(PAINTS)) {
 for (const [name, n] of Object.entries(DRAWN)) check(`pattern ${name} has its lines in the shader`, DRAWN_GLSL.includes(`style==${n}`));
 const all = Object.values(PAINTS).flat().map((r) => r.id);
 check('no two paints share a key', new Set(all).size === all.length);
-for (const medal of ['bronze', 'gold', 'ace']) {
+for (const medal of ['bronze', 'silver', 'gold', 'ace']) {
   const counts = Object.values(PAINTS).flat().filter((r) => r.won.medal === medal).map((r) => r.won.count).sort((a, b) => a - b);
   check(`${medal} medals open one paint after the other`, counts.every((n, i) => !i || n > counts[i - 1]), counts.join());
 }

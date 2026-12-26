@@ -8,6 +8,7 @@ from islands import charts, pack
 from sight import covered_but_seen, not_there_yet
 from mathutils.kdtree import KDTree
 argv = sys.argv[sys.argv.index('--') + 1:]; ID = argv[0]; LOOK = argv[1:2] == ['look']; MEND = argv[1:2] == ['mend']; SPP = int(argv[1]) if len(argv) > 1 and not LOOK and not MEND else 64; MAP = (16, 8) if LOOK else (4096, 2048)
+if not LOOK and ID in ('bane', 'shrike'): MAP = (2048, 1024)
 WORK = os.path.join(HERE, 'work'); os.makedirs(WORK, exist_ok=True)
 T0 = time.time()
 

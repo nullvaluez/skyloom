@@ -42,6 +42,11 @@ register('../_node-resolve.mjs', import.meta.url);
     if (how === 'none') { assert.equal(seventh.status, 404, 'no such tile is an answer'); assert.deepEqual(asked.slice(6).map(of), ['services']); } else { assert.equal(seventh.status, 200, how); assert.deepEqual(asked.map(of).slice(0, 8), [...Array(6).fill("server"), "services", "server"], how); await fetchTile(photo(8)); assert.equal(of(asked.at(-1)), 'server', 'and is left alone'); }
     now += 80; open.forEach((f) => f()); await Promise.all(full); // the first name is the quick one
   }
+  { // On a slow line the finest ground stands in the browser's queue for longer than a tile in its turn is given: it waits three times as long, and that it gave up says nothing about the name.
+    const given = [], fine = (x) => photo(x).replace('/15/', '/18/'), hang = (url, { signal } = {}) => { asked.push(url); return of(url) === 'server' ? new Promise((r) => open.push(() => r({ ok: true, status: 200 }))) : new Promise((r, no) => signal.addEventListener('abort', () => no(signal.reason))); };
+    globalThis.setTimeout = (f, ms) => { given.push(ms); return wait(f, ms >= 6000 ? 5 : ms); }; const names = async (first, second) => { now += 1e6; globalThis.fetch = async (url) => { now += of(url) === 'server' ? 60 : 90; return { ok: true, status: 200 }; }; for (let i = 0; i < 60; i++) await fetchTile(photo(1)); /* the first name is the quicker one, but not twice as quick */ asked.length = open.length = given.length = 0; globalThis.fetch = hang; const full = Array.from({ length: 6 }, (_, i) => fetchTile(photo(i))), a = fetchTile(first); await calm(); for (let i = 0; i < 9 && asked.length < 8; i++) await new Promise((r) => wait(r, 5)); const b = fetchTile(second); await calm(); const at = asked.map(of), ms = given.filter((x) => x >= 6000); for (let i = 0; i < 9; i++) { open.splice(0).forEach((f) => f()); await new Promise((r) => wait(r, 5)); } await Promise.all([...full, a, b]); return [at.slice(6).join(' '), ms[0]]; };
+    assert.deepEqual(await names(fine(7), photo(8)), ['services server services', 18000], 'a tile that may wait gives up late and the name is asked on');
+    assert.deepEqual(await names(photo(7), photo(8)), ['services server server', 6000], 'a tile in its turn that hears nothing sends the name to rest'); }
   { const told = [], tileAt = (z) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/1/2`;
     globalThis.fetch = async (url, o = {}) => { told.push(o.priority); return { ok: true, status: 200 }; };
     for (const [z, o] of [[17], [18], [16], [13], [17, { priority: 'high' }]]) await fetchTile(tileAt(z), o);
@@ -80,7 +85,24 @@ register('../_node-resolve.mjs', import.meta.url);
   const { buildSeaMaterial } = await import('../../lib/fly/finish/land/sea-drawing.js'), sea = buildSeaMaterial(), [sv, sf] = read(sea), plain = (t) => t.replace(/#define SHADER_NAME.*/, '');
   assert.equal(plain(sv), plain(v), 'the sea moves its vertices as the ground does');
   assert.ok(/landSea\(vEarthFlat/.test(sf) && !/landSea\(vEarthFlat/.test(f + tf), 'the sea is in its own program alone');
+  // Rivers and lakes have a program of their own, made right after the sea's as in the game. The memory of the ground's texts (ultra-shader-source.js) handed them the sea's text once, and no lake had a bank in it.
+  const [rv, rf] = read(buildSeaMaterial(true));
+  assert.equal(plain(rv), plain(v), 'a river moves its vertices as the ground does'); assert.ok(/#define SEA_ROOM/.test(rf) && !/#define SEA_ROOM/.test(sf) && /void bedAt\(vec2 p, vec2 m\) \{\}/.test(rf) && !/void bedAt\(vec2 p, vec2 m\) \{\}/.test(sf), 'a river is drawn with the text of rivers, the sea with that of the sea');
+  // A pond on a tile that touches the coast is drawn by the sea's program and by the rivers' on the next tile inland: it freezes in both.
+  const alive = (text) => { const on = [true], known = new Set(); return text.split('\n').filter((line) => { const [, word, name] = /^\s*#(ifdef|ifndef|if|elif|else|endif|define|undef)\b\s*(\w*)/.exec(line) ?? []; if (word === 'endif') on.pop(); else if (word === 'else') on.push(!on.pop() && on.at(-1)); else if (word?.startsWith('if')) on.push(on.at(-1) && (word === 'if' || known.has(name) === (word === 'ifdef'))); else if (word === 'define' && on.at(-1)) known.add(name); return on.at(-1); }).join('\n'); };
+  const [river_, sea_] = [rf, sf].map(alive), freezes = (t) => /seaIce = inland \*[^;]*uNatSeason\[0\]/.test(t) && /all = mix\(all, mix\([^;]*seaIce\)/.test(t) && t.indexOf('uniform float uNatSeason[9];') < t.indexOf('seaIce = inland');
+  assert.ok(freezes(river_), 'a pond inland freezes'); assert.ok(freezes(sea_), 'and does so on a tile that touches the coast'); assert.ok(/seaRoom\(p\)/.test(river_) && !/seaRoom\(/.test(sea_), 'the banks stay with the rivers');
   assert.ok(!sea.depthWrite && sea.premultipliedAlpha && !sea.transparent, 'and blends over the ground, among the opaque');
+  { // three writes the light of the scene a material was last prepared in into the material's own uniforms. A tile prepared ahead of time, in the preflight's scene without a camera (composer-preflight.js), must not take the sun from the sand under those one sees.
+    const { SeaDrawing } = await import('../../lib/fly/finish/land/sea-drawing.js'), drawing = new SeaDrawing(), runtime = { waterWithin: () => true, origin: { anchor: { x: 0, z: 0 } } }, world = new T.Object3D(), ahead = Object.create(scene), sun = scene.children.find((o) => o.isLight);
+    const tile = () => { const ground = buildR25TerrainTwin(), model = new T.Mesh(new T.PlaneGeometry(), ground); ground.map ??= new T.Texture(); world.add(model); const t = drawing._take(model); drawing._ask(t, runtime, runtime.origin.anchor); return t.sea; };
+    const prepare = (mesh, within) => { const s = new T.Scene(); s.add(mesh.clone()); renderer.compile(s, camera, within); }, light = (mesh) => renderer.properties.get(mesh.material).uniforms;
+    const [near, hidden] = [tile(), tile()]; assert.notEqual(near.material, hidden.material, 'each tile of the sea has a material of its own'); ahead.traverseVisible = (f) => f(sun);
+    prepare(near, scene); const own = light(near).directionalLights.value; prepare(hidden, ahead);
+    assert.notEqual(light(hidden).directionalLights.value, own, 'the two scenes have lights of their own'); assert.equal(light(near).directionalLights.value, own, 'a tile prepared elsewhere leaves the others their sun');
+    for (const k of Object.keys(T.UniformsLib.lights)) assert.notEqual(light(near)[k], light(hidden)[k], `${k}: each tile its own`);
+    for (const k of ['uSeaField', 'uSeaBedAt', 'uCinemaKey', 'uSeaEye']) assert.ok(light(near)[k] && light(near)[k] === light(hidden)[k], `${k}: one for all`);
+  }
   // What a left-out part declares may be asked for elsewhere: then the twin does not compile, and nothing stands behind the curtain.
   for (const name of ['earthTerrainLit', 'wtG', 'natDorm', 'natSnow', 'earthTex', 'earthRelief']) assert.ok(!new RegExp(`\\b${name}\\b`).test(tf) || new RegExp(`(float|vec[234])[^;]*\\b${name}\\s*=`).test(tf), `the twin declares ${name}`);
   assert.notEqual(full.customProgramCacheKey(), twin.customProgramCacheKey());
@@ -151,6 +173,19 @@ register('../_node-resolve.mjs', import.meta.url);
   const came = [], slow = (name, ms) => () => new Promise((go) => { setTimeout(() => { came.push(name); go(); }, ms); });
   await Promise.all([...Array.from({ length: 4 }, () => page.slowLane(slow('cover', 60))), worker.slowLane(slow('height', 3), 'height')]); assert.equal(came[0], 'height', 'the height survey waited for the land cover');
   most = 0; globalThis.origin = 'https://example.org'; await ask(); assert.equal(most, 24, 'over https nobody waits');
+}
+// The houses of a city wait for the height survey once, not tile after tile: its source is an ocean away, and when it does not answer the look's own height counts for a minute.
+{
+  process.env.NEXT_PUBLIC_FLY_ALL_LOOKS = '1'; // the looks that grow houses wait for somebody to look at them
+  const real = [setTimeout, fetch, performance.now], { completeTile } = await import('../../lib/fly/finish/city/blocks/complete.js'), { factsOf, placeOf } = await import('../../lib/fly/finish/atlas/index.js'), { CITY_LOOK } = await import('../../lib/fly/finish/atlas/city-look.js');
+  const [lat, lon] = [[30.05, 31.24], [19.07, 72.87], [23.8, 90.4], [31.2, 121.5]].find(([a, b]) => factsOf(CITY_LOOK, placeOf(a, b, 1))?.grow), n = 2 ** 14;
+  const x = Math.floor(((lon + 180) / 360) * n) & ~7, y = Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n) & ~7; let asked = 0, now = 0; const due = []; globalThis.origin = 'https://example.org';
+  // A clock that goes on only when everybody waits: a busy machine must not count.
+  globalThis.setTimeout = (f, ms) => { due.push({ at: now + ms, f }); due.sort((a, b) => a.at - b.at); return due.length; }; performance.now = () => now;
+  globalThis.fetch = (_, { signal }) => { asked++; return new Promise((_, no) => { signal.addEventListener('abort', () => no(new Error('aborted'))); }); };
+  const took = async (work) => { const t = now; let done = false; work().finally(() => { done = true; }); while (!done) { for (let i = 0; i < 5; i++) await new Promise((go) => { setImmediate(go); }); if (!done && due.length) { const e = due.shift(); now = Math.max(now, e.at); e.f(); } } return (now - t) / 1000; };
+  const tile = (i) => completeTile({ layers: {} }, 14, x + i, y), first = await took(() => Promise.all([0, 1, 2].map(tile))), later = await took(async () => { for (const i of [3, 4, 5]) await tile(i); });
+  [globalThis.setTimeout, globalThis.fetch, performance.now] = real; assert.equal(first, 6, 'the first wave waits for the survey'); assert.deepEqual([later, asked], [0, 1], `three tiles more waited ${later} s and asked ${asked - 1} times`);
 }
 console.log('PASS  loading: the registry, files that come, slow routes that leave lines free, the ground and its twin, programs that are compiled once, time from refresh to refresh');
 process.exit(0);

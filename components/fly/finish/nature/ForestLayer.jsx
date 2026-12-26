@@ -140,7 +140,7 @@ export function ForestLayer({ runtime, flight }) {
     if (known) f.canopy.update(gl, f.engine.tiles, camera.position, anchor.x, anchor.z, k, t, dt, f.weight);
     if (known) f.shade?.update(gl, { tiles: f.engine.tiles, eye: camera.position, ax: anchor.x, az: anchor.z, k, way: [Math.sin(flight.heading), -Math.cos(flight.heading)], ground: flight.groundElev ?? 0, weight: f.weight, hurry: runtime.worldLoading, now: t, dt, cast: f.tier.cast });
     if (f.draw) {
-      const season = runtime.season?.of; f.leafKey = season ? Math.round((season.now + season.turn + season.drop * 7 + season.fall * 100) * 5) : null;
+      const season = runtime.season?.of; f.leafKey = season ? Math.round((season.now + season.turn + season.drop * 7 + Math.round(season.fall * 8) * 12) * 5) : null;
       // The rows are relative to the floating origin, so the group cancels its parent's shift.
       f.draw.group.position.set(anchor.x, 0, anchor.z);
       f.draw.update(f.engine, {

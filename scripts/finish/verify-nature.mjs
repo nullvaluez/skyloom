@@ -120,6 +120,42 @@ for (let f = 0; f < S.TREE_FORMS; f++) for (let c = 0; c < 256; c++) for (let i 
   assert.ok(old.share > 0.14 && old.share < 0.4 && young.share > 0.02 && young.share < 0.4 * old.share, `crowns over ${old.share.toFixed(2)} of an old quarter, ${young.share.toFixed(2)} of a new one`);
 }
 
+// ---- the year of the land: new green, straw, rice, leaves and snow belong to the ground they lie on. Nobody who flies over a border of the atlas,
+// over the equator, over a ridge or into the next day sees all land change in one picture
+{
+  const { readYear, writeYear, yearAt } = await import('../../lib/fly/finish/nature/year.js'), { rainsAt } = await import('../../lib/fly/finish/nature/season.js'), { EARTH } = await import('../../lib/fly/finish/atlas/earth.js'), { factsOf, placeOf } = await import('../../lib/fly/finish/atlas/index.js');
+  const RAD = Math.PI / 180, M = 111200, FAST = 340, HIGH = [0, 900, 2200, 3600, 4600], ms = Date.UTC(2026, 11, 27, 18); let steepest = 0, borders = 0;
+  for (const [name, la0, lo0, la1, lo1] of [['Los Angeles, San Bernardino, the desert', 34.05, -118.3, 34.2, -115.8], ['the Rhone at Montelimar', 43.6, 4.7, 45.6, 4.9], ['Florence, Bologna, the plain', 43.5, 11.2, 45.4, 11.1], ['the Serengeti and west', -2.3, 34.8, -2.3, 30.5], ['Kenya to the Nile', -1, 36.5, 5, 33], ['San Francisco and north', 37.7, -122.2, 42.5, -122.8], ['Rome and north', 42, 12.5, 45.3, 11], ['Barcelona to Saragossa', 41.4, 2.1, 41.6, -1.2], ['the Kalahari and south', -24, 24, -28.5, 25.8], ['Quito over the equator', -1.2, -78.4, 1.2, -78], ['Bangkok to Laos', 13.7, 100.5, 18.5, 102.6], ['Hanoi and north', 20.6, 105.8, 23.4, 106.2]]) {
+    const wide = Math.cos(la0 * RAD), way = Math.hypot(la1 - la0, (lo1 - lo0) * wide) * M, steps = Math.floor(way / FAST), east = ((lo1 - lo0) * wide * M) / steps, south = (-(la1 - la0) * M) / steps; let was = null, old = null;
+    for (let s = 0; s <= steps; s++) {
+      const lat = la0 + ((la1 - la0) * s) / steps, lon = lo0 + ((lo1 - lo0) * s) / steps, u = Array(20).fill(0); writeYear(u, lat, lon, ms);
+      const { rains, grass } = factsOf(EARTH, placeOf(lat, lon)), raw = rainsAt(rains, ms) + grass; if (s && Math.abs(raw - old) > 0.05) borders++; old = raw;
+      const season = HIGH.map((h) => seasonAt(seasonOf(lat, lon, ms), h));
+      if (was) {
+        for (const x of [-30000, -9000, 0, 9000, 30000]) for (const y of [-30000, 0, 30000]) readYear(u, x - east, y - south).forEach((v, n) => { const d = Math.abs(v - readYear(was.u, x, y)[n]); steepest = Math.max(steepest, d); assert.ok(d < 0.012, `${name}: ${['new green', 'straw', 'rice'][n]} changes by ${d.toFixed(3)} in one second at ${lat.toFixed(2)} ${lon.toFixed(2)}`); });
+        season.forEach((now, i) => { for (const k of ['leaf', 'autumn', 'green', 'snow']) assert.ok(Math.abs(now[k] - was.season[i][k]) < 0.012, `${name}: ${k} at ${HIGH[i]} m changes by ${Math.abs(now[k] - was.season[i][k]).toFixed(3)} in one second at ${lat.toFixed(2)}`); });
+      }
+      was = { u, season };
+    }
+  }
+  assert.ok(borders >= 8, `the flights cross ${borders} borders of the atlas`);
+  // From one day to the next, the whole year, at eleven places.
+  for (const [lat, lon] of [[40.11, -83.07], [34.05, -118.3], [29.76, -95.4], [46.6, 8.2], [-0.68, -78.44], [-3.07, 37.35], [51.5, -0.1], [21, 105.8], [-33.9, 18.6], [64.1, -21.9], [35.7, 139.7]]) for (let d = 1; d <= 366; d++) {
+    const at = [d - 1, d].map((n) => { const t = Date.UTC(2026, 0, 1 + n); return { of: HIGH.map((h) => seasonAt(seasonOf(lat, lon, t), h)), year: yearAt(lat, lon, t) }; });
+    at[1].of.forEach((now, i) => { for (const k of ['leaf', 'autumn', 'green', 'snow']) assert.ok(Math.abs(now[k] - at[0].of[i][k]) < 0.12, `${lat} ${lon}: ${k} at ${HIGH[i]} m changes by ${Math.abs(now[k] - at[0].of[i][k]).toFixed(2)} on day ${d}`); });
+    at[1].year.forEach((v, n) => assert.ok(Math.abs(v - at[0].year[n]) < 0.03, `${lat} ${lon}: ${v - at[0].year[n]} on day ${d}`));
+  }
+  // Nothing the ground reads for the whole view is taken from the height under the aircraft: over every ridge the valley beside it went tan.
+  const rig = fs.readFileSync(new URL('../../components/fly/finish/nature/SeasonRig.jsx', import.meta.url), 'utf8'); assert.ok(!/\bu\[\d+\] = [^;]*\b(here|ground)\b/.test(rig) && /writeYear\(u, lat, lon, ms\)/.test(rig), 'what the ground reads hangs on the height under the aircraft');
+  // The rains of the wet tropics have come in September, and in December they are over.
+  for (const [name, lat, lon] of [['Thailand', 15.6, 101], ['Cambodia', 12.6, 104.4], ['Burma', 20, 95.6]]) { const [wet, , rice] = yearAt(lat, lon, Date.UTC(2026, 8, 15)), [dry] = yearAt(lat, lon, Date.UTC(2026, 1, 15)); assert.ok(wet > 0.6 && dry < 0.3 && rice > 0.3, `${name}: new green ${wet.toFixed(2)} in September, ${dry.toFixed(2)} in February, rice ${rice.toFixed(2)}`); }
+  // Rice by the month goes over from day to day: round Hanoi the fields stood three times as wide under water from one second of New Year's Eve to the next.
+  const eve = (h) => yearAt(20.9, 105.9, Date.UTC(2026, 11, 31, 12 + h))[2]; assert.ok(Math.abs(eve(24) - eve(0)) < 0.03 && eve(0) > 0.2, `rice round Hanoi at New Year: ${eve(0)} to ${eve(24)}`);
+  // California is an emerald in winter, down in the valley as on the hills, and the desert behind the mountains is not.
+  assert.ok(yearAt(34.05, -118.3, ms)[0] > 0.6 && yearAt(34.5, -115.5, ms)[0] < 0.02 && yearAt(40.11, -83.07, ms).every((v) => v === 0), 'green where it is green');
+  console.log(`  the year of the land: at most ${steepest.toFixed(4)} a second over ${borders} borders`);
+}
+
 // ---- hoarfrost: a cold clear night leaves it, noon, a warm place, cloud and wind have none
 {
   const { frostAt, seasonAt, seasonOf } = await import('../../lib/fly/finish/nature/season.js'), at = (lat, lon, day) => seasonAt(seasonOf(lat, lon, Date.parse(day)), 270).tempC;
@@ -169,4 +205,4 @@ for (const row of FALLS) { const f = placeFall(row), run = Math.hypot(f.fx - f.x
 const one = placeFall(FALLS[0]), g = buildFalls([{ f: one, ground: Float32Array.from({ length: 48 }, (_, i) => 2000 - 446 * Math.min(1, Math.max(0, (i - 4) / 36))) }], one.x, one.z), pos = g.attributes.position.array;
 assert.ok(pos.every(Number.isFinite)); let top = -Infinity, low = Infinity; for (let i = 1; i < 41 * 5 * 3; i += 3) { top = Math.max(top, pos[i]); low = Math.min(low, pos[i]); }
 assert.ok(top - low > 420 && top - low < 460, `the ribbon is as high as the rock (${(top - low).toFixed(0)} m)`);
-console.log('nature: season, photo pages, trees, planting, bare woods, frost, relief and falls hold');
+console.log('nature: season, the year of the land, photo pages, trees, planting, bare woods, frost, relief and falls hold');

@@ -15,7 +15,7 @@ import { mercatorScale } from '../../lib/fly/coords.js';
 import { createFlightState } from '../../lib/fly/finish/flight/state.js';
 
 const root = path.resolve(import.meta.dirname, '../..');
-const IDS = ['fighter', 'military', 'warbird-jet', 'warbird-prop', 'prop', 'glider', 'bizjet', 'airliner', 'cargo', 'flying-wing', 'f35', 'c17', 'concorde'];
+const IDS = ['fighter', 'military', 'warbird-jet', 'warbird-prop', 'prop', 'glider', 'bizjet', 'airliner', 'cargo', 'flying-wing', 'f35', 'c17', 'concorde', 'bane', 'shrike'];
 let bad = 0;
 const check = (name, ok, detail = '') => { if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || detail === '' ? '' : `: ${detail}`}`); };
 const near = (a, b, e) => Math.abs(a - b) <= e;
@@ -65,6 +65,16 @@ for (const [slug, f] of Object.entries(facts)) {
     });
     const model = [(all.hi[1] - all.lo[1]) / (all.hi[2] - all.lo[2]), (all.hi[0] - all.lo[0]) / (all.hi[2] - all.lo[2])];
     check(`${slug}: drawn in its own proportions at ${latDeg} degrees`, seen.every((r) => r.every((v, i) => near(v, model[i], 1e-6))), JSON.stringify({ seen, model }));
+  }
+  if (slug === 'bane' || slug === 'shrike') {
+    const drives = slug === 'bane' ? ['elevon-left', 'elevon-right'] : ['aileron-left', 'aileron-right', 'stab-left', 'stab-right', 'rudder-left', 'rudder-right'];
+    for (const drive of drives) {
+      const accepts = p => p.drive === drive;
+      const rest = bounds({}, accepts), moved = bounds({ [drive]: 1 }, accepts);
+      const shift = rest.hi.map((v, i) => moved.hi[i] - v);
+      check(slug + ' moves ' + drive, rest.hi[0] > rest.lo[0] && Math.hypot(...shift) > .01);
+    }
+    check(slug + ' shares the three fleet draw calls', Object.keys(meshes).length === 3 && model.parts.length <= 64 && model.palette.length <= 48);
   }
   const wheels = bounds({}, (p) => ['wheel', 'roll'].includes(p.drive));
   check(`${slug}: wheels stand on the ground`, near(wheels.lo[1], -f.clearanceM, 0.005), wheels.lo[1].toFixed(4));

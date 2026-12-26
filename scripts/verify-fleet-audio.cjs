@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 const fleet = {
   f35:'f35', fighter:'vector', military:'talon', 'warbird-jet':'dart', 'warbird-prop':'mustang',
   prop:'skylark', glider:'whisper', bizjet:'meridian', airliner:'stratoliner', cargo:'leviathan',
-  'flying-wing':'umbra', c17:'c17', concorde:'concorde',
+  'flying-wing':'umbra', bane:'bane', shrike:'shrike', c17:'c17', concorde:'concorde',
 };
 
 (async () => {

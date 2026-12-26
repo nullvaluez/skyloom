@@ -9,7 +9,7 @@ const { gradeAt, planeAt } = await import('../../lib/fly/finish/airports/grade.j
 const { runwayAt, onRunway } = await import('../../lib/fly/finish/airports/layout.js');
 const { AIM, GLIDE, HUE, LAMP } = await import('../../lib/fly/finish/airports/lamps.js');
 const { BUILT } = await import('../../lib/fly/finish/airports/solid.js');
-const { gradeTile } = await import('../../lib/fly/finish/airports/terrain.js');
+const { gradeTile, tilesUnder } = await import('../../lib/fly/finish/airports/terrain.js');
 const { geometryStep } = await import('../../lib/fly/finish/airports/slices.js');
 const { SatBuildingEngine } = await import('../../lib/fly/toy-world/sat-building-engine.js');
 const { BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } = await import('three');
@@ -132,6 +132,23 @@ ok('terrain tiles get a grid on that height, with their skirt, and keep what lie
   const a = new Vector3().fromBufferAttribute(p, g.index.getX(0)), b = new Vector3().fromBufferAttribute(p, g.index.getX(1)), c = new Vector3().fromBufferAttribute(p, g.index.getX(2));
   assert.ok(b.sub(a).cross(c.sub(a)).z > 0, 'faces up');
 });
+ok('a tile keeps its height when its preview is taken off before the field has come to it', () => {
+  const SPAN = 40075016.68557849, z = 15, X = -9227000, Z = -4865000, n = 400, high = 249, square = { x0: -2800, z0: -2800, nx: n, nz: n, step: 14, height: new Float32Array(n * n).fill(high), share: new Uint8Array(n * n).fill(255) };
+  const world = new Group(), map = new Group(), tile = new Group(), g = new BufferGeometry();
+  world.position.set(-X, 0, -Z); map.rotation.x = -Math.PI / 2; map.scale.set(SPAN, SPAN, 1); tile.position.set(X / SPAN, -Z / SPAN, 0); tile.scale.set(2 ** -z, 2 ** -z, 1); tile.isTile = true; tile._maxZ = 248; world.add(map.add(tile));
+  g.type = 'TileGeometry';
+  g.setAttribute('position', new BufferAttribute(new Float32Array([-0.5, -0.5, 248, 0.5, -0.5, 248, 0.5, 0.5, 248, -0.5, 0.5, 248]), 3)).setAttribute('uv', new BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2)).setIndex([0, 1, 2, 0, 2, 3]);
+  const mesh = new Mesh(g, new MeshBasicMaterial()), preview = new Mesh(g, new MeshBasicMaterial()), engine = { object: map, _anchor: new Vector3(X, 0, Z) }, field = { ident: 'KTST', x0: X, z0: Z, k: 1.305, grade: square };
+  preview.userData.__terrainPreview = true; tile.add(mesh.add(preview));
+  const tiles = tilesUnder(engine, field);
+  preview.removeFromParent(); // its lit program is there
+  assert.equal(gradeTile(preview, engine, [field]), false, 'what hangs nowhere has no height');
+  while (tiles.length) gradeTile(tiles.pop(), engine, [field]);
+  const p = g.attributes.position, v = new Vector3();
+  assert.ok(p.count > 1000, 'the tile was levelled');
+  for (const i of [0, 500, 1000]) { const { y } = v.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld); assert.ok(Math.abs(y - high) < 0.1, `it stands at ${y} m, the field at ${high}`); }
+  assert.ok(tile._maxZ > 248.5, 'and the tile knows it');
+});
 ok('houses that lie on the card only do not stop the city when it counts the scene', () => {
   const nothing = () => null;
   class Card { createBuffer() { return {}; } }
@@ -157,4 +174,29 @@ ok('every hundredth airport of the catalogue gives a field with nothing from the
   }
   assert.ok(done > 90, `${done}`);
 });
+{
+  const { ShaderLib } = await import('three');
+  const { createSheetMaterial } = await import('../../lib/fly/finish/airports/sheet-shader.js');
+  const { createMarksMaterial } = await import('../../lib/fly/finish/airports/marks-shader.js');
+  // The standard's own lobe (three, BRDF_GGX) for an eye that looks 5 degrees down along the runway into a sun of 12: how bright it is beside the ground's own light.
+  const shine = (f90, rough, albedo) => {
+    const at = (d) => [Math.cos(d * rad), Math.sin(d * rad)], [lx, ly] = at(12), [vx, vy] = at(5), H = [lx - vx, ly + vy], h = Math.hypot(...H), nh = H[1] / h, vh = (-vx * H[0] + vy * H[1]) / h, a2 = rough ** 4;
+    const F = 0.04 + (f90 - 0.04) * 2 ** ((-5.55473 * vh - 6.98316) * vh), D = a2 / Math.PI / (nh * nh * (a2 - 1) + 1) ** 2, V = 0.5 / (ly * Math.sqrt(a2 + (1 - a2) * vy * vy) + vy * Math.sqrt(a2 + (1 - a2) * ly * ly));
+    return F * D * V / (albedo / Math.PI);
+  };
+  const f90 = (make, paved, rough) => {
+    const s = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader };
+    make({}).onBeforeCompile(s, {});
+    const m = s.fragmentShader.match(/material\.specularF90 = mix\(material\.specularF90, mix\(([\d.]+), ([\d.]+), (\S+?)\), smoothstep\(\.55, \.85, material\.roughness\)\);/);
+    if (!m) return 1;
+    const t = Math.min(1, Math.max(0, (rough - 0.55) / 0.3)), k = t * t * (3 - 2 * t);
+    return 1 + (+m[1] + (+m[2] - +m[1]) * paved - 1) * k;
+  };
+  ok('no airfield is a mirror: into a low sun grass keeps its own colour, dry paving glares no more than twice its own light, wet paving as before', () => {
+    const grass = shine(f90(createSheetMaterial, 0, 0.97), 0.97, 0.14), stone = shine(f90(createSheetMaterial, 1, 0.9), 0.9, 0.29), line = shine(f90(createMarksMaterial, 1, 0.84), 0.84, 0.6);
+    assert.ok(grass < 1.8, `grass ${grass.toFixed(2)} times its own light`);
+    assert.ok(stone < 2 && line < 2, `paving ${stone.toFixed(2)}, lines ${line.toFixed(2)}`);
+    assert.equal(f90(createSheetMaterial, 1, 0.34), 1);
+  });
+}
 console.log(`airports field: ${n} checks passed`);

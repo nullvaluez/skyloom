@@ -65,7 +65,7 @@ export function CockpitView({ aircraftId, runtime, pilot }) {
     });
     // three rebuilds buffers and programs by itself after a lost context; the seat waits until the picture is back.
     const lost = () => owner.setReady(false);
-    const restored = () => owner.setReady(!!live);
+    const restored = () => { live?.canopy?.comb(gl); owner.setReady(!!live); };
     gl.domElement.addEventListener('webglcontextlost', lost);
     gl.domElement.addEventListener('webglcontextrestored', restored);
     load();

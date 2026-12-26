@@ -10,6 +10,7 @@
  * PASS when, after the first minute and with no curtain down: no picture takes longer than 25 ms, 95 of 100 come within 17.5 ms, the memory in a
  * place on the last visit is within 10 % of the first, and there was no error. --names (a build with FLY_SOURCE_MAPS=1) says what every long
  * picture was busy with. A verdict on a PC that does other work says little about pictures, but memory and errors count on any.
+ * The three seconds in which the map covers the world count as a curtain: the world rests there on purpose. --blobs: at the end, what the browser keeps for the page.
  * --fresh  an empty browser profile; without it the profile of earlier runs, as for somebody who has played before.
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { chromium } = require('playwright'), { execFileSync } = require('node:child_process');
@@ -33,17 +34,23 @@ const med = (l, q = 0.5) => { const s = [...l].sort((x, y) => x - y); return s.l
     try { for (const [k, v] of [['fly-quality-tier', 'ultra'], ['fly-sound-on', '0'], ['fly-frame-rate-v1', '60'], ['fly-controls-seen', '1'], ['fly-explorer-preferences-v1', JSON.stringify({ version: 1, settings: { tutorial: 'done' } })]]) localStorage.setItem(k, v); } catch { /* first paint */ }
     // One line a drawn picture: when, how long after the last one, where, and whether a curtain was down.
     const S = window.__soak = { place: 'boot', rows: [] }; let last = 0, seen = -1;
-    const tick = (t) => { const r = window.__fly, n = window.__gl?.__flyMainDraw?.frames ?? r?.framesRendered ?? -1; if (n !== seen) { if (last) S.rows.push([Math.round(t), +(t - last).toFixed(1), S.place, r?.worldLoading || window.__flyBoot?.pct < 100 ? 1 : 0]); last = t; seen = n; } requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+    const tick = (t) => { const r = window.__fly, n = window.__gl?.__flyMainDraw?.frames ?? r?.framesRendered ?? -1; if (n !== seen) { if (last) S.rows.push([Math.round(t), +(t - last).toFixed(1), S.place, S.rest || r?.worldLoading || window.__flyBoot?.pct < 100 ? 1 : 0]); last = t; seen = n; } requestAnimationFrame(tick); }; requestAnimationFrame(tick);
   });
   const T0 = Date.now(), min = () => (Date.now() - T0) / 60000, wait = (s) => page.waitForTimeout(s * 1000), key = async (k, s = 0.05) => { await page.keyboard.down(k); await wait(s); await page.keyboard.up(k); };
   const at = (name) => { place = name; return page.evaluate((n) => { window.__soak.place = n; let o = window.__fly?.engine?.object; while (o?.parent) o = o.parent; window.__gl = o?.__r3f?.root.getState().gl ?? window.__gl; }, name); };
   const flying = (s = 90) => page.waitForFunction(() => { const s = window.__flyStore?.getState(), r = window.__fly; return s?.phase === 'flying' && s.screen !== 'title' && r && !r.worldLoading; }, undefined, { timeout: s * 1000 });
   const rows = [], long = [], memory = [], KEPT = ['graphics', 'page', 'browser'];
   const weigh = async (where) => {
-    const own = await page.evaluate(() => ({ heap: Math.round(performance.memory.usedJSHeapSize / 1048576), ...window.__gl?.info.memory, programs: window.__gl?.info.programs?.length })), m = { graphics: 0, page: 0, browser: 0 };
-    try { for (const l of execFileSync('powershell', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" | Where-Object { $_.CommandLine -like '*${dir}*' } | ForEach-Object { $t = if ($_.CommandLine -match '--type=([a-z-]+)') { $Matches[1] } else { 'browser' }; "$t $([int]($_.PrivatePageCount/1MB))" }`], { encoding: 'utf8' }).trim().split(/\r?\n/)) { const [t, v] = l.split(' '), k = t === 'gpu-process' ? 'graphics' : t === 'renderer' ? 'page' : 'browser'; m[k] += Number(v); } } catch { /* another system */ }
+    const own = await page.evaluate(() => ({ heap: Math.round(performance.memory.usedJSHeapSize / 1048576), ...window.__gl?.info.memory, programs: window.__gl?.info.programs?.length })), m = { graphics: 0, page: 0, browser: 0, services: 0 };
+    try { for (const l of execFileSync('powershell', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" | Where-Object { $_.CommandLine -like '*${dir}*' } | ForEach-Object { $t = if ($_.CommandLine -match '--type=([a-z-]+)') { $Matches[1] } else { 'browser' }; "$t $([int]($_.PrivatePageCount/1MB))" }`], { encoding: 'utf8' }).trim().split(/\r?\n/)) { const [t, v] = l.split(' '), k = t === 'gpu-process' ? 'graphics' : t === 'renderer' ? 'page' : 'browser'; m[k] += Number(v); if (t === 'utility') m.services += Number(v); } } catch { /* another system */ }
     const row = { min: +min().toFixed(1), place: where, ...m, ...own }; memory.push(row);
-    console.log(`${row.min.toFixed(1).padStart(5)} min ${where.padEnd(9)} graphics ${m.graphics} MB, page ${m.page} (JavaScript ${own.heap}), browser ${m.browser}; ${own.geometries} geometries, ${own.textures} textures, ${own.programs} programs`);
+    console.log(`${row.min.toFixed(1).padStart(5)} min ${where.padEnd(9)} graphics ${m.graphics} MB, page ${m.page} (JavaScript ${own.heap}), browser ${m.browser} (its services ${m.services}); ${own.geometries} geometries, ${own.textures} textures, ${own.programs} programs`);
+  };
+  /** What the browser itself keeps for the page: every blob that is alive, by kind and size (chrome://blob-internals). */
+  const blobs = async () => {
+    const tab = await ctx.newPage(); await tab.goto('chrome://blob-internals/').catch((e) => console.log(`no list of blobs: ${e.message.split('\n')[0]}`)); await tab.waitForTimeout(1500);
+    const text = await tab.evaluate(() => document.body.innerText); fs.writeFileSync(path.join(out, 'blobs.txt'), text); await tab.close();
+    const sizes = [...text.matchAll(/Length:?\s*([\d,]+)/gi)].map((m) => Number(m[1].replaceAll(',', ''))); console.log(`blobs alive: ${sizes.length}, ${Math.round(sizes.reduce((x, y) => x + y, 0) / 1048576)} MB; blobs.txt has them all`);
   };
   /** Collects the pictures since the last call and names the long ones. */
   const gather = async (stop) => {
@@ -64,13 +71,14 @@ const med = (l, q = 0.5) => { const s = [...l].sort((x, y) => x - y); return s.l
     await flying().catch(() => fault('curtain', 'still down after 90 s'));
     for (let n = 0; Date.now() < end && min() < MIN; n++) {
       await piece(20, async (until) => {
-        if (n === 1) { await key('4'); await wait(4); await key('a', 1.5); await key('4'); } if (n === 3 && i % 3 === 0) { await key('m'); await wait(3); await key('Escape'); } if (n === 4 && i % 3 === 1) { await key('p'); await wait(3); await key('Escape'); }
+        if (n === 1) { await key('4'); await wait(4); await key('a', 1.5); await key('4'); } if (n === 3 && i % 3 === 0) { await page.evaluate(() => { window.__soak.rest = true; }); await key('m'); await wait(3); await key('Escape'); await wait(1); await page.evaluate(() => { window.__soak.rest = false; }); } if (n === 4 && i % 3 === 1) { await key('p'); await wait(3); await key('Escape'); }
         for (let k = n % 2 ? 'a' : 'd'; Date.now() < until - 6000; k = k === 'd' ? 'a' : 'd') { await key(k, 2.2); await wait(1); if (await page.evaluate(() => window.__fly.flight.agl < 220)) await key('ArrowDown', 1.6); await wait(1.4); }
       });
       if (n % 2 === 1) await weigh(name);
     }
     fs.writeFileSync(path.join(out, 'soak.json'), JSON.stringify({ at: new Date(T0).toISOString(), url, size: `${width}x${height}`, memory, long, errors }, null, 1));
   }
+  if (a.blobs) await blobs();
   await weigh(place); await page.screenshot({ path: path.join(out, 'end.jpg'), type: 'jpeg', quality: 85, timeout: 60000 }).catch(() => {});
 
   // The verdict

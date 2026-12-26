@@ -7,9 +7,11 @@ import { sizesOf, srcSetOf, stillFor } from '@/lib/fly/stills-manifest.mjs';
 import { useScreen } from '@/lib/fly/finish/screens/focus-stack';
 import { drawnSky } from '@/lib/fly/finish/screens/there';
 import { wake } from '@/lib/fly/finish/screens/still-alive';
+import { falling, fallTo } from '@/lib/fly/finish/arrival/client';
 import { useOwnStill, wall } from '@/lib/fly/finish/screens/own-still';
 import { inkStill, useWordInk } from '@/lib/fly/finish/screens/word-ink';
-import { FINISH_GAME_ON, FINISH_SCREENS_CFG } from '@/lib/fly/finish-line';
+import { FINISH_GAME_ON, FINISH_ARRIVAL_ON, FINISH_SCREENS_CFG } from '@/lib/fly/finish-line';
+import { EARTH_CREDIT } from '@/lib/fly/tile-sources';
 import { NowOnEarth } from '../game/NowOnEarth';
 import { Key } from './Key';
 import { Line } from './Line';
@@ -95,7 +97,24 @@ export function TitleWords({ runtime, view, contPass, aircraft, select: confirm,
   const select = (kind, id) => confirm(kind, kind === 'fly' ? place?.destId ?? place?.id : id);
   const cancel = () => useTitleShellStore.getState().resetPass();
   const open = !covered && !logbookOpen;
-  useWordInk(root, !away && !logbookOpen);
+  // The fall to Earth (lib/fly/finish/arrival/) stands behind the words until the world is there; it goes to whatever place is chosen meanwhile.
+  const [falls, setFalls] = useState(falling);
+  useEffect(() => {
+    if (!falls) return undefined;
+    const look = () => { if (!falling()) setFalls(false); };
+    window.addEventListener('sk-fall', look);
+    return () => window.removeEventListener('sk-fall', look);
+  }, [falls]);
+  // Its photographs and the measuring of the words wait until the first seconds of the game are over.
+  const [after, setAfter] = useState(!falls);
+  useEffect(() => {
+    if (falls || after) return undefined;
+    const timer = setTimeout(() => setAfter(true), 2500);
+    return () => clearTimeout(timer);
+  }, [falls, after]);
+  const lat = hop?.lat ?? view?.lat, lon = hop?.lon ?? view?.lon;
+  useEffect(() => { if (falls) fallTo(hop ?? { ...place, lat, lon }); }, [falls, lat, lon]); // eslint-disable-line react-hooks/exhaustive-deps -- a place is where it lies
+  useWordInk(root, !away && !logbookOpen && after, FINISH_ARRIVAL_ON);
   useScreen({
     id: 'title', ref: root, open, first: '.sk-choice[data-on], .sk-choice',
     onBack: () => (away ? setAway(false) : waiting ? cancel() : null),
@@ -127,15 +146,16 @@ export function TitleWords({ runtime, view, contPass, aircraft, select: confirm,
   const nav = (kind, id, testid, label, extra) => (
     <button type="button" className="sk-choice" data-sk-nav="" data-testid={testid} onFocus={tick} onClick={() => select(kind, id)} {...extra}><b>{label}</b></button>
   );
-  const grow = bootReady ? 1 : Math.min(0.985, (boot?.pct ?? 0) / 100);
+  const grow = bootReady || falls ? 1 : Math.min(0.985, (boot?.pct ?? 0) / 100);
 
   return (
     <div ref={root} data-sk="" data-sk-screen="" className="sk-title" data-testid="title-screen" data-overlay="title" data-ready={bootReady ? 'true' : 'false'}
-      data-shade={shade} data-ui={away ? 'hidden' : 'shown'} data-waiting={waiting ? '' : undefined} data-still={still ? '' : undefined} data-pass-state={passState}
+      data-shade={shade} data-falls={falls ? '' : undefined} data-ui={away ? 'hidden' : 'shown'} data-waiting={waiting ? '' : undefined} data-still={still ? '' : undefined} data-pass-state={passState}
       hidden={logbookOpen} tabIndex={-1}
       onPointerDownCapture={(e) => { unlock(); markInput(e); }} onPointerDown={() => away && setAway(false)} onPointerMove={markInput}>
-      <Still place={place} at={hop ?? view} sunElDeg={view?.light?.el} shown={shade !== 'up' || !liveVisible} craft={aircraft} quiet={motion === 'still'} />
+      {(after || (!falls && (hop || shade !== 'up'))) && <Still place={place} at={hop ?? view} sunElDeg={view?.light?.el} shown={shade !== 'up' || !liveVisible} craft={aircraft} quiet={motion === 'still'} />}
       <div className="sk-title-words" inert={away || covered || undefined}>
+        {FINISH_ARRIVAL_ON && <div className="sk-shade" aria-hidden="true" />}
         <h1 className="sk-brand">Skyloom</h1>
         <nav className="sk-title-top" aria-label="More">
           <button type="button" className="sk-word" data-sk-nav="under" data-testid="title-logbook" onClick={() => select('mode', 'logbook')}>Journal</button>
@@ -150,10 +170,10 @@ export function TitleWords({ runtime, view, contPass, aircraft, select: confirm,
           <nav className="sk-choices sk-title-choices" aria-label="Ways to fly" data-boot={bootReady ? undefined : ''}>
             <div className="sk-title-fly">
               {nav('fly', undefined, 'title-fly-here', 'Fly now', { 'data-on': '', 'aria-label': `Fly now, ${name}, ${inThe(aircraft)}` })}
-              {boot || waiting ? <p className="sk-title-boot">{waiting ? <>Starting when {name} is ready <button type="button" className="sk-plain" onClick={cancel}>Cancel</button></> : boot.caption}</p>
+              {boot || waiting ? <p className="sk-title-boot">{waiting ? <>Starting when {name} is ready <button type="button" className="sk-plain" onClick={cancel}>Cancel</button></> : falls ? <span className="sr-only">{boot.caption}</span> : boot.caption}{FINISH_ARRIVAL_ON && boot?.help}</p>
                 : <button type="button" className="sk-word sk-title-aircraft" data-sk-nav="under" data-testid="title-change-aircraft" aria-label={`${inThe(aircraft)}: choose another`} onClick={() => select('mode', 'free')}>{inThe(aircraft)}</button>}
             </div>
-            {boot?.help}
+            {!FINISH_ARRIVAL_ON && boot?.help}
             {contPass && nav('continue', undefined, 'title-continue', `Continue in ${contPass.fields[2][1]}`)}
             {modes.map((m) => nav('mode', m.key, m.testid, WORDS[m.key], { key: m.key }))}
           </nav>
@@ -171,7 +191,7 @@ export function TitleWords({ runtime, view, contPass, aircraft, select: confirm,
         <Line root={root} grow={settings ? 1 : grow} still={still} />
       </div>
       <div className="sk-credit sk-low-credit" data-testid="title-attribution">
-        <MapSources sources={attributions}>
+        <MapSources sources={attributions} summary={FINISH_ARRIVAL_ON ? EARTH_CREDIT : undefined}>
           <button type="button" className="sk-plain" data-testid="title-credits" onClick={(e) => { e.currentTarget.closest('details').open = false; select('mode', 'credits'); }}>Credits and licenses</button>
         </MapSources>
       </div>

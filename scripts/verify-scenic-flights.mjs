@@ -48,7 +48,7 @@ for(const hz of [30,60])for(const route of ADVENTURES)for(const id of ADVENTURE_
   }
 }
 console.log('scenic routes completed',runs);
-assert.equal(runs,312);
+assert.equal(runs,24*ADVENTURE_AIRCRAFT_IDS.length);
 const {parseBackup}=await import('../lib/fly/save-backup.mjs');
 const {useFlyStore}=await import('../stores/fly-store.js');
 const {useAdventureStore}=await import('../stores/adventure-store.js');

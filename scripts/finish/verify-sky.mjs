@@ -1,5 +1,5 @@
 /** FINISH_SKY: the cloud map, the arrival rule, the light through a whole day and the shader text, all without a GPU. */
-import { register } from 'node:module';
+import { register, registerHooks } from 'node:module';
 
 register('../_node-resolve.mjs', import.meta.url);
 let bad = 0;
@@ -190,6 +190,55 @@ check('a storm grows without a jump', grows < 60 && cell.top > 9000, `at most ${
 check('it is cloud where it stands, up to its anvil', insideCloud(map, bad_, cell.x, 5000, cell.z) > 500 && insideCloud(map, bad_, cell.x + 9000, cell.top * 0.93, cell.z + 2600) > 0 && insideCloud(map, bad_, cell.x + 9000, 4500, cell.z + 2600) < 0);
 check('rain falls under it', rainAt(map, bad_, [0, 0, 0, 0], cell.x, -400, cell.z) === 1 && rainAt(map, bad_, [0, 0, 0, 0], cell.x + 30000, -400, cell.z) === 0);
 check('its lightning starts inside it', strokes.length > 20 && strokes.every((q) => storms.cells.some((c) => Math.hypot(q[0] - c.x, q[2] - c.z) <= c.radius)), `${strokes.length} strokes in 200 s`);
+
+// Where a report says that it thunders, one stands there: for a clear place too, and it stays that storm when the next report comes ten minutes of wind later.
+const { thunders, stormsOf, skyOf: skyBy } = await import('../../lib/fly/finish/sky/weather.js');
+check('only a reported storm raises a tower', skyBy({ low: 0, mid: 0, high: 0, cape: 3900, code: 1, precip: 'none' }).storm === 0 && thunders({ code: 95 }) === 1 && thunders({ code: 81, precipMm: 2, cape: 1500 }) > 0.6 && thunders({ code: 81, precipMm: 2, cape: 400 }) === 0 && thunders({ code: 61, precipMm: 4, cape: 3000 }) === 0);
+const far_ = new Storms(), there = [{ x: 40000, z: -45000, force: 1 }], tick = (real, dt, covered = false) => far_.update({ eye: [0, 0], heading: 0, amount: 0, jump: false, dt, real, covered }, () => {});
+tick([], 1); tick(there, 1, true);
+const one = far_.cells.find((c) => c.at);
+check('it stands at once behind a curtain, and alone', far_.placed && one?.x === 40000 && one.top > 9000 && far_.cells.filter((c) => c.top > 0).length === 1);
+tick([{ x: 52000, z: -45000, force: 1 }], 1);
+check('the next report finds it again where the wind has carried it', far_.cells.filter((c) => c.at || c.to).length === 1 && one.at && one.x === 40000);
+tick([{ x: -60000, z: 20000, force: 0.8 }], 1);
+let leaps = 0, past = far_.cells.map((c) => [c.x, c.top]); for (let i = 0; i < 2600; i++) { tick(far_.real, 0.1); far_.cells.forEach((c, k) => { if (c.x !== past[k][0] && past[k][1] > 1200) leaps++; past[k] = [c.x, c.top]; }); }
+check('another one grows up elsewhere and the old one dies, in sight and without a leap', leaps === 0 && one.top === 0 && far_.cells.some((c) => c.x === -60000 && c.top > 8000), JSON.stringify(far_.cells.map((c) => [Math.round(c.x), Math.round(c.top)])));
+tick([], 1); for (let i = 0; i < 1000; i++) tick(far_.real, 0.1);
+check('no report of thunder, no storm', !far_.placed && stormsOf({ storms: [{ lat: null, lon: 3, force: 1 }] }).length === 0);
+
+// A report asks eight places round about, tens of kilometres apart: a storm no longer among them has not gone, only a report of the place itself says so.
+const stays = new Storms(), hear = (real, dt, eye = [0, 0], more) => stays.update({ eye, heading: 0, amount: 0, jump: false, dt, real, asked: true, ...more }, () => {}), high = () => Math.max(...stays.cells.map((c) => c.top));
+hear([{ x: 0, z: -70000, force: 1 }], 1, [0, 0], { covered: true }); const silent = []; hear(silent, 1); for (let t = 0; t < 600; t++) hear(silent, 1, [0, -80 * t]);
+check('a storm between the places asked stands on while one flies toward it', high() > 9000, `${Math.round(high())} m after ten minutes`);
+hear([], 1, [0, -62000]); for (let t = 0; t < 95; t++) hear(stays.real, 1, [0, -62000]); check('the report of the place itself ends it', high() === 0, `${Math.round(high())} m`);
+hear([{ x: 0, z: -70000, force: 1 }], 1, [0, 0], { covered: true }); for (let t = 0; t < 1600; t += 10) hear([], 10); check('and so do 25 minutes without a word of it', high() === 0, `${Math.round(high())} m`);
+hear([{ x: 0, z: -70000, force: 1 }], 1, [0, 0], { covered: true }); hear([], 1, [0, 0], { jump: true }); check('it does not come along on a jump', high() === 0, `${Math.round(high())} m`);
+// A place asked can lie right over the player: the report of the place itself knows that weather, so no tower is put on top of who has just arrived. One that stands already stays while one flies to it.
+hear([{ x: 4000, z: 3000, force: 1 }, { x: 30000, z: 0, force: 1 }], 1, [0, 0], { jump: true, covered: true }); const over = stays.cells.filter((c) => c.top > 0 && Math.hypot(c.x, c.z) < 12000).length, away = stays.cells.filter((c) => c.x === 30000 && c.top > 9000).length;
+check('nobody arrives inside a tower', over === 0 && away === 1, `${over} over the player, ${away} where one is reported farther off`);
+hear([{ x: 30000, z: 0, force: 1 }], 1, [22000, 0]); check('and the one he flies to stays when he comes near', high() > 9000 && stays.cells.some((c) => c.at && c.x === 30000), `${Math.round(high())} m`);
+{
+  // The same with the real route: storms of 15, 22 and 30 km, flown at from 80 km off at 130 m/s.
+  register('../_alias-loader.mjs', import.meta.url); registerHooks({ resolve: (s, c, next) => next(s === 'next/server' ? 'next/server.js' : s, c) });
+  const { GET } = await import('../../app/api/weather/route.js'), { mercatorWorldXZ } = await import('../../lib/fly/traffic-engine.js'), realFetch = globalThis.fetch, realNow = Date.now; let skew = 0, storm = null, reach = 0, seen = 0, melted = 0; Date.now = () => realNow() + skew;
+  const km = (a, b, c, d) => Math.hypot((a - c) * 111.2, (b - d) * 111.2 * Math.cos((a * Math.PI) / 180));
+  globalThis.fetch = async (url) => { const q = new URL(url).searchParams, lons = q.get('longitude').split(','), all = q.get('latitude').split(',').map((lat, i) => ({ latitude: +lat, longitude: +lons[i], current: { time: '2026-07-01T20:00', weather_code: km(+lat, +lons[i], ...storm) < reach ? 95 : 2, precipitation: 0, cloud_cover: 40, wind_speed_10m: 0, wind_direction_10m: 0 } })); return new Response(JSON.stringify(all.length > 1 ? all : all[0])); };
+  for (reach of [15, 22, 30]) for (let i = 0; i < 20; i++) {
+    let lat = 26 + 0.26 * i, lon = -99 + 0.74 * i, cell = '', rep = null, amount = 0, from = null, low = Infinity; storm = [lat + 80 / 111.2, lon + (-40 + 4 * i) / (111.2 * Math.cos((lat * Math.PI) / 180))];
+    const f = new SkyField(), way = Math.atan2((storm[1] - lon) * Math.cos((lat * Math.PI) / 180), storm[0] - lat); f.choice = 'live'; f.k = 1 / Math.cos((lat * Math.PI) / 180); f.air = [0, 0];
+    for (let t = 0; t < 900; t += 2) {
+      const here = `${Math.round(lat * 4)},${Math.round(lon * 4)}`; if (here !== cell) { cell = here; rep = await (await GET(new Request(`http://x/api/weather?lat=${lat}&lon=${lon}`))).json(); skew += 61000; }
+      const p = mercatorWorldXZ(lon, lat); if (t) f.air = [f.air[0] + (p.x - f.at[0]) / f.k, f.air[1] + (p.z - f.at[1]) / f.k]; f.at = [p.x, p.z]; amount += ((rep.code === 95 ? 1 : 0) - amount) * 0.065;
+      f.storms.update({ eye: f.air, heading: way, amount, jump: false, dt: 2, real: f.thunder({ wx: { report: rep }, curated: false }), asked: !!f.real.report, covered: t < 3 }, () => {});
+      const far = km(lat, lon, ...storm), s = mercatorWorldXZ(storm[1], storm[0]), [x, z] = f.airOf(s.x, s.z), tall = Math.max(0, ...f.storms.cells.filter((c) => Math.hypot(c.x - x, c.z - z) < 30000).map((c) => c.top));
+      if (tall > 5000 && far > 40) from ??= t; if (from !== null && far > 10) low = Math.min(low, tall); if (far < 10) break;
+      lat += (260 * Math.cos(way)) / 111200; lon += (260 * Math.sin(way)) / (111200 * Math.cos((lat * Math.PI) / 180));
+    }
+    if (from !== null) { seen++; if (low < 1500) melted++; }
+  }
+  globalThis.fetch = realFetch; Date.now = realNow;
+  check('a reported storm does not melt away while one flies toward it', seen > 20 && melted <= 0, `${melted} of ${seen} seen from beyond 40 km`);
+}
 
 // The shader text. A production build does not report a shader that fails: the picture is black.
 const { BEAM_FRAGMENT, MARCH_FRAGMENT, TRACE_FRAGMENT, REBUILD_FRAGMENT, COMPOSITE_FRAGMENT } = await import('../../lib/fly/finish/sky/pass-glsl.js');

@@ -116,7 +116,7 @@ const PLACES = { newyork: [40.70, -74.02, 420, 30], carrier: [40.468, -73.728, 2
   for (step of ORDER) {
     const t0 = Date.now(); let failed = null; const stop = cdp ? await sample(page, cdp) : null;
     await page.evaluate((s) => { window.__tour.step = s; window.__tour.frames = []; }, step).catch(() => {});
-    try { await STEPS[step](); } catch (e) { failed = e.message.split('\n')[0].slice(0, 200); await shot(`${step}-FAIL`).catch(() => {}); }
+    try { await STEPS[step](); } catch (e) { failed = e.message.split('\n')[0].slice(0, 200); await shot(`${step}-FAIL`).catch(() => {}); console.log(`       the hall: ${await page.evaluate(() => { const r = window.__fly, h = r.titleCam?.hall, g = r.staging, l = h?.launching, d = r.stage; return JSON.stringify({ mode: d?.mode, ready: !!h?.ready, shut: h?.shut, there: h?.there, rear: d?.doorRear, front: d?.doorFront, launch: l && { phase: l.phase, t: l.t, skip: l.skip }, shot: h?.t, staging: g && { key: g.key, ready: g.ready, warped: g.warped, launched: g.launched, age: performance.now() - g.since, missing: g.missing }, world: r.worldLoading }); }).catch((e) => e.message)}`); }
     const row = await page.evaluate(() => {
       const sum = (l) => { const f = l.map((x) => x[0]).sort((x, y) => x - y), at = (q) => +(f[Math.min(f.length - 1, Math.floor(f.length * q))] ?? 0).toFixed(1); return { n: f.length, med: at(0.5), p95: at(0.95), worst: at(1), over25: f.filter((v) => v > 26).length, over50: f.filter((v) => v > 50).length, over100: f.filter((v) => v > 100).length }; };
       const all = window.__tour.frames, parts = [0, 1, 2].map((p) => sum(all.filter((x) => x[1] === p)));

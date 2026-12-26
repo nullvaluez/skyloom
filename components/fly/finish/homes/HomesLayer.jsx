@@ -224,6 +224,8 @@ export function HomesLayer({ runtime, flight }) {
       homes.ground = ground; Object.assign(U, ground.uniforms); homes.far.dress(U); group.current.add(homes.towers.open(gl, U));
       for (const l of levels) { group.current.remove(...drawn(l)); l.dispose(); }
       homes.levels = [0, 1, 2].map((i) => makeLevel(U, i)); homes.levels.push(makeLevel(U, 3, homes.levels[1])); homes.levels.push(makeLamps(U), makeThings(U, 0), makeThings(U, 1), makeHalls(U, engine.halls.geometry), makeFestive('homes-wraps', createWraps(U)), makeSmoke(U), makeFestive('homes-garlands', createGarlands(U))); homes.levels.push(...makeTown(U)); for (const l of homes.levels) group.current.add(...drawn(l));
+      // What a first picture over any suburb shows is asked for now, with its shadow, not when the heights have come and the first house stands: ten seconds later, and four to seven seconds long (composer-preflight.js).
+      for (const o of group.current.children) if (/^homes-(\d|shadow$|parts-|things-)/.test(o.name)) o.userData.warmForLaunch = 'first';
       engine.version++;
     }
     if (!ground.ready) return;
