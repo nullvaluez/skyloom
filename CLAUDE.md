@@ -11,6 +11,7 @@ A flight game over the real Earth, in the browser: satellite terrain, live air t
 | where the code of a concern starts | the table in [AGENTS.md](AGENTS.md) |
 | visual direction | [PRODUCT.md](PRODUCT.md) |
 | the current pass, its record, how to publish | [FLY_FINISH_LINE.md](FLY_FINISH_LINE.md), sections 10 and 11; designs and contracts in [docs/finish-line](docs/finish-line) |
+| the next pass: any address, on foot in front of the house (planned, nothing built) | [FLY_STREET_LEVEL.md](FLY_STREET_LEVEL.md), then [docs/street-level](docs/street-level/README.md) |
 | what older rounds did | search [FLY_HISTORY.md](FLY_HISTORY.md) (55,000 tokens) and the `FLY_*.md` named after the subject |
 
 ## The current work: the Finish Line
