@@ -7,6 +7,7 @@ import { PUBLISHED } from './fixtures/published.mjs';
 import { D, RUNWAY, TYPES, check, imp, world } from './_physics-world.mjs';
 
 const { AIRFRAMES } = await imp('finish/flight/airframes.js');
+const { AIRLINERS } = await imp('finish/aircraft/airliners.js');
 const { FlightCore, G, atmosphere } = await imp('finish/flight/core.js');
 const { gearOf, stallSpeed } = await imp('finish/physics/gear.js');
 const { mercatorScale } = await imp('coords.js');
@@ -166,6 +167,7 @@ const of = (key, test, say) => Object.entries(PUBLISHED).filter(([id, p]) => p[k
   const t = (id) => rows[id].lean;
   const least = (f) => TYPES.reduce((a, b) => (f(b) < f(a) ? b : a));
   const most = (f, of13 = TYPES) => of13.reduce((a, b) => (f(b) > f(a) ? b : a));
+  const own = TYPES.filter((id) => !AIRLINERS[id]); // the airliners of live traffic came later: a 777 and an A350 are slower still than the Leviathan, and rightly so
   const says = [
     ['fighter', 'is where you point it: a quarter turn in under 4 s, wings level half a second after the key', t('fighter').rate > 22.5 && t('fighter').out < 0.55 && most((id) => t(id).rate) === 'fighter'],
     ['military', 'the same claws on a heavier beast: later than the Vector into every turn, and 125 kt over the fence', t('military').t90 > t('fighter').t90 && t('military').radius > t('fighter').radius && rows.military.ref < 130],
@@ -176,7 +178,7 @@ const of = (key, test, say) => Object.entries(PUBLISHED).filter(([id, p]) => p[k
     ['glider', 'lives on height: 45 metres along for one down', rows.glider.glide > 44 && rows.glider.glide < 52],
     ['bizjet', 'on rails: quicker into a turn than anything that carries people', t('bizjet').t90 < Math.min(t('airliner').t90, t('concorde').t90, t('c17').t90)],
     ['airliner', 'takes two seconds and a half to lean, and as long to come back', t('airliner').t90 > 2 && t('airliner').out > 2],
-    ['cargo', 'leans in like a ship: the last of all, five kilometres round', most((id) => t(id).t90) === 'cargo' && most((id) => t(id).radius) === 'cargo'],
+    ['cargo', 'leans in like a ship: the last of all, five kilometres round', most((id) => t(id).t90, own) === 'cargo' && most((id) => t(id).radius, own) === 'cargo'],
     ['flying-wing', 'does not want to slow down: no aircraft with an engine glides further', most((id) => 1 / (2 * Math.sqrt(AIRFRAMES[id].cd0 * AIRFRAMES[id].k)), POWERED) === 'flying-wing'],
     ['c17', 'stops shorter than half its weight does', rows.c17.land.m < rows.airliner.land.m && rows.c17.land.m < rows['flying-wing'].land.m && rows.c17.land.m < 800],
     ['concorde', 'comes in with its nose in the air, eleven degrees of it', rows.concorde.land.nose > 9 && most((id) => rows[id].land.nose) === 'concorde'],

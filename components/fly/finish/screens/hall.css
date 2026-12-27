@@ -35,4 +35,11 @@
 [data-sk] .sk-fleet button:is(:hover, :focus-visible, [data-on]) { opacity: 1; }
 .sk-fleet [data-on] { box-shadow: inset 0 calc(-3 * var(--u)) var(--amber); }
 .sk-fleet svg { display: block; width: calc(var(--w) * var(--m) * var(--u)); height: calc(var(--l) * var(--m) * var(--u)); fill: var(--paint); filter: drop-shadow(0 0 calc(3 * var(--u)) rgb(9 12 14 / .6)); }
+.sk-fleet-kind { display: contents; }
+/* Twenty-seven of them stand in four kinds, small to large, each named under its shapes: the large ones along the foot of the 16:9 middle, the small ones above
+   them at its right end, clear of the figures, of the nose wheel and, on the widest screens, of the engine on its stand. */
+.sk-fleet[data-groups] { left: var(--edge); right: var(--edge); bottom: calc(74 * var(--u)); flex-wrap: wrap; column-gap: calc(64 * var(--u)); row-gap: calc(40 * var(--u)); --m: 1.85; }
+.sk-fleet[data-groups] .sk-fleet-kind { position: relative; display: flex; align-items: flex-end; gap: calc(12 * var(--u)); }
+.sk-fleet[data-groups] .sk-fleet-kind:first-child { margin-left: auto; }
+.sk-fleet-kind > span { position: absolute; left: 0; top: calc(100% + 3 * var(--u)); font-size: calc(21 * var(--u)); line-height: 1.2; opacity: .82; white-space: nowrap; }
 .sk-hall-skip { position: absolute; right: var(--edge); bottom: calc(58 * var(--u)); margin: 0; }

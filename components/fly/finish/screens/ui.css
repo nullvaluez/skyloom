@@ -75,6 +75,9 @@
 /* The words on a long way. */
 .sk-passage { position: absolute; inset: 0; z-index: 41; pointer-events: none; transition: opacity .3s; }
 .sk-passage[data-leaving] { opacity: 0; }
+.sk-passage[data-falls] { position: fixed; z-index: 51; } /* ARRIVAL: before the Earth of a jump, which stands beside the body (first-fall.js) */
+[data-hop] .sk-passage[data-falls] { visibility: hidden; } /* round the corner one flies through a cloud: no words on the white, only the source of the pictures */
+[data-hop] .sk-passage[data-falls] .sk-credit { visibility: visible; }
 /* The lounge's own controls come with its room. */
 body:has(.sk-passage:not([data-leaving])) .lounge { visibility: hidden; }
 .sk-passage .sk-name { position: absolute; left: var(--edge); bottom: calc(508 * var(--u)); --size: 132; width: calc(860 * var(--u)); animation: sk-name-in .5s .5s var(--go) both; }

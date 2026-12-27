@@ -23,6 +23,25 @@ const { Quays } = await import('../../lib/fly/finish/land/quays.js');
   quays.dispose();
 }
 
+// The shaders of quay walls and decks borrow lines of the ground's. A place only the ground knows (vEarthFlat) once stood in one of them:
+// the programs did not link, and no quay, pier or dock was drawn anywhere, with nothing but a warning a picture in the console.
+{
+  const { ShaderChunk, ShaderLib } = await import('three');
+  const quays = new Quays(), full = (t) => t.replace(/^[ \t]*#include +<([\w\d./]+)>/gm, (_, n) => full(ShaderChunk[n] ?? ''));
+  let seen = 0;
+  quays.group.traverse(({ material }) => {
+    if (!material) return;
+    const shader = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader };
+    material.onBeforeCompile(shader); seen++;
+    const text = full(shader.fragmentShader).replace(/\/\/.*$/gm, ''), vertex = full(shader.vertexShader);
+    for (const name of new Set(text.match(/\bv[A-Z]\w*/g))) {
+      assert.match(text, new RegExp(`\\b(varying|float|vec2|vec3|vec4|mat3)\\b[^;{}()]*\\b${name}\\b`), `${material.customProgramCacheKey()}: ${name} is used and nowhere declared`);
+      if (new RegExp(`varying[^;]*\\b${name}\\b`).test(text)) assert.match(vertex, new RegExp(`varying[^;]*\\b${name}\\b`), `${name} comes from nowhere`);
+    }
+  });
+  assert.equal(seen, 2, 'walls and decks'); quays.dispose();
+}
+
 const { VESSELS, vesselGeometry } = await import('../../lib/fly/finish/land/boat-models.js');
 
 // Every wave fits its tile, and the tile the 4,096 m the floating origin carries.

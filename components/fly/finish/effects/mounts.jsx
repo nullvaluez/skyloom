@@ -49,6 +49,7 @@ export function World({ runtime, flight, origin, aircraftId }) {
     const feed = (lights) => {
       const parts = flight.aircraftVisual;
       if (flight.playerRig?.visible && parts?.id === aircraftId && parts.tips) playerLamps(lights, runtime.flightState, parts, aeroOf(aircraftId), flight.presentation?.lights, origin.anchor);
+      runtime.wing?.lamps(lights, origin.anchor); // WING
     };
     runtime.playerFeed = feed;
     return () => { if (runtime.playerFeed === feed) delete runtime.playerFeed; };

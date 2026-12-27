@@ -2,7 +2,8 @@
 // Everything FINISH_CITY mounts (../slots.jsx). World: inside worldRoot, absolute scene
 // coordinates. Root: at the scene root, coordinates relative to origin.anchor. Shell: DOM.
 import { useEffect, useMemo, useRef } from 'react';
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
+import { useAfterFrame } from '@/components/fly/finish/pace/use-after';
 import { createAirfieldGaps } from '@/lib/fly/finish/city/airfield-gaps';
 import { createCityKit } from '@/lib/fly/finish/city/kit-layer';
 import { createCityLibrary } from '@/lib/fly/finish/city/library';
@@ -20,7 +21,7 @@ export function World({ runtime }) {
     const off = runtime.arrivals?.expect('skyline', (view) => towers.ready(view), { waitMs: 12000 });
     return () => { off?.(); pieces.dispose(); root.remove(towers.object); towers.dispose(); kit.current = skyline.current = null; };
   }, [runtime]);
-  useFrame(({ clock }, dt) => {
+  useAfterFrame(({ clock }, dt) => {
     update(dt);
     const f = runtime.flight;
     if (!kit.current || !f?.pos || !Number.isFinite(f.latDeg)) return;
@@ -28,7 +29,7 @@ export function World({ runtime }) {
     kit.current.update(runtime.satBuildings, f.pos.x, f.pos.z, k);
     skyline.current.update(clock.elapsedTime, f.pos.x, f.pos.z, k);
     makeRoom(clock.elapsedTime);
-  }, -48); // before the building layers at -47
+  }, -48, 'city'); // before the building layers at -47
   return <group ref={group} />;
 }
 export const Root = null;

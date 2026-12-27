@@ -50,7 +50,7 @@ assert.deepEqual([...stale].filter((f) => !files.includes(f)), [], 'named here, 
 const COMPILES = {
   [`${F}pace/when-linked.js`]: 'linked() itself', 'lib/fly/compile-scene-safe.js': 'compileSceneAsync() itself', 'lib/fly/composer-preflight.js': 'the world and the post chain', 'lib/fly/coastal-reflection.js': 'in its own target, with the lights of the world',
   [`${F}aircraft/near/near.js`]: 'among the lights of the world', [`${F}effects/noise.js`]: 'one full-screen draw', [`${F}land/canvas.js`]: 'its six scenes', [`${F}land/sea-field.js`]: 'its five scenes', [`${F}sea/foam.js`]: 'its scene',
-  [`${F}light/place-rig.js`]: 'full-screen draws', [`${F}light/wet.js`]: 'full-screen draws and its lamps, drawn alone', [`${F}newyear/glow.js`]: 'its scenes, each into its target', [`${F}newyear/show.js`]: 'glow.compile()',
+  [`${F}light/place-rig.js`]: 'full-screen draws', [`${F}light/wet.js`]: 'full-screen draws and its lamps, drawn alone', [`${F}newyear/glow.js`]: 'its scenes, each into its target', [`${F}newyear/show.js`]: 'glow.compile()', [`${F}rocket/billow.js`]: 'one full-screen draw',
   'components/fly/TrafficLayer.jsx': 'the fleet among the lights of the world, as a picture', 'components/fly/SatBuildingLayer.jsx': 'into the picture, among the lights of the world',
   'components/fly/N8AO.jsx': 'of before the finish line', 'components/fly/observation/AirportStructures.jsx': 'of before the finish line', 'components/fly/observation/ParkedFleet.jsx': 'of before the finish line',
   'lib/fly/cinema-environment-prewarm.js': 'its own scenes', 'lib/fly/hangar-prewarm.js': 'the hangar of before the finish line', 'lib/fly/immersive-cloud-pass.js': 'full-screen draws', 'lib/fly/inspect-model.js': 'its own scene and lights',

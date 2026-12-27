@@ -14,7 +14,8 @@ const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'lib/fly/raster-cache.js'), 'utf8');
 const loaderSource = source.match(/class FlyCachedImageLoader extends TileImageLoader \{[\s\S]*?\n\}/)?.[0];
-if (!loaderSource) throw new Error('Cached image loader source extraction failed');
+const helpers = ['insideSource', 'cutFrom'].map(name => source.match(new RegExp(`function ${name}\\([\\s\\S]*?\\n\\}`))?.[0]);
+if (!loaderSource || helpers.some(text => !text)) throw new Error('Cached image loader source extraction failed');
 const threeDir = path.dirname(require.resolve('three'));
 const output = path.join(root, '.graphics-review/raster-orientation');
 
@@ -30,16 +31,19 @@ const output = path.join(root, '.graphics-review/raster-orientation');
         '/three.module.js': path.join(threeDir, 'three.module.js'),
         '/three.core.js': path.join(threeDir, 'three.core.js'),
         '/tile.js': path.join(root, 'lib/fly/vendor/three-tile/index.js'),
+        '/workers/skirt-tail.built.js': path.join(root, 'lib/fly/vendor/three-tile/workers/skirt-tail.built.js'),
       };
       if (files[pathname]) return route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(files[pathname]) });
       return route.fulfill({ contentType: 'text/html', body: '<script type="importmap">{"imports":{"three":"/three.module.js"}}</script>' });
     });
     await page.goto('http://raster.test/');
-    const result = await page.evaluate(async sourceText => {
+    const result = await page.evaluate(async ([sourceText, helperText]) => {
       const T = await import('/three.module.js');
-      const { TileImageLoader, getSubImage } = await import('/tile.js');
-      const ActualLoader = new Function('TileImageLoader', 'getSubImage', 'Texture', 'SRGBColorSpace', 'cachedFetch', 'CACHED_IMAGE_TYPE', `${sourceText}; return FlyCachedImageLoader;`)(
-        TileImageLoader, getSubImage, T.Texture, T.SRGBColorSpace, url => fetch(url), 'test-cached-image',
+      const { TileImageLoader, createTileCanvas, getSubImage } = await import('/tile.js');
+      // quiet.photos: the whole photo goes to the card as a flipped bitmap (finish/pace/quiet.js); off: through a canvas, as before.
+      const quiet = { photos: true };
+      const ActualLoader = new Function('TileImageLoader', 'createTileCanvas', 'getSubImage', 'Texture', 'SRGBColorSpace', 'cachedFetch', 'CACHED_IMAGE_TYPE', 'directBlob', 'quiet', `${helperText}\n${sourceText}; return FlyCachedImageLoader;`)(
+        TileImageLoader, createTileCanvas, getSubImage, T.Texture, T.SRGBColorSpace, url => fetch(url), 'test-cached-image', false, quiet,
       );
       // Deliberate historical defect control: a raw ImageBitmap ignores
       // Texture.flipY. The old clipped branch already happened to use canvas.
@@ -100,8 +104,10 @@ const output = path.join(root, '.graphics-review/raster-orientation');
         }
         return { maxChannelDifference: max, differingChannels: changed };
       };
+      const world = { _projectionBounds: [-100, -100, 100, 100] }, within = [0, 0, 10, 10];
       const cases = [
         ['whole', [0, 0, 1, 1]],
+        ['whole, over the edge of its source', [0, 0, 1, 1], [90, 0, 110, 20]],
         ['northwest', [0, 0, .5, .5]],
         ['northeast', [.5, 0, 1, .5]],
         ['southwest', [0, .5, .5, 1]],
@@ -110,21 +116,27 @@ const output = path.join(root, '.graphics-review/raster-orientation');
       ];
       const rows = [];
       const actual = new ActualLoader(), upstream = new TileImageLoader(), broken = new BrokenLoader();
-      for (const [name, clipBounds] of cases) {
-        const params = { clipBounds };
+      for (const [name, clipBounds, bounds = within] of cases) {
+        const params = { clipBounds, source: world, bounds };
         const reference = await upstream.doLoad(url, params);
         const before = await broken.doLoad(url, params);
+        quiet.photos = true;
         const after = await actual.doLoad(url, params);
-        const expectedPixels = render(reference);
-        rows.push({ name, clipBounds, old: difference(render(before), expectedPixels), fixed: difference(render(after), expectedPixels), imageType: after.image.constructor.name });
-        reference.dispose(); before.dispose(); after.dispose();
+        quiet.photos = false;
+        const canvas = await actual.doLoad(url, params);
+        const expectedPixels = render(reference), still = render(canvas);
+        rows.push({ name, clipBounds, old: difference(render(before), expectedPixels), fixed: difference(render(after), expectedPixels), canvas: difference(still, expectedPixels),
+          imageType: after.image.constructor.name, canvasType: canvas.image.constructor.name });
+        reference.dispose(); before.dispose(); after.dispose(); canvas.dispose();
         before.userData.decoderBitmap.close();
       }
       target.dispose(); geometry.dispose(); material.dispose(); renderer.dispose(); URL.revokeObjectURL(url);
       const requiredRed = rows[0].old.differingChannels > 64 * 64;
-      const fixedPass = rows.every(r => r.fixed.differingChannels === 0);
-      return { status: requiredRed && fixedPass ? 'PASS' : 'FAIL', gpu, requiredRed, fixedPass, rows };
-    }, loaderSource);
+      const fixedPass = rows.every(r => r.fixed.differingChannels === 0 && r.canvas.differingChannels === 0);
+      // Without these the loader may have given up and taken upstream's own way, which is always right side up.
+      const waysPass = rows.every(r => r.canvasType === 'OffscreenCanvas' && r.imageType === (r.name === 'whole' ? 'ImageBitmap' : 'OffscreenCanvas'));
+      return { status: requiredRed && fixedPass && waysPass ? 'PASS' : 'FAIL', gpu, requiredRed, fixedPass, waysPass, rows };
+    }, [loaderSource, helpers.join('\n')]);
     result.errors = errors;
     result.loaderSha256 = crypto.createHash('sha256').update(loaderSource).digest('hex');
     if (errors.length) result.status = 'FAIL';

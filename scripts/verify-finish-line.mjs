@@ -1,6 +1,8 @@
 /** FINISH LINE: the takeover lists, the names they use and the mounts they switch agree, and the reader is alone. */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const read = (f) => readFileSync(path.join(ROOT, f), 'utf8');
@@ -53,4 +55,11 @@ const readers = files.filter((f) => /\bpinned\(\s*FINISH_/.test(read(f)));
 check('lib/fly/finish-line.js is the only reader', readers.length === 1 && readers[0] === 'lib/fly/finish-line.js', readers.join(' '));
 const boot = read('scripts/_boot.js');
 check('the harness fleet pins the pass off', AREAS.every((a) => boot.includes(`__flyFinish${a[0].toUpperCase()}${a.slice(1)}Override = { enabled: false }`)));
+// The flags of the address hold whoever loads the switches first: on 27 December the list of places did, in the release bundle only, and ?flags= was dead.
+{
+  const said = execFileSync(process.execPath, ['--no-warnings', '--input-type=module', '-e', `import { register } from 'node:module'; register('./scripts/_node-resolve.mjs', ${JSON.stringify(pathToFileURL(path.join(ROOT, '/')).href)});
+    globalThis.window = globalThis; globalThis.location = { search: '?flags=-FINISH_SCREENS' };
+    const { FINISH_SCREENS_CFG: screens, FINISH_CITY_CFG: city } = await import('./lib/fly/finish-line.js'); console.log(JSON.stringify([screens.enabled, city.enabled]));`], { cwd: ROOT, encoding: 'utf8' });
+  check('the flags of the address hold, whoever loads the switches first', said.trim().endsWith('[false,true]'), said.trim().slice(-200));
+}
 process.exitCode = bad ? 1 : 0;

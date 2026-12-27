@@ -2,7 +2,7 @@
 import { withRunwayGeometry } from '@/lib/fly/runway-worker';
 /* eslint-disable react-hooks/immutability -- runtime is the shared imperative simulation bus, not React display state. */
 import { useEffect, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useAfterFrame } from '@/components/fly/finish/pace/use-after';
 import { wrap } from 'comlink';
 import { EarthSurfaceEngine, mappedGround, mappedWater, mappedWaterWithin, publishEarthSurface, removeEarthSurface } from '@/lib/fly/earth-surface-engine';
 import { EarthScenery } from '@/lib/fly/earth-scenery';
@@ -80,7 +80,7 @@ export function EarthSurfaceLayer({ runtime }) {
       if(runtime.cityContinuity===engine.cityContinuity?.stats) delete runtime.cityContinuity;
       engine.airports.dispose();engine.forest.dispose();engine.scenery.dispose();engine.dispose();worker.terminate();};
   },[runtime]);
-  useFrame(({gl},delta)=>{
+  useAfterFrame(({gl},delta)=>{
     const engine=ref.current;
     if(!engine)return;
     const state=useFlyStore.getState();
@@ -107,6 +107,6 @@ export function EarthSurfaceLayer({ runtime }) {
     engine.stats.scenery=engine.scenery.stats;
     publishEarthSurface(runtime,engine.stats);
     if(typeof window!=='undefined'&&window.__flyStats)window.__flyStats.earthSurface=engine.stats;
-  },-44);
+  },-44,'earthSurface');
   return <group ref={group} />;
 }

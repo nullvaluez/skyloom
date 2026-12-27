@@ -195,6 +195,7 @@ export function HudRig({ runtime }) {
     const reach = (box.halfW * v.h) / 2;
     const clear = (x, y) => !inside && (Math.hypot(x - ax, y - ay) < reach || (Math.abs(Math.abs(x - v.cx) - sides[x < v.cx ? 0 : 1] - 60 * v.u) < 110 * v.u && Math.abs(y - v.cy + 40 * v.u) < 90 * v.u));
     if (!preview && !film) r.labels.draw(h, v, camera, { clear, scale, dt, quiet: line || !!said || alarm || place.alpha > 0 });
+    if (!preview && !film && !line) runtime.wing?.words(h, v, scale, inside); // WING: what he dares us to, and how it stands
     if (!preview && !film && !line) runtime.sleigh?.marks(h, v, { camera, headingDeg: m.hdgDeg, scale, tape: !inside && !clean, project: (x, y, z) => projectPoint(x, y, z, camera, v.w, v.h, {}) }); // AIRCRAFT: one golden star
 
     if ((!inside && !clean) || preview) {

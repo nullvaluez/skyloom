@@ -673,7 +673,7 @@ if (process.argv[2] === '--child-tracker') {
     }
   }
   out.steps = res;
-  // The batch: the same answers, and the map's world matrix brought up to date once.
+  // The batch: the same answers. The map's world matrix is brought up to date once after the map has moved, and never while it stands (bringCurrent()).
   let updates = 0;
   const upd = map.updateWorldMatrix.bind(map);
   map.updateWorldMatrix = (...a) => { updates++; return upd(...a); };
@@ -684,7 +684,16 @@ if (process.argv[2] === '--child-tracker') {
   beginGroundBatch();
   let batched;
   try { batched = ask(); } finally { endGroundBatch(); }
-  out.batch = { points: pts.length, identical: plain.every((a, i) => same(a, batched[i])), unbatchedUpdates, batchedUpdates: updates };
+  const batchedUpdates = updates;
+  updates = 0;
+  map.position.y += 0.25; // the map stands on its edge: a quarter of a unit of height
+  const higher = ask(), movedUpdates = updates;
+  updates = 0;
+  map.position.y -= 0.25;
+  beginGroundBatch();
+  let back;
+  try { back = ask(); } finally { endGroundBatch(); }
+  out.batch = { points: pts.length, identical: plain.every((a, i) => same(a, batched[i])), unbatchedUpdates, batchedUpdates, movedUpdates, backUpdates: updates, noticed: higher.filter((a, i) => a && !same(a, plain[i])).length, home: back.every((a, i) => same(a, plain[i])) };
   out.stats = groundChanges.stats();
   const dir = path.join(ROOT, '.graphics-review/flight-cpu');
   fs.mkdirSync(dir, { recursive: true });
@@ -784,8 +793,9 @@ if (tr) {
     Object.entries(tr.steps).map(([k, r]) => `${k} ${r.changed} changed / ${r.missed} missed`).join(', '));
   check('change log: a local change leaves most unchanged points unflagged (regions, not one global counter)', ['refine', 'merge', 'setGeometry', 'loadedEdit'].every((k) => tr.steps[k].quiet > 0.9 * tr.steps[k].unchangedPts) && tr.steps.rebase.quiet === 0,
     Object.entries(tr.steps).map(([k, r]) => `${k} ${r.quiet}/${r.unchangedPts} quiet`).join(', '));
-  check('batch: the same answers batched and unbatched, the map matrix brought up to date once', tr.batch.identical && tr.batch.batchedUpdates === 1 && tr.batch.unbatchedUpdates === tr.batch.points,
+  check('batch: the same answers batched and unbatched, and no matrix is made again while the map stands', tr.batch.identical && tr.batch.batchedUpdates === 0 && tr.batch.unbatchedUpdates === 0,
     `${tr.batch.points} points: ${tr.batch.unbatchedUpdates} matrix updates unbatched, ${tr.batch.batchedUpdates} batched`);
+  check('batch: a map that has moved is brought up to date once, its answers change, and they come back with it', tr.batch.movedUpdates === 1 && tr.batch.backUpdates === 1 && tr.batch.noticed > 0.9 * tr.batch.points && tr.batch.home, JSON.stringify(tr.batch));
 } else check('the change-log child ran', false);
 
 // --- 1c. third round repair: FRAME_LEAN.settle ----------------------------------

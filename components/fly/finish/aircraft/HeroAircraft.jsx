@@ -9,11 +9,13 @@ import { LIVERIES } from '@/lib/fly/adventures.mjs';
 import { presetLivery } from '@/lib/fly/aircraft-liveries.mjs';
 import { heroSlug } from '@/lib/fly/finish/aircraft/manifest';
 import { paintById } from '@/lib/fly/finish/aircraft/paints';
-import { Hero, loadHero } from '@/lib/fly/finish/aircraft/hero';
+import { Hero, dropSpare, loadHero } from '@/lib/fly/finish/aircraft/hero';
+import { isAirliner } from '@/lib/fly/finish/aircraft/airliners';
 
 /** The paint a saved livery key stands for, or null for the house colours. */
 export const paintOf = (id, key) => (key === true || key === 'earned' ? LIVERIES[id] : paintById(id, key) ?? presetLivery(id, key)) ?? null;
 
+let asked = -1e9; // when the last aircraft was asked for
 /** A new airframe once it stands with its textures, else null. */
 export function useHero(slug) {
   const gl = useThree((s) => s.gl);
@@ -21,8 +23,12 @@ export function useHero(slug) {
   useEffect(() => {
     let live = true;
     let made = null;
-    loadHero(slug, gl).then((asset) => { if (live) setHero(made = new Hero(asset)); }, (e) => console.error(e));
-    return () => { live = false; setHero(null); made?.dispose(); };
+    const load = () => loadHero(slug, gl).then((asset) => { if (live) setHero(made = new Hero(asset)); else dropSpare(); }, (e) => console.error(e));
+    // Two workers paint an airliner for seconds: whoever runs along the row with a key held down has only the one painted where they stop.
+    const now = performance.now(), wait = isAirliner(slug) && now - asked < 700 ? setTimeout(load, 300) : 0;
+    asked = now;
+    if (!wait) load();
+    return () => { live = false; clearTimeout(wait); setHero(null); made?.dispose(); };
   }, [slug, gl]);
   return hero;
 }

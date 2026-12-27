@@ -9,7 +9,7 @@
   "files": {
     "index.js": {
       "baselineSha256": "931e09ee8d594e709ec19f91be92ecb8fc28cd54054e352ac11d8275df86cb97",
-      "integratedSha256": "bd259ccf66e11f53f194135b72e27aebcb59ed77e1d75a08e2dfa9b6db19cdf6",
+      "integratedSha256": "6e34b285a6092834b415feb1439ff4d5eefb5e5cb764cb2e2c072da240c32caa",
       "changedFunctions": [
         {
           "name": "TerrainLercLoader.doLoad",
@@ -373,7 +373,7 @@
       "file": "index.js",
       "patch": "FL-1",
       "previousIntegratedSha256": "29d7726248d373977e5fb28002cff11975437cfe5de47b0bdc542dbdef65957f",
-      "integratedSha256": "bd259ccf66e11f53f194135b72e27aebcb59ed77e1d75a08e2dfa9b6db19cdf6",
+      "integratedSha256": "6e34b285a6092834b415feb1439ff4d5eefb5e5cb764cb2e2c072da240c32caa",
       "summary": "r25SpliceWorkerTail: with R24_SWITCHES.demRim above 1 (FINISH_NATURE) the spliced LERC worker counts a mesh error on the rim of a tile that many times, so that two neighbours no longer stand up to 4.5 m apart. 0: the spliced source is what it was. Explained in VENDOR.md FL-1.",
       "evidence": "node scripts/finish/verify-nature.mjs runs the worker's own mesher with and without it over one ground seen by a z15 and a z16 tile; on Esri tiles of Powell, Columbus, the Smokies and Manhattan the worst step at z16 beside z16 falls from 1.9-2.6 m to 0.3-0.4 m; verify-skirt-worker, verify-terrain-ground-query and verify-wild-terrain unchanged."
     }

@@ -5,7 +5,7 @@ register('../_node-resolve.mjs', import.meta.url);
 
 globalThis.window = globalThis;
 globalThis.location = { href: 'http://here/' };
-globalThis.requestAnimationFrame = (f) => setTimeout(f, 1);
+globalThis.requestAnimationFrame = (f) => setTimeout(f, 1); globalThis.cancelAnimationFrame = clearTimeout; globalThis.addEventListener ??= () => {}; globalThis.removeEventListener ??= () => {};
 globalThis.fetch = async (url) => { const file = readFileSync(new URL(`../../public${new URL(url, 'http://here/').pathname}`, import.meta.url)); return { ok: true, status: 200, arrayBuffer: async () => file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), json: async () => JSON.parse(file) }; };
 let decodeMs = 5;
 const { unpack } = await import('../../lib/fly/finish/aircraft/unpack.js');
@@ -54,6 +54,16 @@ const t0 = performance.now(), again = await loadHero('vector', renderer);
 check('the aircraft flown before is still there', again === vector && performance.now() - t0 < 50 && kept().geometries === 9, JSON.stringify(kept()));
 flying('dart'); flying('f35'); await show('talon', 20); await show('f35', 20); await settle();
 check('and goes when two others have been flown since', (await loadHero('vector', renderer)) !== vector);
+
+// Whoever runs along the row of airliners has none of their painted skins on the card afterwards but the last (107 MB each).
+{
+  const { dropSpare } = await import('../../lib/fly/finish/aircraft/hero.js'), made = new Map(), before_ = live.size, texels = 4096 * 2048;
+  const card = { ...renderer, properties: { get: (t) => made.get(t) ?? made.set(t, {}).get(t) }, initTexture(t) { const it = {}; live.add(it); made.set(t, { __webglTexture: it }); t.addEventListener('dispose', () => live.delete(it)); }, copyTextureToTexture() {} };
+  const painter = async () => ({ col: new Uint8Array(texels * 4), orm: new Uint8Array(texels * 4), nrm: new Uint8Array(texels * 2) });
+  for (const id of ['crj', 'ejet', 'a220', 'b737', 'a320']) { await loadHero(id, card, painter); dropSpare?.(); }
+  await new Promise((r) => setTimeout(r, 50));
+  check('airliners one ran past leave one skin at most', live.size <= before_ + 3, `${before_} -> ${live.size} textures`);
+}
 
 // The programs are there before any hull and stay between two of them.
 {

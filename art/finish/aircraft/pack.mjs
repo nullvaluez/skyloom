@@ -2,9 +2,10 @@
  *
  * raw.bin + model.json -> public/finish/aircraft/<slug>/<slug>.glb (meshopt; positions, normals and uv in 16 bit),
  * <slug>.json (rig, palette, places), skin-2k and skin-4k texture packs, and its row in lib/fly/finish/aircraft/facts.json.
+ * An airliner of flown.py has no pictures: the game paints it (airliner-skin.js), and the json says of what shape it is.
  * Three levels share one vertex buffer: scene 0 is the full model, scenes 'chase' and 'shadow' the simpler index lists.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
@@ -42,7 +43,8 @@ function level(m, from, { error, turn, tris }, name) {
   const target = Math.min(from.length, Math.floor(tris * SHARE[name]) * 3 || 0);
   const w = error * turn;
   const goal = Number.isFinite(tris) ? target : 0;
-  return MeshoptSimplifier.simplifyWithAttributes(from, m.pos, 3, attributes, 5, [w, w, w, 1, 1].map((v, k) => (k < 3 || skin ? v : 0)), null, goal, error, name !== 'skin' && error > 0.01 ? ['ErrorAbsolute', 'Prune'] : ['ErrorAbsolute'])[0];
+  const keep = model.coat && !Number.isFinite(tris) ? Uint8Array.from({ length: n }, (_, i) => { const [, , , rough, metal] = model.palette[m.rig[i * 4 + 1]]; return name === 'hard' && metal === 1 && rough < 0.35 ? 1 : 0; }) : null; // polished metal shows every point that is missing: the lip of an engine stays whole
+  return MeshoptSimplifier.simplifyWithAttributes(from, m.pos, 3, attributes, 5, [w, w, w, 1, 1].map((v, k) => (k < 3 || skin ? v : 0)), keep, goal, error, name !== 'skin' && error > 0.01 ? ['ErrorAbsolute', 'Prune'] : ['ErrorAbsolute'])[0];
 }
 
 const meshes = {};
@@ -132,10 +134,10 @@ writeFileSync(path.join(out, `${slug}.glb`), glb);
 // ---------------------------------------------------------------- numbers beside it
 const round = (v) => (typeof v === 'number' ? Number(v.toFixed(5)) : Array.isArray(v) ? v.map(round) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, q]) => [k, round(q)])) : v);
 const { parts, palette, house, metal, nozzle, leaves, lights, bare, prop } = model;
-writeFileSync(path.join(out, `${slug}.json`), JSON.stringify(round({ unit, lengthM: model.length, ppm: model.ppm, house, metal, bare, flex: model.flex, nozzle, leaves, prop, lights, palette, parts })));
+writeFileSync(path.join(out, `${slug}.json`), JSON.stringify(round({ unit, lengthM: model.length, ppm: model.ppm, fan: model.fan, house, metal, bare, flex: model.flex, nozzle, leaves, prop, lights, palette, parts, coat: model.coat })));
 const facts = path.join(root, 'lib/fly/finish/aircraft/facts.js');
 let all = {}; try { all = { ...(await import(pathToFileURL(facts))).default }; } catch { /* the first one */ }
-all[slug] = round({ lengthM: model.length, spanM: model.span, heightM: model.height, clearanceM: model.clearance, eye: model.eye, engines: model.engines, tips: model.tips, lights: model.lights, gear: model.gear, prop: model.prop, tail: model.tail });
+all[slug] = round({ lengthM: model.length, spanM: model.span, heightM: model.height, clearanceM: model.clearance, eye: model.eye, engines: model.engines, tips: model.tips, lights: model.lights, gear: model.gear, prop: model.prop, tail: model.tail, axles: model.axles, wing: model.wing, body: model.body, outline: model.outline });
 writeFileSync(facts, `// Written by art/finish/aircraft/pack.mjs. Metres, origin = flight.pos, nose -z, y up.\nexport default {\n${Object.keys(all).sort().map((k) => `  '${k}': ${JSON.stringify(all[k])},`).join('\n')}\n};\n`);
 
 /** Half size, averaged by hand: the alpha channels are livery roles, not coverage, so no resizer may multiply them in. */
@@ -152,6 +154,7 @@ async function half(file, kind) {
   }
   await sharp(b, { raw: { width: W, height: h / 2, channels: n } }).png({ compressionLevel: 1 }).toFile(path.join(work, `half-${file}`));
 }
+if (!existsSync(path.join(work, 'col.png'))) { console.log(`${slug}.glb ${(glb.length / 1e6).toFixed(2)} MB, unit ${unit.toFixed(3)} m`); process.exit(0); }
 await Promise.all([half('col.png', 'color'), half('orm.png', 'data'), half('nrm.png', 'normal')]);
 let mb = 0;
 const { width: full } = await sharp(path.join(work, 'col.png')).metadata(); // 4096, or half of it for a quick look

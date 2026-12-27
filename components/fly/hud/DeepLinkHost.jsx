@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useFlyStore } from '@/stores/fly-store';
 import { pendingDeepLink, settleDeepLink } from '@/lib/fly/deep-link.mjs';
-import { isAircraftId } from '@/lib/fly/player-aircraft';
+import { playableId } from '@/lib/fly/player-aircraft';
 import { launchJetDemo } from '@/lib/fly/jet-demo';
 import { holdGovernor } from '@/lib/fly/frame-api';
 import { isMobileGraphicsClass } from '@/lib/fly/device-class';
@@ -33,8 +33,8 @@ const WATCH_DATA_TRIES = 4;
 
 function savedAircraft() {
   try {
-    const id = localStorage.getItem('fly-aircraft');
-    if (isAircraftId(id)) return id;
+    const id = playableId(localStorage.getItem('fly-aircraft'));
+    if (id) return id;
   } catch {
     // storage blocked
   }

@@ -1,6 +1,7 @@
 /** FINISH_AIRCRAFT: every aircraft has its two paints to be won, each is complete, and the shader knows how to draw it. No GPU. */
 import { DRAWN, PAINTS, paintById } from '../../lib/fly/finish/aircraft/paints.js';
 import { DRAWN_GLSL } from '../../lib/fly/finish/aircraft/paint-glsl.js';
+import { isAirliner } from '../../lib/fly/finish/aircraft/airliners.js';
 import { MEDALS } from '../../lib/fly/finish/game/medals.js';
 import { PRESET_LIVERIES, presetLivery, validLiveryChoice } from '../../lib/fly/aircraft-liveries.mjs';
 
@@ -9,7 +10,7 @@ const check = (name, ok, detail = '') => { if (!ok) bad++; console.log(`${ok ? '
 const hex = /^#[0-9a-f]{6}$/;
 const drawn = new Set(Object.values(DRAWN));
 
-check('all hangar aircraft have paints', Object.keys(PAINTS).sort().join() === Object.keys(PRESET_LIVERIES).sort().join(), Object.keys(PAINTS).join());
+check('all hangar aircraft have paints', Object.keys(PAINTS).sort().join() === Object.keys(PRESET_LIVERIES).filter((id) => !isAirliner(id)).sort().join() /* the airliners have no paints to win, theirs are free */, Object.keys(PAINTS).join());
 for (const [id, rows] of Object.entries(PAINTS)) {
   check(`${id}: one that honours, one that is bold`, rows.map((r) => r.kind).join() === 'heritage,bold', rows.map((r) => r.kind).join());
   for (const r of rows) {

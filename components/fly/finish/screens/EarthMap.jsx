@@ -98,7 +98,7 @@ export function EarthMap({ runtime, take = 'Fly there', onTake, onClose }) {
     return () => { gone = true; off(); clearInterval(clock); for (const c of coins) runtime.medals?.remove(c); view.words = null; view.close(); };
   }, [view, runtime, here, won]);
   // The likeliest next stop: its land cover can be on its way.
-  useEffect(() => { const id = setTimeout(warmPlace, 400, chosen?.lat, chosen?.lon); return () => clearTimeout(id); }, [chosen]);
+  useEffect(() => { const id = setTimeout(() => { warmPlace(chosen?.lat, chosen?.lon); runtime.jumpLook?.(chosen); /* ARRIVAL */ }, 400); return () => clearTimeout(id); }, [chosen, runtime]);
   // The next press goes to what was chosen.
   useEffect(() => { if (chosen) root.current?.querySelector('.sk-choice')?.focus({ preventScroll: true }); }, [chosen]);
 

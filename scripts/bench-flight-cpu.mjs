@@ -112,6 +112,11 @@
  *   than the canopy's re-grid back-off (up to 60 s) for the off arm to settle
  *   (--tail-min 75 for a change in the tail).
  *
+ * A CITY AT SPEED (finish/city/crew.js):
+ *   --busy K     every model worker takes K times as long, as on a PC with other work.
+ *   --crew on    near and far city share their hands (FINISH_CITY.crew); off is the default.
+ *   --bare       ten times a second of flight: does the tile under the aircraft stand, and how far is it to the nearest that does not?
+ *
  * OUTPUT. .graphics-review/flight-cpu/<label>/report.json (every number, the
  * per-frame series with its arrival timeline, the final-state hash per engine
  * and per chunk) and table.txt. `--compare <a> <b>` prints the before / after
@@ -438,6 +443,9 @@ if (isMainThread && !argv.includes('--compare') && process.env.FLIGHT_CPU_LIB !=
     label: opt('--label', `run-${opt('--arm', 'on')}`),
     route: opt('--route', 'owner'),
     seconds: Number(opt('--seconds', 60)),
+    busy: Number(opt('--busy', 1)),
+    crew: opt('--crew', null),
+    bare: flag('--bare'),
     settleMax: Number(opt('--settle-max', 90)),
     tailMax: Number(opt('--tail-max', 90)),
     tailMin: Number(opt('--tail-min', 15)),
@@ -487,6 +495,7 @@ export async function runFlight(o) {
     addEventListener() {},
     removeEventListener() {},
   };
+  if (o.crew != null) globalThis.window.__flyFinishCityOverride = { crew: o.crew === 'on' };
   if (o.arm === 'off') globalThis.window.__flyFrameLeanOverride = { enabled: false };
   else if (o.arm !== 'on') throw new Error(`--arm on|off, not ${o.arm}`);
   // --idle none | a,b,c (third round): with --arm on, only these idle switches
@@ -655,7 +664,7 @@ export async function runFlight(o) {
   };
   const serviceMs = (detail, bytes) => {
     const [a, b] = SERVICE[detail] ?? [20, 0.1];
-    return FETCH_MS + a + (b * bytes) / 1024;
+    return FETCH_MS + (a + (b * bytes) / 1024) * (o.busy ?? 1);
   };
   const jobs = []; // every model job, for the release loop
   const statsW = { builds: 0, cacheHits: 0, threadMs: 0, waitedMs: 0, bytes: 0, samples: [] };
@@ -1093,6 +1102,14 @@ export async function runFlight(o) {
     }
     return rec;
   }
+  // --bare: what stands below, ten times a second.
+  const bare = { samples: 0, under: {}, whole: [], timeouts: 0, replaced: 0, borrowed: 0 };
+  const lookDown = () => {
+    const N = 2 ** 14, span = 40075016.68557849 / N, at = (v) => (v + 20037508.342789244) / span, x = at(flight.pos.x), y = at(flight.pos.z), stands = (tx, ty) => ['ready', 'empty'].includes(buildings.chunks.get(`14/${tx}/${ty}`)?.state);
+    const s = buildings.chunks.get(`14/${Math.floor(x)}/${Math.floor(y)}`)?.state ?? 'none'; bare.under[s] = (bare.under[s] ?? 0) + 1; bare.samples++;
+    let whole = 6; for (let ty = Math.floor(y) - 3; ty <= y + 3; ty++) for (let tx = Math.floor(x) - 3; tx <= x + 3; tx++) if (!stands(tx, ty)) whole = Math.min(whole, Math.hypot(Math.max(tx - x, x - tx - 1, 0), Math.max(ty - y, y - ty - 1, 0)));
+    bare.whole.push(whole * span * Math.cos((flight.latDeg * Math.PI) / 180)); // true metres
+  };
   const busy = () => {
     if (jobs.length || photoReplies.length || rafs.size) return true; // rafs: a roof fade still running
     for (const en of engines) {
@@ -1152,6 +1169,11 @@ export async function runFlight(o) {
   for (let i = 1; i <= nFlight; i++) {
     place(speed * i * DT);
     await frame('flight');
+    if (o.bare && i % 6 === 0) lookDown();
+  }
+  if (o.bare) {
+    const w = [...bare.whole].sort((a, b) => a - b), at = (f) => Math.round(w[Math.floor(f * (w.length - 1))]), st = buildings._stat;
+    console.log(`CITY AT SPEED ${o.label}: stands under the aircraft ${Math.round((100 * ((bare.under.ready ?? 0) + (bare.under.empty ?? 0))) / bare.samples)} % of the time ${JSON.stringify(bare.under)}; nearest bare tile (m) worst ${at(0)}, 10 % ${at(0.1)}, median ${at(0.5)}; given up ${st.buildTimeouts}, workers replaced ${st.workersReplaced}, borrowed ${st.borrowed ?? 0}`);
   }
   const tFlight1 = realNow();
   let cpuProfile = null;

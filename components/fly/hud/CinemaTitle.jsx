@@ -18,7 +18,7 @@ import { airportLabel } from '@/lib/fly/ops-labels.mjs';
 import { gateToGate } from '@/lib/fly/ops-flags';
 import { defaultDestination, readLastSetup } from '@/lib/fly/flight-plan';
 import { enterHangarFromTitle, freeFlightAvailable } from '@/lib/fly/front-door';
-import { aircraftName, isAircraftId } from '@/lib/fly/player-aircraft';
+import { aircraftName, isAircraftId, playableId } from '@/lib/fly/player-aircraft';
 import { adventureById } from '@/lib/fly/adventures.mjs';
 import { livingAirportsOn } from '@/lib/fly/airport-feature-policy';
 import { computeSun } from '@/lib/fly/sun-model';
@@ -438,7 +438,7 @@ function CinemaBody({ runtime }) {
 
   // --- the menu: the pass, then the modes ----------------------------------
   const saved = continueFields(last, adventure);
-  const [hereAircraft] = useState(() => titleAircraft(last));
+  const [hereAircraft] = useState(() => playableId(titleAircraft(last)) ?? 'fighter');
   const [goal] = useState(() => {
     if (!FIRST_FLIGHT_ON || !last) return null;
     const [id] = pickDaily(utcDayNumber(dailyNowMs()), DAILY_TEMPLATE_IDS);

@@ -1,0 +1,31 @@
+/* A print one is handed. The world behind it is the last picture of the flight, held and dark. */
+.sp-print { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; overflow: hidden; cursor: default; }
+.sp-print-behind, .sp-print-dark { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sp-print-behind { object-fit: cover; filter: blur(7px) brightness(.8); scale: 1.02; opacity: 0; }
+.has-behind .sp-print-behind { opacity: 1; }
+.sp-print-dark { background: radial-gradient(ellipse 60% 90% at 50% 50%, rgb(5 8 14 / .42), rgb(5 8 14 / .78)); opacity: 0; }
+.has-behind .sp-print-dark { opacity: 1; transition: opacity .5s ease-out; }
+.sp-print-sheet {
+  position: relative; margin: 0; height: min(88vh, calc(88vw * .763)); aspect-ratio: 1948 / 1486; background: #f3f0e9;
+  box-shadow: 0 1.2vh 2.4vh rgb(0 0 0 / .32), 0 .2vh .5vh rgb(0 0 0 / .3); rotate: -1.4deg; transform-origin: 80% 120%;
+  animation: sp-print-in .86s linear both;
+}
+.sp-print-bath { position: absolute; left: 3.8%; right: 3.8%; top: 4.98%; bottom: 14.27%; background: linear-gradient(160deg, #20242b, #15181d 60%, #1c1f25); }
+.sp-print-picture { position: absolute; inset: 0; width: 100%; height: 100%; display: block; animation: sp-print-up 1.1s cubic-bezier(.3, .1, .3, 1) both; }
+@keyframes sp-print-in {
+  0% { translate: 58vw 52vh; rotate: 21deg; scale: 1.16; box-shadow: 0 9vh 9vh rgb(0 0 0 / .22), 0 3vh 4vh rgb(0 0 0 / .14); animation-timing-function: cubic-bezier(.3, .3, .55, .9); }
+  46% { translate: 7.5vw 6vh; rotate: 3.4deg; scale: 1; box-shadow: 0 .5vh 1vh rgb(0 0 0 / .42), 0 .1vh .3vh rgb(0 0 0 / .4); animation-timing-function: cubic-bezier(.12, .7, .25, 1); }
+  100% { translate: 0 0; rotate: -1.4deg; scale: 1; }
+}
+@keyframes sp-print-up { 0% { opacity: 0; filter: brightness(.5) contrast(.7) saturate(.35); } 45% { opacity: 1; } 100% { opacity: 1; filter: none; } }
+.is-leaving .sp-print-sheet { animation: sp-print-out .42s cubic-bezier(.6, 0, .8, .4) both; }
+.is-leaving .sp-print-behind { opacity: 0; transition: opacity .3s ease-in; }
+.is-leaving .sp-print-dark { opacity: 0; transition: opacity .4s ease-in; }
+@keyframes sp-print-out { from { translate: 0 0; rotate: -1.4deg; } to { translate: -30vw 105vh; rotate: -9deg; } }
+.sp-print-hints { position: absolute; bottom: 2.6vh; left: 0; right: 0; justify-content: center; }
+@media (prefers-reduced-motion: reduce) {
+  .sp-print-sheet, .is-leaving .sp-print-sheet { animation: sp-print-fade .3s both; }
+  .is-leaving .sp-print-sheet { animation-direction: reverse; }
+  .sp-print-picture { animation-duration: .01s; }
+}
+@keyframes sp-print-fade { from { opacity: 0; } to { opacity: 1; } }

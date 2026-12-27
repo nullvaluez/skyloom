@@ -16,6 +16,7 @@ import { registerSkyOverlay } from '@/lib/fly/sky-overlay-pass';
 import { poseAircraftRig } from '@/lib/fly/aircraft-pose';
 import { renderView } from '@/lib/fly/render-view';
 import { aircraftFacts, heroSlug } from '@/lib/fly/finish/aircraft/manifest';
+import { linerOf } from '@/lib/fly/finish/aircraft/airliners';
 import { lampGlass } from '@/lib/fly/finish/aircraft/models';
 import { createRig } from '@/lib/fly/finish/aircraft/hero-rig';
 import { addBounce, updateBounce } from '@/lib/fly/finish/aircraft/hero-light';
@@ -94,7 +95,7 @@ function OldAircraft({ runtime, flight, aircraft }) {
 function FlyingHero({ runtime, flight, aircraft, aircraftId, slug }) {
   const group = useRef(null);
   const hero = useHero(slug);
-  const rig = useMemo(() => createRig(aircraftFacts(aircraftId).gear?.radius), [aircraftId]);
+  const rig = useMemo(() => createRig(aircraftFacts(aircraftId).gear?.radius, linerOf(aircraftId)), [aircraftId]);
   const marks = useRef({}); // what is drawn in the air beside the airframe: plume, disc
   const titleHidden = useTitleHidden();
   const observing = useFlyStore((s) => !!s.airportWatch);

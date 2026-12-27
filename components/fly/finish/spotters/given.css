@@ -1,0 +1,9 @@
+/* Prints on a dark wall, pinned by hand: none hangs quite straight. */
+.sk-given { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(620 * var(--u)), 1fr)); gap: calc(46 * var(--u)) calc(42 * var(--u)); padding: calc(18 * var(--u)) calc(14 * var(--u)) calc(30 * var(--u)); }
+.sk-given-rest { grid-template-columns: repeat(auto-fill, minmax(calc(300 * var(--u)), 1fr)); gap: calc(30 * var(--u)); }
+.sk-given figure { margin: 0; outline: none; rotate: -.7deg; transition: scale .18s ease-out, rotate .18s ease-out; }
+.sk-given figure:nth-child(3n + 2) { rotate: .5deg; }
+.sk-given figure:nth-child(3n) { rotate: 1deg; }
+.sk-given img { display: block; width: 100%; height: auto; box-shadow: 0 calc(10 * var(--u)) calc(26 * var(--u)) rgb(0 0 0 / .45); }
+.sk-given figure:is(:hover, :focus-visible) { scale: 1.03; rotate: 0deg; }
+@media (prefers-reduced-motion: reduce) { .sk-given figure { transition: none; } }

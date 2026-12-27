@@ -13,6 +13,7 @@
  */
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
+import { useAfterFrame } from '@/components/fly/finish/pace/use-after';
 import { wrap } from 'comlink';
 import { DataTexture, MathUtils, NearestFilter, RedFormat, UnsignedByteType, Vector3 } from 'three';
 import { useFlyStore } from '@/stores/fly-store';
@@ -100,13 +101,13 @@ export function ForestLayer({ runtime, flight }) {
   }, [forest, gl, runtime]);
 
   // Streaming, with the other ground layers.
-  useFrame(({ clock }, dt) => {
+  useAfterFrame(({ clock }, dt) => {
     const f = forest, k = mercatorScale(flight.latDeg ?? 0), p = flight.pos, last = f.last;
     if (last && dt > 1e-4) { const dx = (p.x - last.x) / dt, dz = (p.z - last.z) / dt, jump = Math.hypot(dx, dz) > 4000 * k, a = Math.min(1, dt / 0.4); if (jump) f.vel.set(0, 0, 0); else { f.vel.x += (dx - f.vel.x) * a; f.vel.z += (dz - f.vel.z) * a; } }
     f.last = { x: p.x, z: p.z };
     const agl = p.y - (flight.groundElev ?? 0);
     f.engine.update(clock.elapsedTime, p.x, p.z, f.vel.x, f.vel.z, k, { held: groundArrivalHeld(runtime, clock.elapsedTime), off: agl > f.tier.edge[1] * 1.05 });
-  }, -45);
+  }, -45, 'forest');
 
   // Everything the eye decides, after every camera rig and before the shadow maps.
   useFrame(({ clock, camera }, dt) => {

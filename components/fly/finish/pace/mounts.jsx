@@ -1,11 +1,12 @@
 'use client';
 import { useEffect, useLayoutEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { installPaceScene, paceRoom } from '@/lib/fly/finish/pace/install';
+import { after, installPaceScene, landing, paceRoom } from '@/lib/fly/finish/pace/install';
 import { cadenceState } from '@/lib/fly/frame-api';
 import { FINISH_PACE_CFG } from '@/lib/fly/finish-line';
 import { lookFrom } from '@/lib/fly/finish/pace/lines';
 import { packBudget } from '@/lib/fly/finish/texture-pack';
+import { setFlyPatch } from '@/lib/fly/vendor/three-tile';
 import { behindCurtain } from '@/lib/fly/one-reveal-state';
 import { graphicsReviewOn } from '@/lib/fly/satellite-visuals';
 import { useFlyStore } from '@/stores/fly-store';
@@ -16,6 +17,7 @@ const linked = (state) => !state?.required || state.twin === 'ready' || ['ready'
 function PaceRig({ runtime }) {
   const gl = useThree((s) => s.gl), scene = useThree((s) => s.scene);
   useLayoutEffect(() => installPaceScene(gl, scene), [gl, scene]);
+  useLayoutEffect(() => { setFlyPatch({ landing: landing.turn }); return () => { setFlyPatch({ landing: null }); landing.dispose(); }; }, []);
   useEffect(() => {
     const { arrivals } = runtime, main = () => gl.__flyMainDraw;
     const offs = [
@@ -28,8 +30,19 @@ function PaceRig({ runtime }) {
     return () => offs.forEach((off) => off());
   }, [gl, runtime]);
   // Whoever has to wait for the graphics process waits least before the frame's first call.
-  useFrame(() => { const covered = behindCurtain(); paceRoom?.begin(1000 / (cadenceState().targetFps || 60), covered); gl.__flyLinks?.startFrame(covered); }, -1000);
-  useFrame(() => { gl.__flyLinks?.endFrame(); paceRoom?.end(); }, 1001);
+  useFrame(() => {
+    const covered = behindCurtain(), ms = 1000 / (cadenceState().targetFps || 60);
+    paceRoom?.begin(ms, covered); after?.begin(document.timeline?.currentTime ?? performance.now(), ms, covered, runtime.origin?.anchor); gl.__flyLinks?.startFrame(covered);
+    if (covered || !after || after.inside) landing.frame(covered);
+  }, -1000);
+  useFrame(() => { gl.__flyLinks?.endFrame(); paceRoom?.end(); after?.end(); }, 1001);
+  // First after a picture a family of tiles lands; last, the programs of what has come into the scene are asked for, so that the next picture finds them asked.
+  useEffect(() => {
+    if (!after) return undefined;
+    after.first = () => { if (!after.inside) landing.frame(false); };
+    after.last = () => { if (!after.inside) gl.__flyMainDraw?.ahead?.(); };
+    return () => { after.first = after.last = null; };
+  }, [gl]);
   // On a page under review: what is still kept out of the picture ten seconds after the curtain? A program that never links leaves no trace but a thing that is not there. scripts/finish/slot.cjs puts the line into every log.
   useEffect(() => {
     if (!graphicsReviewOn()) return undefined;

@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clockAt, skyWords, sunWords, weatherOf } from '@/lib/fly/finish/screens/there';
-import { placeAt } from '@/lib/fly/finish/screens/place';
+import { km, placeAt } from '@/lib/fly/finish/screens/place';
+import { LANDMARKS } from '@/lib/fly/poi';
 import { useFlyStore } from '@/stores/fly-store';
 import { useWordInk } from '@/lib/fly/finish/screens/word-ink';
 import { EARTH_CREDIT } from '@/lib/fly/tile-sources';
@@ -11,9 +12,11 @@ import './ui.css';
 
 const SOON_MS = 8000; // from here on a way is long enough to say more
 const LATER_MS = 22000;
+/** ARRIVAL: on a way one flies there is time to read from the start: the hour and the sky, then what one is about to see. */
+const AHEAD_KM = 14, sights = (lat, lon) => LANDMARKS.map((l) => ({ name: l.name, off: km(lat, lon, l.lat, l.lon) })).filter((l) => l.off < AHEAD_KM).sort((a, b) => a.off - b.off).slice(0, 3).map((l) => l.name).join(', ');
 
 /** What waits there: its hour and its sky, then, when it is a place of ours, what it is. */
-function There({ lat, lon, name }) {
+function There({ lat, lon, name, falls }) {
   const [now, setNow] = useState(null);
   const [wx, setWx] = useState(null);
   const [more, setMore] = useState(false);
@@ -21,17 +24,17 @@ function There({ lat, lon, name }) {
     let gone = false;
     const tick = () => setNow(window.__flySunOverride ?? Date.now());
     weatherOf({ lat, lon }).then((w) => { if (!gone) setWx(w); });
-    const ids = [setTimeout(tick, SOON_MS), setTimeout(() => setMore(true), LATER_MS)];
+    const ids = [setTimeout(tick, falls ? 2400 : SOON_MS), setTimeout(() => setMore(true), falls ? 5600 : LATER_MS)];
     const id = setInterval(() => setNow((n) => (n == null ? n : window.__flySunOverride ?? Date.now())), 10000);
     return () => { gone = true; ids.forEach(clearTimeout); clearInterval(id); };
-  }, [lat, lon]);
+  }, [lat, lon, falls]);
   if (now == null) return null;
   const place = { ...placeAt(lat, lon), lat, lon };
-  const sky = skyWords(wx);
+  const sky = skyWords(wx), told = (falls && sights(lat, lon)) || ((!name || name === place.name) && place.blurb);
   return (
     <>
       <p className="sk-there"><span><span className="sk-run">{clockAt(place, now)}</span> there, {sunWords(place, now)}</span>{sky && <span>{sky}</span>}</p>
-      {more && place.blurb && (!name || name === place.name) && <p className="sk-there sk-there-more">{place.blurb}</p>}
+      {more && told && <p className="sk-there sk-there-more">{told}</p>}
     </>
   );
 }
@@ -51,7 +54,7 @@ export function Passage({ runtime, epoch, stage, name, children }) {
   const root = useRef(null);
   const [at, setAt] = useState(null);
   const leaving = stage === 'reveal';
-  useWordInk(root, !leaving);
+  useWordInk(root, !leaving, !!runtime?.jumpNow); // ARRIVAL: over the Earth of a jump the words keep one ink, with a shade behind them where it is bright
   useEffect(() => {
     const geo = runtime?.geo;
     if (!geo) return undefined;
@@ -69,10 +72,11 @@ export function Passage({ runtime, epoch, stage, name, children }) {
   useEffect(() => { if (leaving && runtime?.passage) runtime.passage.leaving = true; }, [runtime, leaving]);
   const words = (
     <div ref={root} data-sk="" className="sk-passage" data-falls={runtime?.jumpNow ? '' : undefined} data-testid="warp-hold" data-stage={stage} data-leaving={leaving ? '' : undefined}>
+      {runtime?.jumpNow && <div className="sk-shade" aria-hidden="true" />}
       {name && <h2 className="sk-name">{name}</h2>}
       <span className="sr-only" role="status">{leaving ? 'Arrived' : `On the way to ${name ?? 'the next place'}`}</span>
       <p className="sk-credit sk-low-credit">{EARTH_CREDIT}</p>
-      <div className="sk-passage-more">{at && !leaving && <There {...at} name={name} />}{children}</div>
+      <div className="sk-passage-more">{at && !leaving && <There {...at} name={name} falls={!!runtime?.jumpNow} />}{children}</div>
     </div>
   );
   return runtime?.jumpNow ? createPortal(words, document.body) : words; // the fall stands before the game's own canvas, these words before the fall

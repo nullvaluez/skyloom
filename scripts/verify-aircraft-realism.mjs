@@ -14,7 +14,7 @@ const {applyFleetLivery,attachVectorControls,disposeFleetGeometry,fleetAnimator}
 const {applyPainterlyAircraft}=await import('../lib/fly/painterly-aircraft.js');
 const {createEngineExhaust}=await import('../lib/fly/aircraft-presentation.js');
 const {HANGAR}=await import('../lib/fly/fly-constants.js');
-const defs={fighter:{...VECTOR_PRESENTATION,length:20,span:17.8},...FLEET_PRESENTATION};
+const defs={fighter:{...VECTOR_PRESENTATION,length:20,span:17.8},...Object.fromEntries(Object.entries(FLEET_PRESENTATION).filter(([,d])=>!d.newOnly))};
 const fidelity=process.argv.includes('--fidelity');
 if(fidelity){
   const {resolveAircraft}=await import('../lib/fly/player-aircraft.js');

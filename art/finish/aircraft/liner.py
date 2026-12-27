@@ -63,14 +63,16 @@ def tracks(M, foil, ws, size=1., length=.62, at=.70, depth=.10, flaps=()):
         if flap: M.add(flap, 'skin', 'track', rows_of(p, i, None), 'track', True, True); [M.add(n, 'rail', 'track', cap(p.P[i], (0, 0, d)), None, True) for n, d in (('airframe', 1), (flap, -1))]
 
 
-def bogie(M, tag, x, z, top, ground, R, w, spread, axles, side, swing, r=.22, k=1.):
+def bogie(M, tag, x, z, top, ground, R, w, spread, axles, side, swing, r=.22, k=1., truck=0.):
     """A main leg and its truck, mirrored: top = height of the trunnion, side = (x, y) where the side brace ends, axles = z of each pair from the leg, swing = (axis, angle), k scales its joints."""
     s = lambda p, *q, **o: strut(M, p, *q, **o); ax = ground + R; U, D = f'gear-{tag}-right', f'gear-{tag}-lower-right'; M.part(U, 'gear', (x, top, z), *swing); M.part(D, 'oleo', (x, ax, z), (0, 1, 0), 0., (0, 1, 0), U)
     s(U, [x, top, z], [x, ax + 1.0 * k, z], r, sides=26); s(U, [x, ax + 1.12 * k, z], [x, ax + .96 * k, z], r * 1.18, sides=26); s(D, [x, min(ax + 1.1 * k + .35, top), z], [x, ax, z], r * .66, 'chrome', 24); s(U, [x, ax + 1.5 * k, z], [side[0], side[1], z - .1], r * .39, sides=14); s(U, [x, ax + 1.6 * k, z], [x, top, z - 1.7 * k], r * .39, sides=14)
-    if len(axles) > 1: s(D, [x, ax, z + axles[0] - .08], [x, ax, z + axles[-1] + .08], r * .64, sides=18)
+    K = f'gear-truck-{tag}-right' if truck else D      # truck: rad its beam hangs askew by, + the rear wheels low; it tips level when the first ones touch
+    if truck: M.part(K, 'truck-right', (x, ax, z), (1, 0, 0), truck, parent=D)
+    if len(axles) > 1: s(K, [x, ax, z + axles[0] - .08], [x, ax, z + axles[-1] + .08], r * .64, sides=18)
     M.add(U, 'gear', 'gear', tube([[x, ax + 1.0 * k, z + r], [x, ax + .55 * k, z + r + .34 * k], [x, ax + .14 * k, z + r * .7]], r * .28, 10), None, True); [M.add(U, 'hose', 'gear', tube([[x + g * r * .9, top - .1, z - r * .8], [x + g * r * 1.05, ax + 1.2 * k, z - r * .8], [x + g * r, ax + .3 * k, z - r * 1.3], [x + g * spread * .5, ax + .08 * k, z - .12 * k]], .018 * k, 6), None, True) for g in (1, -1)]
     for i, dz in enumerate(axles):
-        q = f'wheel-{tag}-{"fmab"[i] if len(axles) > 2 else "fa"[i]}-right'; M.part(q, 'wheel', (x, ax, z + dz), (1, 0, 0), 1., parent=D); s(D, [x - spread, ax, z + dz], [x + spread, ax, z + dz], r * .3, 'metal', 12)
+        q = f'wheel-{tag}-{"fmab"[i] if len(axles) > 2 else "fa"[i]}-right'; M.part(q, 'wheel', (x, ax, z + dz), (1, 0, 0), 1., parent=K); s(K, [x - spread, ax, z + dz], [x + spread, ax, z + dz], r * .3, 'metal', 12)
         for g in (1, -1): roll(M, q, (x + g * spread, ax, z + dz), R, w, True)
 
 

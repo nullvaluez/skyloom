@@ -10,6 +10,7 @@ import {register} from 'node:module';
 import {test} from 'node:test';
 import {Box3,PerspectiveCamera,Ray,Vector3} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import { AIRLINER_IDS } from '../lib/fly/finish/aircraft/airliners.js';
 
 register('./_node-resolve.mjs',import.meta.url);
 const [player,fleet,cinema,access,adventures,controller,adventureGeometry,backup,operations,airports,profiles,gearModule,animation,modelLoader,effects,assets]=await Promise.all([
@@ -86,8 +87,10 @@ function connectedComponents(geometry){
 test('all hangar choices survive content policy, adventure validation and guest backup restore',()=>{
   assert.deepEqual(player.PLAYER_AIRCRAFT.map(p=>p.id).sort(),PLAYER_IDS.slice().sort());
   assert.equal(new Set(player.PLAYER_AIRCRAFT.map(p=>p.id)).size,15);
-  assert.deepEqual(adventureGeometry.ADVENTURE_AIRCRAFT_IDS.slice().sort(),PLAYER_IDS.slice().sort());
-  assert.deepEqual(Object.keys(access.CONTENT).filter(k=>k.startsWith('aircraft:')).map(k=>k.slice(9)).sort(),PLAYER_IDS.slice().sort());
+  // Node is offered the fifteen; the twelve airliners need the new models, but a save, a backup and the content policy know them.
+  const KNOWN=[...PLAYER_IDS,...AIRLINER_IDS].sort();
+  assert.deepEqual(adventureGeometry.ADVENTURE_AIRCRAFT_IDS.slice().sort(),KNOWN);
+  assert.deepEqual(Object.keys(access.CONTENT).filter(k=>k.startsWith('aircraft:')).map(k=>k.slice(9)).sort(),KNOWN);
   const route=adventures.ADVENTURES[0];
   for(const id of PLAYER_IDS){
     assert.equal(player.isAircraftId(id),true,id);assert.equal(player.resolveAircraft(id).id,id);
@@ -111,7 +114,7 @@ test('all hangar choices survive content policy, adventure validation and guest 
 });
 
 test('fleet receipts are complete, unique, nonempty and point to shipped assets',()=>{
-  const expected=Object.keys(fleet.FLEET_PRESENTATION).flatMap(id=>['hero','mobile'].map(lod=>`${id}/${lod}`));
+  const expected=Object.keys(fleet.FLEET_PRESENTATION).filter(id=>!fleet.FLEET_PRESENTATION[id].newOnly).flatMap(id=>['hero','mobile'].map(lod=>`${id}/${lod}`));
   assert.deepEqual(receipt.map(r=>`${r.id}/${r.lod}`).sort(),expected.sort());
   assert.equal(new Set(receipt.map(r=>`${r.id}/${r.lod}`)).size,receipt.length);
   for(const row of receipt){

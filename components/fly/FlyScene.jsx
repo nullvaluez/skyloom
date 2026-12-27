@@ -2696,7 +2696,7 @@ export function FlyScene({ runtime }) {
       // the chase rig, whose damped world position is stale by exactly the
       // distance flown while composing.
       chase.snap();
-      chase.update(dt, renderView(flight), camera, cmd.freeLook, mercatorScale(flight.latDeg), runtime.groundImmersion, paused);
+      chase.update(dt, renderView(flight), camera, cmd.freeLook, mercatorScale(flight.latDeg), runtime.groundImmersion, paused); runtime.comeDown?.(camera, renderView(flight)); // ARRIVAL: out of the cloud, still falling
     } else if (owner === 'title') {
       // R25 W0: title orbit, same absolute frame as the cinema rig.
       runtime.titleCam.update(dt, flight, camera, mercatorScale(flight.latDeg), flight.groundElev);

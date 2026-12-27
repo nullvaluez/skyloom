@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useAfterFrame } from '@/components/fly/finish/pace/use-after';
 import { wrap } from 'comlink';
 import { horizonFillOn, horizonFillConfig, horizonFillTier } from '@/lib/fly/horizon-fill';
 import { groundChanges } from '@/lib/fly/terrain-ground-query';
@@ -133,7 +133,7 @@ function HorizonFillCarpet({ runtime, flight }) {
     });
   }, [engine]);
 
-  useFrame(({ clock, camera, size }) => {
+  useAfterFrame(({ clock, camera, size }) => {
     const t = clock.elapsedTime;
     nowRef.current = t;
     if (camera?.isPerspectiveCamera) engine.setView(size.height / (2 * Math.tan((camera.fov * Math.PI) / 360)), size.height, camera, runtime.origin?.anchor);
@@ -153,7 +153,7 @@ function HorizonFillCarpet({ runtime, flight }) {
         levels[2] = s.levels[2];
       }
     }
-  }, -44);
+  }, -44, 'horizonFill');
 
   return <>{first && <primitive object={first} />}<primitive object={engine.object} /></>;
 }

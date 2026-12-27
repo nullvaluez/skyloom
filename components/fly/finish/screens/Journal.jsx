@@ -17,6 +17,9 @@ import { Line } from './Line';
 import { Medal } from './Medal';
 import './ui.css';
 import './journal.css';
+import { FINISH_SPOTTERS_ON } from '@/lib/fly/finish-line';
+import { Given } from '../spotters/Given';
+import { givenCount } from '@/lib/fly/finish/spotters/album';
 
 const WORD = { ace: 'Ace', gold: 'Gold', silver: 'Silver', bronze: 'Bronze' };
 const some = (n, one, many = `${one}s`) => <span><span className="sk-run">{n}</span> {n === 1 ? one : many}</span>;
@@ -78,7 +81,7 @@ export function Journal({ runtime }) {
   const lows = useMemo(() => lowRuns(), []);
   const photos = journal.photos ?? [];
   const won = wall.filter((c) => c.medal).length;
-  const PARTS = [['medals', 'Medals', won], ['low', 'Low runs', lows.length], ['places', 'Places', places.length], ['photos', 'Photographs', photos.length], ['aircraft', 'Aircraft', spots.length], ['marks', 'Marks', earned.length]];
+  const PARTS = [['medals', 'Medals', won], ['low', 'Low runs', lows.length], ['places', 'Places', places.length], ['photos', 'Photographs', photos.length], ...(FINISH_SPOTTERS_ON ? [['given', 'Handed to me', givenCount()]] : []), ['aircraft', 'Aircraft', spots.length], ['marks', 'Marks', earned.length]];
 
   useEffect(() => {
     useExplorationStore.getState().hydrate();
@@ -120,6 +123,7 @@ export function Journal({ runtime }) {
           </Rows>
         </>}
         {part === 'photos' && (photos.length ? <div className="sk-prints">{photos.slice(0, 40).map((p) => <Print key={p.id} photo={p} />)}</div> : <p className="sk-journal-empty">Press P in flight. The pictures you take hang here.</p>)}
+        {part === 'given' && <Given />}
         {part === 'aircraft' && <>
           <p className="sk-facts">{some(spots.length, 'aircraft', 'aircraft')}{some(types.length, 'type')}</p>
           <Rows rows={types.slice(0, 80)} empty="Fly alongside another aircraft, or read about it, and it is remembered here.">

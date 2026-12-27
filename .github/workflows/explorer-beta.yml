@@ -17,6 +17,8 @@ jobs:
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
+      # Only the newest commit is here. verify-vendor-three-tile compares with these two old ones; their files come when they are asked for.
+      - run: git fetch --no-tags --depth=1 --filter=blob:none origin b64457b1c61862948c134874325722736c19b245 0ff2a3f3f6721265c285a02bbc87f130b161ff77
       - uses: actions/setup-node@v4
         with:
           node-version: 24

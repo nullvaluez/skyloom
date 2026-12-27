@@ -94,7 +94,7 @@ for (const [slug, f] of Object.entries(facts)) {
   const size = (d) => readdirSync(d).reduce((s, x) => { const q = path.join(d, x); return s + (statSync(q).isDirectory() ? size(q) : statSync(q).size); }, 0);
   check(`${slug}: under 6 MB on the wire`, size(dir) < 6e6, `${(size(dir) / 1e6).toFixed(2)} MB`);
   check(`${slug}: enough texels along its longer side`, model.ppm * Math.max(f.lengthM, f.spanM) >= 2800, model.ppm * Math.max(f.lengthM, f.spanM));
-  check(`${slug}: both texture sets`, ['skin-2k', 'skin-4k'].every((s) => existsSync(path.join(dir, s, 'pack.json'))));
+  check(`${slug}: both texture sets, or a shape to paint one on`, model.coat?.body || ['skin-2k', 'skin-4k'].every((s) => existsSync(path.join(dir, s, 'pack.json'))));
 }
 for (const id of IDS.filter((q) => !heroSlug(q))) console.log(`NOTE  ${id} still flies its old model`);
 

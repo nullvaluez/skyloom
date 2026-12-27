@@ -101,7 +101,7 @@ for (const name of readdirSync(work).filter((n) => n.endsWith('.json'))) {
   const welded = src.index.map((i) => to[i]).filter((_, i, a) => { const t = i - (i % 3); return a[t] !== a[t + 1] && a[t + 1] !== a[t + 2] && a[t] !== a[t + 2]; });
   const size = Math.max(0.6, model.length / 40);
   const levels = [];
-  for (const [error, tris] of [[0.016 * size, 30000], [0.12 * size, 7000]]) {
+  for (const [error, tris] of [[(model.id === 'b747' ? 0.024 : 0.016) * size, 30000], [(model.id === 'b747' ? 0.15 : 0.12) * size, 7000]]) {
     const w = error * 8;
     levels.push(MeshoptSimplifier.simplifyWithAttributes(levels.at(-1) ?? welded, pos, 3, attributes, 4, [w, w, w, w * 0.7], null, Math.min(welded.length, tris * 3), error, error > 0.02 ? ['ErrorAbsolute', 'Prune'] : ['ErrorAbsolute'])[0]);
   }

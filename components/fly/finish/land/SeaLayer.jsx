@@ -26,7 +26,7 @@ const STANDS = /^(wp-bridge-|landmark-|landmarks-[a-z]+$|monument-|land-boats|la
 
 /** Moves the sea: its waves, what each body of water is, and the lit shore it mirrors (lib/fly/finish/land/sea-field.js, skyline.js). */
 export function SeaLayer({ runtime, flight }) {
-  const gl = useThree((s) => s.gl), sea = useMemo(() => { const field = new SeaField(); return { field, over: new SeaDrawing(), skyline: new Skyline(field), look: new Vector3(), lamp: new Vector3(), windX: NaN, windZ: 0, shoreAt: -9, stands: new Among(stands), bodiesAt: -9, drift: 0, lane: 0, turn: null, epoch: null }; }, []);
+  const gl = useThree((s) => s.gl), sea = useMemo(() => { const field = new SeaField(); return { field, over: new SeaDrawing(), skyline: new Skyline(field), look: new Vector3(), lamp: new Vector3(), windX: NaN, windZ: 0, shoreAt: -9, shore: -9, stands: new Among(stands), bodiesAt: -9, drift: 0, lane: 0, turn: null, epoch: null }; }, []);
   useEffect(() => {
     sea.field.prepare(gl); sea.quay = new QuayLamps();
     sea.bed = new BedMap(() => runtime.engine?.imagerySource?.getUrl?.(0, 0, 1)?.replace(/\/tile\/\d+\/\d+\/\d+/, '/tile/{z}/{y}/{x}') ?? ''); sea.bed.start(gl);
@@ -76,7 +76,9 @@ export function SeaLayer({ runtime, flight }) {
     // The swell goes by the wind of the report, once that is this place's: the drawn one is still on its way from the last.
     const told = wx?.report, near = (a, b) => Math.abs(a - b) < 0.6, known = !!told?.cell && near(told.cell.lat, lat) && near(told.cell.lon, lon), blows = known && Number.isFinite(told.windMps) && Number.isFinite(told.windDirDeg);
     sea.bed?.update({ known, renderer: gl, now, time: field.time, dt, eye: { x: camera.position.x + anchor.x, z: camera.position.z + anchor.z }, look, high: (camera.position.y - (flight.groundElev ?? 0)) / k, k, lat, lon, day: (Date.now() / 86400000) % 365.25, wind: blows ? told.windMps : wind, windFrom: blows ? told.windDirDeg : (Math.atan2(-sea.windX, sea.windZ) * 180) / Math.PI, clear: clarityAt(lat, lon), anchor, held: !!runtime.worldLoading, wet: (runtime.earthSurface?.nearWaterCells ?? 0) > 0 });
-    sea.odd = !sea.odd; // the shore every other frame, the larger waves in between
+    sea.odd = !sea.odd; // the larger waves every other frame
+    // A sector of the shore is drawn anew after half a second (skyline.js, _due). The eight in view then need sixteen turns a second, however many pictures that is.
+    const shore = runtime.worldLoading || (sea.odd && now - sea.shore > 0.045); if (shore) sea.shore = now;
     field.frame(gl, () => {
       if (bodies) {
         const { u } = field.bodies, material = field.bodies.children[0].material, first = sea.bodiesAt < 0 || runtime.worldLoading;
@@ -87,7 +89,7 @@ export function SeaLayer({ runtime, flight }) {
       if (!low) return;
       const level = (flight.groundElev ?? 0) > 12 ? flight.groundElev : 0, lamp = sea.lamp.fromArray(nightPalette(lat, lon).lamp).multiplyScalar(WAVE_ON ? +(LAMP_WAVE.value.x > 0) : cinemaEnvironment.night);
       const steep = Math.abs(look.y) > 0.7, half = steep ? Math.PI : Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) + 0.25;
-      if (sea.odd || runtime.worldLoading) skyline.update({ renderer: gl, scene, eye: camera.position, anchor, water: level, extra: runtime.land?.kits && sea.quay.update(runtime.land.kits, anchor, level, lamp, now), maps: runtime.groundMaps?.uniforms, ref, yaw: Math.atan2(look.z, look.x), halfView: half, now, roots: [runtime.satBuildings?.object, runtime.satSkyline?.object, runtime.horizonFill?.object, ...sea.stands.list] });
+      if (shore) skyline.update({ renderer: gl, scene, eye: camera.position, anchor, water: level, extra: runtime.land?.kits && sea.quay.update(runtime.land.kits, anchor, level, lamp, now), maps: runtime.groundMaps?.uniforms, ref, yaw: Math.atan2(look.z, look.x), halfView: half, now, roots: [runtime.satBuildings?.object, runtime.satSkyline?.object, runtime.horizonFill?.object, ...sea.stands.list] });
       skyline.place(anchor);
     }, sea.odd);
     if (window.__flyStats) window.__flyStats.sea = { ...field.stats, skyline: skyline.stats, over: sea.over.stats, bed: sea.bed?.stats };

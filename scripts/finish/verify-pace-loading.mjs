@@ -118,8 +118,8 @@ register('../_node-resolve.mjs', import.meta.url);
 }
 // "Has it linked?" is asked in the graphics process only at the start of a frame: anywhere else the answer waits for everything that was sent before.
 {
-  const { installLinks } = await import('../../lib/fly/finish/pace/links.js'), DONE = 0x91b1, asked = [], ready = new Set(), met = [], programs = [], clock = performance.now; let now = 0, busy = false; performance.now = () => now;
-  const gl = { TIMEOUT_EXPIRED: 1, getExtension: () => ({}), fenceSync: () => ({}), deleteSync() {}, clientWaitSync: () => (busy ? 1 : 2), linkProgram() {}, deleteProgram() {}, getProgramParameter: (p, what) => { asked.push(p); now += gl.wait ?? 0; return what === DONE ? ready.has(p) : 7; } };
+  const { installLinks } = await import('../../lib/fly/finish/pace/links.js'), DONE = 0x91b1, asked = [], ready = new Set(), met = [], thrown = [], programs = [], clock = performance.now; let now = 0, busy = false; performance.now = () => now;
+  const gl = { TIMEOUT_EXPIRED: 1, getExtension: () => ({}), fenceSync: () => ({}), deleteSync() {}, clientWaitSync: () => (busy ? 1 : 2), linkProgram() {}, deleteProgram: (p) => { thrown.push(p); }, getProgramParameter: (p, what) => { asked.push(p); now += gl.wait ?? 0; return what === DONE ? ready.has(p) : 7; } };
   const lane = installLinks({ getContext: () => gl, info: { programs } }), make = () => { const p = {}; gl.linkProgram(p); programs.push({ program: p, getUniforms: () => met.push(p) }); return p; }, frame = (ms = 16) => { now += ms; lane.startFrame(false); lane.endFrame(); }, linked = (p) => gl.getProgramParameter(p, DONE);
   frame(); const young = make(); assert.equal(linked(young), false); ready.add(young);
   assert.equal(linked(young), false, 'linked, but its uniforms are not here yet'); assert.equal(met.length, 0); frame(); assert.equal(met.length, 0, 'nor asked for before the card has finished a frame'); frame(); assert.deepEqual(met, [young]); assert.equal(linked(young), true);
@@ -132,6 +132,11 @@ register('../_node-resolve.mjs', import.meta.url);
   { // On a full card the first answer of a turn waits 20 ms, the others are there with it: eight programs must not take eight turns of four seconds.
     const eight = Array.from({ length: 8 }, make); eight.forEach((p) => { ready.add(p); assert.equal(linked(p), false); }); let slow = true; const list = programs.splice(0); programs.push(...list.map((e) => ({ program: e.program, getUniforms: () => { if (slow) { slow = false; now += 20; } e.getUniforms(); } })));
     busy = true; let ms = 0; for (; ms < 9000 && !eight.every((p) => met.includes(p)); ms += 16) { slow = true; frame(); } busy = false; assert.ok(ms < 2500, `eight programs on a full card after ${ms} ms`); }
+  { // Thrown away while it still links: ANGLE would wait for it in the graphics process, and every picture with it (2.9 s over Midtown). It is kept until it has linked.
+    const early = make(), done = make(), old = make(); ready.add(done); gl.deleteProgram(early); gl.deleteProgram(done); assert.ok(thrown.includes(done), 'what has linked goes at once');
+    for (let i = 0; i < 70; i++) frame(); assert.ok(!thrown.includes(early), 'what still links does not'); ready.add(early); for (let i = 0; i < 40; i++) frame(); assert.equal(thrown.filter((p) => p === early).length, 1, 'but once, when it has');
+    for (let i = 0; i < 130; i++) make(); asked.length = 0; gl.deleteProgram(old); for (let i = 0; i < 200; i++) frame(); assert.ok(!asked.includes(old) && !thrown.includes(old), 'one that nobody watches any more is not asked for');
+    now += 31000; frame(); assert.ok(!thrown.includes(old), 'after half a minute it may still link: on a slow PC the ground takes longer'); now += 150000; frame(); assert.ok(thrown.includes(old), 'it goes when it is old enough'); }
   const alone = make(); ready.add(alone); now += 5000; linked(alone); assert.equal(linked(alone), true, 'without frames whoever asks gets it done');
   { // Whoever draws without asking holds the picture, and is named. (Its first other question is the one that waits.)
     const slow = make(); programs.at(-1).name = 'life-table'; gl.wait = 40; assert.deepEqual(lane.heldBy(), []); assert.equal(gl.getProgramParameter(slow, 0x8b86), 7); gl.wait = 0;
@@ -186,6 +191,13 @@ register('../_node-resolve.mjs', import.meta.url);
   const took = async (work) => { const t = now; let done = false; work().finally(() => { done = true; }); while (!done) { for (let i = 0; i < 5; i++) await new Promise((go) => { setImmediate(go); }); if (!done && due.length) { const e = due.shift(); now = Math.max(now, e.at); e.f(); } } return (now - t) / 1000; };
   const tile = (i) => completeTile({ layers: {} }, 14, x + i, y), first = await took(() => Promise.all([0, 1, 2].map(tile))), later = await took(async () => { for (const i of [3, 4, 5]) await tile(i); });
   [globalThis.setTimeout, globalThis.fetch, performance.now] = real; assert.equal(first, 6, 'the first wave waits for the survey'); assert.deepEqual([later, asked], [0, 1], `three tiles more waited ${later} s and asked ${asked - 1} times`);
+}
+// New ground lands one family a picture, at once behind the curtain, and nobody is forgotten.
+{
+  const { Landing } = await import('../../lib/fly/finish/pace/landing.js'), l = new Landing(), went = [], come = (k) => { const t = l.turn(); if (t) t.then(() => went.push(k)); else went.push(k); }, calm = () => new Promise((r) => setTimeout(r));
+  come(0); assert.deepEqual(went, [0], 'before the first picture nobody waits'); l.frame(false); for (let k = 1; k <= 3; k++) come(k); await calm(); assert.deepEqual(went, [0]);
+  l.frame(false); await calm(); assert.deepEqual(went, [0, 1]); l.frame(false); await calm(); assert.deepEqual(went, [0, 1, 2]); l.frame(true); await calm(); assert.deepEqual(went, [0, 1, 2, 3], 'the curtain lets all in'); come(4); assert.deepEqual(went.at(-1), 4);
+  l.frame(false); for (let k = 5; k < 25; k++) come(k); for (let n = 0; n < 16; n++) { l.frame(false); await calm(); } assert.equal(went.length, 25, 'a long line moves two at a time'); come(25); l.dispose(); await calm(); assert.equal(went.at(-1), 25);
 }
 console.log('PASS  loading: the registry, files that come, slow routes that leave lines free, the ground and its twin, programs that are compiled once, time from refresh to refresh');
 process.exit(0);

@@ -81,6 +81,8 @@ function world(rnd) {
   for (const [from, n, index] of [[0, 12], [12, 30], [0, 9, [0, 1, 2, 2, 1, 3]], [0, Infinity]]) { const g = new T.BufferGeometry().setAttribute('aPoint', new T.InterleavedBufferAttribute(list, 4, 0)); g.setDrawRange(from, n); if (index) g.setIndex(index); const m = place(new T.Mesh(g, paint)); m.frustumCulled = m.castShadow = false; others.push(m); }
   const wire = place(new T.Mesh(box(), new T.MeshBasicMaterial({ wireframe: true }))); wire.geometry.setDrawRange(0, 12); others.push(wire);
   const multi = place(new T.Mesh(new T.BoxGeometry(2, 2, 2), Array.from({ length: 6 }, (_, i) => (i % 2 ? facade.clone() : new T.MeshPhysicalMaterial({ clearcoat: 0.5, color: i * 1000 }))))); multi.geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(72).fill(1), 3)); others.push(multi);
+  // Lacquer, silk and brushed metal: what live aircraft and one's own are made of. The last one has a map that only three knows.
+  for (const more of [{ clearcoat: 0.5, clearcoatRoughness: 0.2 }, { clearcoat: 1 }, { sheen: 1, sheenColor: 0x223344 }, { iridescence: 0.4 }, { anisotropy: 0.5, anisotropyRotation: 1 }, { clearcoat: 0.3, clearcoatMap: tex() }]) others.push(place(new T.Mesh(box(), new T.MeshPhysicalMaterial({ color: 0x8899aa, ...more }))));
   // Two that share a buffer, one of which goes away again and again (homes and their guests).
   const host = place(new T.Mesh(new T.BoxGeometry(2, 1, 1), new T.MeshStandardMaterial({ color: 0x88aa22 }))), guest = place(new T.Mesh(new T.BoxGeometry(1, 2, 1), new T.MeshStandardMaterial({ color: 0x22aa88 })));
   guest.geometry.setAttribute('uv', host.geometry.attributes.uv); guest.frustumCulled = host.frustumCulled = guest.castShadow = host.castShadow = false; others.push(host, guest); // no shadow: three's one depth material takes a picture along or not, whoever came first
@@ -119,7 +121,8 @@ function change(w, rnd) {
   else if (n === 26) { const { uv } = w.host.geometry.attributes; uv.setX(1, rnd()); uv.needsUpdate = true; if (rnd() < 0.4) w.host.material = new T.MeshLambertMaterial({ map: w.tex(), color: 0x112233 }); }
   else if (n === 27) { const o = pick([...w.chunks, ...w.tiles]); o.renderOrder = Math.floor(rnd() * 3) - 1; }
   else if (n === 22) { const o = pick(w.others.filter((x) => x.userData.pieces)); o._multiDrawCount = Math.floor(rnd() * 5); o._multiDrawStarts[1] = 3 * Math.floor(rnd() * 8); }
-  else { const o = pick(w.others.filter((x) => x.material?.isMaterial)); o.material.opacity = rnd(); if (o.material.uniforms?.uA) o.material.uniforms.uA.value = rnd(); }
+  else { const o = pick(w.others.filter((x) => x.material?.isMaterial)); o.material.opacity = rnd();
+    if (o.material.isMeshPhysicalMaterial) { const m = o.material; m.specularIntensity = rnd(); m.specularColor.setRGB(rnd(), 1, 1); m.ior = 1 + rnd(); if (m.clearcoat > 0) m.clearcoatRoughness = rnd(); if (m.anisotropy > 0) m.anisotropyRotation = rnd(); if (rnd() < 0.3) m.clearcoat = rnd() < 0.5 ? 0 : rnd(); } if (o.material.uniforms?.uA) o.material.uniforms.uA.value = rnd(); }
 }
 
 const empty = (d) => (d.call.includes('Elements') ? d.args[1] : d.args[2]) === 0; // three asks for no pieces only by itself
@@ -185,6 +188,39 @@ check(`every draw equal, ${SEEDS} worlds of ${FRAMES} frames, ${total} draws; ${
 check('nothing is bound that has been deleted', faults === 0, `${faults} times`);
 // This world shows every material to the canvas and to a target and switches lights: far more changes than the game makes.
 check('a good part takes the short way', short > 0.25 * long, `${short} short, ${long} long`);
+
+// Full-screen triangles between the renders of a world (finish/image/quad.js and its like): a render of one is its draw alone, and what is not that simple goes three's way.
+{
+  let bad = null, quads = 0, slow = 0; const seen = new Set();
+  for (let seed = 1; seed <= 6 && !bad; seed++) {
+    const rnd = random(seed * 104729), w = world(rnd), a = make(false), b = make(true), camera = new T.PerspectiveCamera(60, 16 / 9, 0.1, 2000), flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), same = handles();
+    camera._reversedDepth = true; camera.updateProjectionMatrix(); flat._reversedDepth = rnd() < 0.5; flat.updateProjectionMatrix();
+    const lane = installScene(b.renderer, w.scene), shared = { uTime: { value: 0 }, uRow: { value: [new T.Vector2(1, 2), new T.Vector2(3, 4)] }, uFar: { value: [new T.Vector3(1, 2, 3), new T.Vector3()] }, uTint: { value: [new T.Color(1, 0, 0), new T.Color(0, 1, 0)] }, uFour: { value: [new T.Vector4(), new T.Vector4(1, 1, 1, 1)] }, uNumbers: { value: new Float32Array(8) } };
+    const sides = [a, b].map(() => ({ one: new T.WebGLRenderTarget(64, 64, { type: T.HalfFloatType }), small: new T.WebGLRenderTarget(16, 16), mip: new T.WebGLRenderTarget(32, 32, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }) }));
+    const triangle = new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+    const quad = (i) => { const own = { uK: { value: i }, uFrom: { value: null } }, material = new T.RawShaderMaterial({ glslVersion: T.GLSL3, uniforms: { ...shared, ...own }, blending: T.NoBlending, depthTest: false, depthWrite: false, vertexShader: 'in vec3 position;void main(){gl_Position=vec4(position,1.);}',
+      fragmentShader: `precision highp float;uniform float uTime;uniform vec2 uRow[2];uniform vec3 uFar[2];uniform vec3 uTint[2];uniform vec4 uFour[2];uniform vec4 uNumbers[2];uniform float uK;uniform sampler2D uFrom;out vec4 c;void main(){c=vec4(${i}.);}` }), scene = new T.Scene(), mesh = new T.Mesh(triangle, material); scene.matrixWorldAutoUpdate = false; mesh.frustumCulled = false; scene.add(mesh); return { scene, material, mesh, own }; };
+    const Q = Array.from({ length: 5 }, (_, i) => quad(i % 3)); // two pairs share a program
+    for (let frame = 0; frame < 24 && !bad; frame++) {
+      for (let i = Math.floor(rnd() * 3); i > 0; i--) change(w, rnd);
+      const plan = Array.from({ length: 9 }, () => [Math.floor(rnd() * 5), Math.floor(rnd() * 4), rnd() < 0.15, rnd()]), n = Math.floor(rnd() * 9), v = rnd();
+      if (n === 0) shared.uTime.value = v; else if (n === 1) shared.uRow.value[1].x = v; else if (n === 2) shared.uFar.value[0].z = v; else if (n === 3) shared.uTint.value[1].b = v; else if (n === 4) shared.uFour.value[0].w = v; else if (n === 5) shared.uNumbers.value[3] = v;
+      else if (n === 6) shared.uFour.value = [new T.Vector4(v), new T.Vector4()]; else if (n === 7) Q[2].material.needsUpdate = true; else Q[1].mesh.onBeforeRender = v < 0.5 ? () => { Q[1].own.uK.value = v; } : T.Object3D.prototype.onBeforeRender;
+      const fresh = rnd() < 0.3 ? w.tex(2) : null; camera.position.x = frame * 0.1; camera.updateMatrixWorld();
+      [a, b].forEach((r, side) => {
+        r.draws.length = 0; const T3 = sides[side];
+        plan.forEach(([q, t, clear, x], i) => {
+          const target = [T3.one, T3.small, T3.mip, null][t]; Q[q].own.uK.value = x; Q[q].own.uFrom.value = i % 2 ? (target === T3.one ? T3.small.texture : T3.one.texture) : fresh;
+          r.renderer.autoClear = clear; r.renderer.setRenderTarget(target); r.renderer.render(Q[q].scene, flat); r.renderer.autoClear = true;
+          if (i === 4) { r.renderer.setRenderTarget(T3.one); r.renderer.render(w.scene, camera); }
+        });
+      });
+      bad = compare(a.draws, b.draws, `quads, seed ${seed} frame ${frame}`, same);
+    }
+    quads += b.lane.stats.quads; slow += b.lane.stats.long; lane.dispose();
+  }
+  check(`full-screen triangles between worlds, ${quads} of them by their draw alone`, !bad && quads > 200, bad ?? `${quads} quads, ${slow} long`);
+}
 
 // An index that lives on the card only (LANDMARKS' towers, the carrier): no array says its kind, so it says it itself. A part of it is drawn, of 16 and of 32 bits.
 {

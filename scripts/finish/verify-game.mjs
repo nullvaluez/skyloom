@@ -12,6 +12,7 @@ const kept = new Map();
 const localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
 globalThis.localStorage = globalThis.window.localStorage = localStorage; // node has one of its own, without a memory
 const { AIRFRAMES } = await imp('finish/flight/airframes.js');
+const { AIRLINERS } = await imp('finish/aircraft/airliners.js');
 const { FlightModel } = await imp('flight-model.js');
 const { resolveAircraft } = await imp('player-aircraft.js');
 const { DESTINATIONS } = await imp('destinations.js');
@@ -24,7 +25,7 @@ const { RULES, Run, crossing, medalFor, nextMedal, paceCall } = await imp('finis
 const { Pace, Recorder, Trace } = await imp('finish/game/ghost.js');
 const saves = await imp('finish/game/saves.js');
 const records = await imp('finish/game/records.js');
-const { HEARTS, LINES, heartsNear, lineNear, ALL_LINES, UNSEEN } = await imp('finish/game/catalog.js');
+const { HEARTS, LINES, LANDINGS, heartsNear, lineNear, ALL_LINES, UNSEEN } = await imp('finish/game/catalog.js');
 const { layFirstMinute } = await imp('finish/game/first-minute.js');
 const { clearView } = await imp('finish/game/clear-view.js');
 const { clock, exact } = await imp('finish/game/clock.js');
@@ -107,6 +108,7 @@ const files = readdirSync(path.join(import.meta.dirname, '../../lib/fly/finish/g
 check('every line in the catalogue has its file', ALL_LINES.every((l) => files.includes(`${l.id}.json`)) && files.length === ALL_LINES.length, `${files.join(' ')}${UNSEEN.length ? `; kept back: ${UNSEEN.join(' ')}` : ''}`);
 const places = [...new Set(LINES.map((l) => l.place))];
 check('every aircraft has one line at every place that has any', places.every((p) => Object.keys(AIRFRAMES).every((ac) => ALL_LINES.filter((l) => l.place === p && l.craft.includes(ac)).length === 1)), places.join(' '));
+check('every airliner of live traffic has a landing with a story', Object.keys(AIRLINERS).every((ac) => LANDINGS.some((l) => l.craft.includes(ac))));
 const table = [];
 for (const entry of LINES) {
   const file = JSON.parse(readFileSync(path.join(import.meta.dirname, `../../lib/fly/finish/game/courses/${entry.id}.json`)));

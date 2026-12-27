@@ -4,7 +4,8 @@ import { immersiveOn } from '@/lib/fly/immersive';
 import { stylizedEarthOn } from '@/lib/fly/stylized-earth';
 
 import { useEffect, useMemo, useRef } from 'react';
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
+import { useAfterFrame } from '@/components/fly/finish/pace/use-after';
 import { WebGLRenderTarget } from 'three';
 import { wrap } from 'comlink';
 import { SatBuildingEngine } from '@/lib/fly/toy-world/sat-building-engine';
@@ -272,7 +273,7 @@ export function SatBuildingLayer({ runtime, flight }) {
     });
   }, [engine]);
 
-  useFrame(({ clock }) => {
+  useAfterFrame(({ clock }) => {
     nowRef.current = clock.elapsedTime;
     const eyeAgl = eyeAglVis(runtime, flight); // R24 B (GROUND_VIS)
     // Windows light up as the sun goes down (runtime.sun is the R13 day cycle,
@@ -313,7 +314,7 @@ export function SatBuildingLayer({ runtime, flight }) {
       window.__flyStats.satBuildings = engine.stats;
       if (CITY_FACADES_ON) window.__flyStats.cityFacades = cityFacadesState();
     }
-  }, -47);
+  }, -47, 'satBuildings');
 
   return (
     <>

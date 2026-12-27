@@ -5,7 +5,7 @@ import { oneRevealOn } from '@/lib/fly/one-reveal';
 import { behindCurtain } from '@/lib/fly/one-reveal-state';
 
 import { useEffect, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useAfterFrame } from '@/components/fly/finish/pace/use-after';
 import { Vector3 } from 'three';
 import { wrap } from 'comlink';
 import { SatSkylineEngine } from '@/lib/fly/toy-world/sat-skyline-engine';
@@ -127,6 +127,7 @@ export function SatSkylineLayer({ runtime, flight }) {
     }
     if (extra.length) engine.setWorker(api, extra.map((e) => e.a));
     else engine.setWorker(api);
+    engine.setDisposers([worker, ...extra.map((e) => e.w)].map((w) => () => w.terminate()));
     // Give terrain and the local city first use of imagery bandwidth. Once
     // both are present the curtain may still be waiting for GPU programs.
     // Prepare resident roofs during that wait at the existing busy-ring rate.
@@ -171,7 +172,7 @@ export function SatSkylineLayer({ runtime, flight }) {
     });
   }, [engine]);
 
-  useFrame(({ clock, camera, size }) => {
+  useAfterFrame(({ clock, camera, size }) => {
     const t = clock.elapsedTime;
     // WORLD PASS C (REACH): the camera's focal length in CSS px and the coastal
     // reflection's target (stream off: one latched boolean read, nothing else).
@@ -219,7 +220,7 @@ export function SatSkylineLayer({ runtime, flight }) {
       window.__flyStats.satSkyline = engine.stats;
       window.__flyStats.satSkylineMix = getSatSkyline(); // live hole radius + fade
     }
-  }, -45);
+  }, -45, 'satSkyline');
 
   return <primitive object={engine.object} />;
 }

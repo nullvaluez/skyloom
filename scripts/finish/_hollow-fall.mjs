@@ -7,7 +7,7 @@ import { workerText } from '../../lib/fly/finish/arrival/worker-text.js';
  */
 const file = (path) => fs.readFileSync(new URL(`../../public${path}`, import.meta.url));
 
-export async function hollow({ place, ms, craft = 'vector', seconds = 12, ready = 7, script = () => {}, fps = 60, tiles = true, size = [5120, 1440] }) {
+export async function hollow({ place, ms, craft = 'vector', seconds = 12, ready = 7, script = () => {}, fps = 60, tiles = true, late = false, jump = false, size = [5120, 1440] }) {
   const said = [], faults = [], veiled = [], seen = [], sources = new Map(), given = new Map(), asked = [], values = {}; let whole = false, next = null, clock = 0, drawing = null, shot = {};
   const checks = (name, args) => { for (const v of args.flatMap((a) => (a?.length != null && typeof a !== 'string' ? [...a] : [a]))) if (typeof v === 'number' && !Number.isFinite(v)) { faults.push(`${name} is given ${v}`); return; } };
   const uniforms = (p) => [...p.shaders.map((s) => s.text).join('\n').matchAll(/uniform\s+\w+\s+([^;]+);/g)].flatMap((m) => m[1].split(',').map((n) => n.trim().replace(/\[.*$/, ''))).filter((n, i, all) => all.indexOf(n) === i);
@@ -30,12 +30,12 @@ export async function hollow({ place, ms, craft = 'vector', seconds = 12, ready 
   };
   const answer = (bytes, json) => ({ ok: true, status: 200, headers: new Map(), blob: async () => ({ size: 9000, type: 'image/png', slice: () => ({}), arrayBuffer: async () => bytes }), json: async () => json });
   const fetch_ = async (url) => { asked.push(url); if (url === 'https://tiles.openfreemap.org/planet') return answer(null, { tiles: ['https://tiles.openfreemap.org/planet/now/{z}/{x}/{y}.pbf'] }); if (!url.startsWith('http://game')) { if (!tiles) throw new Error('no line'); return answer(new ArrayBuffer(0)); } const b = file(new URL(url).pathname); return answer(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
-  const run = new Function('self', 'fetch', 'OffscreenCanvas', 'FontFace', `return ${workerText()}`); run(self, fetch_, Offscreen, class { load() { return Promise.resolve(); } });
+  const run = new Function('self', 'fetch', 'OffscreenCanvas', 'FontFace', `return ${workerText(jump)}`); run(self, fetch_, Offscreen, class { load() { return Promise.resolve(); } });
   const say = (data) => self.onmessage({ data });
-  say({ canvas: { width: 0, height: 0, getContext: () => gl, addEventListener() {} }, size, base: 'http://game/', place, ms, craft });
+  say({ canvas: { width: 0, height: 0, getContext: () => { said.push({ at: clock, opened: asked.length }); return gl; }, addEventListener() {} }, card: !late, size, base: 'http://game/', place, ms, craft, ...(jump && { kind: 'jump' }) });
   const settle = () => new Promise((r) => { setTimeout(r, 0); });
   for (let i = 0; i < seconds * fps; i++) {
-    clock = i / fps; script(clock, say, shot); if (ready != null) { say({ p: Math.min(1, clock / ready) }); if (clock >= ready) say({ ready: true }); }
+    clock = i / fps; script(clock, say, shot); if (ready != null && !jump) { say({ p: Math.min(1, clock / ready) }); if (clock >= ready) say({ ready: true }); }
     if (i % 6 === 0) await settle(); const f = next; next = null; f?.(clock * 1000 + 100); seen.push({ t: clock, s: shot.s, high: shot.high, box: values.uKind, values: { ...values } });
   }
   return { said, veiled, faults: [...new Set(faults)], seen, asked, self };

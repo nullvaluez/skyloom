@@ -44,7 +44,7 @@ function held(id, n, rh, v = 175) {
   return L;
 }
 
-check('every aircraft has a row', AERO_IDS.length === 15 && Object.keys(AIRFRAMES).every((id) => AERO_IDS.includes(id)));
+check('every aircraft has a row', AERO_IDS.length === 27 /* fifteen and the twelve airliners of 26 December */ && Object.keys(AIRFRAMES).every((id) => AERO_IDS.includes(id)));
 for (const id of AERO_IDS) {
   const { wing, tip, span } = aeroOf(id);
   assert.ok(wing[0][0] < wing[1][0] && wing[1][0] < wing[2][0] && wing.every(([, le, te]) => te > le) && Math.abs(span - 2 * tip[0]) < 1e-6, id);

@@ -54,7 +54,7 @@ for (const a of PLAYER_AIRCRAFT) {
     const { position, _rig: rig } = o.geometry.attributes;
     const disc = /prop/i.test(o.name + o.parent?.name);
     for (let i = 0; i < position.count; i++) {
-      const part = rig ? parts[Math.round(rig.getX(i) * 255)] : '';
+      const part = rig ? parts[Math.round(rig.getX(i) * (rig.normalized ? 255 : 1))] : '';
       if (/gear|leg|wheel|door/.test(part)) continue; // wheels.js has the wheels
       const v = new Vector3().fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
       (disc || /prop|blades/.test(part) ? blades : points).push([v.x * c + v.z * s, v.y * fix.scale, -v.x * s + v.z * c]);

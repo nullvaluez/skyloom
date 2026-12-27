@@ -62,6 +62,8 @@ const _siteProbe = { x: 0, z: 0 };
 const _selected = new Set();
 const _wind = { x: 0, z: 0 };
 const _color = new Color();
+const _colors = new Map(); // a dozen class colours: their text is read once, not for every contact in every picture
+const colorOf = (text) => { let c = _colors.get(text); if (c === undefined) _colors.set(text, (c = new Color(text))); return c; };
 const _fog = new Color(SKY.fogColor);
 const _dotFog = new Color();
 // Satellite far-LOD dots recede toward the LIVE haze with TRUE range (see the loop).
@@ -416,7 +418,7 @@ export function TrafficLayer({ runtime, flight, origin }) {
         // Anything carrying its own vertex colors — a swapped-in GLB or a
         // round-15 baked-livery primitive — tints WHITE so classification can
         // never repaint a hull. Only the `unknown` blob stays class-colored.
-        _color.set(mesh._painted ? '#ffffff' : it.meta?.color || '#9ca3af');
+        _color.copy(colorOf(mesh._painted ? '#ffffff' : it.meta?.color || '#9ca3af'));
         // Round 13 Phase 2: lift the hull out of black over dark ground, BEFORE
         // the stale fog-lerp (so ghosting still dims relative to the lifted base)
         if (hullGain !== 1) _color.multiplyScalar(hullGain);
@@ -442,7 +444,7 @@ export function TrafficLayer({ runtime, flight, origin }) {
       } else {
         if (billboardsUsed >= TRAFFIC.maxBillboards) continue;
         const quiet=quietTraffic&&it.hex!==focusedHex;
-        _color.set(quiet?'#d7e0e6':it.meta?.color || '#9ca3af');
+        _color.copy(colorOf(quiet?'#d7e0e6':it.meta?.color || '#9ca3af'));
         // Satellite: far dots recede into the haze with range (drawn after the
         // cloud composite they no longer vanish against the day sky, and a
         // sky full of equal dots reads as a starfield — user, live review).

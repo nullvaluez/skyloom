@@ -130,6 +130,43 @@ for (const id of cabins.filter((n) => rowOf(LAMPS, n).dome > 0.05)) {
   for (const f of heard.webglcontextlost ?? []) f(); const again_ = hairOf(gl); again_.catch(() => {});
   check('and are drawn again after a lost context', again_ !== first && /restored = \(\) => \{ live\?\.canopy\?\.comb\(gl\);/.test(readFileSync(path.join(root, 'components/fly/finish/cockpit/CockpitView.jsx'), 'utf8')));
 }
+// The arms have weight and the hands fly: late, one swing, then still; never in another place at once, alike at every frame rate.
+if (existsSync(path.join(root, 'public/finish/cockpit/vector2.bin'))) {
+  const { Flyer, Hands } = await load('cockpit/hands.js'), { info } = await unpackInterior(readFileSync(path.join(root, 'public/finish/cockpit/vector2.bin'))), names = Object.keys(info.parts), ramp = (a, b, t) => clamp((t - a) / (b - a), 0, 1);
+  const run = (fps) => {
+    const hands = Hands.of(info, names), flyer = new Flyer(), M = names.map(() => new Matrix4()), out = { x: 0, y: 0, spool: 0 }, o = { at: [], step: 0, most: 0, end: 0, stick: [], rest: 0 }; let was = null, events = 0;
+    for (let i = 0; i <= 9 * fps; i++) { // a hard turn from 1 to 4 s, wheels on the runway at 6 s
+      const t = i / fps, dt = 1 / fps, on = ramp(1, 1.25, t) - ramp(4, 4.25, t), aileron = ramp(1, 1.05, t) - ramp(1.35, 1.45, t) - ramp(4, 4.05, t) + ramp(4.35, 4.45, t), land = !events && t >= 6;
+      if (land) events++;
+      const s = { n: 1 + 6 * on, ny: 0, ax: 0, p: 4 * aileron, buffet: 0, turb: 0, ride: { load: 0 }, surf: { aileron, elevator: 0.5 * on }, events: land ? [{ type: 'touchdown', sink: 2 }] : [] };
+      flyer.fly({ stickX: t > 1 && t < 4 ? 1 : 0, stickY: 0, throttle: 0.6, burner: 0 }, s, dt, out);
+      hands.step(dt, M, { throttle: new Matrix4(), stick: new Matrix4(), load: s.n, tremble: 0, share: 1, s, breath: 0 });
+      const g = hands.right.give; if (was) o.step = Math.max(o.step, (Math.hypot(g.x - was[0], g.y - was[1], g.z - was[2]) * fps) / 60); was = g.toArray(); o.most = Math.max(o.most, g.length());
+      if (Math.abs((t * 10) % 1) < 1e-6 || i % (fps / 10) === 0) { o.at.push(g.y); o.stick.push(out.x); }
+      if (t > 5.4 && t < 6) o.rest = Math.max(o.rest, g.length()); if (t > 7.6) o.end = Math.max(o.end, g.length());
+    }
+    return o;
+  };
+  const runs = [30, 60, 120].map(run), [, r] = runs, far = Math.max(...r.at.map((y, i) => (i > 59 && i < 64 ? 0 : Math.max(...runs.map((q) => Math.abs(q.at[i] - y)))))); // the knock itself comes a picture earlier or later
+  check('an arm sinks under a load, is knocked by the wheels and lies still again', Math.min(...r.at.slice(15, 40)) < -0.010 && Math.min(...r.at.slice(60, 66)) < -0.008 && r.most < 0.03 && r.rest < 0.002 && r.end < 0.0015, `deepest ${(1e3 * Math.min(...r.at.slice(15, 40))).toFixed(1)} mm in the turn, ${(1e3 * Math.min(...r.at.slice(60, 66))).toFixed(1)} on the wheels, ${(1e3 * r.end).toFixed(2)} at the end`);
+  check('an arm is never in another place at once, alike at 30, 60 and 120 pictures a second', r.step < 0.0045 && far < 0.0025, `largest step ${(1e3 * r.step).toFixed(2)} mm, apart ${(1e3 * far).toFixed(2)} mm`);
+  const lies = (bank) => { const hands = Hands.of(info, names), M = names.map(() => new Matrix4()), s = { n: 1, ny: 0, ax: 0, p: 0, bank, buffet: 0, turb: 0, ride: { load: 0 }, surf: {}, events: [] }; for (let i = 0; i < 180; i++) hands.step(1 / 60, M, { throttle: new Matrix4(), stick: new Matrix4(), load: 1, tremble: 0, share: 1, s }); const { elements: q } = M[names.indexOf('l-palm')], [x, y, z] = info.parts['l-index1'].at; return [q[0] * x + q[4] * y + q[8] * z + q[12] - x, hands.left.give.x]; }, [[r90, arm90], [l90]] = [lies(Math.PI / 2), lies(-Math.PI / 2)];
+  check('on its side the aircraft lets the arm hang toward the lower wing, and the hand gives with it', arm90 > 0.008 && r90 > 0.0015 && r90 < 0.008 && l90 < -0.0015, `arm ${(1e3 * arm90).toFixed(1)} mm, hand ${(1e3 * r90).toFixed(1)} and ${(1e3 * l90).toFixed(1)} mm`);
+  check('the hand on the stick leads the roll, lets go while the turn lasts, and stops it with the other side', Math.max(...r.stick.slice(10, 14)) > 0.7 && Math.abs(r.stick[30]) < 0.4 && Math.min(...r.stick.slice(40, 46)) < -0.5, `${r.stick.slice(9, 16).map((x) => x.toFixed(1)).join(' ')} .. ${r.stick[30].toFixed(2)} .. ${r.stick.slice(40, 46).map((x) => x.toFixed(1)).join(' ')}`);
+}
+// The hand beside the levers rides on them and the other one on stick or wheel: a captain has his throttles on the right.
+{
+  const { Hands } = await load('cockpit/hands.js'), wrong = [], stretched = []; let seen = 0;
+  for (const id of cabins.filter((n) => n.endsWith('2'))) {
+    const { info } = await unpackInterior(readFileSync(path.join(root, 'public/finish/cockpit', `${id}.bin`))), names = Object.keys(info.parts), hands = Hands.of(info, names); if (!hands) continue; seen++;
+    const M = names.map(() => new Matrix4()), at = (side) => info.parts[`${side}-palm`].at[0], levers = Math.abs(at('r') - info.parts.throttle.at[0]) < Math.abs(at('l') - info.parts.throttle.at[0]) ? 'r' : 'l', other = levers === 'r' ? 'l' : 'r', moved = (side) => M[names.indexOf(`${side}-palm`)].elements[14];
+    for (let i = 0; i < 60; i++) hands.step(1 / 60, M, { throttle: new Matrix4().makeTranslation(0, 0, -0.07), stick: new Matrix4(), load: 1, tremble: 0 });
+    if (Math.abs(moved(levers) + 0.07) > 0.004 || Math.abs(moved(other)) > 0.004) wrong.push(`${id}: ${levers} ${moved(levers).toFixed(3)}, ${other} ${moved(other).toFixed(3)}`);
+    const arm = names.indexOf(`${levers}-arm`), long = arm < 0 ? 1 : Math.cbrt(M[arm].determinant()); if (Math.abs(long - 1) > 0.14) stretched.push(`${id} ${long.toFixed(2)}`);
+  }
+  check('the hand beside the levers holds them, the other one flies', seen > 0 && wrong.length === 0, wrong.join('; ') || `${seen} cabins`);
+  check('a pushed throttle takes the elbow along instead of stretching the sleeve', stretched.length === 0, stretched.join() || 'within 14 %');
+}
 // A file's name says which edition it is, so that its pictures are asked for beside its mesh.
 const files = readdirSync(path.join(root, 'public/finish/cockpit')).filter((n) => n.endsWith('.bin') && n !== 'font.bin').map((n) => n.slice(0, -4)), odd = [], unlit = [];
 for (const id of files) {

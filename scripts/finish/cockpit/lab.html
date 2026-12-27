@@ -39,7 +39,7 @@ const cam = new THREE.OrthographicCamera();
 const q = new THREE.Quaternion(), e = new THREE.Euler();
 const body = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.03, -39 * D, 0, 'YXZ'));
 const run = { origin: { anchor: new THREE.Vector3() }, seat: { active: true, body, head: new THREE.Quaternion(), eyeShift: new THREE.Vector3(), fovDeg: 47, yaw: 0, pitch: 0, zoom: 0 }, cockpit: { active: true }, pilot: {}, flight: { latDeg: 40.72, cfg: {} }, cinemaEnvironment: { exposure: 1 }, geo: { x: -74.02, y: 40.72 }, nearestPoi: 'HOBOKEN', sun: { nowMs: Date.parse('2026-09-22T20:35:00Z') },
-  flightState: { tas: 180, pos: new THREE.Vector3(0, 975, 0), agl: 960, vel: new THREE.Vector3(113, .5, -140), heading: 39 * D, n: 1, throttle: .55, reheat: 0, gamma: 0.003, track: 39 * D, mach: .53, spool: .62, surf: { gear: 0 }, stick: { x: 0, y: 0 }, oat: 282 },
+  flightState: { buffet: 0, transonic: 0, turb: 0, race: 0, wake: 0, events: [], phase: 'air', tas: 180, pos: new THREE.Vector3(0, 975, 0), agl: 960, vel: new THREE.Vector3(113, .5, -140), heading: 39 * D, n: 1, throttle: .55, reheat: 0, gamma: 0.003, track: 39 * D, mach: .53, spool: .62, surf: { gear: 0, flap: 0, slat: 0, brake: 0, rudder: 0 }, stick: { x: 0, y: 0 }, oat: 282 },
   poiSlots: [], traffic: { items: [] }, sky: { air: { inCloud: 0, sunEye: 1, tempC: 9, rain: 0, snow: 0, humid: .5, turb: 0, flash: { power: 0, dir: [0, 1, 0], color: [.75, .85, 1] } }, light: {}, windX: 5, windZ: 0 } };
 let it, id;
 function match(env) {

@@ -27,7 +27,7 @@ function skinAt({ meshes, still, unit }, z, up, x = 0.031) {
   return best;
 }
 
-check('all fifteen aircraft are here', TYPES.length === 15, TYPES.length);
+check('all aircraft are here, the fifteen and the twelve airliners', TYPES.length === 27, TYPES.length);
 for (const id of TYPES) {
   const at = `../../public/finish/aircraft/${heroSlug(id)}/${heroSlug(id)}`, file = readFileSync(new URL(`${at}.glb`, import.meta.url));
   const { unit, parts } = JSON.parse(readFileSync(new URL(`${at}.json`, import.meta.url)));

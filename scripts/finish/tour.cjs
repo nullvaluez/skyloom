@@ -36,7 +36,7 @@ const PLACES = { newyork: [40.70, -74.02, 420, 30], carrier: [40.468, -73.728, 2
   let step = 'boot';
   const fault = (kind, text) => { const e = { step, kind, text: text.slice(0, 700) }; if (!report.errors.some((x) => x.text === e.text)) { report.errors.push(e); console.log(`  ${kind} in ${step}: ${e.text.slice(0, 220)}`); } };
   page.on('pageerror', (e) => fault('page error', e.stack || e.message));
-  page.on('console', (m) => { if (m.type() === 'error') fault('console', m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' || /program not valid|Shader Error|INVALID_(OPERATION|VALUE|ENUM)/.test(m.text())) fault('console', m.text()); }); // a program that does not link is only a warning to Chrome, and the thing it draws is missing
   page.on('response', (r) => { if (r.status() >= 400 && r.url().startsWith(url)) fault(`answer ${r.status()}`, r.url()); });
   if (a.at) await page.addInitScript((shift) => { const D = Date; window.Date = class extends D { constructor(...x) { if (x.length) super(...x); else super(D.now() + shift); } static now() { return D.now() + shift; } }; }, Date.parse(a.at) - Date.now());
   await page.addInitScript(({ fresh, calm }) => {

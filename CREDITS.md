@@ -170,3 +170,7 @@
 ## Water
 
 The wave fields in `public/materials/water/wave-fields-v1.rgba` are original Skyloom assets made in Blender 5.0.1 with `scripts/bake-ocean.py`. They may be redistributed under the project MIT license. No external image or simulation data was used.
+
+## The launch at Cape Canaveral (FINISH_ROCKET)
+
+`public/finish/rocket/*.bin` (vehicle, pad with its tower, landing place) are our own design, written by `art/finish/rocket/build.py` in Blender; no real vehicle, brand or livery. The roar and the noise of the smoke are computed in the page (`lib/fly/finish/rocket/sound.js`, `billow.js`).

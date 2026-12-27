@@ -2,6 +2,7 @@
 /* eslint-disable react-hooks/immutability -- runtime and the shared uniforms are the scene's imperative bus. */
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
+import { useAfterFrame } from '@/components/fly/finish/pace/use-after';
 import { DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, MathUtils, Mesh, NoColorSpace, RedFormat, RGBAFormat, SRGBColorSpace, Texture, Vector4 } from 'three';
 import { registerBuildingLayer } from '@/lib/fly/building-contact';
 import { cinemaEnvironment } from '@/lib/fly/cinema-frame';
@@ -204,7 +205,7 @@ export function HomesLayer({ runtime, flight }) {
   }, [flight, gl, homes, runtime]);
 
   // Streaming, with the other ground layers.
-  useFrame(({ clock, camera }, dt) => {
+  useAfterFrame(({ clock, camera }, dt) => {
     const t0 = performance.now(), { engine, vel } = homes, to = camera.matrixWorld.elements, p = flight.pos, k = mercatorScale(flight.latDeg ?? 0), last = homes.last;
     if (!engine) return;
     if (last && dt > 1e-4) { const vx = (p.x - last[0]) / dt, vz = (p.z - last[1]) / dt, jump = Math.hypot(vx, vz) > 4000 * k, a = Math.min(1, dt / 0.4); vel[0] = jump ? 0 : vel[0] + (vx - vel[0]) * a; vel[1] = jump ? 0 : vel[1] + (vz - vel[1]) * a; }
@@ -214,7 +215,7 @@ export function HomesLayer({ runtime, flight }) {
     if (engine.low) homes.supply.update({ x: p.x, z: p.z, vx: vel[0], vz: vel[1], heading: flight.heading, look: Math.atan2(-to[8], to[10]), k, reach: FAR.gone, photo: homes.photo, now: clock.elapsedTime });
     if (window.__flyStats) window.__flyStats.homes = engine.stats;
     homes.spent = performance.now() - t0;
-  }, -45);
+  }, -45, 'homes');
 
   // After every camera rig and NATURE's height maps, before the shadow maps.
   useFrame(({ camera, clock }, dt) => {

@@ -14,7 +14,7 @@ const PAD = [[' ', 'A'], ['escape', 'B'], ['c', 'X'], ['v', 'Y'], ['arrowleft', 
 
 /** Everything a replay shows over its picture: the dark at the start, one line, and the keys while a hand moves. */
 export function FilmBar({ replay }) {
-  const state = useSyncExternalStore(replay.subscribe, () => replay.state, () => 'off');
+  const state = useSyncExternalStore(replay.subscribe, () => (replay.quiet ? 'off' : replay.state), () => 'off'); // quiet: SPOTTERS makes a print of it
   const clip = useSyncExternalStore(replay.subscribe, () => replay.clip.state, () => 'off');
   return (
     <>

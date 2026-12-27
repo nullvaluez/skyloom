@@ -76,7 +76,7 @@ def extras(M, f, body, IN, OUT):
     if not f['tail'].get('alt'): STAB = Foil((0, H['y'], H['le']), (b, H['y'] + b * H['dihedral'], H['le'] + b * H['sweep']), H['root'], H['tip'], .10, .085, (0, 1, 0), crop=(.955, .38)); wicks(M, STAB, a, (.60, .76, .90), .20 * k, .007)
     for e in La['engines']:                                       # a strake on the inner shoulder of a big cowl keeps the flow on the wing behind it
         if e.get('side') != 1 or e.get('propD') or e.get('mount') != 'wing' or e['style'] == 'long': continue
-        M.bit = int(e.get('variant') or 0); r, c = .985 * e['d'] / 2, math.radians(128); d = np.array([math.cos(c), math.sin(c), 0]); o = np.array([e['x'], e['y'], e['z']]); ln = e['len']; t_ = np.array([-d[1], d[0], 0])
+        M.bit = int(e.get('variant') or 0); r, c = .985 * e['d'] / 2, math.radians(128); d = np.array([math.cos(c), math.sin(c), 0]); ln = e['len']; o = np.array([e['x'], e['y'], e['z'] - ln / 2]); t_ = np.array([-d[1], d[0], 0])
         for p in plate([[o + d * (r * (1 - .02 * u) + h * .30 * k * math.sin(PI * min(1, u * 1.15 + .08)) ** .8) + [0, 0, ln * (.20 + .24 * u + .03 * h)] for h in (-.1, .5, 1)] for u in np.linspace(0, .92, 9)], t_ * .010): M.add(a, 'skin', 'nacelle', p, None, True)
         M.bit = 0
     for n_, m in (('beaconTop', 1), ('beaconBottom', -1)):

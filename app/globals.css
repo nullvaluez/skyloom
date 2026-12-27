@@ -10,6 +10,11 @@
 @media(min-width:768px){[data-testid='flight-stats-strip'][data-earth='cinematic'][data-spotting='0']{grid-template-columns:repeat(3,minmax(62px,1fr));min-width:240px;}}
 @media(max-width:767px){.cinema-spotting{left:12px;right:auto;top:auto;bottom:calc(env(safe-area-inset-bottom) + 180px);min-height:44px;}[data-earth='cinematic'][data-spotting='1'] > :is(:nth-child(7),:nth-child(8)){display:none;}}
 @import "tw-animate-css";
+/* No class is written there; to read all of it took a build half a minute, and on a full PC longer than it waits. */
+@source not "../art";
+@source not "../docs";
+@source not "../public";
+@source not "../scripts";
 
 @custom-variant dark (&:is(.dark *));
 

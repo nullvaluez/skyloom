@@ -129,7 +129,8 @@ const { Ink, INK, lumaUnder } = await lib('finish/screens/hud-ink.js');
   const { Radius, drawNumbers, drawHeading, textHalf } = await lib('finish/screens/hud-layout.js');
   const { aircraftFacts } = await lib('finish/aircraft/manifest.js');
   const { PLAYER_AIRCRAFT } = await lib('player-aircraft.js');
-  const ids = (Array.isArray(PLAYER_AIRCRAFT) ? PLAYER_AIRCRAFT : Object.values(PLAYER_AIRCRAFT)).map((a) => a.id);
+  const { AIRLINER_IDS } = await import('../../lib/fly/finish/aircraft/airliners.js'); // node is offered the fifteen only (player-aircraft.js): the twelve are added here
+  const ids = [...new Set([...(Array.isArray(PLAYER_AIRCRAFT) ? PLAYER_AIRCRAFT : Object.values(PLAYER_AIRCRAFT)).map((a) => a.id), ...AIRLINER_IDS])];
   const rows = 1440;
   const u = rows / 1080;
   const quads = [];
@@ -152,7 +153,7 @@ const { Ink, INK, lumaUnder } = await lib('finish/screens/hud-ink.js');
       }
     }
   }
-  check(`the numbers keep clear of the wings (${ids.length} aircraft, 24 banks)`, ids.length === 15 && !close, close);
+  check(`the numbers keep clear of the wings (${ids.length} aircraft, 24 banks)`, ids.length === 27 && !close, close);
   quads.length = 0;
   drawHeading(batch, v, { hdgDeg: 6 });
   const words = quads.map((q) => q[4]).filter(Boolean);
