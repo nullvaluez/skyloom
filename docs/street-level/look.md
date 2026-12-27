@@ -151,6 +151,7 @@ In Alsace instead: enamel number and street plate, shutters held open by a small
 | `feet` | straight down, edge of lawn and walk | ground |
 | `street` | along the pavement | rhythm, variation, distance |
 | `back` | from the door to the street | what is behind the player |
+| `rear` | from the garden, 10 m behind the house | the back wall, vents, meter, tap, small windows |
 | `eave` | up along the wall | roof edge, gutter, soffit |
 | `window` | 1.5 m, blue hour, lamp on | glass and room |
 | `drone` | 9.5 m high, 26 m away | roof, lot, neighbours |

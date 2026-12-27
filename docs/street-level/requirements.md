@@ -11,7 +11,7 @@ Kept by the integrator. The other documents say *how*, this one says *what*: num
 3. **Nothing is made by hand for one address.** Every house comes from the same builder: what has been measured there, a style book of the region, and a seed that belongs to this house alone. That is how it works for the whole world.
 4. **Every house is its own, and a number is true or absent.**
 5. **One house front first**, judged by the owner on their own screen, then a street, then the way down, then the world.
-6. The largest unknown is the frame time on a real graphics card. Everything else has been tried at least once, on few examples ([evidence.md](evidence.md)).
+6. **Not known yet**: the frame time on a real graphics card, calm in motion, the look inside the game's own pipeline, a whole street, light traced on a card. What was tried, on few examples: [evidence.md](evidence.md).
 
 ## How to read this
 
@@ -27,7 +27,8 @@ Kept by the integrator. The other documents say *how*, this one says *what*: num
 |---|---|---|---|
 | PERF | speed, memory, what is cut first | all | [renderer.md](renderer.md), [architecture.md](architecture.md) |
 | DESK | the program | DESKTOP | [desktop.md](desktop.md) |
-| SCALE, FIND, NUM | any address, finding it, its number | SURVEY, ARRIVAL | [data.md](data.md), [experience.md](experience.md) |
+| SCALE, FIND | any address, finding it | SURVEY, ARRIVAL | [data.md](data.md), [experience.md](experience.md) |
+| NUM | its number | SURVEY, HOUSES, GROUND | [data.md](data.md), [houses.md](houses.md), [ground.md](ground.md) |
 | HOUSE, STYLE | each house its own, as they are built there | HOUSES | [houses.md](houses.md), [style-books.md](style-books.md) |
 | LOOK | light, glass, surfaces, calm | LOOK | [renderer.md](renderer.md), [look.md](look.md) |
 | GROUND | street, lawn, trees, things | GROUND | [ground.md](ground.md) |
@@ -39,27 +40,29 @@ Kept by the integrator. The other documents say *how*, this one says *what*: num
 
 *Known today.* In flight the game needs 15.1 ms of the main thread over Columbus and 18.9 over Midtown (*measured* by the Finish Line on 26 December, build n96, 5120x1440, quiet PC): 58.7 and 47 pictures a second. The street's proof has run on no graphics card at all.
 
+**At which size.** At 5120x1440 the game draws 3,413x960 and rebuilds the full picture from it and the pictures before (`lib/fly/finish/image/scale.js:30`; *read*). Every limit for the card below is meant at this size, on the bench too, and the number at full size is written beside it: that is 2.25 times the pixels. Full detail comes from standing still (LOOK-9), and by itself while the card has room, as today.
+
 ### The flight stays as fast as it is
 
 | No. | Requirement | Gate | Proof |
 |---|---|---|---|
-| PERF-1 | Switch off: no byte, no file, no shader and no millisecond more than before | F | `verify-street-off` |
-| PERF-2 | Switch on, nobody has asked for a street: no file, worker, shader program or texture of the street is loaded, the first load grows by 0 bytes, and the same flight differs by at most 0.2 ms on card and main thread | 2 | `verify-street-off`; `tour.cjs`, both arms |
-| PERF-3 | While a square is fetched and built during a flight: at most 0.5 ms of the main thread a picture on average, no task of the street above 4 ms, uploads of at most 1 MB a picture | 3 | `cpu-profile.cjs` |
+| PERF-1 | Switch off: no byte, no file, no shader and no millisecond more than before | F | `verify-street-off`; for the milliseconds `pace.cjs cost`, this build and the one before |
+| PERF-2 | Switch on, nobody has asked for a street: no file, worker, shader program or texture of the street is loaded, the first load grows by 0 bytes, and the same flight differs by at most 0.2 ms on card and main thread | 2 | `verify-street-off`; main thread `pace.cjs cost --arms=now,-FINISH_STREET --size=wide`; card `gpu-passes.cjs` at one held pose. `tour.cjs` times whole pictures and cannot see 0.2 ms |
+| PERF-3 | While a square is fetched and built during a flight: at most 0.5 ms of the main thread a picture on average, no task of the street above 4 ms, uploads of at most 1 MB a picture. The same limit on foot; on the way down 4 MB a picture, because it hardly moves there | 3 | `cpu-profile.cjs` |
 | PERF-4 | Five seconds after leaving, the flight is as fast as before one came, within 0.3 ms | 3 | `pace-street.cjs` |
 
 ### On foot
 
 | No. | Requirement | Gate | Proof |
 |---|---|---|---|
-| PERF-5 | Owner's PC (RTX 5080), 5120x1440, Ultra, production build: half of the pictures within 16.7 ms, 95 of 100 within 20 ms, none above 50 ms. A minute each of standing, walking at 1.4 m/s, turning at 90° a second | 2 | `shoot.cjs --perf` |
+| PERF-5 | Owner's PC (RTX 5080), 5120x1440, Ultra, production build: half of the pictures within 16.7 ms, 95 of 100 within 20 ms, none above 50 ms. A minute each of standing, walking at 1.4 m/s, turning at 90° a second | 2 | `pace-street.cjs walk` (step F7; `shoot.cjs --perf` times only 90 pictures of a held pose) |
 | PERF-6 | One house front on the bench: at most 8 ms on the card | 1 | `__streetBench.frameTimes()` |
-| PERF-7 | The whole picture: at most 12.7 ms on the card without tracing, at most 9 ms on the main thread, by the shares below | 2 | `gpu-passes.cjs`, `cpu-profile.cjs` |
-| PERF-8 | **What nobody sees rests.** Everything that only serves the flight takes at most 4 ms of the main thread together while one is on foot. Step F8 of the [work plan](work-plan.md#phase-0-foundations) finds out what may rest | 2 | profile, part by part |
-| PERF-9 | At most 400 draw calls a picture for the whole street, sun maps and mirror included. At most 6 million triangles in the picture, 10 with sun maps and mirror (*calculated*; the proof draws 19.6, with nothing left out) | 2 | `verify-street-budget`, counted on the bench |
+| PERF-7 | The whole picture: at most 12.7 ms on the card, 2 more while light is traced, and at most 9 ms on the main thread, by the shares below | 2 | `gpu-passes.cjs`, `cpu-profile.cjs` |
+| PERF-8 | **What nobody sees rests.** Everything that only serves the flight takes at most 1.5 ms of the main thread together while one is on foot: what the shares below leave for it, *nobody has measured it*. Step F8 of the [work plan](work-plan.md#phase-0-foundations) finds out what may rest | 2 | profile, part by part |
+| PERF-9 | At most 400 draw calls a picture for the whole street, sun maps and mirror included. At most 6 million triangles in the picture, 10 with sun maps and mirror (*calculated*; the proof draws 19.6, with nothing left out) | 2 | triangles by `verify-street-budget` in Node, draw calls in the page by `shoot.cjs` |
 | PERF-10 | The lawn: at most 1.5 ms on the card. It is measured before anything is built on it | 1 | bench, lawn on and off |
-| PERF-11 | At most 12 new shader programs, all in the prewarm. None is linked while somebody walks | 2 | program list before and after ten minutes |
-| PERF-12 | At most 900 MB on the card and 400 MB beside it on top of the game, workers included. After ten squares there and back both fall again, and the tenth visit holds no more than the second | 2 | `soak.cjs`, ten squares |
+| PERF-11 | At most 12 new shader programs. All are linked on the way down, by a prewarm of the street's own: none at the game's start (PERF-2), none while somebody walks | 2 | program list at the start, on arrival and after ten minutes |
+| PERF-12 | At most 900 MB on the card and 400 MB beside it on top of the game, workers included. After ten visits there and back both fall again, and the tenth holds no more than the second | 2 with the two test squares, 3 with ten different ones | `soak.cjs`, taught the squares, for the page's memory; `tour.cjs --card` for the card's |
 | PERF-13 | **Should.** The street's own code leaves no rubbish: standing and walking allocate nothing in a picture | 2 | heap profile over a minute |
 
 **Shares.** Whoever needs more finds somebody who gives it, or the integrator writes the exception into the record.
@@ -73,7 +76,9 @@ Kept by the integrator. The other documents say *how*, this one says *what*: num
 | Stored light | LOOK | in the parts | 0.2 | 90 |
 | Surfaces, eight to twelve at a time, twenty at most | LOOK | in the parts | 0 | 320 |
 | Walking, sound, words | WALK, ARRIVAL | 0.1 | 0.8 | 0 |
-| Town, land, sky, image, renderer, streaming: the game as it is, on foot. Of its main thread at most 4 for what only serves the flight (PERF-8) | integrator | 4.95 | 5.3 | 0 |
+| Town, land, sky and image: the game behind the street | integrator | 4.95 | 2.3 | 0 |
+| The renderer itself: sorting, matrices, handing over the draw calls | integrator | in the parts | 1.5 | 0 |
+| What still runs of the flight: streaming, weather, traffic overhead (PERF-8) | integrator | 0 | 1.5 | 0 |
 | Kept free | | | | 65 |
 | **Together** | | **12.65** | **8.7** | **900** |
 
@@ -83,21 +88,21 @@ Kept by the integrator. The other documents say *how*, this one says *what*: num
 |---|---|---|---|
 | PERF-14 | A near house in at most 60 ms in one worker, a square of 41 houses in at most 1.5 s with four | 2 | `verify-street-houses` |
 | PERF-15 | At most four workers for the street, begun when a street is asked for, ended 30 s after one has left. **Before the second one starts, somebody has measured what one holds in memory**: on 26 December a page with ten city workers was gone on a PC short of memory | 1 | the number in the record |
-| PERF-16 | Light is traced in slices of at most 2 ms of the card a picture and pauses whenever the picture is over budget. One lot in at most 10 s on the owner's card (*estimate; 507 s measured on four processor threads*) | 1 by script, 4 in the game | bench |
+| PERF-16 | **Light.** One lot needs at most 10 s of the card's own time (*estimate; 507 s measured on four processor threads*). At 2 ms a picture that would be 83 s of waiting, so it comes in two steps. **First light**: an eighth of the rays, smoothed, at most 1.3 s of the card, in slices of up to 8 ms a picture during the breaths of the way down: there after some 3 s. **The rest** in slices of at most 2 ms a picture while one walks: there after some 75 s, faded in over two to four seconds each time the rays have doubled. It pauses whenever the picture is over budget. *The two steps are calculated, not tried* | 1 by script, 4 in the game | bench |
 
 ### From the address to the door
 
 | No. | Requirement | Gate | Proof |
 |---|---|---|---|
-| PERF-17 | Standing in front of the house 8 s after "Go to the door" when the square is kept, 15 s when it is new, on a line of 100 Mbit, in nine of ten cases over 20 places | 3 | `pace-street.cjs` |
+| PERF-17 | Standing in front of the house 8 s after "Go to the door" when the square is kept (10 where the roofs are higher than 12 m), 15 s when it is new, on a line of 100 Mbit, in nine of ten cases over 20 places. At most 300 MB have to be on the card by then; the rest follows while one walks | 3, new squares without their light; 4 with it | `pace-street.cjs` |
 | PERF-18 | No picture above 50 ms after the last breath, none above 100 on the whole way down | 3 | the same |
-| PERF-19 | A square takes 5 to 25 MB of disk, its raw scan included. The store holds 5 GB at most unless the player says otherwise; what was used longest ago goes first, **never** home, favourites or what the player has said (`mine.json`) | 3 | `verify-street-data` |
+| PERF-19 | A square takes 5 to 25 MB of disk without its light, raw scan included. Its light takes at most 60 MB: sky and lamps once, and the last three positions of the sun somebody has seen there, packed (*calculated*). The store holds 5 GB at most unless the player says otherwise, some sixty places with everything. What can be made again goes first: light, then raw scans, then the rest, each time what was used longest ago; **never** home, favourites or what the player has said (`mine.json`) | 3 | `verify-street-data` |
 
 ### When the card is not enough
 
 | No. | Requirement | Gate | Proof |
 |---|---|---|---|
-| PERF-20 | Quality is given up in this order and comes back in the reverse one: **1** tracing pauses · **2** the mirror every second picture, then a quarter of its size · **3** the second ring of the lawn thinner · **4** the finest sun map less often · **5** the near street at two thirds and rebuilt · **6** the bands of distance closer · **7** the first ring of the lawn thinner | 2 | bench with a slowed card |
+| PERF-20 | Quality is given up in this order and comes back in the reverse one: **1** tracing pauses · **2** the mirror every second picture, then a quarter of its size · **3** the second ring of the lawn thinner · **4** the finest sun map less often · **5** the picture drawn smaller, down to 0.58 each way, under which it is soft in motion (`scale.js:22`) · **6** the bands of distance closer · **7** the first ring of the lawn thinner | 2 | bench with a slowed card |
 | PERF-21 | Never given up: true sizes, the stored light, the near sun shadow, the number at the door | 2 | the same |
 | PERF-22 | Each step fades for at least 0.4 s, at most one step in two seconds. The card's own time decides, not a stalled page or a download (IMAGE's governor learned that on 25 December) | 2 | film while the card is slowed |
 | PERF-23 | Whoever stands still gets the full picture within two seconds, whatever was cut | 2 | `door` at rest, cut and uncut |
@@ -110,7 +115,7 @@ A proposal for the owner. Only the first line can be tested today.
 |---|---|---|
 | RTX 5080 and better | 5120x1440 | everything, 60 pictures a second |
 | like an RTX 4070 | 2560x1440 | everything, steps 1 to 4 when needed |
-| like an RTX 2060 or GTX 1660 | 1920x1080 | light from files instead of the own card, one fine sun map, the lawn's first ring, no live mirror |
+| like an RTX 2060 or GTX 1660 | 1920x1080 | first light only (PERF-16): a first visit waits longer above the roofs, later ones take it from the disk; one fine sun map, the lawn's first ring, no live mirror |
 | weaker, phones, players on Medium or Low | as today | the street from the air, nobody goes down |
 
 ### How it is measured
@@ -119,7 +124,7 @@ A proposal for the owner. Only the first line can be tested today.
 |---|---|---|---|
 | PERF-24 | A number counts with date, build, size, both arms, production build, on the owner's PC; once freshly loaded and once after ten minutes of flying, because players live in the second. A cloud computer has no graphics card and says nothing about speed | always | the record |
 | PERF-25 | Every milestone hands in its milliseconds, megabytes and triangles with its pictures, against its share | 1 | the hand-over of each lead |
-| PERF-26 | **The first number**: the line at the bottom of the demo on the owner's PC, whole screen. Up to 16 ms: go on as planned. 16 to 30: lawn and mirror are the first work of LOOK and GROUND. Above 30: the owner hears of it before phase 1 begins. The demo draws everything all the time, without levels of distance: a bad number there is work, not a verdict | before F | the owner, one double click |
+| PERF-26 | **The first number**: the line at the bottom of the demo on the owner's PC, whole screen. It opens with every pixel; R draws two thirds, the size at which the game draws. Up to 16 ms as it opens: go on as planned. Otherwise the number after R counts: up to 16, as planned; 16 to 30, lawn and mirror are the first work of LOOK and GROUND; above 30, the owner hears of it before phase 1 begins. The demo draws everything all the time, without levels of distance: a bad number there is work, not a verdict | before F | the owner, one double click |
 
 ## Desktop: the program
 
@@ -129,7 +134,7 @@ Milestones 1 and 2 of [desktop.md](desktop.md) make Gate 0. *The skeleton was tr
 |---|---|---|---|
 | DESK-1 | `npm run desktop` opens the production build as a program on Windows 11 | 0 | by hand |
 | DESK-2 | The same picture as in Chrome: ten fixed captures differ by at most 1 of 255 on average. The attribution bar is always there | 0 | `shoot.cjs` on both |
-| DESK-3 | Never slower than Chrome by more than 3 in 100, median and 95 %, the same flight, both arms | 0 | `tour.cjs` on both |
+| DESK-3 | Never slower than Chrome by more than 3 in 100, median and 95 %, the same places, both arms | 0 | `shoot.cjs --perf` at ten held poses on both; `tour.cjs --calm` on both for evenness ([how to compare fairly](desktop.md#how-we-will-know)) |
 | DESK-4 | The title's photograph stands within 2 s of the double click at the second start, and the first live picture not later than in Chrome | 0 | film of the start |
 | DESK-5 | One fixed address, `skyloom://game/`. Settings, saves and kept tiles survive a restart and an update | 0 | `verify-street-desktop` |
 | DESK-6 | Progress from the browser comes over by Export and Import, offered once at the first start | 0 | a backup of a real save |
@@ -153,7 +158,7 @@ Milestones 1 and 2 of [desktop.md](desktop.md) make Gate 0. *The skeleton was tr
 | No. | Requirement | Gate | Proof |
 |---|---|---|---|
 | SCALE-1 | One builder for all houses. No town, street or house has code or art of its own; the two test squares are named in one file only | 2 | a search in the code |
-| SCALE-2 | Nothing is prepared for the world beforehand. A square of some 230 m is fetched, measured, built and lit when it is asked for, on the player's own computer, and kept | 3 | the store after ten visits |
+| SCALE-2 | Nothing is prepared for the world beforehand. A square of some 230 m is fetched, measured, built and lit when it is asked for, on the player's own computer, and kept | 3, measured with Python and lit by script; 4, all of it in the program | the store after ten visits |
 | SCALE-3 | Every point on land answers with one of four levels: **1 measured** (scan, outline, number), **2 mapped** (outline, number, height), **3 outlined**, **4 seen** (the photograph, today's homes). Silence or an error is not an answer | 3 for the twenty places of SCALE-5, 4 for the world | `verify-street-data` |
 | SCALE-4 | The game says in plain words which level it is, and every field of a house knows whether it was measured, mapped, typical or said by the player | 3 | the list under Tab |
 | SCALE-5 | Gate 2: two squares, Ohio and Alsace. Gate 3: 20 places in 6 countries open whole and in time; how they look is judged in the two prepared regions only, because no other has its book yet. Gate 4: forty addresses drawn by lot over all levels: **nobody meets a broken street, and 32 of 40 are taken for the right region** | 2, 3, 4 | JUDGE |
@@ -171,8 +176,8 @@ Milestones 1 and 2 of [desktop.md](desktop.md) make Gate 0. *The skeleton was tr
 | FIND-1 | One field for cities, airports and addresses, on the map and in the hangar | 3 | `verify-street-arrival` |
 | FIND-2 | It understands an address as people write it there, and two coordinates. The 16 public buildings of the test are all found (*they are today, by script*) | 3 | `verify-street-data` |
 | FIND-3 | A row stands there after at most 2.5 s in nine of ten cases (*tried: 0.4 to 2.5 s*). One request at a time, none for each letter, the first after a pause of 0.6 s | 3 | 30 inputs, timed |
-| FIND-4 | In the United States the typed text never leaves the computer. What does leave it are requests for map tiles round the post code, as with any map: the privacy page says so | 3 | network log of 12 searches |
-| FIND-5 | Where a state service must be asked (France, the Netherlands), nothing is sent before the player presses the row that names it | 3 | the same, red without the row |
+| FIND-4 | In the United States the typed text never leaves the computer. What does leave it are requests for map tiles round the post code, as with any map: the privacy page says so | 2, with the first field | network log of 12 searches |
+| FIND-5 | Where a state service must be asked (France, the Netherlands), nothing is sent before the player presses the row that names it | 2, with the first field | the same, red without the row |
 | FIND-6 | Not found: one sentence says why and what helps. The pin on the roof always works | 3 | 30 inputs |
 | FIND-7 | **Should.** An index for a region, taken along by choice: 3.0 bytes an address (*measured*), some 380 MB for the United States | 4 | size and time |
 
@@ -182,7 +187,7 @@ Milestones 1 and 2 of [desktop.md](desktop.md) make Gate 0. *The skeleton was tr
 |---|---|---|---|
 | NUM-1 | **A number is a real one or there is none.** It comes from an address register or the open map, never from counting. (Counting along the street, said openly, is the owner's option: [decision 3](#open-for-the-owner)). Test data, the bench and all pictures carry invented numbers (SAFE-5) | 2 | `verify-street-houses` |
 | NUM-2 | Shown when it is certain: the address point lies in the house, or one clear point beside it. *Measured: 94 % of 7,209 houses in four American towns, 95 % of 55,310 places abroad.* Two houses that want the same number: neither gets it | 2 | the counter of the check |
-| NUM-3 | **Readable from where one arrives**: a free line of sight and digits at least 10 pixels high at 1440 rows, on the house or on the letter box | 1 | a ray, and the view `kerb` |
+| NUM-3 | **Readable from where one arrives**: a free line of sight and digits at least 10 pixels high at 1440 rows and the walking lens, on the house or on the letter box | 1 | a ray, and the view `kerb` |
 | NUM-4 | As the register writes it: `12 bis`, `47-15`, `221B`, a range, a Japanese block number as text. Several numbers: all of them, or the range | 3 | a list of 40 spellings |
 | NUM-5 | In the custom of the country: make, size, colour and place from the style book (Ohio: digits of 100 mm by the door and 25 mm on the letter box; Alsace: enamel plate, white on blue) | 2 | JUDGE |
 | NUM-6 | Door, letter box and bin say the same. No text anywhere is unreadable or nonsense | 2 | the check, crops at one to one |
@@ -201,7 +206,7 @@ Milestones 1 and 2 of [desktop.md](desktop.md) make Gate 0. *The skeleton was tr
 | HOUSE-4 | The same house is the same house next year, on every computer, after every new release of the map and after every answer of the player | 2 | the same input twice, an older release |
 | HOUSE-5 | True sizes: every part within 5 mm of the style book, in its own custom. Doors 2.03 m, laps 102 mm, bricks 57 mm in Ohio | 1 | the check measures the parts |
 | HOUSE-6 | Nothing floats, no face looks inward, no opening closer than 0.4 m to a corner, no window in a chimney | 1 | the check, red first |
-| HOUSE-7 | Four sides. The sides and the back are built too, with their meter, vents, tap and small windows | 1 | the views `back`, `drone` |
+| HOUSE-7 | Four sides. The sides and the back are built too, with their meter, vents, tap and small windows | 1 | the views `rear`, `drone` |
 | HOUSE-8 | The house one sees from the air is the house one lands at: same roof, size, colours, lit windows | 3 | film of ten arrivals |
 | HOUSE-9 | At most 90,000 triangles within 12 m, 18,000 to 40 m, 1,500 beyond | 2 | `verify-street-budget` |
 | HOUSE-10 | Doors stay closed. Behind the glass is a room, never a person | 2 | the view `window` |
@@ -219,7 +224,7 @@ Milestones 1 and 2 of [desktop.md](desktop.md) make Gate 0. *The skeleton was tr
 | 9 | planting: beds, shrubs, trees | scan for the trees, style book for the rest |
 | 10 | things and wear | season, weather, hour, seed |
 
-**Is that enough for a world?** In the Ohio book as written, 7 wall colours, 3 bricks, 8 doors in 6 colours, 4 garage doors, 4 porches and 5 choices of shutters make some 80,000 fronts, before a single window, curtain, plant or thing is counted, and the outline and the roof are true anyway. *Calculated.* What limits variety is not the number of combinations but taste: each has to be one that somebody there would have built.
+**Is that enough for a world?** In the Ohio book as written, 7 wall colours, 3 bricks, 3 surrounds of a door in 6 colours, 4 garage doors, 4 porches and 5 choices of shutters make some 30,000 fronts, before a single window, curtain, plant or thing is counted, and the outline and the roof are true anyway. *Calculated.* What limits variety is not the number of combinations but taste: each has to be one that somebody there would have built.
 
 ### Regions
 
@@ -228,7 +233,7 @@ Milestones 1 and 2 of [desktop.md](desktop.md) make Gate 0. *The skeleton was tr
 | STYLE-1 | A book is data, not code: sizes, grammar of the front, colours with shares, ground, mistakes that give a fake away | 1 | `styles/<key>.js` has no function |
 | STYLE-2 | Every line says whether it was measured, comes from a source, or is building practice. Practice is checked before the gate that needs it, if the owner allows looking at free photographs ([decision 7](#open-for-the-owner)) | 1 | the document |
 | STYLE-3 | Two books by Gate 2: the Ohio suburb, the Alsatian old town. The next eight in the order at the end of [style-books.md](style-books.md) | 2, 4 | each has its own small gate: ten houses by lot, JUDGE |
-| STYLE-4 | Each of the 192 regions of `lib/fly/finish/atlas/houses.js` points to a book: its own or the nearest | 4 | a table without gaps |
+| STYLE-4 | Each entry of `HOUSES` in `lib/fly/finish/atlas/houses.js` (189 today, climates included) points to a book: its own or the nearest | 4 | a table without gaps |
 | STYLE-5 | A new book needs no change of the builder. If it does, that is a fault of the builder | 4 | the third book |
 
 ## Light, glass, surfaces, calm
@@ -246,7 +251,7 @@ Milestones 1 and 2 of [desktop.md](desktop.md) make Gate 0. *The skeleton was tr
 | LOOK-9 | Standing still gathers up to 96 samples, complete within two seconds; what moves by itself stays out of the sum | 1 | `door` at rest |
 | LOOK-10 | Panes mirror the street that is really opposite, each a little crooked, and show a room behind. In the evening the room wins, at noon the street | 1 | the view `window` |
 | LOOK-11 | Surfaces hold at 0.7 m from the wall: 1.0 to 1.5 mm a texel, no repeat one can find | 2 | the view `touch` |
-| LOOK-12 | **Calm.** Nothing pops, flickers or swaps. New detail comes below two pixels or fades for at least 0.4 s. Siding, blinds, shingles and railings are quiet at every distance, at 1.4 m/s and at 90° a second | 2 | film, strips of differences |
+| LOOK-12 | **Calm.** Nothing pops, flickers or swaps. New detail comes below two pixels or fades for at least 0.4 s. Siding, blinds, shingles and railings are quiet at every distance, at 1.4 m/s and at 90° a second | 1 on the bench, 2 in the game | film, strips of differences |
 | LOOK-13 | No vignette, grain, colour fringes, dirt on the lens or blur to hide something | 1 | the code |
 
 ## Street, lawn, trees, things
@@ -263,15 +268,15 @@ Milestones 1 and 2 of [desktop.md](desktop.md) make Gate 0. *The skeleton was tr
 | GROUND-8 | Trees stand where the scan saw them, as high and wide. None in a road, a house or a drive. Within 40 m they have twigs, and holes one sees the sky through | 2 | the check, JUDGE |
 | GROUND-9 | Eight to fifteen things on a lot, where a hand would put them, by season, weather and hour; the same thing never twice in one view | 2; eight kinds at 1 | JUDGE, "life" |
 | GROUND-10 | The season and the weather of today: wet asphalt, frost only in the shade, snow not under trees | 3 | four kinds of weather |
-| GROUND-11 | No car within 15 m and no person within 30 m until the owner has accepted one ([decision 6](#open-for-the-owner)) | 1 | the views |
+| GROUND-11 | No moving car within 40 m, no parked one within 15 m unless it is under a cover, no person within 30 m, until the owner has accepted one ([decision 6](#open-for-the-owner)) | 1 | the views |
 
 ## Down from the sky, on foot, what one hears
 
 | No. | Requirement | Gate | Proof |
 |---|---|---|---|
-| WAY-1 | One unbroken move of seven to eight seconds with three breaths, no loading bar, no curtain. A breath grows longer when something is missing; after 6 s one true sentence says what is being done; after 25 s it goes on with what there is | 3 | `verify-street-arrival`, ten filmed arrivals |
+| WAY-1 | One unbroken move of seven to eight seconds, up to ten where the roofs are high, with three breaths, no loading bar, no curtain. A breath grows longer when something is missing; after 6 s one true sentence says what is being done; after 25 s it goes on with what there is | 3 | `verify-street-arrival`, ten filmed arrivals |
 | WAY-2 | Never through a roof or below ground, no jump in speed or direction, at most 40° a second, at most 16 m/s after the last breath and 3 in the last two metres | 3 | 1,000 random houses |
-| WAY-3 | One stands 12 to 16 m from the front wall, a little to the sunny side, with a free view of door and number; in a narrow lane at least 4 m | 3 | the same |
+| WAY-3 | One stands on the pavement or at the kerb, never on the carriageway, up to 15 m from the front wall (10 to 12 m in the Ohio square, at least 4 m in a narrow lane), a little to the sunny side, with a free view of door and number | 3 | the same |
 | WAY-4 | The first second shows nothing but the place. Then street, number, time and sky for four seconds. No words that explain the game | 3 | film |
 | WAY-5 | Leaving gives back height, speed, course and autopilot as they were; who came from the map can fly from here | 3 | `verify-street-camera` |
 | WAY-6 | From a flight below 3,000 ft: hold K and the eye leans down to the nearest house; let go and it is back | 3 | by hand, film |
@@ -281,7 +286,7 @@ Milestones 1 and 2 of [desktop.md](desktop.md) make Gate 0. *The skeleton was tr
 | WALK-3 | What the mouse says is what the eye does, in the same picture. At rest the camera is the same to the bit | 1 | the same |
 | WALK-4 | At most 0.25 ms of the main thread a picture, sound included | 2 | `cpu-profile.cjs` |
 | WALK-5 | The world does not end at a wall: the next squares are asked for while one walks towards them; if they are not there, steps slow down softly 40 m before the rim | 2 | walks to all four sides |
-| WALK-6 | The aircraft waits in a circle above; afterwards everything is as it was, the near plane included | 2 | `verify-street-camera` |
+| WALK-6 | The aircraft is held 600 m above the house, unseen, because the bent world has its centre there; afterwards everything is as it was, the near plane included | 2 | `verify-street-camera` |
 | EAR-1 | The engine falls silent, the place begins: steps by what one walks on, the beds and voices the game has for this land, hour and wind | 3 | somebody has listened |
 | EAR-2 | At most three things at once; a winter night is nearly silent. Off until the owner has heard it | 3 | the switch `sound` |
 | EAR-3 | The real aircraft overhead is heard, late by its distance | 3 | live traffic |
@@ -291,7 +296,7 @@ Milestones 1 and 2 of [desktop.md](desktop.md) make Gate 0. *The skeleton was tr
 | No. | Requirement | Gate | Proof |
 |---|---|---|---|
 | HOME-1 | Ten questions in two minutes, each skippable, the likeliest answer given. After three the house is already better | 4 | the owner, with a watch |
-| HOME-2 | One points at a part, chooses, and it stands there within half a second; its light follows within a few seconds by a fade | 4 | film |
+| HOME-2 | One points at a part, chooses, and it stands there within half a second; its light follows within a few seconds by a fade (first light for this one house, PERF-16) | 4 | film |
 | HOME-3 | Kept are facts, not geometry. A new measurement, a new release of the map and a better builder keep every answer | 4 | `verify-street-mine` |
 | HOME-4 | Said by the player beats measured, measured beats mapped, mapped beats typical, field by field. "Back to what was measured" is one press | 4 | the same |
 | HOME-5 | Everything stays on this computer. No request leaves it while one edits. A photo is measured and never glued on, its place and time are thrown away at once | 4 | network log |
@@ -301,11 +306,11 @@ Milestones 1 and 2 of [desktop.md](desktop.md) make Gate 0. *The skeleton was tr
 
 | No. | Requirement | Gate | Proof |
 |---|---|---|---|
-| SAFE-1 | A typed address is written into no log, file name, address line, journal of visits, statistic or error report. Squares are named by tile | F | `verify-street-private`, red with a planted address |
+| SAFE-1 | A typed address is written into no log, file name, address line, journal of visits, statistic or error report. Squares are named by tile | F in the tree, 2 in the running game | `verify-street-private`, red with a planted address; `verify-street-arrival` reads log, address line and journal after a search |
 | SAFE-2 | No names of residents, no owners, no prices, no photographs of houses from sale pages, from no source, ever | F | the same, and the fields of `street.json` |
 | SAFE-3 | Nothing from Google's maps, pictures or models, not even to look at. Its terms forbid it | F | sources in the manifest |
 | SAFE-4 | "Hide this house" makes a plain closed house without number. Before the game is given to others there is an address where anybody can ask for it without playing | 4, 5 | by hand |
-| SAFE-5 | This repository is public: no private address, name, mail address, home folder path, photo or picture with the number of a real private house. Tests use public buildings and the middle of streets | F | `verify-street-private` before every commit |
+| SAFE-5 | This repository is public: no private address, name, mail address, home folder path, photo or picture with the number of a real private house. Tests use public buildings and the middle of streets. The forty places of Gate 4 are drawn on the owner's PC and appear in reports by a number only | F | `verify-street-private` before every commit |
 | SAFE-6 | Every file of art or sound is our own, or has a licence read for that very file, in [CREDITS.md](../../CREDITS.md). Megascans never lie in this repository | F | the list |
 | SAFE-7 | The bar names every source in view, on photos too: OpenStreetMap contributors and Overture, the scan, the register | 3 | `attributionsFor`, one source for bar and photos |
 | SAFE-8 | Before a square made from ODbL data is given to others, its derived tables are offered under ODbL as well | 5 | the page with the licences |
@@ -326,8 +331,8 @@ Milestones 1 and 2 of [desktop.md](desktop.md) make Gate 0. *The skeleton was tr
 | No. | Requirement | Gate | Proof |
 |---|---|---|---|
 | OFF-1 | Everything stands behind `FINISH_STREET`, off. `?flags=FINISH_STREET` turns it on for one page load | F | `verify-street-off` |
-| OFF-2 | Switch off: the same picture to the bit, the same shader text to the letter | F | the same |
-| OFF-3 | Phones and players on Medium or Low never meet it | F | the same |
+| OFF-2 | Switch off: the same picture to the bit, the same shader text to the letter | F | `verify-street-off` for the text; for the picture `shoot.cjs`, this build and the one before, clock and weather pinned |
+| OFF-3 | Phones and players on Medium or Low never meet it | F | `verify-street-off` |
 | OFF-4 | A failure of the street never reaches the flight: the square stays closed, one line goes to the console, one sentence to the player | 2 | each step made to fail |
 | OFF-5 | It is on for the owner's own build after Gate 2, for players only with the owner's word | 2, 5 | the record |
 

@@ -62,7 +62,7 @@ Sources: recorded by ourselves, CC0, or made by the audio engine. Each file in [
 
 ## Living things
 
-- Cars: LAND's street life drives them already, but only in its shader (`land/traffic.js`): no program knows where a car is. On foot a car should pass at most every 40 s in a street like this, at 11 m/s, slow down for the player, lights on by dusk. For that the few cars near the player become ones of our own, and LAND's shader leaves out what is nearer than 40 m: a seam there. Within 25 m today's car models will not hold up: near cars are a decision of the owner ([section 7 of the plan](../../FLY_STREET_LEVEL.md#7-open-for-the-owner)). Until then none is nearer than 40 m, and parked ones stay beyond 15 m or under a cover.
+- Cars: LAND's street life drives them already, but only in its shader (`land/traffic.js`): no program knows where a car is. On foot a car should pass at most every 40 s in a street like this, at 11 m/s, slow down for the player, lights on by dusk. For that the few cars near the player become ones of our own, and LAND's shader leaves out what is nearer than 40 m: a seam there. Within 15 m today's car models will not hold up: near cars are a decision of the owner ([section 7 of the plan](../../FLY_STREET_LEVEL.md#7-open-for-the-owner)). Until then none is nearer than 40 m, and parked ones stay beyond 15 m or under a cover.
 - A cat on a wall that leaves, birds that fly up from the lawn at 6 m, a squirrel in the maple. LIFE has the machinery (`lib/fly/finish/life/`). Milestone 4.
 - No people near ([look.md](look.md)).
 

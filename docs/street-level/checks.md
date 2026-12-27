@@ -24,7 +24,7 @@ Three different questions, three different tools. A green check says that nothin
 | `verify-street-houses` | HOUSES | roofs closed, within 15 cm at most two scan points of a hundred fewer than the found faces allow (83 % in Ohio, 69 % in Alsace; the trial reaches 80 and 66), no corner more than 0.3 m above the scan; faces outward; nothing floats; openings 0.4 m from corners; number visible; no two houses of a square alike, neighbours different in at least four traits ([requirements.md](requirements.md)); same seed, same house; triangles and time in budget | one face turned; a step moved 5 cm up; a post before the number |
 | `verify-street-ground` | GROUND | no hole, no fold; cross sections within 10 mm; `ground.at` equals the drawn surface within 5 mm; rim meets terrain within 20 mm; no tree in a road, a house or a drive | a slab 30 mm too high |
 | `verify-street-light` | LOOK | stored light of a white box in an open field equals the formula within 3 %; no point inside a body; light does not change when a house is placed twice; `sky + bounce` never negative, never brighter than the sky allows | a face turned inward; a shared light array |
-| `verify-street-arrival` | ARRIVAL | the way down has no jump, stays above ground and out of houses for 1,000 random houses; the stand point sees the number; 30 inputs give the right rows; no request before consent | a curve with a corner |
+| `verify-street-arrival` | ARRIVAL | the way down has no jump, stays above ground and out of houses for 1,000 random houses; the stand point sees the number; 30 inputs give the right rows; no request before consent; after a search neither log, address line nor journal holds a word of it | a curve with a corner |
 | `verify-street-walk`, `verify-street-camera` | WALK | 2,000 walks end in no wall and under no ground; same path at 30 and 144 frames a second; at rest the camera is the same to the bit; after leaving all is as before | a wall without its collision |
 | `verify-street-mine` | OWN HOME | [own-home.md](own-home.md) | an answer lost when the square is measured again |
 | `verify-street-desktop` | DESKTOP | [desktop.md](desktop.md) | a changed address of the page |
@@ -71,11 +71,11 @@ A cloud computer has no graphics card. What it draws takes seconds a frame and s
 | What | How | Good |
 |---|---|---|
 | Bench, one house front | `__streetBench.frameTimes()`, production build, vsync off, 5120x1440, 600 frames | graphics card under 8 ms at the first gate |
-| Street, standing and walking | milliseconds with vsync off (`shoot.cjs --perf`, `gpu-passes.cjs` for each stage), evenness with vsync on | median 16.7 ms, 95 % within 20 ms, nothing above 50 ms |
+| Street, standing and walking | milliseconds with vsync off (`pace-street.cjs walk`, `gpu-passes.cjs` for each stage), evenness with vsync on; at 5120x1440 as the game draws it, and once at full size | median 16.7 ms, 95 % within 20 ms, nothing above 50 ms |
 | Main thread | `cpu-profile.cjs` | under 9 ms on foot |
 | Arrival | `pace-street.cjs`, 20 places, first and second visit | [experience.md](experience.md) |
-| Memory | `soak.cjs`, taught to visit ten squares, there and back | at most 900 MB on the card, and it falls again |
-| The flight before and after | `tour.cjs`, switch off and on | no difference in flight |
+| Memory | ten visits, there and back: `soak.cjs`, taught the squares, for the page; `tour.cjs --card` for the card | at most 900 MB on the card, and it falls again |
+| The flight before and after | `pace.cjs cost --arms=now,-FINISH_STREET`, `gpu-passes.cjs` at one held pose; `tour.cjs` for the whole | within 0.2 ms |
 
 Each number goes into the report with the date, the build, the size and both arms of the comparison. The budget by parts is in [renderer.md](renderer.md), all limits with their numbers in [requirements.md](requirements.md). `gpu-passes.cjs` and `cpu-profile.cjs` know only poses in flight today: they learn `street:<view>` with `shoot.cjs` in phase 0.
 

@@ -2,7 +2,7 @@
 
 Type an address, come down out of the sky, stand in front of the house. The plan and the record are in [FLY_STREET_LEVEL.md](../../FLY_STREET_LEVEL.md) at the root. This folder says what it has to fulfil and how. **State: designed and tried out in parts, nothing built into the game.**
 
-**See it first: [demo/street-test.html](demo/street-test.html).** Get the file onto the computer with the graphics card and open it by a double click in Chrome or Edge (48 MB, no server, nothing to install). Click, then mouse and W A S D. One invented house, drawn live. Is the file missing here, because it was left out of `main`? It is on the branch: `git fetch origin phresh/funny-cori-4uhjan`, then `git show FETCH_HEAD:docs/street-level/demo/street-test.html > street-test.html`; or it is made again, see [reference/README.md](reference/README.md).
+**See it first: [demo/street-test.html](demo/street-test.html).** Get the file onto the computer with the graphics card and open it by a double click in Chrome or Edge (48 MB, no server, nothing to install). Click, then mouse and W A S D. One invented house, drawn live. Is the file missing here, because it was left out of `main`? It is on the branch: `git fetch origin phresh/funny-cori-4uhjan`, then `git archive -o street-demo.zip FETCH_HEAD docs/street-level/demo`, and unpack it (not `git show … >`: PowerShell writes the file in another encoding). Or it is made again, see [reference/README.md](reference/README.md).
 
 | Rejected by the owner: today's game from eye level | The floor: what a front must look like at least, live and while walking |
 |---|---|

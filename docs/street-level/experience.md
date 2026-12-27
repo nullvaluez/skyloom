@@ -5,7 +5,7 @@ Owner: ARRIVAL. (`FINISH_ARRIVAL`, the fall to Earth while the game loads, is an
 ## Verdict
 
 1. **One field for everything.** Whoever types "Rio" gets Rio, whoever types a street and a number gets the house. Nobody learns a second search.
-2. **The way there is the magic.** One move from the sky to the kerb, seven to eight seconds, no loading bar, three calm moments on the way that become longer when something is missing.
+2. **The way there is the magic.** One move from the sky to the kerb, seven to eight seconds, up to ten where the roofs are high, no loading bar, three calm moments on the way that become longer when something is missing.
 3. **Standing there needs no interface.** The first second shows nothing but the place.
 4. **Never pretend.** What is measured, what is mapped and what is guessed is one press away, in plain words.
 5. The address belongs to the player. It stays on the device.
@@ -42,19 +42,19 @@ The idea is known from Grand Theft Auto V: the camera rises in steps, crosses th
 
 | Second | Height | What one sees | What must be ready |
 |---|---|---|---|
-| 0 | cockpit or map | the aircraft banks into a slow circle and stays there | the square is asked for the moment the row is chosen, not when "Go" is pressed |
+| 0 | cockpit or map | the aircraft banks as if into a circle; as soon as it is out of the picture it is held, 600 m above the house | the square is asked for the moment the row is chosen, not when "Go" is pressed |
 | 0 to 1.1 | up | the picture lifts off, sound becomes thin | |
 | 1.1 to 2.6 | over the Earth | the globe turns (only when it is farther than 20 km; else straight on) | the picture of every long way: `FINISH_ARRIVAL.jump` once it has been judged, until then `screens/passage.js` |
 | 2.6 to 3.4 | **breath at 12 km** | the town, its river, its roads | the photograph to zoom 14 |
 | to 4.8 | **breath at 900 m** | the quarter, roofs and trees | terrain, homes, `street.json` of nine squares |
 | to 6.0 | **breath just above the roofs**, 6 m over the ridge: 15 m in Ohio, 23 m in Alsace | the street, already with its real roofs | geometry of the middle square, ground, trees; the light, or it waits here |
-| to 8.0 | kerb | the camera swings round the house, slows down and stands at eye height, 12 to 16 m away, a little to the sunny side | light, sun maps, near ground, the parts of the house |
+| to 8.0; to 10 in Alsace, where it is 21 m down | kerb | the camera swings round the house, slows down and stands at eye height on the pavement, a little to the sunny side | light, sun maps, near ground, the parts of the house |
 | + 0.8 | | the number is seen last: letter box or door | |
 
 - The curve is one curve: no stop and go, no change of direction faster than 40° a second; after the last breath at most 16 m/s, in the last two metres under 3. Heights fall by the logarithm. The lens closes from 60° to 42° on the way, so that the house has weight at the end.
 - A breath lasts 0.6 to 0.8 s when all is ready and as long as needed when not, in a slow drift like a held breath, never still. After 6 s one line of words: "Measuring the roofs from the scan of 2018" (true, from `street.progress`). After 25 s: go on with what there is, the rest fades in while one looks from above the roofs, and only then down.
 - What comes later must not pop: the kerb is entered only with the middle square whole. The eight squares round it may still show the homes of today and change by a fade.
-- **Where one stands**: on the pavement or at the kerb in front of the front wall, 12 to 16 m from it, 20 to 35° to the side where the sun comes from, nothing in the line to the door within 5 m, the number visible (`houses.md`, step 6). In a narrow lane as far as the lane allows, at least 4 m.
+- **Where one stands**: on the pavement or at the kerb in front of the front wall, up to 15 m from it and never on the carriageway (in the Ohio square the kerb is 11 to 12 m away), 20 to 35° to the side where the sun comes from, nothing in the line to the door within 5 m, the number visible (`houses.md`, step 6). In a narrow lane as far as the lane allows, at least 4 m.
 - **Reduced motion** (`readReducedMotion` in `lib/fly/immersive.js`): three still pictures that pass over into each other in 0.6 s each.
 - Sound: wind and engine fade in the first second, the place fades in from 60 m, last come one's own steps.
 - Same way for "look closer", which ends at the breath above the roofs or lower.

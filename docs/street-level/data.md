@@ -53,7 +53,7 @@ Until the owner decides otherwise, everything lies on the player's own disk and 
   mine/                           the owner's photos and phone scans of their own home; stays on this disk
 ```
 
-Rules: a file goes in under another name and is renamed when whole (`lib/fly/server-disk.mjs` shows how); a wrong checksum means fetch again; `npm run street:get -- <place>` rebuilds any square from nothing; `street:forget -- <place>` removes one, the whole folder can go at any time without harm. Estimated size of one square with its cache: 5 to 25 MB, mostly the scan.
+Rules: a file goes in under another name and is renamed when whole (`lib/fly/server-disk.mjs` shows how); a wrong checksum means fetch again; `npm run street:get -- <place>` rebuilds any square from nothing; `street:forget -- <place>` removes one, the whole folder can go at any time without harm. Estimated size of one square with its cache: 5 to 25 MB without its light, mostly the scan; its light at most 60 MB more ([PERF-19](requirements.md#from-the-address-to-the-door)).
 
 The game never reads the folder itself. It asks **one module**, `lib/fly/finish/street/data/store.js`:
 

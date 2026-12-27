@@ -69,9 +69,9 @@ A cloud before the sun, a darker sky or a lamp that comes on changes factors, no
 - **Things**: pots, bins, cars, people take light from a small cage of probes, 1 m apart within 30 m, not from points of their own.
 - **The lawn** takes the light of the ground under it from a picture seen from above, 12 cm a texel. A blade is darker toward its foot (0.22 to 1).
 
-**Who traces.** For the prototype Blender does, called by a script on the owner's PC with the card (Cycles with OptiX), eight positions of the sun a day, results in the local store. The proof took eight and a half minutes on four processor threads for a lot and its neighbours; a modern card should need seconds. *That is an estimate; measure it first.*
+**Who traces.** For the prototype Blender does, called by a script on the owner's PC with the card (Cycles with OptiX), eight positions of the sun a day for the two test squares, results in the local store (a player's store keeps the last three positions of a place, PERF-19). The proof took eight and a half minutes on four processor threads for a lot and its neighbours; a modern card should need seconds. *That is an estimate; measure it first.*
 
-For any address the game traces itself, behind the descent. The clean way is a **WebGPU compute worker**: it has its own device, touches nothing of the WebGL picture, gets the triangles of the square, sends back a few megabytes. The tree of boxes can come from `three-mesh-bvh` (0.8.3 is in the project, MIT). Slices of at most 2 ms a frame. 17 million paths a lot, four bounces. *Read, not tried.* If the browser has no WebGPU, only the game's one sky for all places stays (`flyAmbient`): flat under every porch. Better then to ship the light of the squares one keeps, made beforehand.
+For any address the game traces itself, behind the descent. The clean way is a **WebGPU compute worker**: it has its own device, touches nothing of the WebGL picture, gets the triangles of the square, sends back a few megabytes. The tree of boxes can come from `three-mesh-bvh` (0.8.3 is in the project, MIT). 17 million paths a lot, four bounces. *Read, not tried.* In slices of 2 ms a picture ten seconds of the card's time would take 83 on the clock. So the light comes in two steps (PERF-16): an eighth of the rays, smoothed as `smooth.py` does it, in slices of up to 8 ms during the breaths of the way down, when the picture hardly moves; then the rest at 2 ms a picture while one walks, faded in each time the rays have doubled. *Calculated, not tried.* If the browser has no WebGPU, only the game's one sky for all places stays (`flyAmbient`): flat under every porch. Better then to ship the light of the squares one keeps, made beforehand.
 
 ### 2. What moves: the sun
 
@@ -99,7 +99,7 @@ The game's occlusion (`image/occlusion.js`) darkens indirect light where things 
 - Street meshes stand in the world pass (order 300) and write `flyTag(share)` with their true share of indirect light, so cloud shadows and occlusion work.
 - **The game's own light of the shade must not come on top.** Every material with three's own light loop gets `flyAmbient` by itself (`image/shader-gate.js:32`). So set `flySkyShare = 0.` before the lights chunk (`image/chunk.js:5`), and add the stored light instead. Do not lift shadows by hand.
 - The probes of LIGHT (`light-pass.js`) are no concern: the pass is wired in and **switched off** (`light/gate.js:9` asks for `place: true`, the block has no such key). Do not give the street a number from `allocMover()` to get out of its way: a moving body is treated differently by the sun's soft edge (`light/gate.js:28`), by the rebuild (`image/resolve.js:33`) and by the fades.
-- Every new program needs its own cache key and an entry in the prewarm, or the first look at a street stalls (see [docs/traps.md](../traps.md)).
+- Every new program needs its own cache key and an entry in the street's own prewarm, which runs on the way down and never at the game's start (PERF-2, PERF-11), or the first look at a street stalls (see [docs/traps.md](../traps.md)).
 - The world is bent: 1 mm at 120 m, 10 mm at 350 m. Each square gets one drop, that of its middle, in its matrix. No patched vertices.
 - View space is k = 1 / cos(latitude) times life size (`lib/fly/true-scale.js`): every length in a shader is multiplied by k, or relief and shadow edges are a third too small in Ohio.
 - The near plane is 2.5 m in flight, 0.08 m in the lounge. On foot 0.05 m, set on the camera and given back as the lounge does (`airport-watch-runtime.js:1471, 648`); `applyDynamicNear` does nothing here. The composer must be told (`syncComposerCamera`, `:88`).
@@ -135,7 +135,7 @@ GROUND makes it: blades, rings, what grows between them, all numbers in [ground.
 
 ## Bands of distance
 
-At 1440 rows and 50° from top to bottom one pixel is 0.65 mm at 1 m, 3.2 mm at 5 m, 6.5 mm at 10 m, 26 mm at 40 m, 78 mm at 120 m.
+At 1440 rows and the walking lens of 42° one pixel of the full picture is 0.53 mm at 1 m, 2.7 mm at 5 m, 5.3 mm at 10 m, 21 mm at 40 m, 64 mm at 120 m; at 50°, the lens on 16:9, a fifth more.
 
 | Band | Distance | Houses | Ground | Light |
 |---|---|---|---|---|
@@ -149,7 +149,7 @@ Every change between bands fades by `flyFadeIn/Out` over at least 0.4 s and is j
 
 ## Budget on foot, 5120x1440, Ultra
 
-Targets, nothing measured. The city's towers, the cockpit and most effects are out of the picture, which pays for the street.
+Targets, nothing measured, for the size at which the game draws on that screen: 3,413x960, rebuilt to 5120x1440 ([why](requirements.md#performance)). The city's towers, the cockpit and most effects are out of the picture, which pays for the street.
 
 | | Graphics card, ms | Main thread, ms |
 |---|---|---|
@@ -160,16 +160,17 @@ Targets, nothing measured. The city's towers, the cockpit and most effects are o
 | Town and land behind | 1.6 | 1.6 |
 | Sky, air | 1.0 | 0.3 |
 | Image: occlusion, rebuild, tone | 2.35 | 0.4 |
-| Tracing a slice of light | up to 1.5 when there is room | 0.2 |
+| Tracing a slice of light | up to 2 when there is room | 0.2 |
 | Walking, sound, words | 0.1 | 0.8 |
-| Renderer, streaming | 0 | 3.0 |
+| The renderer itself: sorting, matrices, handing over | in the parts | 1.5 |
+| What still runs of the flight: streaming, weather, traffic overhead | 0 | 1.5 |
 | **Together** | **12.7 without tracing** | **under 9** |
 
 Memory for a street on top of the game: at most 900 MB on the card, 400 MB beside it. Draw calls: at most 400 for the street. The proof used 88 to 135 for the picture itself, sun maps and mirror not counted, with nothing merged.
 
 The game of today needs 15.1 ms on the main thread over Columbus and 18.9 over Midtown (in flight, 26 December, build n96). So on foot much of it has to rest: step F8 of the [work plan](work-plan.md#phase-0-foundations) finds out what. All limits, the tiers for weaker cards and the order in which quality is cut stand in [requirements.md](requirements.md#performance).
 
-**The main thread is the scarce one** ("the card has room, the main thread has not", FLY_FINISH_LINE.md). So: everything is built in workers, handed over as typed arrays, uploaded in pieces of at most 1 MB a frame, and the parts of a square are drawn as few large instanced or batched meshes.
+**The main thread is the scarce one** ("the card has room, the main thread has not", FLY_FINISH_LINE.md). So: everything is built in workers, handed over as typed arrays, uploaded in pieces of at most 1 MB a picture, 4 MB on the way down, and the parts of a square are drawn as few large instanced or batched meshes.
 
 ## If it is not enough
 
@@ -197,5 +198,5 @@ A comparison costs little by then: the same `street.json`, the same parts, one f
 | Lawn or mirror too dear | rings and size are numbers in the block; a sharp cube instead of the mirror |
 | The bench shines, the game does not | the bench uses the game's own display step (`image/display.js`) and the same chunks from milestone 1 on |
 | Tracing on the player's card stalls the picture | slices, and behind the breaths of the way down first; Blender's files as long as it is not solved |
-| Shader programs link in the middle of a walk | few programs, one uber surface with switches in data, all in the prewarm |
+| Shader programs link in the middle of a walk | few programs, one uber surface with switches in data, all in the street's own prewarm |
 | The look turns grey or brown | the owner's rule: own colours, deep shadows, glow in the distance. Compare with the look pictures in the game's own tone step, not in AgX |

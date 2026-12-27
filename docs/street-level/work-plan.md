@@ -53,17 +53,17 @@ By the integrator, with helpers where the work is separate. In this order:
 | F3 | `engine.addGroundProvider(fn, rank)`, a change of its own that moves all four users ([ground.md](ground.md#joining-the-terrain)) | airport checks green, lounge, landing and forest as before |
 | F4 | The store: `.street-data/`, `FLY_STREET_DIR` for all worktrees, `app/api/street/[...path]`, `street.square`, `npm run street:get`, `pmtiles` as a dependency. Fetch both test squares with it | with `--round 120` and `100` the numbers of the table in [data.md](data.md#the-steps-with-the-numbers-to-expect) come out within 2 % |
 | F5 | The demo opened by a double click, then the reference scene and the live proof made here once ([reference/README.md](reference/README.md)) | the pictures match those in `pictures/`; on the PC: milliseconds a frame at 5120x1440, the first true number this project has |
-| F6 | The bench `/dev/street` shows the reference scene in the game's own renderer with its own display step | view keys 1 to 9 work, `frameTimes()` answers |
-| F7 | On the PC: `shoot.cjs`, `gpu-passes.cjs` and `cpu-profile.cjs` learn `street:<view>[:<house>]`. Pictures of **today's** game at all nine views, both squares, four hours of light | the "before" of every later comparison is kept |
-| F8 | What today's game costs while the flight is held over the Ohio square and the eye stands at 1.65 m, part by part. In flight the main thread needs 15.1 ms over Columbus and 18.9 over Midtown (26 December, n96); on foot everything together may take 9 | a list: what may rest while one walks, what each saves, who switches it off |
+| F6 | The bench `/dev/street` shows the reference scene in the game's own renderer with its own display step | the view keys work, `frameTimes()` answers |
+| F7 | On the PC: `shoot.cjs`, `gpu-passes.cjs` and `cpu-profile.cjs` learn `street:<view>[:<house>]`; `pace-street.cjs walk` times a minute each of standing, walking and turning. Pictures of **today's** game at all ten views, both squares, four hours of light | the "before" of every later comparison is kept |
+| F8 | What today's game costs while the flight is held over the Ohio square and the eye stands at 1.65 m, part by part. In flight the main thread needs 15.1 ms over Columbus and 18.9 over Midtown (26 December, n96); on foot everything together may take 9, and what only serves the flight 1.5 of them | a list: what may rest while one walks, what each saves, who switches it off |
 
 F2 and F3 come first and alone. F4, F5 and F6 can run side by side.
 
-If F4 finds other numbers, a source has changed: find out why before anybody builds on it. If F5 shows more than 25 ms a frame on the card, tell LOOK and GROUND before they start: grass and mirror are then their first problem. The demo draws everything all the time, 19.6 million triangles without levels or culling: a bad number there is work, not a verdict.
+If F4 finds other numbers, a source has changed: find out why before anybody builds on it. If F5 shows more than 16 ms a picture after pressing R ([PERF-26](requirements.md#how-it-is-measured)), tell LOOK and GROUND before they start: grass and mirror are then their first problem. The demo draws everything all the time, 19.6 million triangles without levels or culling: a bad number there is work, not a verdict.
 
 ## Phase 1: one house front → Gate 1
 
-**What stands at the end:** one real house of the Ohio square, its measured roof, a front from the style book, both sides and the back, with its lawn, drive, walk, bed, letter box and kerb, one simpler neighbour on each side. On the bench, live, at 5120x1440, at four hours of light, and one can walk round it.
+**What stands at the end:** one real house of the Ohio square, its measured roof, a front from the style book, both sides and the back, with its lawn, drive, walk, bed, letter box and kerb, one simpler neighbour on each side and three across the street, because the panes mirror them and two of the views look there. On the bench, live, at 5120x1440, at four hours of light, and one can walk round it.
 
 **Which house:** SURVEY picks three with the typical outline (6 to 8 corners, garage in front, 4 to 8 roof faces, at least 90 % of the scan's points on a face). The integrator takes one. It is named by a number of our own, never by its address.
 
@@ -113,7 +113,7 @@ The way down with its breaths and the way back, look closer from flight, what is
 - LOOK: light traced on the player's card behind the descent.
 - DESKTOP: milestone 3, the program that needs neither Python nor Blender.
 - OWN HOME: its first two milestones, then photos.
-- JUDGE's test of forty: forty addresses drawn by lot over all levels of data. How many look like the place? How many say honestly what is missing? Wanted: nobody meets a broken street, 32 of 40 are taken for the right region.
+- JUDGE's test of forty: forty addresses drawn by lot over all levels of data. How many look like the place? How many say honestly what is missing? Wanted: nobody meets a broken street, 32 of 40 are taken for the right region. They are drawn on the owner's PC, because most of them will be somebody's home; reports name them by a number only.
 
 **Gate 4:** the owner types any address, their own included, and makes their own home theirs.
 

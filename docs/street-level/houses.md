@@ -110,10 +110,10 @@ uv         2 × float16     metres along the wall and up
 
 ## Step 6: number, name, letter box
 
-- **Only real numbers.** `numbers[]` of the house, never an invented one. Two numbers: both, or the range as written in the register.
+- **Only real numbers.** `numbers[]` of the house, never an invented one in the game. On the bench, in test data and in every picture an invented number stands in its place. Two numbers: both, or the range as written in the register.
 - **Where**: the style book's first place that is visible from the point where one arrives. Checked by a ray from there: in the first version of the target picture a porch post stood before the plate, and nobody noticed until the picture was finished.
 - **How**: within 12 m the digits are solid, 3 to 12 mm deep, cut from an outline font; farther away they come from the letter picture of the homes (`homes/glyphs.js`, has digits). Three makes per country: single metal digits, a plate, painted on the letter box or on the kerb.
-- **Size**: 100 mm digits are 11 pixels high from the kerb, 15 m away, at 1440 rows. That is just readable, as in life. The letter box is where one reads it first.
+- **Size**: 100 mm digits are 12 pixels high from 15 m, at 1440 rows and the walking lens, and 17 from the kerb of the Ohio square, 11 m away. That is just readable, as in life. The letter box is where one reads it first.
 - **Street name** at the corner from `roads[].name`, on the sign of the country: green blade on a post, enamel plate on the house.
 - Fonts: free ones only, entered in CREDITS.md. Barlow Condensed is there, its narrow digits are wrong for most plates; look for one like Interstate or Neutraface under the OFL, one like the French enamel plates.
 
@@ -148,7 +148,7 @@ A window that shows black is dead, one that shows a room sells the whole house.
 ## How we will know
 
 - `verify-street-houses.mjs`: roofs closed and within tolerance, faces outward, nothing floating, no opening closer than 0.4 m to a corner, number visible, no two houses of a square alike, same seed same house, build time.
-- Pictures: `kerb`, `door`, `eave`, `back`, `drone` of ten houses drawn by lot, not chosen.
+- Pictures: `kerb`, `door`, `eave`, `rear`, `drone` of ten houses drawn by lot, not chosen.
 - A list, kept by JUDGE, of what a builder would laugh at.
 
 ## Cost

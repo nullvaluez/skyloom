@@ -106,6 +106,8 @@ Kept because the same mistakes are easy to make again.
 | Whoever stands still gets 96 samples | only photo mode does. Everywhere else the rebuild remembers some 24 |
 | A jump to the house can hide behind the fall to Earth | every warp but one kind drops a curtain over the picture |
 | The key H is free | it cycles the instruments. K is free |
+| Ten seconds of tracing fit into an arrival of fifteen | in slices of 2 ms a picture they take 83. A second reader did the sum. The light now comes in two steps ([PERF-16](requirements.md#building-it)), and nobody has tried those either |
+| The flight may keep 4 ms of the main thread while one walks | the street's own shares leave 1.5 (PERF-8). Whether that can be done nobody knows before step F8 |
 | The first pair of traced and live pictures shows how close they are | the two had different trees and another door frame. Drawn again alike before any number was taken |
 | Electron needs no change in the game | nearly: one short address and one temporary folder ([desktop.md](desktop.md#what-must-change-in-the-game)). Found by starting it |
 

@@ -171,7 +171,7 @@ In this order:
 4. Write the front as three to five parts from left to right, the table of sizes, the colours with shares, the ground, the mistakes.
 5. Build one house, let JUDGE see it next to five photographs.
 
-**Order of the next ones**, by how much good data there is and how many people live in such houses: 3 the American ranch and Cape of 1945 to 1965 (Levittown is measured) · 4 the stucco house of the South West (Chandler is measured: ridge 4.5 m, pitch 15.5°) · 5 the older mid-western frame house (Ames is measured) · 6 the Dutch terrace (roof shapes come ready from 3DBAG) · 7 the French suburban house · 8 the German house and terrace · 9 the English terrace and semi (no open house numbers) · 10 the Canadian suburb. `lib/fly/finish/atlas/houses.js` already divides the world into 192 regions: use its keys for the books.
+**Order of the next ones**, by how much good data there is and how many people live in such houses: 3 the American ranch and Cape of 1945 to 1965 (Levittown is measured) · 4 the stucco house of the South West (Chandler is measured: ridge 4.5 m, pitch 15.5°) · 5 the older mid-western frame house (Ames is measured) · 6 the Dutch terrace (roof shapes come ready from 3DBAG) · 7 the French suburban house · 8 the German house and terrace · 9 the English terrace and semi (no open house numbers) · 10 the Canadian suburb. `lib/fly/finish/atlas/houses.js` already divides the world into 189 entries, regions and climates: use its keys for the books.
 
 ## Sources
 

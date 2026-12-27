@@ -188,7 +188,7 @@ The order of stages is in `lib/fly/finish/image/pipeline.js`. The street adds on
 
 ## Bench
 
-`app/dev/street/page.jsx`, after the pattern of `app/dev/landmarks/`: one square or the test lot, the game's own display step and sun maps, sliders for sun, cloud, hour, and the standard views on the keys 1 to 9. Everybody looks at their work here first, and it starts in seconds. `window.__streetBench` offers `view(name)`, `sun(el, az)`, `ready()`, `frameTimes()` for the scripts.
+`app/dev/street/page.jsx`, after the pattern of `app/dev/landmarks/`: one square or the test lot, the game's own display step and sun maps, sliders for sun, cloud, hour, and the ten standard views on the keys 1 to 9 and 0. Everybody looks at their work here first, and it starts in seconds. `window.__streetBench` offers `view(name)`, `sun(el, az)`, `ready()`, `frameTimes()` for the scripts.
 
 The page of the landmarks says `notFound()` in a production build. This one must open there too, when `FLY_STREET_LOCAL=1`: frame times of a development build are worth nothing.
 
