@@ -4,7 +4,7 @@ import {
   FINISH_AIRCRAFT_ON, FINISH_CITY_ON, FINISH_COCKPIT_ON, FINISH_FLIGHT_ON,
   FINISH_IMAGE_ON, FINISH_LAND_ON, FINISH_SCREENS_ON, FINISH_SKY_ON,
   FINISH_EFFECTS_ON, FINISH_GAME_ON, FINISH_LANDMARKS_ON, FINISH_NATURE_ON, FINISH_PACE_ON, FINISH_PHYSICS_ON,
-  FINISH_AIRPORTS_ON, FINISH_HOMES_ON, FINISH_LIGHT_ON, FINISH_NEWYEAR_ON, FINISH_ROCKET_ON, FINISH_LIFE_ON, FINISH_WING_ON, FINISH_SPOTTERS_ON,
+  FINISH_AIRPORTS_ON, FINISH_HOMES_ON, FINISH_LIGHT_ON, FINISH_NEWYEAR_ON, FINISH_ROCKET_ON, FINISH_LIFE_ON, FINISH_WING_ON, FINISH_SPOTTERS_ON, FINISH_LANDING_ON,
 } from '@/lib/fly/finish-line';
 import * as aircraft from './aircraft/mounts';
 import * as city from './city/mounts';
@@ -28,6 +28,7 @@ import * as rocket from './rocket/mounts';
 import * as life from './life/mounts';
 import * as spotters from './spotters/mounts';
 import * as wing from './wing/mounts';
+import * as landing from './landing/mounts';
 
 /**
  * FINISH LINE (FLY_FINISH_LINE.md): the one place its areas enter the scene and
@@ -57,6 +58,7 @@ const AREAS = [
   ['life', FINISH_LIFE_ON, life],
   ['spotters', FINISH_SPOTTERS_ON, spotters],
   ['wing', FINISH_WING_ON, wing],
+  ['landing', FINISH_LANDING_ON, landing],
 ].filter(([, on]) => on);
 
 const slot = (part) => {

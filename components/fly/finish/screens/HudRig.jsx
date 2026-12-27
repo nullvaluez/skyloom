@@ -169,9 +169,10 @@ export function HudRig({ runtime }) {
     const line = busy || runtime.run?.state === 'coming'; // the first line is being laid
     const { split, missAt } = runtime.run ?? {};
     const figure = busy && now - Math.max(split?.at ?? 0, missAt ?? 0) < 1500; // a number stands before the eye (hud-run.js): a new sentence waits, one that is there stays
-    const said = r.prompts.step(now, dt, line ? 4 : 0, alarm || place.alpha > 0 || (figure && !r.saying));
+    const landing = ['approach', 'flare', 'roll', 'stopped', 'off'].includes(runtime.landing?.phase); // LANDING: then nobody talks about anything else either
+    const said = r.prompts.step(now, dt, line || landing ? 4 : 0, alarm || place.alpha > 0 || (figure && !r.saying));
     r.saying = said?.alpha > 0;
-    const named = !line && !said && !alarm && !preview && store.hudMode !== 'clean' && place.left > 0 && !!place.name;
+    const named = !line && !landing && !said && !alarm && !preview && store.hudMode !== 'clean' && place.left > 0 && !!place.name;
     if (place.alpha === 0) place.shown = place.name;
     else if (place.shown !== place.name) place.left = PLACE_SEC;
     place.alpha = toward(place.alpha, named && place.shown === place.name ? 1 : 0, dt / 0.4);
@@ -194,8 +195,9 @@ export function HudRig({ runtime }) {
     const ay = v.cy - (box.y * v.h) / 2;
     const reach = (box.halfW * v.h) / 2;
     const clear = (x, y) => !inside && (Math.hypot(x - ax, y - ay) < reach || (Math.abs(Math.abs(x - v.cx) - sides[x < v.cx ? 0 : 1] - 60 * v.u) < 110 * v.u && Math.abs(y - v.cy + 40 * v.u) < 90 * v.u));
-    if (!preview && !film) r.labels.draw(h, v, camera, { clear, scale, dt, quiet: line || !!said || alarm || place.alpha > 0 });
+    if (!preview && !film) r.labels.draw(h, v, camera, { clear, scale, dt, quiet: line || landing || !!said || alarm || place.alpha > 0 });
     if (!preview && !film && !line) runtime.wing?.words(h, v, scale, inside); // WING: what he dares us to, and how it stands
+    const land = !preview && !film && (!line || runtime.landing?.strip) ? runtime.landing?.words?.(h, v, { m, scale, inside, sides, clean, now, dt, project: (x, y, z) => projectPoint(x - runtime.origin.anchor.x, y, z - runtime.origin.anchor.z, camera, v.w, v.h, {}) }) : null; // LANDING: how fast to be, how much runway is left, and whether it works; `land` says what it draws itself
     if (!preview && !film && !line) runtime.sleigh?.marks(h, v, { camera, headingDeg: m.hdgDeg, scale, tape: !inside && !clean, project: (x, y, z) => projectPoint(x, y, z, camera, v.w, v.h, {}) }); // AIRCRAFT: one golden star
 
     if ((!inside && !clean) || preview) {
@@ -208,7 +210,7 @@ export function HudRig({ runtime }) {
       const ttg = runtime.flight?.world ? (state.danger > 0.6 && !runtime.run?.onLine ? 0 : Infinity) : landing ? Infinity : (m.aglFt / -m.vsFpm) * (busy ? 240 : 60);
       r.alarm = ttg < 6 && !preview; // "Pull up" is on the picture (hud-layout.js)
       r.low = toward(r.low, m.aglFt < LOW_FT * (r.low > 0 ? 1.06 : 1) ? 1 : 0, dt / 0.4);
-      drawNumbers(h, v, m, { sides, scale, words: r.words, low: r.low, thrustSeen: Math.min(1, r.thrust), ttg, blink: 0.65 + 0.35 * Math.cos(now / 90), speed: !preview, run: preview ? null : runtime.finishGame?.low });
+      drawNumbers(h, v, m, { sides, scale, words: r.words, low: r.low, thrustSeen: Math.min(1, r.thrust), ttg, blink: 0.65 + 0.35 * Math.cos(now / 90), speed: !preview, own: land, run: preview ? null : runtime.finishGame?.low });
       drawHeading(h, v, m, scale, !busy || !r.api.drawsRun); // on a line the clock stands there
       const steep = Math.abs(state.pitch) > 0.35 || Math.abs(Math.asin(m.fpv[1])) > 0.35 || Math.abs(state.bank) > 1.05;
       r.ladder = toward(r.ladder, steep ? 1 : 0, dt / 0.3);
@@ -221,7 +223,7 @@ export function HudRig({ runtime }) {
     const p = preview || film ? null : project(m.fpv[0], m.fpv[1], m.fpv[2]);
     if (p && !inside) {
       h.group('path', p.x - 14 * v.u, p.y - 14 * v.u, p.x + 14 * v.u, p.y + 14 * v.u, true);
-      drawPath(h, p.x, p.y, v.u * scale);
+      (land?.marker ?? drawPath)(h, p.x, p.y, v.u * scale);
     }
     const { near, on, distance, ball } = state.deck; // PHYSICS: from the seat as well
     if (p && near && !on && distance > 0 && distance < 3200 && state.surf.gear > 0.5) {

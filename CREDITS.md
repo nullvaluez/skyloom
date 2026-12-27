@@ -174,3 +174,7 @@ The wave fields in `public/materials/water/wave-fields-v1.rgba` are original Sky
 ## The launch at Cape Canaveral (FINISH_ROCKET)
 
 `public/finish/rocket/*.bin` (vehicle, pad with its tower, landing place) are our own design, written by `art/finish/rocket/build.py` in Blender; no real vehicle, brand or livery. The roar and the noise of the smoke are computed in the page (`lib/fly/finish/rocket/sound.js`, `billow.js`).
+
+`public/finish/landing/chute/chute.bin` (the movement of a brake parachute: cloth, lines, pilot chute) is computed by our own `art/finish/landing/chute.mjs`; no picture, model or recording of anybody else went into it.
+
+`public/finish/landing/sound/` (tones, steps, air, machinery, wheels, brakes, reversers, parachute) are our own, made from nothing but NumPy by `art/finish/landing/build-sound.py`; no recordings, no voices.

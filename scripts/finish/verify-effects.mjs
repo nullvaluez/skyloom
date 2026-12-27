@@ -589,4 +589,18 @@ const { Matrix4, Vector3 } = await import('three');
   const [ungrown, tower] = [storms.cells.find((c) => c.grown === 0), storms.cells.find((c) => c.grown === 1)].map(charge);
   check('violet brushes stand in a thundercloud, not in a fair cloud where a storm might have grown', tower > 0.8 && ungrown === 0, `${tower} ${ungrown}`);
 }
+// A fast roll in the desert (27 December): the air under the wings tore sand off the runway, its shoulder and its mown strip.
+{
+  const { GROUND, Spray } = await import('../../lib/fly/finish/effects/spray.js');
+  const torn = (bare, kind = GROUND.sand) => {
+    const spray = new Spray(), puffs = [], s = { pos: { x: 0, y: 4, z: 0 }, k: 1.2, agl: 4, tas: 70, reheat: 0, ground: 0 };
+    spray.puff = (x, y, z) => { puffs.push([x, z]); spray.count++; };
+    for (let i = 0; i < 180; i++) { s.pos.x += (70 / 60) * s.k; spray.tear(s, aeroOf('a320'), i / 60, kind, bare); }
+    return puffs;
+  };
+  const everywhere = torn(null), paved = torn(() => false), oneSide = torn((x, z) => z > 0);
+  check('sand flies where sand lies: none off a runway', everywhere.length > 100 && paved.length === 0, `${everywhere.length} ${paved.length}`);
+  check('beside a runway only the side that is bare smokes, as thick as ever', oneSide.length > 0.4 * everywhere.length && oneSide.every(([, z]) => z > 0), `${oneSide.length} of ${everywhere.length}`);
+  check('powder snow and spray do not ask', torn(() => false, GROUND.snow).length > 100 && torn(() => false, GROUND.water).length > 100);
+}
 console.log(`${n} checks`);
