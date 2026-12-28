@@ -62,3 +62,6 @@ scripts/r24-out/
 # LOOK PASS: local dev-server log
 .look-dev.log
 __pycache__/
+
+# What the parachute was flown to before it is packed
+art/finish/foot/work/

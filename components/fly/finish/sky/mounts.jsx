@@ -15,6 +15,7 @@ import { SkyTable } from '@/lib/fly/finish/sky/sky-table';
 import { Bolt } from '@/lib/fly/finish/sky/storm';
 import { Stars } from '@/lib/fly/finish/sky/stars';
 import { readReducedMotion } from '@/lib/fly/immersive';
+import { turns } from '@/lib/fly/finish/pace/turns';
 import { useFlyStore } from '@/stores/fly-store';
 
 const DEG = Math.PI / 180;
@@ -44,7 +45,7 @@ export function Root({ runtime }) {
   useFrame((_, dt) => { if (runtime.sky) updateSky(runtime.sky, runtime, Math.min(dt, 0.1)); }, -49.8);
   // After the atmosphere's tables (-20), before whatever shows or reflects the sky.
   useFrame(({ gl, camera }, delta) => {
-    table.current?.update(gl, runtime, camera.position.y);
+    if (turns.of('sky table').turn()) table.current?.update(gl, runtime, camera.position.y);
     const { sky, flight, cinemaEnvironment: e } = runtime, m = marks.current;
     if (!m || !sky?.field.placed || !e || !flight) return;
     const { phase, cameraMode } = useFlyStore.getState(), dt = phase === 'paused' || cameraMode === 'photo' ? 0 : Math.min(delta, 0.1), still = readReducedMotion();

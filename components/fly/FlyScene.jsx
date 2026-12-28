@@ -43,6 +43,7 @@ import { SatGroundDetailLayer } from './SatGroundDetailLayer';
 import { applyNearGroundMaterial } from '@/lib/fly/near-ground-material';
 import { applyNightGroundReceiver } from '@/lib/fly/night-ground';
 import { LAND_LIGHTS_GROUND, prepareLandTile } from '@/lib/fly/finish/land/tile-hook';
+import { dressOnce } from '@/lib/fly/finish/pace/dress';
 import { fadeOver, groundTwin, groundTwinOn } from '@/lib/fly/finish/pace/ground-twin';
 import { applyDaylightSurface, updateDaylightDepth } from '@/lib/fly/daylight-depth';
 import { nearGroundOn } from '@/lib/fly/near-ground';
@@ -137,7 +138,7 @@ import { ChaseCamera } from '@/lib/fly/chase-camera';
 import { CinemaCamera, canEngageCinema } from '@/lib/fly/cinema-camera';
 import { PhotoCamera } from '@/lib/fly/photo-camera';
 import { TrafficEngine, mercatorWorldXZ, pictureSec } from '@/lib/fly/traffic-engine';
-import { FINISH_FLIGHT_ON } from '@/lib/fly/finish-line';
+import { FINISH_FLIGHT_ON, FINISH_STEADY_ON } from '@/lib/fly/finish-line';
 import { SUN_MAPS_ON } from '@/lib/fly/finish/light/gate';
 import { registerRuntimeActions, clearRuntimeActions } from '@/lib/fly/runtime-bus';
 import { Targeting } from '@/lib/fly/targeting';
@@ -1671,6 +1672,7 @@ export function FlyScene({ runtime }) {
         // R25 W0: D GROUND's outermost patch (identity unless r25On).
         applyR25Terrain(m);
         prepareLandTile(m, model); // FINISH LINE
+        if (FINISH_STEADY_ON) dressOnce(m); // its hooks look through the shader once for all tiles (finish/pace/dress.js)
         // Round 11: tier-aware aniso, read imperatively so NEW tiles pick up
         // a live tier change without re-uploading the streamed field (no
         // degrade hitch; the field converges as tiles stream).
@@ -2198,8 +2200,9 @@ export function FlyScene({ runtime }) {
     setTrueScaleK(cinemaOn(flyState) ? mercatorScale(flight.latDeg) : 1);
     const worldHeld = flyState.mapStyle === 'satellite' && (runtime.worldLoading === true || (typeof window !== 'undefined' && window.__flyBoot && window.__flyBoot.pct < 100));
     if (CLOUD_ARRIVAL_ON) runtime.arrival?.advance?.(performance.now());
-    const paused = flyState.phase === 'paused' || flyState.cameraMode === 'photo' || !!flyState.airportWatch || flyState.airportBrowserOpen || worldHeld || menuOpen(flyState) || !!flyState.inspectHex || flyState.atlasOpen || flyState.logbookOpen || document.hidden || simHold.any();
-    if (WATER_DYNAMICS_ON) runtime.waterDelta = paused ? 0 : dt;
+    const halted = flyState.phase === 'paused' || flyState.cameraMode === 'photo' || !!flyState.airportWatch || flyState.airportBrowserOpen || worldHeld || menuOpen(flyState) || !!flyState.inspectHex || flyState.atlasOpen || flyState.logbookOpen || document.hidden || simHold.others('foot');
+    const paused = halted || simHold.has('foot'); // FINISH_FOOT: out of the aircraft the flight rests, the pilot and the world do not
+    if (WATER_DYNAMICS_ON) runtime.waterDelta = halted ? 0 : dt;
     if (WATER_WAKE_ON) runtime.waterLevel = undefined;
     // Inspect modal / Atlas count as a soft pause for the stick: the world
     // (and your plane) keep flying, but the cursor belongs to the overlay.
@@ -2232,6 +2235,8 @@ export function FlyScene({ runtime }) {
     cmd.cameraCycle = !paused && cameraDirector().enabled === true && input.consumePress('v');
     for (let i=0;i<3;i++) if (!paused && input.consumePress(String(i+1))) cmd.powerPreset=i;
     if (operations.grounded || operations.phase === 'approach' || menuOpen(flyState)) autopilot.disengage();
+
+    runtime.foot?.frame(delta, { halted, flyState, cmd }); // FINISH_FOOT: moves the pilot (flight.pos while he is out), before anything asks where the player is
 
     // Terrain raycasts are ~fractions of a ms but not free — sample the
     // ground under the aircraft every 3rd frame.
@@ -2304,7 +2309,7 @@ export function FlyScene({ runtime }) {
       performance.now() / 1000,
       flight,
       traffic.items,
-      autopilot.mode !== 'off'
+      autopilot.follows
     );
     if (transition === 'acquired') {
       // First-sight passport spot (store dedups per hex for an hour)
@@ -2318,7 +2323,7 @@ export function FlyScene({ runtime }) {
         // emergency badges and the squawk rarity bonuses are reachable here.
         if (!runtime.airportWatch?.active && runtime.escort?.source !== 'airport') usePassportStore.getState().logSpot(trackSpotAttrs(t, geo));
       }
-    } else if (transition === 'released' && autopilot.mode !== 'off') {
+    } else if (transition === 'released' && autopilot.follows) {
       autopilot.disengage();
     }
 
@@ -2345,7 +2350,7 @@ export function FlyScene({ runtime }) {
     }
     // C toggles the cinema (wing) camera while the autopilot is flying an
     // intercept/formation — the visible payoff of a CHASE order.
-    if (!paused && input.consumePress('c') && autopilot.mode !== 'off') {
+    if (!paused && input.consumePress('c') && autopilot.follows) {
       // An explicit C is the player's camera choice: it retires any pending
       // escort cinema request (lib/fly/escort.js) so the loop below never
       // fights the toggle.
@@ -2516,7 +2521,7 @@ export function FlyScene({ runtime }) {
     }
     // GATE TO GATE: flight.presentation and the one operations event fan-out.
     runtime.presentation?.update(dt, flight, operations);
-    runtime.finishFlight?.frame(dt, { paused, worldHeld, opsOwnMotion, apCmd, flyState }); // FINISH LINE
+    runtime.finishFlight?.frame(dt, { paused: runtime.foot?.on ? halted : paused, worldHeld, opsOwnMotion, apCmd, flyState }); // FINISH LINE; FOOT: the aircraft goes on without its pilot
     // FINISH LINE: the others stand where they are in this very picture, by the clock the own aircraft flies by. From the place
     // of the last one an airliner beside us trembled by metres, and a long lens drew it smeared.
     traffic.frameSec = FINISH_FLIGHT_ON && !photoMode && !runtime.airportWatch?.active ? pictureSec(clock) : null;
@@ -2688,6 +2693,10 @@ export function FlyScene({ runtime }) {
     runtime.pilotView = pilotNow; // FINISH LINE
     if (owner === 'lounge') {
       runtime.airportWatch.updateCamera(dt, camera);
+    } else if (owner === 'foot') {
+      runtime.foot.updateCamera(dt, camera); // FINISH_FOOT: the eye of the pilot
+    } else if (owner === 'house') {
+      runtime.address.updateCamera(dt, camera); // FINISH_ADDRESS: the arrival at a house, and the circle round it
     } else if (owner === 'photo') {
       // Round 17: free orbit around the plane, persistent pose, wheel zoom.
       photo.update(dt, flight, camera, input, mercatorScale(flight.latDeg));
@@ -2696,7 +2705,7 @@ export function FlyScene({ runtime }) {
       // the chase rig, whose damped world position is stale by exactly the
       // distance flown while composing.
       chase.snap();
-      chase.update(dt, renderView(flight), camera, cmd.freeLook, mercatorScale(flight.latDeg), runtime.groundImmersion, paused); runtime.comeDown?.(camera, renderView(flight)); // ARRIVAL: out of the cloud, still falling
+      chase.update(dt, renderView(flight), camera, cmd.freeLook, mercatorScale(flight.latDeg), runtime.groundImmersion, paused);
     } else if (owner === 'title') {
       // R25 W0: title orbit, same absolute frame as the cinema rig.
       runtime.titleCam.update(dt, flight, camera, mercatorScale(flight.latDeg), flight.groundElev);
@@ -2715,7 +2724,7 @@ export function FlyScene({ runtime }) {
         flight.groundElev
       );
     } else {
-      chase.update(dt, renderView(flight), camera, cmd.freeLook, mercatorScale(flight.latDeg), runtime.groundImmersion, paused);
+      chase.update(dt, renderView(flight), camera, cmd.freeLook, mercatorScale(flight.latDeg), runtime.groundImmersion, paused); runtime.comeDown?.(camera, renderView(flight)); // ARRIVAL: out of the cloud, still falling
     }
     cameraTransition.update(camera,pilotNow ? 'pilot' : transitionMode(runtime, flyState),flyState.warpEpoch,dt,reduceCameraMotion);
     reviewCamera(camera, flight, mercatorScale(flight.latDeg));
@@ -2763,7 +2772,7 @@ export function FlyScene({ runtime }) {
     // reads as "more airborne" by the local lift (≤ 0.7×elev) inside the
     // 150–900m blend band — second-order next to the 420m-at-600m-elev bug
     // the ryd transform fixes.
-    setBendEye(runtime.airportWatch?.active ? camera.position.y : flight.pos.y, groundElevVis(runtime, flight)); // R24 B (GROUND_VIS)
+    setBendEye(runtime.airportWatch?.active || runtime.foot?.on || runtime.address?.view ? camera.position.y : flight.pos.y, groundElevVis(runtime, flight)); // R24 B (GROUND_VIS)
 
     // R24 D (LOD_CROSSFADE): advance every in-flight tile blend on the frame
     // clock (early-returns after one add when nothing is fading, which is the
@@ -3737,7 +3746,7 @@ export function FlyScene({ runtime }) {
     // SHIP PASS FRAME frame begin
     // FR-13 (DEVICE_POLICY.dynamicNear): clamp(0.02·AGL, 2.5 m, 60 m), only on
     // a renderer WITHOUT reversed depth; a no-op everywhere else (desktop).
-    applyDynamicNear(gl, camera, flight.agl, !!runtime.airportWatch?.active);
+    applyDynamicNear(gl, camera, flight.agl, !!runtime.airportWatch?.active || !!runtime.foot?.on || !!runtime.address?.view);
     // FR-8 (PACE_ADAPT.turn, ships off): the turn budget reads the yaw rate.
     noteHeading(flight.heading, delta);
     // SHIP PASS FRAME frame end

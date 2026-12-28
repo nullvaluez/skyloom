@@ -325,9 +325,10 @@ export function TrafficLayer({ runtime, flight, origin }) {
     // the observer's selection earns hero detail.
     const watch = runtime.airportWatch;
     const observing = !!watch?.active && mapStyleNow === 'satellite';
-    const modelRangeM = observing ? FLEET_VIEW.modelRangeM : TRAFFIC.modelLodDistanceM;
+    const glass = runtime.foot?.glasses?.mag > 1.2 && mapStyleNow === 'satellite' ? runtime.foot.glasses : null; // FOOT: what is seen through binoculars is a model, as from the lounge
+    const modelRangeM = observing || glass ? FLEET_VIEW.modelRangeM : TRAFFIC.modelLodDistanceM;
     _selected.clear();
-    for (const hex of [watch?.active ? watch.selected : null, liveState.inspectHex, runtime.targeting?.lockedHex]) if (hex) _selected.add(hex);
+    for (const hex of [watch?.active ? watch.selected : null, glass?.hex ?? null, liveState.inspectHex, runtime.targeting?.lockedHex]) if (hex) _selected.add(hex);
     const env = runtime.cinemaEnvironment;
     const night = env ? env.night : Math.min(1, Math.max(0, 1 - (runtime.sun?.frac ?? 1) / 0.35));
     const frameNow = performance.now() / 1000;
@@ -351,7 +352,7 @@ export function TrafficLayer({ runtime, flight, origin }) {
     };
     detailed.update(runtime.others?.stand(items,camera,Math.min(delta||0,.1))??items,flight,origin,liveState.qualityTier, // FINISH LINE (SCREENS): who is looked at stands nearer
       liveState.inspectHex??runtime.targeting?.lockedHex,mapStyleNow==='satellite',runtime.explorerVisualTime??performance.now()/1000,{
-      runtime, renderer, scene, camera, heightPx: _bufferSize.y || 1080, observing, selectedSet: _selected, modelRangeM,
+      runtime, renderer, scene, camera, heightPx: _bufferSize.y || 1080, observing, glass: !!glass, selectedSet: _selected, modelRangeM,
       groundAt: runtime.engine ? groundUnder : null,
       airportY: observing ? watch.site?.groundY ?? null : null,
       dt: Math.min(delta || 0, 0.25), now: frameNow, lights: mapStyleNow === 'satellite' ? lights : null,
@@ -459,7 +460,7 @@ export function TrafficLayer({ runtime, flight, origin }) {
           TRAFFIC.billboardSizeM *
           WORLD.trafficDisplayScale *
           Math.max(1, it.distM / TRAFFIC.modelLodDistanceM) *
-          it.scaleK * (quiet ? .62 : 1);
+          it.scaleK * (quiet ? .62 : 1) / (glass ? glass.mag : 1);
         _dummy.scale.set(s, s, s);
         // TRUE_SCALE: the camera QUATERNION shears under S; its world basis
         // renders the quad square and screen-aligned.

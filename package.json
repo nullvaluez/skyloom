@@ -9,6 +9,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "desktop": "node desktop/run.mjs",
     "lint": "eslint",
     "verify:source": "node scripts/beta-checks.mjs source",
     "test:gameplay": "node scripts/beta-checks.mjs gameplay",

@@ -5,6 +5,7 @@ import {
   FINISH_IMAGE_ON, FINISH_LAND_ON, FINISH_SCREENS_ON, FINISH_SKY_ON,
   FINISH_EFFECTS_ON, FINISH_GAME_ON, FINISH_LANDMARKS_ON, FINISH_NATURE_ON, FINISH_PACE_ON, FINISH_PHYSICS_ON,
   FINISH_AIRPORTS_ON, FINISH_HOMES_ON, FINISH_LIGHT_ON, FINISH_NEWYEAR_ON, FINISH_ROCKET_ON, FINISH_LIFE_ON, FINISH_WING_ON, FINISH_SPOTTERS_ON, FINISH_LANDING_ON,
+  FINISH_FOOT_ON, FINISH_NUMBERS_ON, FINISH_DOORSTEP_ON, FINISH_ADDRESS_ON,
 } from '@/lib/fly/finish-line';
 import * as aircraft from './aircraft/mounts';
 import * as city from './city/mounts';
@@ -29,6 +30,10 @@ import * as life from './life/mounts';
 import * as spotters from './spotters/mounts';
 import * as wing from './wing/mounts';
 import * as landing from './landing/mounts';
+import * as foot from './foot/mounts';
+import * as numbers from './numbers/mounts';
+import * as doorstep from './doorstep/mounts';
+import * as address from './address/mounts';
 
 /**
  * FINISH LINE (FLY_FINISH_LINE.md): the one place its areas enter the scene and
@@ -59,6 +64,10 @@ const AREAS = [
   ['spotters', FINISH_SPOTTERS_ON, spotters],
   ['wing', FINISH_WING_ON, wing],
   ['landing', FINISH_LANDING_ON, landing],
+  ['foot', FINISH_FOOT_ON, foot],
+  ['numbers', FINISH_NUMBERS_ON, numbers],
+  ['doorstep', FINISH_DOORSTEP_ON, doorstep],
+  ['address', FINISH_ADDRESS_ON, address],
 ].filter(([, on]) => on);
 
 const slot = (part) => {

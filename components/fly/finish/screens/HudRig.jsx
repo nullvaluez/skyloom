@@ -19,6 +19,7 @@ import { forgetInks, inkWords } from '@/lib/fly/finish/screens/word-ink';
 import { MedalPress } from '@/lib/fly/finish/screens/medal';
 import { MapView } from '@/lib/fly/finish/screens/map-view';
 import { passageView } from '@/lib/fly/finish/arrival/jump';
+import { beat } from '@/lib/fly/finish/pace/beat';
 
 const UNITS_SEC = 20;
 const PLACE_SEC = 3.6; // the name of a place just reached stands
@@ -82,7 +83,7 @@ export function HudRig({ runtime }) {
 
   useFrame(() => { rig.current?.luma.collect(); }, -1000);
 
-  useFrame(() => {
+  useFrame(() => beat.canvas(() => {
     const r = rig.current;
     const main = renderer.__flyMainDraw;
     // The composer may keep the last picture for a frame; drawing then would land on an empty canvas, unless the Earth fills it.
@@ -169,17 +170,18 @@ export function HudRig({ runtime }) {
     const line = busy || runtime.run?.state === 'coming'; // the first line is being laid
     const { split, missAt } = runtime.run ?? {};
     const figure = busy && now - Math.max(split?.at ?? 0, missAt ?? 0) < 1500; // a number stands before the eye (hud-run.js): a new sentence waits, one that is there stays
-    const landing = ['approach', 'flare', 'roll', 'stopped', 'off'].includes(runtime.landing?.phase); // LANDING: then nobody talks about anything else either
-    const said = r.prompts.step(now, dt, line || landing ? 4 : 0, alarm || place.alpha > 0 || (figure && !r.saying));
+    const out = !!runtime.foot?.on; // FOOT: out of the aircraft there are no instruments: what is said, and what the pilot has to see (words)
+    const landing = !out && ['approach', 'flare', 'roll', 'stopped', 'off'].includes(runtime.landing?.phase); // LANDING: then nobody talks about anything else either
+    const said = r.prompts.step(now, dt, out ? 8 : line || landing ? 4 : 0, alarm || place.alpha > 0 || (figure && !r.saying));
     r.saying = said?.alpha > 0;
-    const named = !line && !landing && !said && !alarm && !preview && store.hudMode !== 'clean' && place.left > 0 && !!place.name;
+    const named = !out && !line && !landing && !said && !alarm && !preview && store.hudMode !== 'clean' && place.left > 0 && !!place.name;
     if (place.alpha === 0) place.shown = place.name;
     else if (place.shown !== place.name) place.left = PLACE_SEC;
     place.alpha = toward(place.alpha, named && place.shown === place.name ? 1 : 0, dt / 0.4);
     if (place.alpha === 1) place.left -= dt;
     const scale = set.hudScale;
     const inside = state.view.inside;
-    const film = store.cameraMode === 'cinema' && !preview; // two aircraft seen from beside them: a picture without instruments, only what is said
+    const film = (out || store.cameraMode === 'cinema' || runtime.address?.view) && !preview; // two aircraft seen from beside them: a picture without instruments, only what is said
     const clean = store.hudMode === 'clean' || film;
     const full = store.hudMode === 'instruments';
 
@@ -199,6 +201,7 @@ export function HudRig({ runtime }) {
     if (!preview && !film && !line) runtime.wing?.words(h, v, scale, inside); // WING: what he dares us to, and how it stands
     const land = !preview && !film && (!line || runtime.landing?.strip) ? runtime.landing?.words?.(h, v, { m, scale, inside, sides, clean, now, dt, project: (x, y, z) => projectPoint(x - runtime.origin.anchor.x, y, z - runtime.origin.anchor.z, camera, v.w, v.h, {}) }) : null; // LANDING: how fast to be, how much runway is left, and whether it works; `land` says what it draws itself
     if (!preview && !film && !line) runtime.sleigh?.marks(h, v, { camera, headingDeg: m.hdgDeg, scale, tape: !inside && !clean, project: (x, y, z) => projectPoint(x, y, z, camera, v.w, v.h, {}) }); // AIRCRAFT: one golden star
+    if (!preview) runtime.address?.marks(h, v, { camera, scale, dt, out, quiet: line || landing, project: (x, y, z) => projectPoint(x - runtime.origin.anchor.x, y, z - runtime.origin.anchor.z, camera, v.w, v.h, {}) }); // ADDRESS: one amber ring round his house
 
     if ((!inside && !clean) || preview) {
       if (Math.abs(m.throttle - r.throttle) > 0.02 || m.burner > 0.05) r.thrust = 1.6;
@@ -233,7 +236,9 @@ export function HudRig({ runtime }) {
     }
     if (r.api.drawsRun && runtime.run && !preview) drawRun(h, v, runtime.run, now, (at) => projectPoint(at.x - runtime.origin.anchor.x, at.y, at.z - runtime.origin.anchor.z, camera, v.w, v.h, {}), scale, inside);
     if (r.saying) drawPrompt(h, v, said.prompt, said.alpha, scale);
+    if (!out) runtime.foot?.refuses?.draw(h, v, { scale, dt }); // FOOT: J, and the door does not go
     if (place.alpha > 0) drawPlace(h, v, place.shown, place.alpha, scale);
+    if (out) runtime.foot.words?.(h, v, { scale, now, dt, project: (x, y, z) => projectPoint(x - runtime.origin.anchor.x, y, z - runtime.origin.anchor.z, camera, v.w, v.h, {}) });
     for (const [kind, group, args] of r.api.queue) {
       const [x, y] = kind === 'text' ? [args[1], args[2]] : args;
       h.group(group, x - 30 * v.u, y - 30 * v.u, x + 30 * v.u, y + 30 * v.u, true);
@@ -243,6 +248,6 @@ export function HudRig({ runtime }) {
     h.draw();
     r.press.draw(dt, w, size.height, runtime.sky?.light, readReducedMotion());
     r.ms[r.at = (r.at + 1) % r.ms.length] = performance.now() - now;
-  }, 50);
+  }), 50);
   return null;
 }

@@ -9,6 +9,7 @@ import { releaseEscort } from '@/lib/fly/escort';
 import { saveMemoryPhoto } from '@/lib/fly/encounter-photo';
 import { useFlyStore } from '@/stores/fly-store';
 import { useEncounterStore } from '@/stores/encounter-store';
+import { beat } from '@/lib/fly/finish/pace/beat';
 
 /**
  * PLAY PASS — ENCOUNTERS (ENCOUNTER_FEEL): the scene half of "fly alongside
@@ -91,7 +92,7 @@ export function EncounterFeelRig({ runtime }) {
 
   // The shutter: after the composer has drawn this frame (PHOTO.capturePriority
   // is the photo mode's own read; one later so both may share a frame).
-  useFrame(({ camera }) => {
+  useFrame(({ camera }) => beat.canvas(() => {
     if (!shutter.current) return;
     shutter.current = false;
     const memory = runtime.encounters?.payoff?.live?.memory;
@@ -126,7 +127,7 @@ export function EncounterFeelRig({ runtime }) {
     } catch {
       /* a lost context or a tainted canvas: the memory stands without its photo */
     }
-  }, PHOTO.capturePriority + 1);
+  }), PHOTO.capturePriority + 1);
 
   return null;
 }

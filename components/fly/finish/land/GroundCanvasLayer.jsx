@@ -12,6 +12,7 @@ import { regionAt } from '@/lib/fly/finish/land/region';
 import { TerrainOrder } from '@/lib/fly/finish/land/terrain-order';
 import { Underfoot } from '@/lib/fly/finish/land/underfoot';
 import { trueHorizontalK } from '@/lib/fly/true-scale';
+import { later } from '@/lib/fly/finish/pace/later';
 import { useFlyStore } from '@/stores/fly-store';
 
 /** Pages painted a frame: in flight, where a second one only follows a quick first, and while the loading curtain is down. */
@@ -39,6 +40,8 @@ export function GroundCanvasLayer({ runtime, flight }) {
   useFrame(({ camera, clock }, dt) => {
     const anchor = runtime.origin?.anchor;
     if (!land.kits || !anchor) return;
+    land.order.update(runtime.engine?.map, camera, clock.elapsedTime);
+    later('street pages', (dt) => { if (!land.kits) return;
     const now = clock.elapsedTime, { canvas, kits, look } = land, epoch = useFlyStore.getState().warpEpoch;
     if (epoch !== land.epoch) { land.epoch = epoch; canvas.reset(); }
     const lat = flight.latDeg ?? 0, lon = (flight.pos.x / (Math.PI * 6378137)) * 180, place = `${lat.toFixed(1)},${lon.toFixed(1)}`;
@@ -57,9 +60,9 @@ export function GroundCanvasLayer({ runtime, flight }) {
     const lit = (WAVE_ON ? +(setLampWave(cinemaEnvironment, anchor) > 0) : lampsLit(cinemaEnvironment)) * (land.palette.pavement / PAVEMENT);
     LAND_UNIFORMS.uLandLamp.value.fromArray(land.palette.lamp).multiplyScalar(lit);
     LAND_UNIFORMS.uLandMix.value.x = 1;
-    land.order.update(runtime.engine?.map, camera, now);
     runtime.land.ready = owed === 0; runtime.land.near = near === 0;
     if (window.__flyStats) window.__flyStats.land = runtime.land.stats;
+    }, dt);
   }, -0.84);
   return null;
 }

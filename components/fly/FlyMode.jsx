@@ -309,6 +309,7 @@ export function FlyMode({ onClose }) {
       if (e.key === 'Escape') {
         if(useFlyStore.getState().airportBrowserOpen){useFlyStore.setState({airportBrowserOpen:false});return;}
         if(useFlyStore.getState().airportWatch&&!useFlyStore.getState().inspectHex){const w=runtime.airportWatch;if(w?.exit)w.exit();else exitToTitle(runtime);return;} // the lounge leaves to where it was entered from (watch.exit)
+        if (runtime.foot?.on && !store.inspectHex && store.cameraMode !== 'photo' && !store.atlasOpen && !store.logbookOpen && store.phase !== 'paused' && runtime.foot.back()) return; // FINISH_FOOT: out of the aircraft Escape leads back into it
         if (store.adventureOpen) store.closeAdventureOverlay?.();
         else if (store.inspectHex) store.setInspectHex(null);
         else if (store.cameraMode === 'photo') store.setCameraMode('chase');

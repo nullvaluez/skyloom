@@ -1,0 +1,6 @@
+{"from":"https://usgs.entwine.io/boundaries/resources.geojson","surveys":[
+["AZ_PimaCo_1_2021",2021,3044,6656,"0 2"],
+["AZ_OrganPipeCactusNM_1_2020",2020,3045,6656,"0 22,2 20,5 18,8 15,10 13,14 9,16 7,19 4"],
+["USGS_LPC_AZ_CORiverBasin_L1_2014_LAS_2017",2014,2948,6656,"0 14,0 14,0 14,0 13,1 9,1 6,2 2"],
+["USGS_LPC_AZ_ColoradoRiverLot2_2014_LAS_2015",2014,2951,6656,"0 14,3 11,4 10,4 12,4 12,4 14,5 13,12 5,13 4"]
+]}

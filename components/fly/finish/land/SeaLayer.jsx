@@ -18,6 +18,7 @@ import { Skyline } from '@/lib/fly/finish/land/skyline';
 import { surfaceAt } from '@/lib/fly/finish/land/waves';
 import { r25Uniforms } from '@/lib/fly/toy-world/world-bend';
 import { trueHorizontalK } from '@/lib/fly/true-scale';
+import { turns } from '@/lib/fly/finish/pace/turns';
 import { useFlyStore } from '@/stores/fly-store';
 
 /** Above this the reflections are smaller than the waves that break them. */
@@ -51,7 +52,7 @@ export function SeaLayer({ runtime, flight }) {
   // After every camera rig and the ground canvas, before the shadow maps.
   useFrame(({ camera, scene, clock }, delta) => {
     const anchor = runtime.origin?.anchor, { field, skyline, look } = sea;
-    sea.over.update(runtime);
+    sea.over.update(runtime, turns.of('sea tiles').turn() ? 6 : 0);
     if (!anchor || !field.ready) return;
     const now = clock.elapsedTime, dt = Math.min(delta, 0.1), wx = runtime.weather?.wx, k = trueHorizontalK(), U = SEA_UNIFORMS, epoch = useFlyStore.getState().warpEpoch;
     const windX = Number.isFinite(wx?.windX) ? wx.windX : 5, windZ = Number.isFinite(wx?.windZ) ? wx.windZ : 0;

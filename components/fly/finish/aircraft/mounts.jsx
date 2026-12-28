@@ -109,6 +109,7 @@ function FlyingHero({ runtime, flight, aircraft, aircraftId, slug }) {
     const anchors = { id: aircraftId, tips: f.tips, engines: f.engines.map((e) => e.pos), lights: { tail: f.lights.tail, landing: f.lights.landing }, glass: lampGlass(aircraftId) };
     anchors.wear = (key) => hero.wear(paintOf(aircraftId, key)); // a paint tried on in flight, not saved
     anchors.drawPaints = () => hero.drawPaints(); // GAME: ahead of a paint that is about to be put on
+    anchors.paints = () => hero.u.uPaint.value; // FOOT: the parachute wears them too; the first four are the paint that is on
     flight.playerRig = group.current; // world-readiness.js: the aircraft stands
     flight.aircraftVisual = anchors;
     const release = registerCameraModel(flight, { width: f.spanM, height: f.heightM, length: f.lengthM });
@@ -144,6 +145,9 @@ function FlyingHero({ runtime, flight, aircraft, aircraftId, slug }) {
     flying(slug);
     const dt = store.phase === 'paused' || store.cameraMode === 'photo' ? 0 : Math.min(delta, 0.1);
     rig.k.seat = runtime.pilotView ? 1 : 0; // the seat view brings its own cabin and canopy
+    rig.k.canopy = runtime.foot?.lid ?? 0; // FINISH_FOOT: open while its pilot climbs out
+    rig.k.left = !runtime.foot?.on ? 0 : runtime.foot.mode === 'sill' ? runtime.foot.exit?.crew ?? 0 : Math.max(1, runtime.foot.exit?.crew ?? 0); // and nobody sits in it any more; 3: its canopy is gone too
+    hero.opens(runtime.foot?.hole ?? null); // FOOT: whose door he stands in
     hero.pose(rig.update(s, dt, flight.presentation?.onStrip ? flight.presentation : null), dt);
     const { air } = runtime.sky;
     hero.setRain(Math.max(air.rain, runtime.pilotView ? 0 : 0.5 * air.inCloud), dt, s.tas);

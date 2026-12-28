@@ -1,0 +1,1294 @@
+{
+ "note": "Gathered by reading pages on 28 December 2026. Numbers and links only.",
+ "types": {
+  "fighter": {
+   "real": "F-15C/E Eagle, ACES II seat",
+   "from": "seat figures: ACES II (F-15, F-16, F-117 timing table); canopy-off experience: F-15, F-14 and A-10; pressure: an unnamed US Navy aircraft",
+   "sure": "middle",
+   "open_kt": null,
+   "jump_kt": [
+    0,
+    600
+   ],
+   "agl_ft": [
+    0,
+    50000
+   ],
+   "limits": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "psi": 5,
+   "cabin_ft": 8000,
+   "door_m": null,
+   "pressure": [
+    4
+   ],
+   "closed_db": null,
+   "open_db": null,
+   "noise": [
+    5,
+    6,
+    7
+   ],
+   "g": 12,
+   "way": [
+    0,
+    1,
+    2,
+    8
+   ]
+  },
+  "military": {
+   "real": "F-16C, ACES II seat, bubble canopy",
+   "from": "the type itself for canopy limit, approach speed and canopy-off test; seat figures ACES II; pressure from an unnamed Navy aircraft",
+   "sure": "middle",
+   "open_kt": 70,
+   "jump_kt": [
+    0,
+    600
+   ],
+   "agl_ft": [
+    0,
+    50000
+   ],
+   "limits": [
+    9,
+    10,
+    11,
+    0,
+    3
+   ],
+   "psi": 5,
+   "cabin_ft": 8000,
+   "door_m": null,
+   "pressure": [
+    4,
+    9
+   ],
+   "closed_db": null,
+   "open_db": null,
+   "noise": [
+    5,
+    11
+   ],
+   "g": 12,
+   "way": [
+    0,
+    1,
+    2,
+    12,
+    13
+   ]
+  },
+  "f35": {
+   "real": "F-35A, Martin-Baker US16E (Mk16 family) seat",
+   "from": "seat envelope and canopy fracture: US16E itself; experience and injuries: F-35B; timing and g: Mk16 in general",
+   "sure": "low",
+   "open_kt": null,
+   "jump_kt": [
+    0,
+    600
+   ],
+   "agl_ft": [
+    0,
+    50000
+   ],
+   "limits": [
+    14,
+    15,
+    3,
+    16
+   ],
+   "psi": null,
+   "cabin_ft": null,
+   "door_m": null,
+   "pressure": [],
+   "closed_db": null,
+   "open_db": null,
+   "noise": [
+    5,
+    17
+   ],
+   "g": 18,
+   "way": [
+    14,
+    18,
+    8,
+    19,
+    16
+   ]
+  },
+  "shrike": {
+   "real": "F-22A (sister of an invented twin-engine stealth fighter), ACES II seat, one-piece canopy",
+   "from": "nearest sister F-22A; seat timing from the ACES II table for F-15/F-16/F-117",
+   "sure": "low",
+   "open_kt": null,
+   "jump_kt": [
+    0,
+    600
+   ],
+   "agl_ft": [
+    0,
+    50000
+   ],
+   "limits": [
+    0,
+    1,
+    20,
+    9,
+    15,
+    3
+   ],
+   "psi": null,
+   "cabin_ft": null,
+   "door_m": null,
+   "pressure": [],
+   "closed_db": null,
+   "open_db": null,
+   "noise": [
+    5
+   ],
+   "g": 12,
+   "way": [
+    0,
+    2,
+    20
+   ]
+  },
+  "warbird-jet": {
+   "real": "A-4 Skyhawk (Escapac seat) and MiG-21 (KM-1 seat)",
+   "from": "seat facts: MiG-21 KM-1 (KM-1 pages) and A-4 Escapac (Escapac pages); approach speed: A-4; manual exit and slipstream: F-8 Crusader, a different and larger jet; g: KM-1",
+   "sure": "low",
+   "open_kt": null,
+   "jump_kt": [
+    0,
+    225
+   ],
+   "agl_ft": null,
+   "limits": [
+    21,
+    22,
+    12,
+    23,
+    24,
+    3
+   ],
+   "psi": null,
+   "cabin_ft": null,
+   "door_m": null,
+   "pressure": [],
+   "closed_db": null,
+   "open_db": null,
+   "noise": [],
+   "g": 20,
+   "way": [
+    25,
+    26,
+    27,
+    21,
+    22,
+    12,
+    23
+   ]
+  },
+  "warbird-prop": {
+   "real": "P-51D Mustang",
+   "from": "the type itself (handle, speeds, canopy limit); bailout story: P-51B",
+   "sure": "middle",
+   "open_kt": 130,
+   "jump_kt": null,
+   "agl_ft": [
+    250,
+    3000
+   ],
+   "limits": [
+    28,
+    29,
+    30,
+    3
+   ],
+   "psi": null,
+   "cabin_ft": null,
+   "door_m": null,
+   "pressure": [
+    28
+   ],
+   "closed_db": null,
+   "open_db": null,
+   "noise": [
+    28
+   ],
+   "g": null,
+   "way": [
+    31,
+    29
+   ]
+  },
+  "prop": {
+   "real": "Cessna 172 / Cessna 182 jump aircraft",
+   "from": "Cessna 182 jump aircraft (type itself); noise from a Cessna 172",
+   "sure": "high",
+   "open_kt": 70,
+   "jump_kt": [
+    70,
+    78
+   ],
+   "agl_ft": [
+    2000,
+    12000
+   ],
+   "limits": [
+    32,
+    33,
+    34,
+    35
+   ],
+   "psi": 0,
+   "cabin_ft": null,
+   "door_m": null,
+   "pressure": [
+    32
+   ],
+   "closed_db": null,
+   "open_db": 101,
+   "noise": [
+    36
+   ],
+   "g": null,
+   "way": [
+    33,
+    32
+   ]
+  },
+  "glider": {
+   "real": "Modern single-seat sailplane (Discus, LS4; tests made on an LS4 cockpit)",
+   "from": "the class itself (LS4 tests); hinge figures are from car-rig tests",
+   "sure": "middle",
+   "open_kt": null,
+   "jump_kt": null,
+   "agl_ft": [
+    660,
+    null
+   ],
+   "limits": [
+    37,
+    38,
+    39,
+    40
+   ],
+   "psi": 0,
+   "cabin_ft": null,
+   "door_m": null,
+   "pressure": [
+    37
+   ],
+   "closed_db": null,
+   "open_db": null,
+   "noise": [],
+   "g": null,
+   "way": [
+    39,
+    37,
+    38
+   ]
+  },
+  "c17": {
+   "real": "C-17A Globemaster III",
+   "from": "the type itself for speed, lights and calls; C-130 for heights",
+   "sure": "middle",
+   "open_kt": null,
+   "jump_kt": [
+    127,
+    133
+   ],
+   "agl_ft": [
+    400,
+    800
+   ],
+   "limits": [
+    41,
+    42
+   ],
+   "psi": null,
+   "cabin_ft": null,
+   "door_m": null,
+   "pressure": [],
+   "closed_db": null,
+   "open_db": null,
+   "noise": [
+    43
+   ],
+   "g": null,
+   "way": [
+    41,
+    44
+   ]
+  },
+  "flying-wing": {
+   "real": "B-2A Spirit",
+   "from": "ACES II seat in general; B-2 for panels and handle (popular source)",
+   "sure": "low",
+   "open_kt": null,
+   "jump_kt": [
+    0,
+    600
+   ],
+   "agl_ft": [
+    0,
+    null
+   ],
+   "limits": [
+    45
+   ],
+   "psi": null,
+   "cabin_ft": null,
+   "door_m": null,
+   "pressure": [],
+   "closed_db": null,
+   "open_db": null,
+   "noise": [],
+   "g": 12,
+   "way": [
+    46,
+    45,
+    47
+   ]
+  },
+  "bane": {
+   "real": "Invented 2060 flying-wing bomber; sisters B-2A, Avro Vulcan / Handley Page Victor rear crew, B-52 lower deck",
+   "from": "nearest sisters: Vulcan (main), Victor, B-52; B-58 capsule not verified",
+   "sure": "low",
+   "open_kt": 250,
+   "jump_kt": [
+    200,
+    250
+   ],
+   "agl_ft": [
+    250,
+    null
+   ],
+   "limits": [
+    48
+   ],
+   "psi": null,
+   "cabin_ft": null,
+   "door_m": null,
+   "pressure": [
+    48
+   ],
+   "closed_db": null,
+   "open_db": null,
+   "noise": [],
+   "g": null,
+   "way": [
+    48,
+    49
+   ]
+  },
+  "cargo": {
+   "real": "Boeing 747 freighter",
+   "from": "747 passenger aircraft (811) for the door failure; 747 rescue sheet and forum for hatch and reels",
+   "sure": "low",
+   "open_kt": null,
+   "jump_kt": null,
+   "agl_ft": null,
+   "limits": [],
+   "psi": null,
+   "cabin_ft": null,
+   "door_m": [
+    3.4,
+    3.1
+   ],
+   "pressure": [
+    50,
+    51,
+    52
+   ],
+   "closed_db": null,
+   "open_db": null,
+   "noise": [
+    53
+   ],
+   "g": null,
+   "way": [
+    52,
+    54
+   ]
+  },
+  "concorde": {
+   "real": "Aerospatiale/BAC Concorde",
+   "from": "the type itself for pressure and doors; no jump sister",
+   "sure": "low",
+   "open_kt": null,
+   "jump_kt": null,
+   "agl_ft": null,
+   "limits": [
+    3,
+    55
+   ],
+   "psi": 10.7,
+   "cabin_ft": 5500,
+   "door_m": [
+    0.76,
+    1.67
+   ],
+   "pressure": [
+    56,
+    55,
+    57,
+    58,
+    51
+   ],
+   "closed_db": null,
+   "open_db": null,
+   "noise": [],
+   "g": null,
+   "way": [
+    56,
+    58
+   ]
+  },
+  "a320": {
+   "real": "Airbus A320neo",
+   "from": "nearest sister A321 (door case, noise); A320 for door size",
+   "sure": "middle",
+   "open_kt": null,
+   "jump_kt": null,
+   "agl_ft": null,
+   "limits": [
+    59,
+    60,
+    3
+   ],
+   "psi": 8.6,
+   "cabin_ft": null,
+   "door_m": [
+    0.81,
+    1.85
+   ],
+   "pressure": [
+    61,
+    62,
+    63
+   ],
+   "closed_db": 82,
+   "open_db": null,
+   "noise": [
+    64,
+    59,
+    65
+   ],
+   "g": null,
+   "way": [
+    59,
+    60,
+    66
+   ]
+  },
+  "a220": {
+   "real": "Airbus A220-300",
+   "from": "nearest: A320 family and general airliner facts",
+   "sure": "low",
+   "open_kt": null,
+   "jump_kt": null,
+   "agl_ft": null,
+   "limits": [
+    3
+   ],
+   "psi": null,
+   "cabin_ft": null,
+   "door_m": null,
+   "pressure": [],
+   "closed_db": null,
+   "open_db": null,
+   "noise": [],
+   "g": null,
+   "way": []
+  },
+  "b737": {
+   "real": "Boeing 737 MAX 8",
+   "from": "the type family (MAX 9 event); plug not entry door",
+   "sure": "high",
+   "open_kt": null,
+   "jump_kt": null,
+   "agl_ft": null,
+   "limits": [
+    3
+   ],
+   "psi": 9.1,
+   "cabin_ft": null,
+   "door_m": [
+    0.74,
+    1.5
+   ],
+   "pressure": [
+    67,
+    68
+   ],
+   "closed_db": null,
+   "open_db": null,
+   "noise": [
+    68
+   ],
+   "g": null,
+   "way": [
+    68
+   ]
+  },
+  "b757": {
+   "real": "Boeing 757-200",
+   "from": "nearest: Boeing 737 and general",
+   "sure": "low",
+   "open_kt": null,
+   "jump_kt": null,
+   "agl_ft": null,
+   "limits": [
+    3
+   ],
+   "psi": null,
+   "cabin_ft": null,
+   "door_m": null,
+   "pressure": [],
+   "closed_db": null,
+   "open_db": null,
+   "noise": [],
+   "g": null,
+   "way": []
+  },
+  "crj": {
+   "real": "Bombardier CRJ900",
+   "from": "CRJ900 for door and pressure; 727 and DC-9 for jumps",
+   "sure": "middle",
+   "open_kt": null,
+   "jump_kt": [
+    122,
+    178
+   ],
+   "agl_ft": [
+    10000,
+    13500
+   ],
+   "limits": [
+    69,
+    70,
+    71,
+    72
+   ],
+   "psi": 8.7,
+   "cabin_ft": null,
+   "door_m": [
+    0.91,
+    1.78
+   ],
+   "pressure": [
+    73,
+    74,
+    75,
+    76
+   ],
+   "closed_db": null,
+   "open_db": null,
+   "noise": [
+    70
+   ],
+   "g": null,
+   "way": [
+    74,
+    71,
+    77,
+    72
+   ]
+  },
+  "ejet": {
+   "real": "Embraer E190-E2",
+   "from": "nearest: general airliner facts",
+   "sure": "low",
+   "open_kt": null,
+   "jump_kt": null,
+   "agl_ft": null,
+   "limits": [
+    3
+   ],
+   "psi": null,
+   "cabin_ft": null,
+   "door_m": null,
+   "pressure": [],
+   "closed_db": null,
+   "open_db": null,
+   "noise": [],
+   "g": null,
+   "way": []
+  },
+  "airliner": {
+   "real": "Boeing 767-300",
+   "from": "767 family documents (chart and limits are not split by variant)",
+   "sure": "middle",
+   "open_kt": null,
+   "jump_kt": null,
+   "agl_ft": null,
+   "limits": [
+    35
+   ],
+   "psi": 8.6,
+   "cabin_ft": 7000,
+   "door_m": [
+    1.07,
+    1.83
+   ],
+   "pressure": [
+    78,
+    79,
+    51,
+    80,
+    81
+   ],
+   "closed_db": null,
+   "open_db": null,
+   "noise": [
+    68
+   ],
+   "g": null,
+   "way": [
+    81,
+    82,
+    80
+   ]
+  },
+  "b767": {
+   "real": "Boeing 767-300ER",
+   "from": "767 family documents (same as airliner)",
+   "sure": "middle",
+   "open_kt": null,
+   "jump_kt": null,
+   "agl_ft": null,
+   "limits": [
+    35
+   ],
+   "psi": 8.6,
+   "cabin_ft": 7000,
+   "door_m": [
+    1.07,
+    1.83
+   ],
+   "pressure": [
+    78,
+    79,
+    51,
+    80,
+    81
+   ],
+   "closed_db": null,
+   "open_db": null,
+   "noise": [
+    68
+   ],
+   "g": null,
+   "way": [
+    81,
+    82,
+    80
+   ]
+  },
+  "a330": {
+   "real": "Airbus A330-900",
+   "from": "door and sill: A330-900 chart; psi and noise: A330-300",
+   "sure": "middle",
+   "open_kt": null,
+   "jump_kt": null,
+   "agl_ft": null,
+   "limits": [
+    35
+   ],
+   "psi": 9.25,
+   "cabin_ft": 8000,
+   "door_m": [
+    1.07,
+    1.83
+   ],
+   "pressure": [
+    83,
+    80,
+    84
+   ],
+   "closed_db": 71.3,
+   "open_db": null,
+   "noise": [
+    85,
+    68
+   ],
+   "g": null,
+   "way": [
+    84,
+    82,
+    80
+   ]
+  },
+  "a350": {
+   "real": "Airbus A350-900",
+   "from": "the type itself for door and sill; psi is weak",
+   "sure": "middle",
+   "open_kt": null,
+   "jump_kt": null,
+   "agl_ft": null,
+   "limits": [
+    35
+   ],
+   "psi": 9.4,
+   "cabin_ft": 6000,
+   "door_m": [
+    1.07,
+    1.83
+   ],
+   "pressure": [
+    86,
+    87,
+    80,
+    88
+   ],
+   "closed_db": 74.9,
+   "open_db": null,
+   "noise": [
+    85,
+    68
+   ],
+   "g": null,
+   "way": [
+    88,
+    82,
+    80
+   ]
+  },
+  "b777": {
+   "real": "Boeing 777-300ER",
+   "from": "777-200/-300 chart and the type for noise",
+   "sure": "middle",
+   "open_kt": null,
+   "jump_kt": null,
+   "agl_ft": null,
+   "limits": [
+    35
+   ],
+   "psi": 9.1,
+   "cabin_ft": 8000,
+   "door_m": [
+    1.07,
+    1.83
+   ],
+   "pressure": [
+    89,
+    86,
+    80,
+    90
+   ],
+   "closed_db": 74.1,
+   "open_db": null,
+   "noise": [
+    85,
+    68
+   ],
+   "g": null,
+   "way": [
+    90,
+    82,
+    80
+   ]
+  },
+  "b787": {
+   "real": "Boeing 787-9",
+   "from": "787 family chart; noise from the 787-9",
+   "sure": "middle",
+   "open_kt": null,
+   "jump_kt": null,
+   "agl_ft": null,
+   "limits": [
+    35
+   ],
+   "psi": 9.4,
+   "cabin_ft": 6000,
+   "door_m": [
+    1.07,
+    1.83
+   ],
+   "pressure": [
+    91,
+    86,
+    51,
+    80,
+    92
+   ],
+   "closed_db": 72.7,
+   "open_db": null,
+   "noise": [
+    85,
+    68
+   ],
+   "g": null,
+   "way": [
+    92,
+    82,
+    80
+   ]
+  },
+  "bizjet": {
+   "real": "Gulfstream G650",
+   "from": "Challenger 601-3R for the door behaviour; G650 only for pressure and noise",
+   "sure": "low",
+   "open_kt": null,
+   "jump_kt": null,
+   "agl_ft": null,
+   "limits": [
+    93,
+    35
+   ],
+   "psi": 10.7,
+   "cabin_ft": 4100,
+   "door_m": null,
+   "pressure": [
+    94,
+    93
+   ],
+   "closed_db": null,
+   "open_db": null,
+   "noise": [
+    95,
+    93
+   ],
+   "g": null,
+   "way": [
+    93,
+    96
+   ]
+  },
+  "business": {
+   "real": "Bombardier Challenger 650",
+   "from": "sister Challenger 601-3R (door), 605 (pressure)",
+   "sure": "middle",
+   "open_kt": null,
+   "jump_kt": null,
+   "agl_ft": null,
+   "limits": [
+    97,
+    35
+   ],
+   "psi": 8.8,
+   "cabin_ft": null,
+   "door_m": null,
+   "pressure": [
+    98,
+    97,
+    93
+   ],
+   "closed_db": null,
+   "open_db": null,
+   "noise": [
+    93
+   ],
+   "g": null,
+   "way": [
+    93,
+    96
+   ]
+  }
+ },
+ "pages": [
+  {
+   "url": "https://www.ejectionsite.com/acesiitech.htm",
+   "title": "ACES II tech info"
+  },
+  {
+   "url": "https://www.ejectionsite.com/a10aces.htm",
+   "title": "ACES II maintenance intro"
+  },
+  {
+   "url": "https://en.wikipedia.org/wiki/ACES_II",
+   "title": "ACES II"
+  },
+  {
+   "url": "https://www.law.cornell.edu/cfr/text/14/91.211",
+   "title": "14 CFR 91.211"
+  },
+  {
+   "url": "https://navyaviation.tpub.com/14009/Figure-4-26-Equipment-Cooling-Flow-Diagram-116.html",
+   "title": "Navy cockpit pressurisation"
+  },
+  {
+   "url": "https://www.slashgear.com/1896482/fighter-jet-cockpit-sound-levels/",
+   "title": "Fighter cockpit noise"
+  },
+  {
+   "url": "https://www.timesofisrael.com/f-15-pilots-were-landing-without-a-canopy-do-you-copy/",
+   "title": "F-15 landing without canopy"
+  },
+  {
+   "url": "https://www.flightjournal.com/ive-lost-my-rio/",
+   "title": "I've Lost My Rio"
+  },
+  {
+   "url": "https://en.wikipedia.org/wiki/Aircraft_canopy",
+   "title": "Aircraft canopy"
+  },
+  {
+   "url": "https://brainscape.com/flashcards/f-16-by-the-numbers-8760536/packs/14965827",
+   "title": "F-16 by the numbers (study cards)"
+  },
+  {
+   "url": "https://www.f-16.net/forum/viewtopic.php?t=5252",
+   "title": "F-16 landing procedures (forum)"
+  },
+  {
+   "url": "https://www.f-16.net/forum/viewtopic.php?t=15025",
+   "title": "Can an F-16 land without canopy (forum)"
+  },
+  {
+   "url": "https://en.wikipedia.org/wiki/Ejection_seat",
+   "title": "Ejection seat"
+  },
+  {
+   "url": "https://taskandpurpose.com/tech-tactics/what-ejecting-is-really-like/",
+   "title": "What ejecting is really like"
+  },
+  {
+   "url": "https://martin-baker.com/ejection-seats/us16e/",
+   "title": "US16E"
+  },
+  {
+   "url": "https://www.aopa.org/news-and-media/all-news/2015/august/04/f35-lightning-public-debut-shows-the-right-stuff",
+   "title": "F-35 debut"
+  },
+  {
+   "url": "https://popsci.com/what-aircraft-ejection-is-like",
+   "title": "What ejection is like"
+  },
+  {
+   "url": "https://theaviationist.com/2025/03/31/f-35b-crash-story-del-pizzo/",
+   "title": "F-35B ejection account"
+  },
+  {
+   "url": "https://www.aviationpros.com/aircraft-maintenance-technology/aircraft-technology/defense/news/21290981/heres-how-the-ejection-seat-worked-when-an-f-35-jet-crash-landed-in-fort-worth",
+   "title": "How the F-35 seat worked"
+  },
+  {
+   "url": "https://www.slashgear.com/1957362/why-f35-canopy-closes-from-the-front/",
+   "title": "F-35 canopy"
+  },
+  {
+   "url": "https://www.ejectionsite.com/f22.htm",
+   "title": "F-22 ACES II"
+  },
+  {
+   "url": "https://www.armedconflicts.com/topic/view/48616",
+   "title": "KM-1 (forum table)"
+  },
+  {
+   "url": "https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-21",
+   "title": "MiG-21"
+  },
+  {
+   "url": "https://combatace.com/forums/topic/84516-f-8-pilot-has-a-bad-day/",
+   "title": "F-8 pilot manual bailout"
+  },
+  {
+   "url": "https://aerocorner.com/aircraft/douglas-a-4-skyhawk/",
+   "title": "A-4 specs"
+  },
+  {
+   "url": "https://www.ejectionsite.com/escapacfr.htm",
+   "title": "Escapac"
+  },
+  {
+   "url": "https://ejectionsite.com/escapac_I.htm",
+   "title": "Escapac I"
+  },
+  {
+   "url": "https://www.ejectionsite.com/km1seat.htm",
+   "title": "KM-1"
+  },
+  {
+   "url": "https://aopa.org/news-and-media/all-news/2007/august/01/north-american-aviation-p-51d-mustang",
+   "title": "P-51D"
+  },
+  {
+   "url": "https://www.dvidshub.net/news/printable/267513",
+   "title": "Ramrod to Munster (P-51B bailout)"
+  },
+  {
+   "url": "https://avweb.com/insider/the-p-51-bailout/",
+   "title": "The P-51 bailout"
+  },
+  {
+   "url": "https://www.slideshare.net/slideshow/dcs-p51d-flight-manual-enpdf/261815581",
+   "title": "DCS P-51D manual (simulator)"
+  },
+  {
+   "url": "https://www.faasafety.gov/files/gslac/library/documents/2016/Sep/120445/Flying%20for%20Skydive%20Operations.pdf",
+   "title": "FAA P-8740-62 Flying for Skydive Operations"
+  },
+  {
+   "url": "https://www.aopa.org/news-and-media/all-news/2023/september/pilot/perfectly-good-airplane",
+   "title": "AOPA Pilot: Perfectly good airplane"
+  },
+  {
+   "url": "https://www.uspa.org/SIM/2-1",
+   "title": "USPA SIM 2-1"
+  },
+  {
+   "url": "https://www.uspa.org/sim/5-6",
+   "title": "USPA SIM 5-6 high altitude"
+  },
+  {
+   "url": "https://www.uspa.org/whatd-you-sayhearing-loss-and-skydiving",
+   "title": "USPA: hearing loss and skydiving"
+  },
+  {
+   "url": "https://ts.journals.publicknowledgeproject.org/index.php/ts/article/download/754/712/2877",
+   "title": "Roger and Conradi 1989, Evaluation of canopy jettisoning systems for sailplanes (FH Aachen)"
+  },
+  {
+   "url": "https://ts.journals.publicknowledgeproject.org/index.php/ts/article/download/664/625/2525",
+   "title": "Roger and Stabenau 1991, Problems and improvements of canopy jettisoning systems"
+  },
+  {
+   "url": "https://presentations.derosaweb.net/documents/Bailing_Out.pdf",
+   "title": "DeRosa: Bailing Out Successfully (interviews with glider pilots)"
+  },
+  {
+   "url": "https://ts.journals.publicknowledgeproject.org/index.php/ts/article/view/628",
+   "title": "Glider recovery and pilot rescue systems"
+  },
+  {
+   "url": "https://ia601500.us.archive.org/28/items/MManuals/UsArmyJumpmasterSchoolStudentGuide.pdf",
+   "title": "US Army Jumpmaster School student guide"
+  },
+  {
+   "url": "https://www.baseops.net/wp-content/uploads/2015/08/TACStudyGde2.doc",
+   "title": "C-130 tactical study guide"
+  },
+  {
+   "url": "https://assets.publishing.service.gov.uk/media/61e05e72e90e07037668e21e/FOI_2019_05093.pdf",
+   "title": "RAF C-130K in-flight noise survey (FOI release)"
+  },
+  {
+   "url": "https://www.baseops.net/wp-content/uploads/2015/08/personel.doc",
+   "title": "Personnel airdrop checklist (aircraft not named in the text)"
+  },
+  {
+   "url": "https://ejectionsite.com/acesii.htm",
+   "title": "Ejection Site: ACES II"
+  },
+  {
+   "url": "https://www.wionews.com/photos/how-b-2-bomber-pilots-can-eject-themselves-in-an-emergency-1770384998810",
+   "title": "WION: how B-2 pilots eject"
+  },
+  {
+   "url": "https://www.lanl.gov/media/publications/national-security-science/0320-a-wealth-of-stealth",
+   "title": "LANL: A wealth of stealth (B-2)"
+  },
+  {
+   "url": "https://www.pprune.org/archive/index.php/t-79080.html",
+   "title": "PPRuNe: Vulcan/Victor rear crew (quoting the Vulcan Aircrew Manual)"
+  },
+  {
+   "url": "https://ejectionsite.com/b-52.htm",
+   "title": "Ejection Site: B-52"
+  },
+  {
+   "url": "https://www.atlasair.com/wp-content/uploads/2018/01/747-400F-One-Sheet_012418.pdf",
+   "title": "Atlas Air 747-400F one sheet"
+  },
+  {
+   "url": "https://en.wikipedia.org/wiki/Cabin_pressurization",
+   "title": "Wikipedia: cabin pressurization"
+  },
+  {
+   "url": "https://mail.code7700.com/pdfs/arff747.pdf",
+   "title": "Boeing 747 aircraft rescue information"
+  },
+  {
+   "url": "https://en.wikipedia.org/wiki/United_Airlines_Flight_811",
+   "title": "United Airlines 811"
+  },
+  {
+   "url": "https://www.pprune.org/tech-log/344067-747-flight-deck-escape-reels.html",
+   "title": "PPRuNe: 747 flight deck escape reels"
+  },
+  {
+   "url": "https://heritageconcorde.com/concorde-pressurization-system",
+   "title": "Heritage Concorde: pressurisation"
+  },
+  {
+   "url": "https://www.pprune.org/tech-log/100734-concorde-depressurisation.html",
+   "title": "PPRuNe: Concorde depressurisation (crew posts, forum)"
+  },
+  {
+   "url": "https://heritageconcorde.com/airframe-dimensions",
+   "title": "Heritage Concorde: airframe dimensions"
+  },
+  {
+   "url": "https://www.heritageconcorde.com/concorde-fuselage-doors",
+   "title": "Heritage Concorde: fuselage doors"
+  },
+  {
+   "url": "https://www.upi.com/Top_News/World-News/2023/05/27/South-Korea-plane-door/1901685215208/",
+   "title": "UPI: Asiana door"
+  },
+  {
+   "url": "https://www.flightglobal.com/ops-safety/2023/05/asiana-passenger-reportedly-opens-a321-emergency-exit-during-approach-to-daegu/",
+   "title": "FlightGlobal: Asiana A321 door opened on approach"
+  },
+  {
+   "url": "https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/limitations/",
+   "title": "FlyByWire A32NX limitations (simulator documentation)"
+  },
+  {
+   "url": "https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/cab-press/",
+   "title": "FlyByWire A32NX cabin pressure panel"
+  },
+  {
+   "url": "https://www.airbus.com/sites/default/files/2023-05/Airbus-techdata-AC-A320_0523.pdf",
+   "title": "Airbus A320 Aircraft Characteristics"
+  },
+  {
+   "url": "https://reposit.haw-hamburg.de/bitstream/20.500.12738/18300/1/U-025_Plaumann.pdf",
+   "title": "HAW Hamburg paper on A320 cabin noise"
+  },
+  {
+   "url": "https://www.goodmorningamerica.com/travel/story/passenger-asiana-flight-speaks-99689668",
+   "title": "GMA: seat neighbour on Asiana"
+  },
+  {
+   "url": "https://onemileatatime.com/news/man-opens-asiana-airbus-a321-exit-door-inflight/",
+   "title": "One Mile at a Time: Asiana"
+  },
+  {
+   "url": "https://www.aviationhunt.com/?p=7845",
+   "title": "Boeing 737 limitations (hobby reference)"
+  },
+  {
+   "url": "https://www.ntsb.gov/investigations/AccidentReports/Reports/AIR2504.pdf",
+   "title": "NTSB AIR-25-04, Alaska 1282"
+  },
+  {
+   "url": "https://skydiveperris.com/skydiving/tandem/jet-tandem/",
+   "title": "Skydive Perris: DC-9 jet tandem"
+  },
+  {
+   "url": "https://stlouishistory.blogspot.com/2011/08/kim-tucker.html",
+   "title": "A jumper recalls a 727 jump at Quincy"
+  },
+  {
+   "url": "https://www.spokesman.com/stories/1996/nov/25/an-american-legend-db-coopers-parachute-jump-25/",
+   "title": "Spokesman-Review: D.B. Cooper"
+  },
+  {
+   "url": "https://static1.squarespace.com/static/5fb204112793831154c2b8fe/t/606249b90e9c196a6b917368/1617054138033/World+FreeFall+Convention+full+outline.pdf",
+   "title": "World Freefall Convention outline"
+  },
+  {
+   "url": "https://www.brainscape.com/flashcards/air-conditioning-pressurization-2574700/packs/4504556",
+   "title": "CRJ study flashcards (unofficial)"
+  },
+  {
+   "url": "https://www.airlinepilotforums.com/regional/28291-crj-door-pressurization-question.html",
+   "title": "Airline Pilot Central: CRJ door (forum)"
+  },
+  {
+   "url": "https://customer.aero.bombardier.com/webd/BAG/CustSite/BRAD/RACSDocument.nsf/51aae8b2b3bfdf6685256c300045ff31/ec63f8639ff3ab9d85257c1500635bd8/$FILE/ATTQF1EY.pdf",
+   "title": "Bombardier CRJ900 Airport Planning Manual"
+  },
+  {
+   "url": "https://historynet.com/legend-of-d-b-cooper-what-happened-to-historys-most-famous-hijacker/",
+   "title": "HistoryNet: D.B. Cooper"
+  },
+  {
+   "url": "https://skydiveperris.com/blog/skydiving-from-a-jet-dc9-experience/",
+   "title": "Skydive Perris: DC-9 experience"
+  },
+  {
+   "url": "https://www.brainscape.com/flashcards/aw-b767-limitations-4053918/packs/5966121",
+   "title": "B767 limitation flashcards (study aid, not Boeing)"
+  },
+  {
+   "url": "https://www.pprune.org/tech-log/269718-b767-pressurisation-max-rates-climb-descent.html",
+   "title": "PPRuNe: B767 cabin rates"
+  },
+  {
+   "url": "https://www.law.cornell.edu/cfr/text/14/25.807",
+   "title": "14 CFR 25.807"
+  },
+  {
+   "url": "https://www.boeing.com/content/dam/boeing/v2/airports/arff/arff767.pdf",
+   "title": "Boeing 767 rescue and fire fighting information"
+  },
+  {
+   "url": "https://www.law.cornell.edu/cfr/text/14/25.783",
+   "title": "14 CFR 25.783"
+  },
+  {
+   "url": "https://slides.com/flecha/deck-2",
+   "title": "A330 limitations study deck"
+  },
+  {
+   "url": "https://www.aircraft.airbus.com/sites/default/files/2023-02/Airbus-Commercial-Aircraft-ARFC-A330-800-900.pdf",
+   "title": "Airbus A330-800/-900 rescue chart"
+  },
+  {
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9074885",
+   "title": "In-cabin noise of wide-body aircraft"
+  },
+  {
+   "url": "https://open-exam-prep.com/study-guides/atp-pilot/transport-category-aircraft-systems/pressurization-oxygen-systems",
+   "title": "ATP study guide: pressurization"
+  },
+  {
+   "url": "https://en.wikipedia.org/wiki/Airbus_A350",
+   "title": "Wikipedia: Airbus A350"
+  },
+  {
+   "url": "https://www.aircraft.airbus.com/sites/default/files/2023-02/Airbus-Commercial-Aircraft-ARFC-350_900.pdf",
+   "title": "Airbus A350-900 rescue chart"
+  },
+  {
+   "url": "https://www.pprune.org/passengers-slf-self-loading-freight/668433-interesting-787-experience.html",
+   "title": "PPRuNe: 787 experience"
+  },
+  {
+   "url": "https://www.boeing.com/content/dam/boeing/v2/airports/arff/arff777.pdf",
+   "title": "Boeing 777 rescue and fire fighting information"
+  },
+  {
+   "url": "https://www.pprune.org/tech-log/484944-787-differences-777-a.html",
+   "title": "PPRuNe: 787 differences from 777"
+  },
+  {
+   "url": "https://www.boeing.com/content/dam/boeing/v2/airports/arff/arff787.pdf",
+   "title": "Boeing 787 rescue and fire fighting information"
+  },
+  {
+   "url": "https://data.ntsb.gov/carol-repgen/api/Aviation/ReportMain/GenerateNewestReport/83734/pdf",
+   "title": "NTSB ERA12LA356, Challenger 601-3R lost its main door"
+  },
+  {
+   "url": "https://www.jetsetmag.com/?p=4098",
+   "title": "Jetset: cabin pressure (G650)"
+  },
+  {
+   "url": "https://www.flyingmag.com/aircraft-jets-quieter-airplanes-through-science/",
+   "title": "Flying: quieter jets"
+  },
+  {
+   "url": "https://avweb.com/flight-safety/citation-lands-with-door-dangling/",
+   "title": "AVweb: Citation Excel door open in flight"
+  },
+  {
+   "url": "https://www.brainscape.com/flashcards/cl605-limitations-7640381/packs/12603317",
+   "title": "CL605 limitation flashcards (study aid)"
+  },
+  {
+   "url": "https://jetav.com/bombardier-challenger-605-performance-specs/",
+   "title": "Challenger 605 specs"
+  }
+ ]
+}

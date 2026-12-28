@@ -154,6 +154,103 @@
 - Flight data © airplanes.live — https://airplanes.live
 - ESA WorldCover 10 m 2021 v200 (CC BY 4.0), resampled from the copy on the Registry of Open Data on AWS — https://registry.opendata.aws/esa-worldcover-vito/
 
+## Houses and their numbers
+
+Read from the open tiles of the [Overture Maps Foundation](https://docs.overturemaps.org/attribution/) (themes buildings and addresses) while one flies, with FINISH_NUMBERS on. The outlines of the houses:
+
+- OpenStreetMap contributors — [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)
+- Microsoft ML Buildings — [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)
+- Google Open Buildings — [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)
+- Esri Community Maps — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Instituto Geográfico Nacional (España) — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- doi:10.5281/zenodo.8174931 — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- heights: USGS Lidar — [public domain](https://docs.overturemaps.org/attribution/)
+
+The numbers, by the name each register has there. Of an address only number, street and town are read. No other register is shown:
+
+- Belgium, Flanders: be/vlg/... — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Czechia: ČÚZK — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Germany, Baden-Württemberg: de/bw/statewide — [Datenlizenz Deutschland Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0)
+- Germany, Berlin: de/berlin — [Datenlizenz Deutschland Zero 2.0](https://www.govdata.de/dl-de/zero-2-0)
+- Germany, Hamburg: de/hh/statewide — [Datenlizenz Deutschland Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0)
+- Finland: fi/countrywide-fi — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- France: fr/... — [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/)
+- Latvia: lv/countrywide — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Lithuania: lt/countrywide — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Luxembourg: lu/countrywide — [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+- Netherlands: BAG Light — [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+- New Zealand: nz/countrywide — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Norway: no/countrywide — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Poland, Małopolska: pl/malopolskie — [public domain by the Polish law on geodesy](https://docs.overturemaps.org/attribution/)
+- Slovakia: sk/countrywide — [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+- Slovenia: GURS — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- United States: National Address Database — [public domain](https://docs.overturemaps.org/attribution/)
+- United States, California: us/ca/... — [public record by the law of California](https://docs.overturemaps.org/attribution/)
+- United States, Florida: us/fl/... — [public record by the law of Florida](https://docs.overturemaps.org/attribution/)
+- United States, Fresno County, California: us/ca/fresno — [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+- United States, San Francisco: us/ca/san_francisco — [PDDL 1.0](https://opendatacommons.org/licenses/pddl/1-0/)
+- United States, Hillsborough County, Florida: us/fl/hillsborough — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- United States, Ada County, Idaho: us/id/ada — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- United States, Colorado: us/co/statewide — [free to use with attribution, not to be resold](https://www.arcgis.com/home/item.html?id=5adef0b3cdce44c5925be0f6e2c0e3d7). State of Colorado Public addresses were accessed on 28 December 2026 from https://gis.colorado.gov/public/rest/services/Address_and_Parcel (by way of Overture Maps)
+- United States, Los Angeles County, California: us/ca/los_angeles — [terms of use of the County of Los Angeles: to copy, publish, adapt and use, commercially too](https://lacounty.maps.arcgis.com/sharing/rest/content/items/fa47b95a2f704df094cc19b834f4fb07/data). County of Los Angeles
+- United States, Massachusetts: us/ma/statewide — [public records, for anybody and any purpose](https://www.arcgis.com/home/item.html?id=c33281538f854507a90351760c3468fc). MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS
+- United States, Minnesota: us/mn/statewide — [open data, no constraints on access or use](https://gisdata.mn.gov/dataset/loc-addresses-open). Minnesota Geospatial Information Office (MnGeo) and the counties that take part
+- United States, Oregon: us/or/statewide — [public data of the GEOHub, no release agreement needed](https://geohub.oregon.gov/pages/terms-of-use). Oregon 9-1-1 Public Safety Answering Points, Oregon Department of Emergency Management, Oregon Department of Administrative Services
+
+Where the registers above have few numbers in a county of the United States, the county's own map service is asked while one flies, for one square of two kilometres at a time (`public/finish/numbers/counties.json`, made by `art/finish/numbers/counties.mjs`). Of each only number, street, ZIP code and town are asked and kept (at most 100 days, on the player's computer): the data are filtered to these, first read on 28 December 2026 and read again when somebody comes there. "A disclaimer only": the publisher says nothing but that it does not answer for the data. "No terms stated": the publisher states none.
+
+- Albany GIS (Albany-Dougherty County, Georgia): Dougherty County, GA — [a disclaimer only](https://www.arcgis.com/home/item.html?id=9729f520dfab47fab85484908994ef1f)
+- Barrow County Planning (GIS): Barrow County, GA — [no terms stated](https://www.barrowga.org/DocumentCenter/View/777/GIS-Fees-2024-PDF)
+- Barry County, Barry County Central Dispatch: Barry County, MI — [a disclaimer only](https://www.arcgis.com/home/item.html?id=f4280c678bf8460abc24a3a82abc60da)
+- Bay County Road Commission: Bay County, MI — [no terms stated](https://www.arcgis.com/home/item.html?id=1e85e14971294c4e9d1aa05a6cf788cb)
+- Berrien County, Michigan: Berrien County, MI — [reuse allowed](https://gis.berriencountymi.gov/portal/sharing/rest/content/items/f44b278d004641359fa8552b65db867c?f=json). Source: Berrien County, Michigan
+- Bulloch County GIS: Bulloch County, GA — [no terms stated](https://services6.arcgis.com/XxfLDid4CNOqpdhy/arcgis/rest/services/Bulloch_addresses/FeatureServer/662)
+- Calcasieu Parish Police Jury GIS: Calcasieu Parish, LA — [a disclaimer only](https://calcasieu-parish-gis-cppj.hub.arcgis.com/pages/data)
+- Cape Girardeau County, Missouri: Cape Girardeau County, MO — [no terms stated](https://services2.arcgis.com/lrno2vk99ZWWXL1M/arcgis/rest/services/Address_Points/FeatureServer/0)
+- Chester County DCIS/GIS: Chester County, PA — [reuse allowed](https://www.chesco.org/6069/GIS-Data-Policy)
+- City of Keene, NH: City of Keene — [no terms stated](https://granit.unh.edu/pages/contact-us)
+- City of Manchester, NH: City of Manchester — [no terms stated](https://granit.unh.edu/pages/contact-us)
+- City of Monroe, Michigan (gis.monroemi.gov): City of Monroe area — [no terms stated](https://gis.monroemi.gov/server/rest/services/Hosted/Address_Points_VIEW/FeatureServer/0)
+- City of Saginaw: City of Saginaw — [no terms stated](https://www.sagagis.org/disclaimer)
+- City of Sturgis: City of Sturgis — [a disclaimer only](https://www.arcgis.com/home/item.html?id=8d6560c68a084badaa7120f44499075e)
+- Clayton County, Georgia GIS: Clayton County, GA — [no terms stated](https://gis.claytoncountyga.gov/server/rest/services/Reference/AddressPoints/MapServer/0)
+- Coastal Regional Commission of Georgia (SEGrass portal): Liberty County, GA — [no terms stated](https://www.coastalrc.ga.gov/gis)
+- Columbia County, Georgia (GIS and Addressing): Columbia County, GA — [no terms stated](https://columbiacountyga.gov/349/Road-Names-Addresses-Mapping)
+- Columbia County, Pennsylvania GIS Department (distributed by PASDA): Columbia County, PA — [a disclaimer only](https://www.pasda.psu.edu/uci/FullMetadataDisplay.aspx?file=ColumbiaCounty_SiteAddressPoints202402.xml)
+- Columbus Consolidated Government: Muscogee County, GA — [a disclaimer only](https://columbusga.gov/Terms)
+- Crawford County, Pennsylvania GIS: Crawford County, PA — [reuse allowed](https://www.arcgis.com/home/item.html?id=347e3de8d2f34ac5a52e0cd1a67f2d6a)
+- Darlington County, South Carolina: Darlington County, SC — [a disclaimer only](https://www.arcgis.com/home/item.html?id=ba9ed72ef058401f82e541f23120ec00)
+- Effingham County Board of Commissioners GIS: Effingham County, GA — [no terms stated](https://www.effinghamcounty.org/)
+- Fayette County, Georgia GIS: Fayette County, GA — [no terms stated](https://fayettecountyga.gov)
+- Florence County GIS Department: Florence County, SC — [a disclaimer only](https://www.arcgis.com/home/item.html?id=064712d1830a4b3dad98ce2572b4cb5b)
+- Georgia Geospatial Information Office (NG911 statewide address points): Newton County, GA — [a disclaimer only](https://gio.ga.gov/disclaimer/)
+- Henry County, Georgia (county ArcGIS server): Henry County, GA — [no terms stated](https://www.henrycountyga.gov/gis)
+- Jackson County, Georgia GIS Department (official 911 addressing): Jackson County, GA — [no terms stated](https://www.jacksoncountygov.com/271/Data-Downloads-Sales)
+- Jefferson County, Idaho (Jefferson GIS): Jefferson County, ID — [reuse allowed](https://www.arcgis.com/home/item.html?id=6af6b3148a1545c689d3129011473639)
+- Jefferson Parish, Louisiana: Jefferson Parish, LA — [a disclaimer only](https://flood.jeffparish.net/public)
+- Kalamazoo County, Michigan: Kalamazoo County, MI — [no terms stated](https://www.kalcounty.gov/)
+- Kootenai County GIS: Kootenai County, ID — [reuse allowed](ftp://ftp.kcgov.us/GISData/Metadata/kcstruc.shp.xml)
+- Lafayette Consolidated Government: Lafayette Parish, LA — [a disclaimer only](https://www.lafayettela.gov/business-development/maps-and-gis/disclaimer/)
+- Lancaster County, SC GIS: Lancaster County, SC — [a disclaimer only](https://www.arcgis.com/sharing/rest/content/items/86499488e2124bd7b80ded02d20573c1?f=json)
+- Laurens County, Georgia: Laurens County, GA — [no terms stated](https://www.laurenscoga.org/disclaimer)
+- Laurens County, South Carolina: Laurens County, SC — [no terms stated](https://www.laurenscountygis.org/)
+- Livingston Parish Government: Livingston Parish, LA — [no terms stated](https://www.arcgis.com/home/item.html?id=11020a900f554b3ea13d2301e38ea61c)
+- Middle Georgia Regional Commission: Houston County, GA — [no terms stated](https://www.arcgis.com/home/item.html?id=c40c689d43ea401bbecee7ea70f9d05f)
+- Midland County GIS Department: Midland County, MI — [no terms stated](https://midlandcountymi.gov/GIS)
+- NH GRANIT (University of New Hampshire); data owned by NH Department of Revenue Administration: Rockingham County, NH; Grafton County, NH; Belknap County, NH; Hillsborough County, NH; Merrimack County, NH; Strafford County, NH; Cheshire County, NH — [a disclaimer only](https://www.arcgis.com/sharing/rest/content/items/89983c1affc74805b7f5e997e3c1d6e8?f=json)
+- Orangeburg County, South Carolina: Orangeburg County, SC — [no terms stated](https://www.arcgis.com/home/item.html?id=10a8336bf0914517bf40bdc8724b7676)
+- Ottawa County GIS (Geospatial Insights & Solutions): Ottawa County, MI — [reuse allowed](https://www.arcgis.com/sharing/rest/content/items/efe5cb49d9a04486a2e4c202e7c0b8b7?f=json). Data provided by Ottawa County, Michigan (Geospatial Insights & Solutions)
+- Perry County GIS: Perry County, PA — [a disclaimer only](https://perryco.org/departments/gis/)
+- Rapides Area Planning Commission: Rapides Parish, LA — [a disclaimer only](https://rapc.info/gis/)
+- Rome-Floyd County GIS: Floyd County, GA — [no terms stated](https://www.arcgis.com/home/item.html?id=ad0fa93814104bffa47755b22d710b29)
+- SEMCOG (Southeast Michigan Council of Governments): Wayne County, MI; Washtenaw County, MI; Livingston County, MI; Monroe County, MI; Saint Clair County, MI — [reuse allowed](https://maps-semcog.opendata.arcgis.com/pages/copyright-license-agreement). Copyright © 2026 SEMCOG. All Rights Reserved. Reproduction or Use Without Permission is Prohibited.
+- Somerset County, Pennsylvania (hosted by PASDA): Somerset County, PA — [a disclaimer only](https://www.pasda.psu.edu/uci/FullMetadataDisplay.aspx?file=SomersetCountyHouseNumbers202409.xml)
+- Southeast Missouri Regional Planning Commission; data owned by the county and its 911 office: Saint Francois County, MO — [a disclaimer only](https://maps.semogis.com/server/rest/services/Region/Public_911/MapServer/info/iteminfo?f=json)
+- St. Tammany Parish Assessor's Office and Parish Government GIS Division: Saint Tammany Parish, LA — [a disclaimer only](https://www.arcgis.com/home/item.html?id=6ab0f5b358f74e0f9be639ca32953316)
+- Venango County (hosted by PASDA): Venango County, PA — [a disclaimer only](https://www.pasda.psu.edu/uci/FullMetadataDisplay.aspx?file=VenangoParcels202306.xml)
+- Walker County 911: Walker County, GA — [no terms stated](https://services7.arcgis.com/tzrZqCyu9DgupjuD/arcgis/rest/services/Parcels/FeatureServer/0)
+- Wayne County Dept. of Planning/GIS (via PASDA): Wayne County, PA — [reuse allowed](https://www.waynecountypa.gov/DocumentCenter/View/10493/Wayne-County-GIS-Data-Terms-of-Use). Source: Wayne County, Pennsylvania, Department of Planning/GIS. Geographic information provided for informational purposes only.
+
 ## Live flight data
 
 - ADS-B data by [adsb.lol](https://adsb.lol) — community-run, ODbL.
@@ -171,10 +268,27 @@
 
 The wave fields in `public/materials/water/wave-fields-v1.rgba` are original Skyloom assets made in Blender 5.0.1 with `scripts/bake-ocean.py`. They may be redistributed under the project MIT license. No external image or simulation data was used.
 
+## Roofs by laser (FINISH_NUMBERS)
+
+The laser scans of houses in the United States are those of the USGS 3D Elevation Program, [US Government public domain](https://registry.opendata.aws/usgs-lidar/), read from the open shelf when somebody comes near: map services and data available from U.S. Geological Survey, National Geospatial Program.
+
+`public/finish/numbers/surveys/` (which survey touches which square of two kilometres) is made by our own `scripts/finish/roof-surveys.mjs` from the public index of that shelf, https://usgs.entwine.io/boundaries/resources.geojson: names, years and squares; its outlines are not copied, and it names no terms of its own. `lib/fly/finish/numbers/laser/laz.js`, which reads the files, is our own code after the format of LASzip (Martin Isenburg, rapidlasso GmbH, [Apache License 2.0](https://github.com/LASzip/LASzip)). `scripts/finish/fixtures/roof-scans.json.gz` holds invented points only.
+
 ## The launch at Cape Canaveral (FINISH_ROCKET)
 
 `public/finish/rocket/*.bin` (vehicle, pad with its tower, landing place) are our own design, written by `art/finish/rocket/build.py` in Blender; no real vehicle, brand or livery. The roar and the noise of the smoke are computed in the page (`lib/fly/finish/rocket/sound.js`, `billow.js`).
 
 `public/finish/landing/chute/chute.bin` (the movement of a brake parachute: cloth, lines, pilot chute) is computed by our own `art/finish/landing/chute.mjs`; no picture, model or recording of anybody else went into it.
 
+`public/finish/foot/canopy.bin` (the movement of the square parachute one jumps with: cloth, ribs, lines, slider, pilot chute) is computed by our own `art/finish/foot/canopy.mjs`; no picture, model or recording of anybody else went into it.
+
+`public/finish/foot/body.bin` and `public/finish/foot/body-skin/` (the pilot out of his aircraft: gloves, sleeves, trousers, boots, harness, altimeter, toggles, and their paint) are our own: distance fields, and cloth pulled over them by our own solver (`sew.c`) and by Blender's, in `art/finish/foot/body/`; no picture, scan or model of anybody else went into them.
+
 `public/finish/landing/sound/` (tones, steps, air, machinery, wheels, brakes, reversers, parachute) are our own, made from nothing but NumPy by `art/finish/landing/build-sound.py`; no recordings, no voices.
+`public/finish/foot/crinkle.webp` (the small wrinkles of its nylon) is blown up as cloth in Blender by our own `art/finish/foot/look/crinkle.py` and laid together by `crinkle-pack.py` beside it; no photograph went into it.
+
+`public/finish/foot/sound/` (the fall, the lines of the parachute, its cloth, slider and harness, a breath) are our own, made from nothing but NumPy by `art/finish/foot/build-sound.py`; no recordings, no voices.
+
+`public/finish/doorstep/` (the house one stands before): `kit.bin` (columns, doors, garage doors, shutters, lantern, vents, letter box) is built by our own `art/finish/doorstep/kit.py`, `stuff/*.webp` (shingles, shakes, ashlar, ledge stone, brick, render, wood, concrete, leaves) are pieces built by `art/finish/doorstep/stuff.py` and looked at from above in Cycles; no photograph, scan, texture or model of anybody else went into them, and no real house is in the repository.
+
+`public/finish/foot/ground/` (asphalt, concrete and turf at one's feet) are pictures of pieces made one by one with nothing but NumPy by our own `art/finish/foot/ground/stuff.py`: stones in tar, sand and grit, some forty thousand blades; no photograph, scan or texture of anybody else. `public/finish/foot/bark/` (oak, birch, pine and beech as one sees them from two metres) are grown the same way by `art/finish/foot/bark/bark.py`.

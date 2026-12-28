@@ -16,7 +16,7 @@ import { useFlyStore } from '@/stores/fly-store';
 /** What moves and hangs along the streets of the ground canvas (lib/fly/finish/land/traffic.js). */
 export function StreetLifeLayer({ runtime, flight }) {
   const life = useMemo(() => ({ traffic: new Traffic(), bend: shareBendUniforms({}), sun: new Vector3(), place: '', look: 0, busy: 0.8, crowd: [0.8, 0] }), []);
-  useEffect(() => { runtime.landPark = (corner, unit, cars) => life.traffic.park(corner, unit, cars); runtime.streetLights = life.traffic.lights; return () => { delete runtime.landPark; delete runtime.streetLights; life.traffic.dispose(); }; }, [life, runtime]);
+  useEffect(() => { runtime.landPark = (corner, unit, cars) => life.traffic.park(corner, unit, cars); runtime.streetLights = life.traffic.lights; runtime.landTraffic = life.traffic; return () => { delete runtime.landTraffic; delete runtime.landPark; delete runtime.streetLights; life.traffic.dispose(); }; }, [life, runtime]);
   // After the camera rigs and the canvas, before the shadow maps.
   useFrame(({ gl, scene, camera, clock }, delta) => {
     const kits = runtime.land?.kits, anchor = runtime.origin?.anchor, maps = runtime.groundMaps?.uniforms, { traffic } = life, now = clock.elapsedTime;

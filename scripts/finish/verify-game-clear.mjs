@@ -66,7 +66,7 @@ for (const { id, name, craft } of LINES) {
 {
   // HOMES' houses once stood, for the contact check, on the highest point of their whole terrain tile: 380 m of air over every cabin below El Capitan, and a run lost to it.
   const src = readFileSync(new URL('../../components/fly/finish/homes/HomesLayer.jsx', import.meta.url), 'utf8');
-  const own = /const heightAt = \(x, z\) => runtime\.engine\?\.getElevationAt\(/.test(src) && /engine\.collect\(columns, x, z, radius, bottom, heightAt\)/.test(src);
+  const own = /const heightAt = \(x, z\) => (?:\{ const h = )?runtime\.engine\?\.getElevationAt\(/.test(src) && /engine\.collect\(columns, x, z, radius, bottom, heightAt\)/.test(src);
   if (!own) bad++;
   console.log(`${own ? 'PASS' : 'FAIL'}  a house is as tall as it is: its ground is asked for at its own place, not over a whole tile`);
 }

@@ -20,4 +20,10 @@
 .sk-map-now, .sk-map-quick { position: absolute; left: var(--edge); display: flex; gap: calc(40 * var(--u)); font-size: calc(24 * var(--u)); white-space: nowrap; }
 .sk-map-now { bottom: calc(98 * var(--u)); }
 .sk-map-quick { bottom: calc(54 * var(--u)); }
+/* ADDRESS: a house from straight above, under the words. */
+.sk-above { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; animation: sk-above-in .35s both; }
+@keyframes sk-above-in { from { opacity: 0; } }
+.sk-address { display: flex; flex-direction: column; align-items: flex-start; }
+.sk-address[data-rule] { margin-top: calc(18 * var(--u)); padding-top: calc(12 * var(--u)); border-top: calc(2 * var(--u)) solid rgb(246 247 243 / .3); }
+.sk-address p { margin: calc(8 * var(--u)) 0; color: var(--soft); font-size: calc(26 * var(--u)); }
 .sk-map-hints { position: absolute; right: var(--edge); bottom: calc(60 * var(--u)); pointer-events: none; }

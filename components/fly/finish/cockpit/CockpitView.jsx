@@ -81,6 +81,13 @@ export function CockpitView({ aircraftId, runtime, pilot }) {
     };
   }, [visited, aircraftId, gl, owner, runtime]);
 
+  // FOOT: whoever stands up in it and climbs out sees it too (foot/exit/stage.js).
+  useEffect(() => {
+    if (!mine || !interior) return undefined;
+    const c = (runtime.cockpit ??= {}); c.interior = interior;
+    return () => { if (c.interior === interior) c.interior = null; };
+  }, [mine, interior, runtime]);
+
   // 5: the helmets of the newest aircraft look through them.
   const through = mine ? interior?.through : null;
   useEffect(() => {

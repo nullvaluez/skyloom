@@ -1,0 +1,39 @@
+{
+  "out": "public/finish/foot/body-skin",
+  "maps": {
+    "lean": {
+      "kind": "normal",
+      "size": [
+        2048,
+        2048
+      ],
+      "quality": 65,
+      "array": false,
+      "wrap": "clamp",
+      "aniso": 8
+    },
+    "skin": {
+      "kind": "data",
+      "size": [
+        2048,
+        2048
+      ],
+      "quality": 54,
+      "array": false,
+      "wrap": "clamp",
+      "aniso": 8
+    }
+  },
+  "layers": [
+    {
+      "name": "body",
+      "lean": "../work/body/page-lean.png",
+      "skin": {
+        "r": "../work/body/page-shut.png",
+        "g": "../work/body/page-stuff.png",
+        "b": "../work/body/page-thread.png",
+        "a": "../work/body/page-tone.png"
+      }
+    }
+  ]
+}

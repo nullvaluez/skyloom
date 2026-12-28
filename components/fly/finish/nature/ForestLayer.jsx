@@ -43,6 +43,7 @@ import { TreeTable } from '@/lib/fly/finish/nature/tree-table';
 import { TURF_TOP, Turf } from '@/lib/fly/finish/nature/turf';
 import { createForestUniforms } from '@/lib/fly/finish/nature/tree-material';
 import { loadTrees } from '@/lib/fly/finish/nature/trees';
+import { turns } from '@/lib/fly/finish/pace/turns';
 
 const { smoothstep } = MathUtils;
 const EARTH_R = 6378137, WORLD = 2 * Math.PI * EARTH_R, DEG = 180 / Math.PI, COVER = 32, TABLE = 64, PATCHES = 1024 * 384; // the table: rows 0..31 which z14 tiles have their own trees, from texel 2048 on the tile slot of each texture line
@@ -69,7 +70,7 @@ function books(f) {
 }
 
 export function ForestLayer({ runtime, flight }) {
-  const gl = useThree((s) => s.gl), forest = useMemo(() => createForest(runtime), [runtime]), root = useRef(null), statAt = useRef(0);
+  const gl = useThree((s) => s.gl), forest = useMemo(() => createForest(runtime), [runtime]), root = useRef(null), statAt = useRef(0), choice = turns.of('trees');
 
   useEffect(() => {
     const make = () => new Worker(new URL('../../../../lib/fly/toy-world/vector-tile.worker.js', import.meta.url), { type: 'module' });
@@ -144,8 +145,8 @@ export function ForestLayer({ runtime, flight }) {
       const season = runtime.season?.of; f.leafKey = season ? Math.round((season.now + season.turn + season.drop * 7 + Math.round(season.fall * 8) * 12) * 5) : null;
       // The rows are relative to the floating origin, so the group cancels its parent's shift.
       f.draw.group.position.set(anchor.x, 0, anchor.z);
-      f.draw.update(f.engine, {
-        camera, ax: anchor.x, az: anchor.z, eye: camera.position, k, bend: getBend(), tier: f.tier, weight: f.weight, now: t,
+      if (choice.due(camera, f.engine.version * 4096 + f.engine.linesVersion + (f.leafKey ?? 0) / 512)) f.draw.update(f.engine, {
+        camera: choice.eye, loose: choice.m, ax: anchor.x, az: anchor.z, eye: camera.position, k, bend: getBend(), tier: f.tier, weight: f.weight, now: t,
         covered: (q, b) => { const B = q.B, per = 4 / B, x = q.x * 4 - tx + Math.floor((b % B) * per), y = q.y * 4 - tz + Math.floor(Math.floor(b / B) * per); return x >= 0 && y >= 0 && x < COVER && y < COVER && data[y * TABLE + x] === 255; },
         nearCell: (q, cell) => f.engine.nearCell(q, cell),
         height: heightAt,
@@ -156,7 +157,7 @@ export function ForestLayer({ runtime, flight }) {
     }
     if (f.turf && !runtime.worldLoading && f.warm) {
       const sky = runtime.sky, near = flight.agl < TURF_TOP + 20 ? camera.position.y - (heightAt(camera.position.x + anchor.x, camera.position.z + anchor.z) || 0) : Infinity;
-      f.turf.update({ camera, eye: camera.position, agl: near, ax: anchor.x, az: anchor.z, k, dt, lines: frameData.res[1] || gl.domElement.height, wind: [sky?.windX ?? 4, sky?.windZ ?? 0], landAt: runtime.landAt ?? (() => 0), fields: runtime.airfields?.fields });
+      f.turf.update({ camera, eye: camera.position, agl: near, ax: anchor.x, az: anchor.z, k, dt, lines: frameData.res[1] || gl.domElement.height, wind: runtime.foot?.wind ?? [sky?.windX ?? 4, sky?.windZ ?? 0], landAt: runtime.landAt ?? (() => 0), fields: runtime.airfields?.fields });
     }
     // The painted canopy gives way as the ring grows in; an edge tile still loading does not bring it back.
     f.there += (smoothstep(f.engine.stood(), 0.2, 0.85) - f.there) * (1 - Math.exp(-dt));

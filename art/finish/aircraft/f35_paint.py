@@ -38,7 +38,7 @@ p.log('structure')
 
 # ---------------------------------------------------------------- finish
 HULL, EDGE, MARK = (np.array(c, np.float32) for c in p.info['house']); TI = np.array(p.info['metal'], np.float32); p.begin(p.info['house'], TI); ex = v.edge(S); deck, top = is_('deck-bot', 'deck-top'), is_('deck-top')
-p.rough[:] = .46; p.shade(is_('deck-bot', 'trunk', 'wing-lo', 'stab-lo'), 1.10)
+p.rough[:] = .46; p.shade(is_('deck-bot', 'trunk', 'wing-lo', 'stab-lo'), 1. if p.plain else 1.10)
 p.paint(edge(.085 * (1 - np.maximum(S - v.SW0, 0) / .15) - (ex - AX)) * deck * (S > 1.42), EDGE, .5, role='t')                                            # chine, leading edges, lips
 for nm, (f, cs, ws) in FOILS.items():
     for sd in ('up', 'lo'):
@@ -47,7 +47,7 @@ p.paint(top * edge(1.42 + saw(X, .56, .13) - S) + is_('deck-bot') * edge(1.42 + 
 ft = v.foot_top(S) + .10; p.paint(top * edge(ft - .06 - AX) * edge(S - 1.95 - saw(X, .30, .07)) * edge(5.20 - .40 * AX + saw(X, .24, .07) - S), EDGE, .52, role='t')      # canopy frame
 an = np.arctan2(Y - v.ny(S), AX - v.nx(S)); arc = np.hypot(Y - v.ny(S), AX - v.nx(S)) * an; ld = S - v.lip_station(AX, Y); p.paint(tr * edge(.15 - ld), EDGE, .52, role='t')
 ti = np.clip(top * edge(S - 12.05 - saw(X, .40, .12)) + is_('shroud') + tr * edge(S - 12.15 - saw(arc, .5, .12)), 0, 1); p.paint(ti, TI, .40, .8, role='h')
-p.shade(is_('wing-up', 'wing-lo') * (L[:, 0] > .755) * (L[:, 1] < .74) * (L[:, 1] > .04), .86); p.shade(is_('fin-up', 'fin-lo') * (L[:, 0] > .70) * (L[:, 1] < .88) * (L[:, 1] > .11), 1.24, .54)
+p.shade(is_('wing-up', 'wing-lo') * (L[:, 0] > .755) * (L[:, 1] < .74) * (L[:, 1] > .04), .86); p.shade(is_('fin-up', 'fin-lo') * (L[:, 0] > .70) * (L[:, 1] < .88) * (L[:, 1] > .11), 1.06 if p.plain else 1.24, .54)
 for x0, x1, s0, s1 in ((.98, 1.24, 9.95, 10.4),): m = top & (AX > x0 - .05) & (AX < x1 + .05); p.door(m, S[m], AX[m], s0, s1, x0, x1, .02, .006); p.grille(m, S[m], AX[m], s0 + .04, s1 - .04, x0 + .03, x1 - .03, 8)      # the heat exchanger breathes out
 p.worn(FOILS, dict(fin=('up', 'lo'), stab=('up',), wing=('up',)), .010, .46, (.30, .30, .295)); p.log('finish')
 

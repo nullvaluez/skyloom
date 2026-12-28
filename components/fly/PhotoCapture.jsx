@@ -18,6 +18,7 @@ import { FINISH_FLIGHT_ON } from '@/lib/fly/finish-line';
 import { creditLine } from '@/lib/fly/finish/flight/credit-line';
 import { lightBlock, lightFeature, lightTouch } from '@/lib/fly/ship-light';
 import { glPhotoLimits, photoExportPlan, photoHiresActive, photoTileMatrix } from '@/lib/fly/photo-hires';
+import { beat } from '@/lib/fly/finish/pace/beat';
 
 /**
  * Round 17 — the shutter.
@@ -84,7 +85,7 @@ export function PhotoCapture({runtime}) {
     };
   }, []);
 
-  useFrame(() => {
+  useFrame(() => beat.canvas(() => {
     const hold = holdRef.current;
     if (hold && --hold.frames <= 0) { hold.release(); holdRef.current = null; }
     const req = pendingRef.current;
@@ -175,7 +176,7 @@ export function PhotoCapture({runtime}) {
     } catch (err) {
       req.reject(err instanceof Error ? err : new Error(String(err)));
     }
-  }, PHOTO.capturePriority);
+  }), PHOTO.capturePriority);
 
   return null;
 }

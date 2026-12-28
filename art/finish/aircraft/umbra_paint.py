@@ -30,7 +30,7 @@ a, b = S - K * AX, S + K * AX                                                   
 p.paint(up * edge((a - 1.9) / norm) * edge((5.6 - a) / norm), LIGHT, .42); p.paint(up * edge(.10 - np.abs(a - 6.05) / norm) * (AX < 21), LIGHT, .42); p.paint(is_('body-up') * edge((b - 12.6) / norm) * edge((a - 5.6) / norm), DEEP, .44); p.paint(is_('body-lo', 'wing-lo', 'split-lo'), DEEP, .44)
 p.paint(skin * edge(.46 - fore) + skin * edge(.30 - aft), BLACK, .52, role='t'); p.paint(skin * edge(.016 - np.abs(fore - .56)), COPPER, .34, role='a'); p.paint(skin * edge((AX - 21.35)), BLACK, .5, role='t')
 p.paint(is_('cowl'), DEEP, .42); m = is_('cowl'); s0 = 5.05 + .62 * np.abs(((np.clip((AX - v.POD) / 1.30, -1, 1) + 1) * 1.5) % 1 - .5) * 2; p.paint(m * edge(.13 - (S - s0) * .8), BLACK, .5, role='t'); p.paint(m * edge(.014 - np.abs((S - s0) * .8 - .19)), COPPER, .34, role='a')
-g = is_('body-up') * edge(1.15 - np.abs(AX)) * edge(S - 1.75 - .5 * AX) * edge(2.62 + .35 * AX - S); p.paint(g, BLACK, .62, role='t')                                 # against glare ahead of the panes
+g = is_('body-up') * edge(1.15 - np.abs(AX)) * edge(S - 1.75 - .5 * AX) * edge(2.62 + .35 * AX - S); p.paint(g, BLACK, .62, role='t', keep=True)                                 # against glare ahead of the panes
 tr = is_('trough'); p.paint(tr, TILE, .55, .35, role='h'); q, r = S * 3.2, X * 3.2; near = lambda t: np.abs(t - np.round(t)); joint = np.minimum(near(r), near(q + .5 * np.floor(r))) / 3.2; p.shade(tr * edge(.006 - joint), .35)      # brick-laid tiles, 31 cm
 p.log('finish')
 

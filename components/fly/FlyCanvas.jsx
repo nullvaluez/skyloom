@@ -37,7 +37,8 @@ import { installContextResourceLifetime } from '@/lib/fly/context-resource-lifet
 import { installFrameRenderer } from '@/lib/fly/census';
 import { installUniformDedupe, loopLeanLive, setLoopLeanLive } from '@/lib/fly/frame-loop-lean';
 import { installUltraSubmission, ultraReviewControls } from '@/lib/fly/ultra-submission';
-import { FINISH_IMAGE_ON, FINISH_PACE_ON } from '@/lib/fly/finish-line';
+import { FINISH_IMAGE_ON, FINISH_PACE_ON, FINISH_STEADY_ON } from '@/lib/fly/finish-line';
+import { beat } from '@/lib/fly/finish/pace/beat';
 import { installPace } from '@/lib/fly/finish/pace/install';
 import { installFrameClock } from '@/lib/fly/finish/pace/frame-clock';
 import { installImageRenderer } from '@/lib/fly/finish/image/shader-gate';
@@ -52,6 +53,7 @@ import { cadenceTruthOn } from '@/lib/fly/cadence-truth';
 import { PaceClock } from './PaceClock';
 import { StreamPaceRig } from './StreamPaceRig';
 import { streamPaceOn } from '@/lib/fly/stream-pace';
+import { behindCurtain } from '@/lib/fly/one-reveal-state';
 
 // Resolved once per page load (the pin is set before Fly mode mounts).
 const PACE_ON = shipPassOn('PACE_ADAPT');
@@ -80,15 +82,16 @@ function BudgetFramePump({enabled,fps=60}){
   useEffect(()=>{
     if(!enabled)return;
     let id;
-    const cadence=createFrameCadence(fps);
+    const cadence=createFrameCadence(fps),make=at=>{if(get().internal.active)advance(at,true,get());};
     const tick=now=>{
       id=requestAnimationFrame(tick);
-      if(document.hidden){cadence.reset();return;}
+      if(document.hidden){cadence.reset();if(FINISH_STEADY_ON)beat.stop();return;}
+      if(FINISH_STEADY_ON&&beat.tick(now,make,{wish:1000/fps,free:behindCurtain()}))return; // FINISH_STEADY: on a fast screen pictures come on a beat (pace/beat.js)
       if(!cadence.due(now))return;
-      if(!FINISH_PACE_ON)invalidate();else if(get().internal.active)advance(now,true,get());
+      if(!FINISH_PACE_ON)invalidate();else if(FINISH_STEADY_ON)beat.plain(now,make);else make(now);
     };
     id=requestAnimationFrame(tick);
-    return()=>cancelAnimationFrame(id);
+    return()=>{cancelAnimationFrame(id);if(FINISH_STEADY_ON)beat.stop();};
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the replaced invalidate above must not start the clock again
   },[enabled,fps,get]);
   return null;

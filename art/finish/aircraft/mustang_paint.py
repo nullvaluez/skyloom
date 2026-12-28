@@ -24,12 +24,12 @@ p.log('structure')
 # ---------------------------------------------------------------- finish
 ALU, OLIVE, RED = (np.array(c, np.float32) for c in p.info['house']); p.begin(p.info['house'], p.info['metal']); BLACK = np.array([.018, .018, .020], np.float32); p.rough[:] = .30; body, out = is_('body'), N[:, 0] * np.sign(X) > .3
 glare = body * edge(np.interp(S, [.6, 1.4, 3.1], [.20, .235, .30]) - AX) * edge(3.10 - S) * (N[:, 1] > .2); nose = is_('spinner') + (is_('body', 'chin', 'chin-lip')) * edge(1.02 + .10 * np.clip(-Y, 0, 1) - S)
-p.paint(nose, RED, .30, role='a'); p.paint(body * edge(.030 - np.abs(S - 1.07 - .10 * np.clip(-Y, 0, 1))), BLACK, .4, role='t'); p.paint(glare, OLIVE, .72, role='t')
+p.paint(nose, RED, .30, role='a'); p.paint(body * edge(.030 - np.abs(S - 1.07 - .10 * np.clip(-Y, 0, 1))), BLACK, .4, role='t'); p.paint(glare, OLIVE, .72, role='t', keep=True)
 m = is_('fin-up', 'fin-lo'); p.paint(m * edge((L[:, 0] - .60) * v.FIN.chord(L[:, 1])), RED, .34, role='a'); p.paint(is_('wing-up', 'wing-lo') * edge((L[:, 1] - .962) * SPAN['wing']), RED, .34, role='a'); p.paint(is_('stab-up', 'stab-lo') * edge((L[:, 1] - .94) * SPAN['stab']), RED, .34, role='a')
 # recognition bands round the wings and the tail
 p.paint(is_('wing-up', 'wing-lo') * edge(.19 - np.abs(L[:, 1] - .50) * SPAN['wing']) * (L[:, 0] < .764), BLACK, .42, role='t'); p.paint(body * edge(.17 - np.abs(S - 7.72)), BLACK, .42, role='t'); p.paint(is_('stab-up', 'stab-lo') * edge(.17 - np.abs(L[:, 1] - .50) * SPAN['stab']), BLACK, .42, role='t')
 p.paint(smooth * (1 - p.trim) * (1 - p.acc), ALU * np.array([.93, .94, .95]), .40); p.metal = np.maximum(p.metal, .12 * smooth * (1 - p.trim) * (1 - p.acc))      # aluminium lacquer: a trace of metal means paint
-wu = is_('wing-up'); walk = np.minimum(np.minimum(AX - .47, .80 - AX), np.minimum(L[:, 0] - .24, .72 - L[:, 0]) * 2.3); p.paint(wu * edge(walk), BLACK * 1.6, .85, role='t')      # the way up to the cockpit
+wu = is_('wing-up'); walk = np.minimum(np.minimum(AX - .47, .80 - AX), np.minimum(L[:, 0] - .24, .72 - L[:, 0]) * 2.3); p.paint(wu * edge(walk), BLACK * 1.6, .85, role='t', keep=True)      # the way up to the cockpit
 for z0 in (3.35,): r = np.hypot(AX - 1.32, S - z0); p.paint(wu * edge(.012 - np.abs(r - .085)), RED, .4, role='a'); p.paint(wu * edge(.055 - r), np.array([.30, .30, .31]), .35, .6)      # fuel caps
 rib = is_('fin-up', 'fin-lo') * (L[:, 0] > .605); p.rel += .0022 * rib * np.exp(-(((L[:, 1] * SPAN['fin'] / .155) % 1 - .5) * .155 / .010) ** 2); tab = np.minimum(.055 - np.abs(L[:, 1] * SPAN['fin'] - .62), (L[:, 0] - .88) * 2.); p.line(rib > 0, np.minimum(.17 - np.abs(L[rib > 0, 1] * SPAN['fin'] - .60), (L[rib > 0, 0] - .84) * 1.1), S[rib > 0], .005, riv=False)      # doped fabric over the ribs of the rudder, its trim tab
 p.log('finish')

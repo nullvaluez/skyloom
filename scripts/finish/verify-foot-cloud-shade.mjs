@@ -1,0 +1,20 @@
+/** Under a cloud the ground at his feet lies in the same shade as the land a step farther on, whatever it is made of (lib/fly/finish/sky/): no disc of sunlight goes with him. The very lines of the sky's pass, and what it is told on foot and in the seat. */
+import fs from 'node:fs';
+import { check, imp } from './_physics-world.mjs';
+import { glsl } from './_glsl-run.mjs';
+const { Matrix4, Quaternion, Vector3, Vector4 } = await import('three'), { SkyPass } = await imp('finish/sky/sky-pass.js').then((m) => ({ SkyPass: Object.values(m).find((v) => typeof v === 'function' && v.prototype?.lamps) }));
+const text = fs.readFileSync(new URL('../../lib/fly/finish/sky/pass-glsl.js', import.meta.url), 'utf8').replaceAll('\r\n', '\n'), hull = text.slice(text.indexOf('float skyHullSun('), text.indexOf('\n}', text.indexOf('float skyHullSun(')) + 2), from = text.indexOf('float tag=texelFetch(uSkyTag'), lines = text.slice(from, text.indexOf('// Under the moon most of what', from)).replace('texelFetch(uSkyTag,px,0).a', 'uTag').replace(/skySunLeft\([^;]*?,s\);/, 'uLeft;');
+const g = glsl(`uniform float uTag, uLeft, uFar, uSkyMix; uniform vec3 uTo; uniform vec4 uSkyOwn, uSkyOwnNose, uSkyMurk, uSkyInner, uSkyKey, uSkyMood; uniform float uSkyNear, uSkyRun[8];
+${hull}
+vec3 one() { vec3 dir = uTo, scene = vec3(1.); float s = uFar; ${lines} return gone; }`);
+/** What a cloud that leaves a quarter of the sun takes from a thing s metres before the eye. told: the uniforms the pass sets for this runtime. */
+const takes = (told, tag, s) => { g.set({ uTag: tag, uLeft: 0.25, uFar: s, uSkyMix: 1, uTo: [0.4, -0.75, -0.5267], uSkyMurk: [0, 0, 0, 0], uSkyInner: [0, 0, 0, 0], uSkyKey: [0.5, 0.52, 0.69, 0], uSkyMood: [0, 0, 0, 1], uSkyRun: Array(8).fill(1), uSkyOwn: told.own, uSkyOwnNose: told.nose, uSkyNear: told.near }); return g.call('one')[0]; };
+const told = (mode, inside = false) => {
+  const v = () => ({ value: new Vector4() }), three = () => [0, 1, 2], u = { uSkyOwn: v(), uSkyOwnWing: v(), uSkyOwnNose: v(), uSkyNear: { value: 2.4 }, uSkyLamp: { value: three().map(() => new Vector4()) }, uSkyLampHue: { value: three().map(() => new Vector3()) } };
+  const foot = mode ? { on: true, mode } : { on: false, mode: 'seat' }; SkyPass.prototype.lamps.call({ uniforms: u }, { position: new Vector3(0, 1.6, 0) }, { day: 1, k: 1.3 }, 0, { flight: { pos: new Vector3(0, 0, 0), quaternion: new Quaternion(), playerRig: { matrixWorld: new Matrix4().makeScale(1.3, 1, 1.3) } }, flightState: { view: { inside } }, origin: { anchor: { x: 0, z: 0 } }, foot });
+  return { own: u.uSkyOwn.value.toArray(), nose: u.uSkyOwnNose.value.toArray(), near: u.uSkyNear.value };
+};
+const FAR = [0.4, 1.2, 2.3, 2.5, 6, 12.9, 13.6, 40, 300], KIND = { 'the land': 0.38, 'the sheet at his feet': 0.38, 'the sheet while it comes in': 16.38, 'a thing nobody asked for its share': 0.999 }, num = (n) => n.toFixed(2);
+for (const mode of ['canopy', 'touch', 'walk']) { const t = told(mode), rows = Object.entries(KIND).map(([n, tag]) => [n, FAR.map((s) => takes(t, tag, s))]), all = rows.flatMap(([, r]) => r), odd = rows.find(([, r]) => Math.max(...r) - Math.min(...r) > 1e-6); check(`one shade from his feet to the horizon: ${mode}`, Math.max(...all) - Math.min(...all) < 0.02, odd ? `${odd[0]} loses ${odd[1].map((v, i) => `${num(v)} at ${FAR[i]} m`).join(', ')}` : `all lose ${num(all[0])}`); }
+{ const t = told('walk'), moves = FAR.map((s) => takes(t, -0.4, s)); check('whoever walks or drives by lies in it too', moves.every((v) => v > 0.3), `loses ${num(Math.min(...moves))} to ${num(Math.max(...moves))}`); }
+{ const seat = told(null), at = [0.4, 2.3, 2.5, 6, 12.9, 13.6, 40].map((s) => [takes(seat, 0.38, s), takes(seat, 2.38, s), takes(seat, -0.4, s)].map(num).join('/')).join(' '); check('in the seat every number is what it was', at === '0.00/0.00/0.00 0.00/0.00/0.00 0.46/0.00/0.46 0.46/0.00/0.46 0.46/0.00/0.46 0.46/0.00/0.46 0.46/0.47/0.46', at); const sill = told('sill', true); check('at the open door the cabin still lights itself', takes(sill, 0.38, 1.2) === 0, num(takes(sill, 0.38, 1.2))); }

@@ -2,6 +2,8 @@
 import { useEffect, useLayoutEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { after, installPaceScene, landing, paceRoom } from '@/lib/fly/finish/pace/install';
+import { turns, whereIs } from '@/lib/fly/finish/pace/turns';
+import { beat } from '@/lib/fly/finish/pace/beat';
 import { cadenceState } from '@/lib/fly/frame-api';
 import { FINISH_PACE_CFG } from '@/lib/fly/finish-line';
 import { lookFrom } from '@/lib/fly/finish/pace/lines';
@@ -31,8 +33,8 @@ function PaceRig({ runtime }) {
   }, [gl, runtime]);
   // Whoever has to wait for the graphics process waits least before the frame's first call.
   useFrame(() => {
-    const covered = behindCurtain(), ms = 1000 / (cadenceState().targetFps || 60);
-    paceRoom?.begin(ms, covered); after?.begin(document.timeline?.currentTime ?? performance.now(), ms, covered, runtime.origin?.anchor); gl.__flyLinks?.startFrame(covered);
+    const covered = behindCurtain(), settled = beat.holds, ms = settled ? beat.ms : 1000 / (cadenceState().targetFps || 60);
+    turns.begin(covered, useFlyStore.getState().warpEpoch, whereIs(runtime.foot)); paceRoom?.begin(ms, covered); after?.begin(settled ? beat.from : document.timeline?.currentTime ?? performance.now(), ms, covered, runtime.origin?.anchor, settled); gl.__flyLinks?.startFrame(covered);
     if (covered || !after || after.inside) landing.frame(covered);
   }, -1000);
   useFrame(() => { gl.__flyLinks?.endFrame(); paceRoom?.end(); after?.end(); }, 1001);

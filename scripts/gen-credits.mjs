@@ -8,6 +8,8 @@ import path from 'node:path';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { FLY_ASSETS } = await import(new URL('../lib/fly/assets.js', import.meta.url));
+const { LICENCES, OUTLINES, REGISTERS } = await import(new URL('../lib/fly/finish/numbers/registers.js', import.meta.url));
+const licence = (id) => `[${LICENCES[id][0]}](${LICENCES[id][1]})`;
 
 // Mirrors CREDITS_ATTRIBUTIONS in lib/fly/tile-sources.js (not importable
 // here without dragging three-tile into node) — update both on change;
@@ -48,6 +50,16 @@ lines.push(
   '## Map data & imagery',
   '',
   ...TERRAIN_ATTRIBUTIONS.map((t) => `- ${t.label} — ${t.href}`),
+  '',
+  '## Houses and their numbers',
+  '',
+  'Read from the open tiles of the [Overture Maps Foundation](https://docs.overturemaps.org/attribution/) (themes buildings and addresses) while one flies, with FINISH_NUMBERS on. The outlines of the houses:',
+  '',
+  ...OUTLINES.map(([who, id]) => `- ${who} — ${licence(id)}`),
+  '',
+  'The numbers, by the name each register has there. Of an address only number, street and town are read. No other register is shown:',
+  '',
+  ...REGISTERS.map(([where, name, id, own = id]) => `- ${where}: ${name.replace('*', '...')} — ${licence(own)}${LICENCES[own][2] ? `. ${LICENCES[own][2]}` : ''}`),
   '',
   '## Live flight data',
   '',

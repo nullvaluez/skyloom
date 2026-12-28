@@ -51,6 +51,7 @@ export function world(id, { wind = [0, 0], terrain = () => 3.5, sky = {}, sun = 
   let n = 0;
   const sim = {
     flight, operations, runtime, world, state, events, terrain, t: 0,
+    geoOf: engine.worldToGeo, elevation: engine.getElevationAt, // for whoever builds more of the game round it (_foot-outing.mjs)
     get core() { return flight.dynamics.core; },
     get runway() { return world.referee.site.runway; },
     /** On final: metres before the threshold, on a 3 degree path, gear out. */

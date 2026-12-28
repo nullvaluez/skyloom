@@ -21,7 +21,7 @@ for nm, (f, cs, ws) in FOILS.items():
 p.log('structure')
 
 METAL, INK, GLOW = (np.array(c, np.float32) for c in p.info['house']); p.begin(p.info['house'], p.info['metal']); p.rough[:] = .30; body, fin = is_('body'), is_('fin-up', 'fin-lo'); wing = is_('wing-up', 'wing-lo')
-p.paint(body * edge(np.interp(S, [.0, 1.9, 2.2, 4.7], [.27, .33, .55, .20]) - AX) * (Y > .3) * edge(2.35 - S), INK, .62, role='t'); p.paint(is_('cone'), INK, .5, role='t'); p.paint(is_('lip'), GLOW, .34, role='a'); p.paint(body * edge(.13 - S), GLOW, .34, role='a')
+p.paint(body * edge(np.interp(S, [.0, 1.9, 2.2, 4.7], [.27, .33, .55, .20]) - AX) * (Y > .3) * edge(2.35 - S), INK, .62, role='t', keep=True); p.paint(is_('cone'), INK, .5, role='t'); p.paint(is_('lip'), GLOW, .34, role='a'); p.paint(body * edge(.13 - S), GLOW, .34, role='a')
 sp = body * (Y > .60) * edge(S - 4.45) * edge(.17 - AX) * edge(10.4 - S); p.paint(sp, INK, .5, role='t')
 u = np.zeros(p.n, np.float32); u[fin] = L[fin, 1] * SPAN['fin'] + .10 * L[fin, 0]; p.paint(fin * edge(u - 1.28), GLOW, .36, role='a'); p.paint(fin * edge(.05 - np.abs(u - 1.19)), INK, .4, role='t'); p.paint(fin * edge(.022 - np.abs(u - 1.05)), GLOW, .36, role='a')
 u[wing] = L[wing, 1] * SPAN['wing']; p.paint(wing * edge(u - 3.18), GLOW, .36, role='a'); p.paint(wing * edge(.05 - np.abs(u - 3.09)), INK, .4, role='t'); p.paint(is_('keel-up', 'keel-lo'), INK, .45, role='t'); band = body * edge(.21 - np.abs(S - 9.48)); p.paint(band, GLOW, .36, role='a'); p.paint(body * edge(.03 - np.abs(np.abs(S - 9.48) - .27)), INK, .4, role='t')

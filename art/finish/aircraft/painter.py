@@ -1,7 +1,11 @@
 """The painter: every texel knows its place on the airframe in metres, so joints, doors, grime and lettering are evaluated, not baked.
 
 Output: col = what wear and marks do to the paint (1.0 stored as .5 linear), alpha = trim; orm = occlusion, roughness, metal, alpha = accent;
-nrm = tangent normal. The colour itself comes from the livery in the game."""
+nrm = tangent normal. The colour itself comes from the livery in the game.
+
+PLAIN=1 in the environment writes plain.png instead, the colour map a drawn paint lies on (lib/fly/finish/aircraft/paints.js): the same sheet metal, joints, wear and
+heat without a single patch of the house paint, whose camouflage, belly and dark edges would show through whatever is drawn; alpha = the marks alone, letters and emblems,
+which the game gives a colour that stands out from the paint under them. begin() starts the coat, log('finish') ends it, log('marks') ends the marks."""
 import json, os, time
 import numpy as np
 import psutil
@@ -24,14 +28,14 @@ def lin(h):
 
 class Painter:
     def __init__(p, work, R=4096):
-        p.work, p.R, p.t0 = work, R, time.time(); D = np.load(os.path.join(work, 'skin.npz')); p.info = json.load(open(os.path.join(work, 'model.json')))
+        p.plain, p.stage = os.environ.get('PLAIN') == '1', ''; p.work, p.R, p.t0 = work, R, time.time(); D = np.load(os.path.join(work, 'skin.npz')); p.info = json.load(open(os.path.join(work, 'model.json')))
         p.PX = 4096 / R / p.info['ppm']; F, uv = D['F'], D['UV']; p.idx, tid, b, c = raster(uv * R, F, R); p.n = n = len(p.idx)
         p.P, p.N, p.L, p.AO = (lerp(D[k], F, tid, b, c).astype(np.float32) for k in ('V', 'N', 'LOC', 'AO')); p.K, p.part = D['K'][F[tid, 0]], D['PART'][F[tid, 0]]
         h = raster(uv * (R // 2), F, R // 2, .3); p.half = (h[0], lerp(D['V'], F, *h[1:]).astype(np.float32)); y, x = np.divmod(p.idx, R); p.hx, p.hy = np.clip((x - .5) / 2, 0, R // 2 - 1.001).astype(np.float32), np.clip((y - .5) / 2, 0, R // 2 - 1.001).astype(np.float32)
         p.S, p.X, p.Y = p.P[:, 2] + p.info.get('zc', p.info['length'] / 2), p.P[:, 0], p.P[:, 1]; p.AX = np.abs(p.X); p.AO = .35 + .65 * ss(.08, .85, p.AO)
         p.seam, p.rivet, p.tape, p.trail, p.trim, p.acc, p.metal, p.press, p.rim, p.rel, p.vent = (np.zeros(n, np.float32) for _ in range(11)); p.rim_w = .045; p.joints = 0; p.pid = np.full(n, 7, np.int64); p.rough = np.full(n, .40, np.float32); p.log(n, 'texels, %.0f a metre' % (1 / p.PX))
 
-    def log(p, *a): print('[paint %.0fs]' % (time.time() - p.t0), *a, flush=True)
+    def log(p, *a): p.stage = dict(finish='marks', marks='').get(a[0], p.stage); print('[paint %.0fs]' % (time.time() - p.t0), *a, flush=True)
     def is_(p, *k): return np.isin(p.K, [p.info['kinds'][q] for q in k])
     def edge(p, d, k=3.): return np.clip(d / (p.PX * k) + .5, 0, 1)                    # a masked edge, three texels soft: the game draws the livery's edges sharp again (hero-material.js), so they run without steps
 
@@ -92,14 +96,15 @@ class Painter:
     # ------------------------------------------------------------ paint
     def begin(p, house, metal):
         """house = hull, trim, accent; colours below are absolute and turned into detail at the end"""
-        p.house, p.metalref = [np.asarray(h, np.float32) for h in house], np.asarray(metal, np.float32); p.col = np.repeat(p.house[0][None], p.n, 0)
+        p.stage = 'coat'; p.house, p.metalref = [np.asarray(h, np.float32) for h in house], np.asarray(metal, np.float32); p.col = np.repeat(p.house[0][None], p.n, 0)
 
-    def paint(p, w, c, r=None, me=None, role=None):
-        """role: 'h' hull, 't' trim, 'a' accent; None leaves the role, so a mark follows the paint below it"""
+    def paint(p, w, c, r=None, me=None, role=None, keep=False):
+        """role: 'h' hull, 't' trim, 'a' accent; None leaves the role, so a mark follows the paint below it. keep: no livery, it stays on the plain map, as bare metal does"""
+        if p.plain and p.stage and not keep and (me is None or p.stage == 'marks'): return
         w = np.clip(np.asarray(w, np.float32), 0, 1); p.col += (np.asarray(c, np.float32) - p.col) * w[:, None]
         if r is not None: p.rough += (r - p.rough) * w
         if me is not None: p.metal += (me - p.metal) * w
-        if role: p.trim += ((role == 't') - p.trim) * w; p.acc += ((role == 'a') - p.acc) * w
+        if role and not p.plain: p.trim += ((role == 't') - p.trim) * w; p.acc += ((role == 'a') - p.acc) * w
 
     def shade(p, w, k, r=None):
         """multiply the paint: worn, cleaned, stained or non-slip areas"""
@@ -134,28 +139,30 @@ class Painter:
         for o in polys: q.polygon(o, 255)
         return np.asarray(im, np.float32) / 255
 
-    def stamp(p, m, u, v, img, height, c, r=None, role=None, alpha=1.):
+    def stamp(p, m, u, v, img, height, c, r=None, role=None, alpha=1., keep=False):
         """u to the right, v up, metres from the centre. Area averaged: small print turns to grey, not to noise."""
         h, w_ = img.shape; q = height / h; gx, gy = u / q + w_ / 2, h / 2 - v / q; i = np.flatnonzero(m & (gx > 1) & (gy > 1) & (gx < w_ - 2) & (gy < h - 2))
         if not len(i): p.log('empty stamp', img.shape); return
         if role and height > 30 * p.PX: img = np.asarray(Image.fromarray((img * 255).astype(np.uint8)).filter(ImageFilter.BoxBlur(1.3 * p.PX / q)), np.float32) / 255      # as soft as edge()
         k = max(1, int(p.PX / q)); g = img if k == 1 else np.asarray(Image.fromarray((img * 255).astype(np.uint8)).resize((max(2, w_ // k), max(2, h // k)), Image.BOX), np.float32) / 255
         fx, fy = gx[i] * g.shape[1] / w_ - .5, gy[i] * g.shape[0] / h - .5; x0, y0 = np.clip(fx.astype(int), 0, g.shape[1] - 2), np.clip(fy.astype(int), 0, g.shape[0] - 2); a, b = np.clip(fx - x0, 0, 1), np.clip(fy - y0, 0, 1)
-        w = np.zeros(p.n, np.float32); w[i] = ((g[y0, x0] * (1 - a) + g[y0, x0 + 1] * a) * (1 - b) + (g[y0 + 1, x0] * (1 - a) + g[y0 + 1, x0 + 1] * a) * b) * alpha; p.paint(w, c, r, role=role)
+        w = np.zeros(p.n, np.float32); w[i] = ((g[y0, x0] * (1 - a) + g[y0, x0 + 1] * a) * (1 - b) + (g[y0 + 1, x0] * (1 - a) + g[y0 + 1, x0 + 1] * a) * b) * alpha
+        if p.plain and p.stage == 'marks' and not keep: p.trim = np.maximum(p.trim, w)
+        else: p.paint(w, c, r, role=role, keep=keep)
 
     def worn(p, table, kinds, width=.016, r=.40, c=(.42, .42, .41)):
         """leading edges that rain and grit have rubbed bare: a thin band that widens and narrows along the span, nothing on the flats"""
         n = p.noise(3.1, 2) * .6 + p.noise(17., 2) * .4
         for nm, sides in kinds.items():
             f = table[nm][0]
-            for sd in sides: m = p.is_(f'{nm}-{sd}'); w = np.zeros(p.n, np.float32); w[m] = p.edge(width * (2.6 * n[m] - .55) - p.L[m, 0] * f.chord(p.L[m, 1]), 2.); p.paint(w * .85, np.array(c, np.float32), r)
+            for sd in sides: m = p.is_(f'{nm}-{sd}'); w = np.zeros(p.n, np.float32); w[m] = p.edge(width * (2.6 * n[m] - .55) - p.L[m, 0] * f.chord(p.L[m, 1]), 2.); p.paint(w * .85, np.array(c, np.float32), r, keep=True)
 
     def boots(p, m, u, v, at, c=(.27, .25, .22), alpha=.20):
         """dusty soles: at = (u, v, heading in degrees, left foot?) in metres"""
         im = Image.new('L', (130, 300), 0); q = ImageDraw.Draw(im); q.ellipse((12, 4, 118, 176), 255); q.polygon([(24, 120), (106, 120), (92, 190), (40, 190)], 255); q.rounded_rectangle((30, 206, 100, 294), 30, 255)
         for y in range(16, 296, 17): q.rectangle((0, y, 130, y + 5), 90)
         a = np.asarray(im, np.float32) / 255
-        for n, (x, y, h, left) in enumerate(at): h = h * np.pi / 180; du, dv = u - x, v - y; p.stamp(m & (np.abs(du) < .3) & (np.abs(dv) < .3), du * np.cos(h) - dv * np.sin(h), du * np.sin(h) + dv * np.cos(h), a[:, ::-1] if left else a, .30, np.array(c, np.float32), .8, alpha=alpha * (.45 + .55 * float(hash1(np.array([n * 71 + 9]))[0])))
+        for n, (x, y, h, left) in enumerate(at): h = h * np.pi / 180; du, dv = u - x, v - y; p.stamp(m & (np.abs(du) < .3) & (np.abs(dv) < .3), du * np.cos(h) - dv * np.sin(h), du * np.sin(h) + dv * np.cos(h), a[:, ::-1] if left else a, .30, np.array(c, np.float32), .8, alpha=alpha * (.45 + .55 * float(hash1(np.array([n * 71 + 9]))[0])), keep=True)
 
     # ------------------------------------------------------------ wear, relief, files
     def wear(p, grime=1., tone=.24, dirt='#3d3a35', tape=-.17, age=0., touch=0.):
@@ -172,13 +179,17 @@ class Painter:
         p.col *= (1 - .84 * p.seam)[:, None]; p.col += (np.array([.012, .012, .013], np.float32) - p.col) * p.vent[:, None]; p.rough += .25 * p.seam; p.metal *= 1 - .6 * p.seam; p.col *= (1 - .34 * p.rivet * (.4 + .6 * h[3]))[:, None]; p.col *= (.62 + .38 * np.clip(p.AO * 1.15, 0, 1))[:, None]; p.occ = p.AO * (1 - .5 * p.seam) * (1 - .8 * p.vent); p.log('wear')
 
     def write(p):
-        R, PX, idx = p.R, p.PX, p.idx; cov = np.zeros(R * R, bool); cov[idx] = True; cv = cov.reshape(R, R); H = np.zeros(R * R, np.float32)
+        R, PX, idx = p.R, p.PX, p.idx; cov = np.zeros(R * R, bool); cov[idx] = True; cv = cov.reshape(R, R)
+        def out(n, a, fill):
+            im = np.zeros((R * R, a.shape[1]), np.float32); im[idx] = a; im = dilate(im.reshape(R, R, -1), cv, 7).reshape(R * R, -1); im[~cov & (im.sum(1) == 0)] = fill; save(n, (np.clip(im, 0, 1).reshape(R, R, -1) * 255 + .5).astype(np.uint8))
+        def detail(ref): ref = ref + (p.metalref - ref) * p.metal[:, None]; d = np.clip(p.col / ref * .5, 0, 1); return np.where(d <= .0031308, d * 12.92, 1.055 * np.maximum(d, 1e-6) ** (1 / 2.4) - .055)
+        save = lambda n, a: Image.fromarray(a).save(os.path.join(p.work, n), compress_level=1)
+        if p.plain: out('plain.png', np.concatenate([detail(p.house[0][None]), p.trim[:, None]], 1), (.735, .735, .735, 0)); p.log('plain'); return
+        H = np.zeros(R * R, np.float32)
         # relief about three times life, as every painted model is
         H[idx] = -.0034 * p.seam - .0008 * p.rivet + .0009 * (p.h[2] - .5) + .0034 * (p.noise(2.6, 1) - .5) + .0006 * (p.noise(9., 2) - .5) + .0007 * p.tape + p.rel
         H = dilate(H.reshape(R, R), cv, 3); gx, gy = (np.roll(H, -1, 1) - np.roll(H, 1, 1)) / (2 * PX), (np.roll(H, 1, 0) - np.roll(H, -1, 0)) / (2 * PX); t = np.zeros((2, R * R), np.float32); t[0, idx], t[1, idx] = (p.h[0] - .5) * .030, (p.h[3] - .5) * .030
         x, y = -(gx + t[0].reshape(R, R)), -(gy + t[1].reshape(R, R)); q = 1 / np.sqrt(x * x + y * y + 1); x, y, q = x * q, y * q, q; x[~cv] = y[~cv] = 0; q[~cv] = 1
-        save = lambda n, a: Image.fromarray(a).save(os.path.join(p.work, n), compress_level=1); save('nrm.png', (np.stack([x, y, q], -1) * 127.5 + 128).astype(np.uint8)); del H, gx, gy, t, x, y, q
-        ref = p.house[0] + (p.house[1] - p.house[0]) * p.trim[:, None]; ref += (p.house[2] - ref) * p.acc[:, None]; ref += (p.metalref - ref) * p.metal[:, None]; d = np.clip(p.col / ref * .5, 0, 1); d = np.where(d <= .0031308, d * 12.92, 1.055 * np.maximum(d, 1e-6) ** (1 / 2.4) - .055)
-        def out(n, a, fill):
-            im = np.zeros((R * R, a.shape[1]), np.float32); im[idx] = a; im = dilate(im.reshape(R, R, -1), cv, 7).reshape(R * R, -1); im[~cov & (im.sum(1) == 0)] = fill; save(n, (np.clip(im, 0, 1).reshape(R, R, -1) * 255 + .5).astype(np.uint8))
-        out('col.png', np.concatenate([d, p.trim[:, None]], 1), (.735, .735, .735, 0)); out('orm.png', np.stack([p.occ, np.clip(p.rough, .12, .95), p.metal, p.acc], 1), (1, .5, 0, 0)); p.log('written, %.1f GB at the most' % (psutil.Process().memory_info().peak_pagefile / 2 ** 30))
+        save('nrm.png', (np.stack([x, y, q], -1) * 127.5 + 128).astype(np.uint8)); del H, gx, gy, t, x, y, q
+        ref = p.house[0] + (p.house[1] - p.house[0]) * p.trim[:, None]; ref += (p.house[2] - ref) * p.acc[:, None]
+        out('col.png', np.concatenate([detail(ref), p.trim[:, None]], 1), (.735, .735, .735, 0)); out('orm.png', np.stack([p.occ, np.clip(p.rough, .12, .95), p.metal, p.acc], 1), (1, .5, 0, 0)); p.log('written, %.1f GB at the most' % (psutil.Process().memory_info().peak_pagefile / 2 ** 30))

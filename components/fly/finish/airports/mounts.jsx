@@ -7,6 +7,7 @@ import { createAirports } from '@/lib/fly/finish/airports/engine';
 import { createGuidance } from '@/lib/fly/finish/airports/guidance';
 import { loadNearbyRunways } from '@/lib/fly/runway-catalog';
 import { useFlyStore } from '@/stores/fly-store';
+import { turns } from '@/lib/fly/finish/pace/turns';
 
 /** Runways near the aircraft become known to the flight: PHYSICS lands on what is registered. */
 function useRunwayDiscovery(runtime) {
@@ -32,7 +33,7 @@ export function World({ runtime, engine }) {
     const a = (airports.current = createAirports({ gl, runtime, engine, parent: parent.current })), g = (guidance.current = createGuidance({ runtime, parent: parent.current }));
     return () => { airports.current = guidance.current = null; a.dispose(); g.dispose(); };
   }, [gl, runtime, engine, satellite]);
-  useFrame(({ camera }, dt) => { airports.current?.update(Math.min(dt, 0.1), camera); guidance.current?.update(camera, gl.domElement.height); }, -0.9);
+  useFrame(({ camera }, dt) => { const turn = turns.of('airports'); if (turn.turn(dt)) airports.current?.update(Math.min(turn.dt, 0.1), camera); guidance.current?.update(camera, gl.domElement.height); }, -0.9);
   return <group ref={parent} name="airports" />;
 }
 export const Root = null;

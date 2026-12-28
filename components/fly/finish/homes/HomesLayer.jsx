@@ -41,6 +41,12 @@ import { createWraps } from '@/lib/fly/finish/homes/wraps';
 import { fetchAgain } from '@/lib/fly/finish/fetch-again';
 import { hoursAhead } from '@/lib/fly/finish/newyear/when';
 import { holyNight, yearsNight } from '@/lib/fly/finish/homes/nights';
+import { turns } from '@/lib/fly/finish/pace/turns';
+import { FINISH_ADDRESS_ON, FINISH_FOOT_ON, FINISH_NUMBERS_CFG, FINISH_NUMBERS_ON } from '@/lib/fly/finish-line';
+import { pins } from '@/lib/fly/finish/address/pin';
+import { liftAt } from '@/lib/fly/finish/foot/ground/lift';
+import { hiddenIn } from '@/lib/fly/finish/numbers/hidden';
+import { knownIn } from '@/lib/fly/finish/numbers/known';
 import { useFlyStore } from '@/stores/fly-store';
 
 /** Share of lit rooms by solar hour: at supper most, past midnight few. */
@@ -66,7 +72,7 @@ const coldNow = (lat) => { const m = new Date(window.__flySunOverride ?? Date.no
 
 /** One level of the house, or its lights (i = 3): a mesh and the list of homes it draws. The middle level's list serves what of the lights is seen close by, too. */
 function makeLevel(uniforms, i, middle = null) {
-  const g = new InstancedBufferGeometry(), lights = i === 3, src = lights ? buildLights(false) : buildHouse(i), band = { value: new Vector4(...(lights ? [0, REACH.rise[1]] : BANDS[i]), ...REACH.rise) };
+  const g = new InstancedBufferGeometry(), lights = i === 3, src = lights ? buildLights(false) : buildHouse(i, false, !!TRUTH?.roofs), band = { value: new Vector4(...(lights ? [0, REACH.rise[1]] : BANDS[i]), ...REACH.rise) };
   const { color, depth } = lights ? { color: createLightsMaterial(uniforms, band) } : createHomeMaterials(uniforms, band);
   for (const [name, a] of Object.entries(src.attributes)) g.setAttribute(name, a);
   g.setIndex(src.index); g.instanceCount = 0;
@@ -88,7 +94,7 @@ function makeLevel(uniforms, i, middle = null) {
     if (i === 1) { const box = dressed(buildWorldHouse(2)); level.worldShadow = Object.assign(new Mesh(box, own.color), { name: 'homes-world-shadow', frustumCulled: false, castShadow: true, customDepthMaterial: own.depth, visible: false, raycast() {}, onBeforeShadow() { box.instanceCount = level.shade; }, onAfterShadow() { box.instanceCount = 0; } }); level.worldShadow.userData.paceRange = true; }
   }
   if (i === 1) { // a box with its roof throws the same shadow: the far level casts for near and middle, nearest first, and is never seen itself
-    const box = new InstancedBufferGeometry(), far = buildHouse(2); for (const [name, a] of Object.entries(far.attributes)) box.setAttribute(name, a);
+    const box = new InstancedBufferGeometry(), far = buildHouse(2, false, !!TRUTH?.roofs); for (const [name, a] of Object.entries(far.attributes)) box.setAttribute(name, a);
     box.setIndex(far.index); box.instanceCount = 0; const shadow = level.shadow = new Mesh(box, color);
     Object.assign(shadow, { name: 'homes-shadow', frustumCulled: false, castShadow: true, customDepthMaterial: depth, visible: false, raycast() {}, onBeforeShadow() { box.instanceCount = level.shade; }, onAfterShadow() { box.instanceCount = 0; } }); shadow.userData.paceRange = true;
   }
@@ -186,9 +192,12 @@ function dressCrowns({ uniforms: U }, runtime, lat, lon) {
   U.uFarCrown.value.set(...trees); U.uFarFir.value.set(firs, 1 - leaf); U.uFarLeaf.value.set(...mixed([0.128, 0.104, 0.082], mixed([0.044, 0.07, 0.026], [0.13, 0.078, 0.028], autumn), leaf));
 }
 
+/** FINISH_NUMBERS, for the workers, which know no switches: the open data say which houses there are, nothing is said of those the player hides, and what he knows of a house goes before the dice. */
+const TRUTH = FINISH_NUMBERS_ON && FINISH_NUMBERS_CFG.homes ? { signs: FINISH_NUMBERS_CFG.signs || FINISH_NUMBERS_CFG.doors, roofs: !!FINISH_NUMBERS_CFG.roofs, hidden: hiddenIn, known: FINISH_ADDRESS_ON ? (tx, ty) => [...knownIn(tx, ty), ...pins().saidIn(tx, ty)] : knownIn } : null;
+
 /** The homes of suburbs and villages where the map has none (lib/fly/finish/homes/). */
 export function HomesLayer({ runtime, flight }) {
-  const gl = useThree((s) => s.gl), group = useRef(null), homes = useMemo(() => ({ engine: null, uniforms: createHomeUniforms(), levels: [], vel: [0, 0], last: null, ground: null }), []);
+  const gl = useThree((s) => s.gl), group = useRef(null), homes = useMemo(() => ({ engine: null, uniforms: createHomeUniforms(), levels: [], vel: [0, 0], last: null, ground: null }), []), choice = turns.of('far homes');
   useEffect(() => {
     const parent = group.current, engine = (homes.engine = new HomesEngine()), far = (homes.far = engine.far = new FarHomes(REACH.rise));
     const towers = (homes.towers = new TowerStore()), supply = (homes.supply = new FarSupply(far, towers)); parent.add(far.mesh, far.crowns, far.sun, far.flashes);
@@ -197,9 +206,9 @@ export function HomesLayer({ runtime, flight }) {
     const restored = () => { engine.reset(); far.reset(); homes.mask?.reset(); if (towers.mesh) parent.remove(towers.mesh); towers.reset(); supply.again(); homes.ground = null; };
     gl.domElement.addEventListener('webglcontextrestored', restored);
     // The ground at the house's own place. groundMaps.range() knows whole terrain tiles only: below a cliff their highest point made a wall of air 380 m tall of every cabin.
-    const heightAt = (x, z) => runtime.engine?.getElevationAt(MathUtils.RAD2DEG * (x / 6378137), MathUtils.RAD2DEG * Math.atan(Math.sinh(-z / 6378137))) ?? null;
+    const heightAt = (x, z) => { const h = runtime.engine?.getElevationAt(MathUtils.RAD2DEG * (x / 6378137), MathUtils.RAD2DEG * Math.atan(Math.sinh(-z / 6378137))) ?? null, a = runtime.origin?.anchor; return h == null || !a ? h : h + liftAt(x - a.x, z - a.z); }; // on foot the land stands up by a kerb
     const off = registerBuildingLayer(runtime, (columns, x, z, radius, bottom) => { engine.collect(columns, x, z, radius, bottom, heightAt); towers.collect(columns, x, z, radius, bottom, heightAt); });
-    runtime.homes = { get ready() { return engine.settled; }, stats: engine.stats, get tiles() { return engine.tiles; }, get lamps() { return homes.levels[4]; }, far, supply, towers }; // lamps: LIGHT mirrors them in wet streets
+    runtime.homes = { get ready() { return engine.settled; }, stats: engine.stats, get tiles() { return engine.tiles; }, get lamps() { return homes.levels[4]; }, far, supply, towers, engine, get uniforms() { return homes.uniforms; } }; // lamps: LIGHT mirrors them in wet streets; engine, uniforms: the numbers stand on the same rows and heights
     const arrived = runtime.arrivals?.expect('homes', () => engine.arrived(flight.pos.x, flight.pos.z, flight.heading, mercatorScale(flight.latDeg ?? 0)), { waitMs: 16000 }), housed = runtime.arrivals?.expect('houses', () => !!homes.ground?.ready && supply.arrived(0.5), { waitMs: 25000 }); // the true ones, nine to ten seconds on a full PC; and simple ones in the nearer half of the view, for which nothing but the map must come
     return () => { off?.(); arrived?.(); housed?.(); supply.dispose(); homes.supply = null; if (towers.mesh) parent?.remove(towers.mesh); towers.dispose(); homes.towers = null; gl.domElement.removeEventListener('webglcontextrestored', restored); for (const l of homes.levels) { parent?.remove(...drawn(l)); l.dispose(); } homes.levels = []; homes.ground = null; parent?.remove(far.mesh, far.crowns, far.sun, far.flashes); far.dispose(); homes.far = null; engine.dispose(); homes.engine = null; homes.mask.dispose(); homes.mask = null; for (const t of sheets) t.dispose(); delete runtime.homes; };
   }, [flight, gl, homes, runtime]);
@@ -210,7 +219,7 @@ export function HomesLayer({ runtime, flight }) {
     if (!engine) return;
     if (last && dt > 1e-4) { const vx = (p.x - last[0]) / dt, vz = (p.z - last[1]) / dt, jump = Math.hypot(vx, vz) > 4000 * k, a = Math.min(1, dt / 0.4); vel[0] = jump ? 0 : vel[0] + (vx - vel[0]) * a; vel[1] = jump ? 0 : vel[1] + (vz - vel[1]) * a; }
     homes.last = [p.x, p.z];
-    engine.update({ x: p.x, z: p.z, vx: vel[0], vz: vel[1], heading: flight.heading, look: Math.atan2(-to[8], to[10]), k, agl: p.y - (flight.groundElev ?? 0), now: clock.elapsedTime, dt, curtain: !!runtime.worldLoading, photo: homes.photo ??= runtime.engine?.imagerySource?.getUrl?.(0, 0, 1)?.replace(/\/tile\/\d+\/\d+\/\d+/, '/tile/{z}/{y}/{x}') });
+    engine.update({ x: p.x, z: p.z, vx: vel[0], vz: vel[1], heading: flight.heading, look: Math.atan2(-to[8], to[10]), k, agl: p.y - (flight.groundElev ?? 0), now: clock.elapsedTime, dt, curtain: !!runtime.worldLoading, truth: TRUTH, roofs: FINISH_FOOT_ON, feet: !!runtime.foot?.on, photo: homes.photo ??= runtime.engine?.imagerySource?.getUrl?.(0, 0, 1)?.replace(/\/tile\/\d+\/\d+\/\d+/, '/tile/{z}/{y}/{x}') });
     if (runtime.land?.canvas && engine.canvas !== runtime.land.canvas) engine.paintInto(runtime.land.canvas);
     if (engine.low) homes.supply.update({ x: p.x, z: p.z, vx: vel[0], vz: vel[1], heading: flight.heading, look: Math.atan2(-to[8], to[10]), k, reach: FAR.gone, photo: homes.photo, now: clock.elapsedTime });
     if (window.__flyStats) window.__flyStats.homes = engine.stats;
@@ -233,8 +242,9 @@ export function HomesLayer({ runtime, flight }) {
     const k = mercatorScale(flight.latDeg ?? 0);
     engine.upload(gl, runtime.worldLoading);
     engine.lists(camera.position.x + anchor.x, camera.position.z + anchor.z, k, { near: homes.levels[0], middle: homes.levels[1], far: homes.levels[2], lights: homes.levels[3], lamps: homes.levels[4], wraps: homes.levels[8], smoke: homes.levels[9], garlands: homes.levels[10], town: homes.levels.slice(11, 14) });
-    homes.far.update(gl, camera, anchor, k, { dt, curtain: !!runtime.worldLoading, near: (t) => (t.dense ? cityNear(runtime, t) : engine.shown(`${t.tx}/${t.ty}`)), wood: (t, from, to) => woodNear(runtime, t, from, to), ground: flight.groundElev ?? 0, sky: runtime.sky?.field, sunUp: cinemaEnvironment.sunDir[1], night: cinemaEnvironment.night }); engine.stats.far = homes.far.stats; engine.stats.towers = homes.towers.stats; coverHalls(engine, flight.pos.x, flight.pos.z, anchor, SPAN, 16384);
-    homes.towers.update({ eye: camera.position, anchor, frustum: homes.far.frustum, k, clock: clock.elapsedTime, hour: clockHour(flight.latDeg ?? 0, (flight.pos.x / (Math.PI * 6378137)) * 180), curtain: !!runtime.worldLoading, ground: flight.groundElev ?? 0 });
+    const choose = choice.due(camera, homes.ground, dt); // the towers go by the same eye
+    if (choose) homes.far.update(gl, choice.eye, anchor, k, { loose: choice.m, dt: choice.dt, curtain: !!runtime.worldLoading, near: (t) => (t.dense ? cityNear(runtime, t) : engine.shown(`${t.tx}/${t.ty}`)), wood: (t, from, to) => woodNear(runtime, t, from, to), ground: flight.groundElev ?? 0, sky: runtime.sky?.field, sunUp: cinemaEnvironment.sunDir[1], night: cinemaEnvironment.night }); engine.stats.far = homes.far.stats; engine.stats.towers = homes.towers.stats; coverHalls(engine, flight.pos.x, flight.pos.z, anchor, SPAN, 16384);
+    homes.towers.update({ keep: !choose, loose: choice.m, eye: camera.position, anchor, frustum: homes.far.frustum, k, clock: clock.elapsedTime, hour: clockHour(flight.latDeg ?? 0, (flight.pos.x / (Math.PI * 6378137)) * 180), curtain: !!runtime.worldLoading, ground: flight.groundElev ?? 0 });
     engine.things(camera.position.x + anchor.x, camera.position.z + anchor.z, k, homes.levels.slice(5, 7)); homes.levels[7].mesh.visible = engine.halls.n > 0;
     const far = homes.levels[2]; for (let i = 0; i < 3; i++) homes.levels[i].show(engine.kinds);
     if (far.all) homes.mask.update(gl, engine, far.mesh.geometry.attributes.aHome, far.all, flight.pos.x, flight.pos.z, k, anchor);

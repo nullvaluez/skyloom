@@ -1,6 +1,6 @@
 'use client';
 /* eslint-disable react-hooks/immutability -- runtime is the imperative simulation handle, not React state. */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { airportChoices } from '@/lib/fly/ops-labels.mjs';
 import { ADVENTURES, LIVERIES, adventureById } from '@/lib/fly/adventures.mjs';
 import { adventureMinutes, aircraftAdvice } from '@/lib/fly/adventure-activities.mjs';
@@ -12,6 +12,8 @@ import { paintLeft } from '@/lib/fly/finish/game/rewards';
 import { performanceFacts } from '@/lib/fly/finish/flight/performance';
 import { thousands } from '@/lib/fly/finish/screens/hud-layout';
 import { useScreen } from '@/lib/fly/finish/screens/focus-stack';
+import { FINISH_ADDRESS_ON } from '@/lib/fly/finish-line';
+import { pins } from '@/lib/fly/finish/address/pin';
 import { startOf } from '@/lib/fly/finish/screens/map-places';
 import { useHangar } from '@/lib/fly/finish/screens/use-hangar';
 import { useWordInk } from '@/lib/fly/finish/screens/word-ink';
@@ -75,10 +77,12 @@ function Paints({ id }) {
   );
 }
 
+const AddressRows = FINISH_ADDRESS_ON ? lazy(() => import('../address/Rows')) : null; // ADDRESS: when somebody types a house number
 function Places({ h, pick, done, map }) {
+  const address = AddressRows && /\d/.test(h.query) && h.query.trim().length > 4, toHouse = (p) => { pins().choose(p.house); pick(startOf(p)); };
   return (
     <>
-      <input className="sk-find" type="search" name="destination" autoComplete="off" spellCheck={false} placeholder="Find a city, an airport, a landmark" aria-label="Find a place" data-testid="hangar-dest-search" data-sk-nav="under"
+      <input className="sk-find" type="search" name="destination" autoComplete="off" spellCheck={false} placeholder={FINISH_ADDRESS_ON ? 'Find a place or type an address' : 'Find a city, an airport, a landmark'} aria-label={FINISH_ADDRESS_ON ? 'Find a place or an address' : 'Find a place'} data-testid="hangar-dest-search" data-sk-nav="under"
         value={h.query} onChange={(e) => h.setQuery(e.target.value)} onKeyDown={(e) => { h.searchKey(e); if (e.key === 'Enter' && h.results.length) done(); }} />
       <div className="sk-place-list">
         {!h.query.trim() && <button type="button" className="sk-word" data-sk-nav="under" data-testid="hangar-dest-map" onClick={map}>Choose on the Earth</button>}
@@ -86,7 +90,7 @@ function Places({ h, pick, done, map }) {
           <button key={d.id} type="button" className="sk-word" data-sk-nav="under" data-on={h.dest?.id === d.id ? '' : undefined} aria-pressed={h.dest?.id === d.id}
             data-testid={h.query.trim() ? `hangar-dest-result-${n}` : `hangar-dest-${d.id}`} onClick={() => pick(d)}>{d.name}</button>
         ))}
-        {h.query.trim() && !h.results.length && <p role="status">No match. Try a city or an airport code.</p>}
+        {address ? <Suspense fallback={null}><AddressRows query={h.query} near={h.dest} places={h.results.length} onChoose={toHouse} /></Suspense> : h.query.trim() && !h.results.length && <p role="status">No match. Try a city or an airport code.</p>}
       </div>
     </>
   );
