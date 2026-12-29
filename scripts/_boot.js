@@ -230,6 +230,7 @@ async function bootFly(
     window.__flyFinishNumbersOverride = { enabled: false };
     window.__flyFinishSteadyOverride = { enabled: false };
     window.__flyFinishWayOverride = { enabled: false };
+    window.__flyFinishWholeOverride = { enabled: false };
     window.__flyFinishRocketOverride = { enabled: false };
     window.__flyFinishSpottersOverride = { enabled: false };
     window.__flyFinishUsOverride = { enabled: false };
