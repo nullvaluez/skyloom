@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { register } from 'node:module';
 register('./_node-resolve.mjs', import.meta.url);
-globalThis.window = { location:{search:''}, matchMedia:()=>({matches:false}) };
+globalThis.window = { location:{search:''}, matchMedia:()=>({matches:false}), __flyFinishWholeOverride:{enabled:false} }; // Medium and Low below were chosen by the player: the game before the pass, with its compact trees (finish/verify-starts.mjs holds the others)
 const { TERRAIN_FOREST_ON, WOODLAND_ON } = await import('../lib/fly/world-clarity.js');
 assert.equal(TERRAIN_FOREST_ON,true,'rooted forests should load without a URL flag');
 assert.equal(WOODLAND_ON,false,'the distribution preview remains separate');
