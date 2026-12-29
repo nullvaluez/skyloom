@@ -41,6 +41,7 @@ import { createWraps } from '@/lib/fly/finish/homes/wraps';
 import { fetchAgain } from '@/lib/fly/finish/fetch-again';
 import { hoursAhead } from '@/lib/fly/finish/newyear/when';
 import { holyNight, yearsNight } from '@/lib/fly/finish/homes/nights';
+import { LATE, duskOf } from '@/lib/fly/finish/homes/yule';
 import { turns } from '@/lib/fly/finish/pace/turns';
 import { FINISH_ADDRESS_ON, FINISH_FOOT_ON, FINISH_NUMBERS_CFG, FINISH_NUMBERS_ON } from '@/lib/fly/finish-line';
 import { pins } from '@/lib/fly/finish/address/pin';
@@ -157,9 +158,9 @@ function makeLamps(uniforms) {
 }
 
 /** Trees wound with small lights, garlands in the streets: one mesh each, written with the lamps. */
-function makeFestive(name, { geometry, material, write, dispose = () => { geometry.dispose(); material.dispose(); } }) {
+function makeFestive(name, { geometry, material, write, high, dispose = () => { geometry.dispose(); material.dispose(); } }) {
   const mesh = Object.assign(new Mesh(geometry, material), { name, frustumCulled: false, visible: false, raycast() {} });
-  return { mesh, write, dispose, get all() { return geometry.instanceCount; } };
+  return { mesh, write, high, dispose, get all() { return geometry.instanceCount; } };
 }
 
 /** Smoke from the chimneys: hangs in the air, so it is drawn after the picture is rebuilt. */
@@ -254,9 +255,11 @@ export function HomesLayer({ runtime, flight }) {
     engine.slots.forEach((t, i) => { const v = U.uHomeTile.value[i]; if (t) v.set((t.tx - 8192) * SPAN - anchor.x, (t.ty - 8192) * SPAN - anchor.z, SPAN, t.birth); else v.w = 0; });
     const hour = solarHour(runtime.sun, runtime.geo?.y ?? flight.latDeg ?? 40), when = window.__flySunOverride ?? Date.now(), lon = (flight.pos.x / (Math.PI * 6378137)) * 180, holy = holyNight(when, lon), up = holy || yearsNight(when, hoursAhead(flight.latDeg ?? 0, lon, when)), lit = lampsLit(cinemaEnvironment); // lamps, windows, strings and candles come on together, with the streets
     U.uHomeNight.value.set(lit * againstMoon(runtime.sky?.light), Math.max(curveAt(EVENING, hour), up ? AWAKE : 0), SKY_UNIFORMS.uSkyWet.value, clock.elapsedTime % 3600);
+    const yule = U.uHomeYule?.value; yule?.set(duskOf(cinemaEnvironment.sunDir[1]), up ? 1.01 : curveAt(LATE, hour), (0.35 + 0.65 * lit) * againstMoon(runtime.sky?.light), clock.elapsedTime % 3600); // FINISH_XMAS: each home by its own hour
     U.uHallOpen.value = curveAt(OPEN, hour); homes.fair = U.uHomeFestive.value > 0 && hour > 14 && hour < 23;
     const [, , , lights, lamps, , , , wraps, smoke, garlands] = homes.levels, dark = U.uHomeNight.value.x > 0.02; U.uHomeFestive.value = holy ? 2 : festive(when) ? 1 : 0;
-    for (const l of [lights, wraps, garlands]) { l.mesh.visible = dark && l.all > 0 && U.uHomeFestive.value > 0; l.mesh.userData.warmForLaunch = dark && U.uHomeFestive.value > 0; } // over a city none hangs, but the next jump may go to a suburb: their programs are asked for by then
+    for (const l of [lights, wraps, garlands]) { const on = (yule && l !== garlands ? yule.x > 0 : dark) && U.uHomeFestive.value > 0; l.mesh.visible = on && l.all > 0; l.mesh.userData.warmForLaunch = on; } // over a city none hangs, but the next jump may go to a suburb: their programs are asked for by then
+    if (wraps.mesh.visible) wraps.high(camera.position.y - (flight.groundElev ?? 0));
     lights.near.visible = lights.mesh.visible; lamps.mesh.visible = dark && lamps.all > 0;
     const wx = runtime.weather?.wx, known = (v, usual) => (Number.isFinite(v) ? v : usual), cold = MathUtils.clamp((13 - known(wx?.tempC, runtime.season?.tempC ?? 8)) / 10, 0, 1), low = 0.38; // between houses and trees the wind is a third of what it is above
     smoke.own.uSmoke.value.set(known(wx?.windX, 3) * low, known(wx?.windZ, 1.5) * low, clock.elapsedTime % 3600, cold * curveAt(FIRES, hour)); smoke.mesh.visible = smoke.all > 0 && smoke.own.uSmoke.value.w > 0.01; smoke.own.uBreath.value = breath(known(wx?.tempC, 2), known(wx?.report?.humidityPct, 72), Math.hypot(smoke.own.uSmoke.value.x, smoke.own.uSmoke.value.y));

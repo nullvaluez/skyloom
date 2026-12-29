@@ -8,7 +8,7 @@
  * Numbers are doubles, vectors arrays, matrices { cols }. A texture is a function of its coordinates: (x, y) for texelFetch, (x, y, layer) for the others.
  * Derivatives are what set({ __px: width }) says a pixel is wide: for whoever only wants to know that patterns are averaged at all.
  */
-const TYPES = new Set(['void', 'bool', 'int', 'uint', 'float', 'vec2', 'vec3', 'vec4', 'ivec2', 'ivec3', 'ivec4', 'uvec2', 'uvec4', 'bvec2', 'bvec3', 'bvec4', 'mat2', 'mat3', 'mat4', 'sampler2D', 'sampler2DArray', 'usampler2D', 'samplerCube', 'sampler2DShadow']);
+const TYPES = new Set(['void', 'bool', 'int', 'uint', 'float', 'vec2', 'vec3', 'vec4', 'ivec2', 'ivec3', 'ivec4', 'uvec2', 'uvec4', 'bvec2', 'bvec3', 'bvec4', 'mat2', 'mat3', 'mat4', 'sampler2D', 'sampler3D', 'sampler2DArray', 'usampler2D', 'samplerCube', 'sampler2DShadow']);
 const SKIP = new Set(['flat', 'smooth', 'highp', 'mediump', 'lowp', 'const', 'in', 'uniform', 'varying', 'attribute', 'out', 'inout']), SIZE = { vec2: 2, vec3: 3, vec4: 4, ivec2: 2, ivec3: 3, ivec4: 4, uvec2: 2, uvec4: 4, bvec2: 2, bvec3: 3, bvec4: 4 }, AT = { x: 0, y: 1, z: 2, w: 3, r: 0, g: 1, b: 2, a: 3, s: 0, t: 1, p: 2, q: 3 };
 
 function words(text, defines) {

@@ -275,6 +275,12 @@ The laser scans of houses in the United States are those of the USGS 3D Elevatio
 
 `public/finish/numbers/surveys/` (which survey touches which square of two kilometres) is made by our own `scripts/finish/roof-surveys.mjs` from the public index of that shelf, https://usgs.entwine.io/boundaries/resources.geojson: names, years and squares; its outlines are not copied, and it names no terms of its own. `lib/fly/finish/numbers/laser/laz.js`, which reads the files, is our own code after the format of LASzip (Martin Isenburg, rapidlasso GmbH, [Apache License 2.0](https://github.com/LASzip/LASzip)). `scripts/finish/fixtures/roof-scans.json.gz` holds invented points only.
 
+## Encounters (FINISH_ENCOUNTERS)
+
+The exhaust of the second stage in the twilight over Cape Canaveral (`lib/fly/finish/encounters/twilight.js`) is our own work: a shape reckoned from the seconds since lift-off and lit by the game's own sun. The idea and the seconds it lasts come from a study made for this project; nothing of a photograph, model or recording of anybody else went into it.
+
+`public/finish/encounters/lights.bin` and `lights/*.bin` (999 lights as an engine, an airliner and every aircraft of the hangar) are laid out by our own `art/finish/encounters/lights.mjs` and `hull-lights.mjs` from our own aircraft models; nobody's figures, choreography or music. `public/finish/encounters/boat.bin` (Station 09, a fire boat of no real fire department) is our own design, built by `art/finish/encounters/build-boat.py` in Blender and packed by `boat.mjs`; its water, wake and strings of light are computed in the page.
+
 ## The launch at Cape Canaveral (FINISH_ROCKET)
 
 `public/finish/rocket/*.bin` (vehicle, pad with its tower, landing place) are our own design, written by `art/finish/rocket/build.py` in Blender; no real vehicle, brand or livery. The roar and the noise of the smoke are computed in the page (`lib/fly/finish/rocket/sound.js`, `billow.js`).
@@ -289,6 +295,8 @@ The laser scans of houses in the United States are those of the USGS 3D Elevatio
 `public/finish/foot/crinkle.webp` (the small wrinkles of its nylon) is blown up as cloth in Blender by our own `art/finish/foot/look/crinkle.py` and laid together by `crinkle-pack.py` beside it; no photograph went into it.
 
 `public/finish/foot/sound/` (the fall, the lines of the parachute, its cloth, slider and harness, a breath) are our own, made from nothing but NumPy by `art/finish/foot/build-sound.py`; no recordings, no voices.
+
+`public/finish/encounters/audio/` (exhaust and cockpit air of a jet, tyres, two touches of a wheel, free fall, the lines of the parachute, its opening, two movements of its cloth) are edits by our own `art/finish/encounters/build-sound.py`: cut, filtered, pitched and laid together from our own sounds of flight, landing and foot, from the F-35A engine recordings (DVIDS 952678 and 1024068, public domain) and from Wind.ogg (OpenGameArt, CC0), all of them credited above. No other recording went into them.
 
 `public/finish/doorstep/` (the house one stands before): `kit.bin` (columns, doors, garage doors, shutters, lantern, vents, letter box) is built by our own `art/finish/doorstep/kit.py`, `stuff/*.webp` (shingles, shakes, ashlar, ledge stone, brick, render, wood, concrete, leaves) are pieces built by `art/finish/doorstep/stuff.py` and looked at from above in Cycles; no photograph, scan, texture or model of anybody else went into them, and no real house is in the repository.
 

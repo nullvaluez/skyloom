@@ -1,0 +1,92 @@
+{
+ "jet-exhaust": {
+  "loop": true,
+  "from": 0.0215,
+  "sec": 11.0,
+  "peakDbFS": -4.67,
+  "rmsDbFS": -18.2,
+  "bytes": 176293,
+  "seam": 0.0,
+  "swellDb": 0.88
+ },
+ "cockpit-air": {
+  "loop": true,
+  "from": 0.123292,
+  "sec": 12.0,
+  "peakDbFS": -4.5,
+  "rmsDbFS": -18.2,
+  "bytes": 182263,
+  "seam": 0.001706,
+  "swellDb": 0.67
+ },
+ "tire-roll": {
+  "loop": true,
+  "from": 0.030083,
+  "sec": 7.0,
+  "peakDbFS": -4.17,
+  "rmsDbFS": -18.2,
+  "bytes": 86051,
+  "seam": 0.001742,
+  "swellDb": 0.93
+ },
+ "main-gear": {
+  "loop": false,
+  "from": 0,
+  "sec": 1.52,
+  "peakDbFS": -2.34,
+  "rmsDbFS": -20.65,
+  "bytes": 25534
+ },
+ "nose-gear": {
+  "loop": false,
+  "from": 0,
+  "sec": 1.52,
+  "peakDbFS": -2.36,
+  "rmsDbFS": -20.61,
+  "bytes": 20868
+ },
+ "freefall-air": {
+  "loop": true,
+  "from": 0.042438,
+  "sec": 10.0,
+  "peakDbFS": -2.68,
+  "rmsDbFS": -18.26,
+  "bytes": 170017,
+  "seam": 0.004367,
+  "swellDb": 0.52
+ },
+ "line-air": {
+  "loop": true,
+  "from": 0.062687,
+  "sec": 9.0,
+  "peakDbFS": -3.91,
+  "rmsDbFS": -18.21,
+  "bytes": 145627,
+  "seam": 0.003522,
+  "swellDb": 1.86
+ },
+ "canopy-gust-1": {
+  "loop": false,
+  "from": 0,
+  "sec": 1.65,
+  "peakDbFS": -2.31,
+  "rmsDbFS": -18.99,
+  "bytes": 43046
+ },
+ "canopy-gust-2": {
+  "loop": false,
+  "from": 0,
+  "sec": 1.89,
+  "peakDbFS": -2.36,
+  "rmsDbFS": -20.79,
+  "bytes": 45419
+ },
+ "opening-detail": {
+  "loop": false,
+  "from": 0,
+  "sec": 2.7,
+  "peakDbFS": -2.42,
+  "rmsDbFS": -21.15,
+  "bytes": 53469
+ }
+}

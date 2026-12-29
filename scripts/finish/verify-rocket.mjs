@@ -4,7 +4,7 @@ import { register } from 'node:module';
 import { pathToFileURL } from 'node:url';
 register('../_node-resolve.mjs', import.meta.url);
 const at = (f) => import(new URL('../../' + f, import.meta.url).href), R = 'lib/fly/finish/rocket/';
-const [{ ascent, power }, { columnAt, COUNT, ROWS }, { trenchAt }, { TOUCH, wayHome }, { unpack }, { loops }, { medalFor }, { SITES, siteNear }, { FlightCore }, { AIRFRAMES }, { FINISH_ROCKET }, { chaseBot }, { Vector4 }] = await Promise.all([at(R + 'ascent.js'), at(R + 'column.js'), at(R + 'trench.js'), at(R + 'return.js'), at(R + 'body.js'), at(R + 'sound.js'), at(R + 'chase.js'), at(R + 'sites.js'), at('lib/fly/finish/flight/core.js'), at('lib/fly/finish/flight/airframes.js'), at('lib/fly/fly-constants.js'), import('./_rocket-hand.mjs'), import('three')]);
+const [{ EVENTS, ascent, power }, { columnAt, COUNT, ROWS }, { trenchAt }, { TOUCH, wayHome }, { unpack }, { loops }, { medalFor }, { SITES, siteNear }, { FlightCore }, { AIRFRAMES }, { FINISH_ROCKET }, { chaseBot }, { Vector3, Vector4 }] = await Promise.all([at(R + 'ascent.js'), at(R + 'column.js'), at(R + 'trench.js'), at(R + 'return.js'), at(R + 'body.js'), at(R + 'sound.js'), at(R + 'chase.js'), at(R + 'sites.js'), at('lib/fly/finish/flight/core.js'), at('lib/fly/finish/flight/airframes.js'), at('lib/fly/fly-constants.js'), import('./_rocket-hand.mjs'), import('three')]);
 for (const f of ['eyes', 'label', 'glow', 'flame', 'view', 'billow', 'smoke-glsl']) await at(R + f + '.js'); // a line that does not parse is found here, not in the build
 let bad = 0; const ok = (yes, what) => { if (!yes) bad++; console.log(yes ? 'ok  ' : 'FAIL', what); }, FT = 3.28084;
 
@@ -31,6 +31,8 @@ for (const [name, join, most] of [['fighter', 29, [23000, 32000]]]) { // the own
   for (let t = join; t < 90; t += 1 / 60) { hand(t, cmd); c.step(1 / 60, cmd); const q = ascent(t, {}); if (Math.hypot(q.x - c.pos.x, q.y - c.pos.y, q.z - c.pos.z) < 500) high = c.pos.y * FT; }
   ok(high > most[0] && high < most[1], `a ${name} flown well stays with it to ${Math.round(high)} ft`); ok(medalFor(high) !== null && medalFor(9000) === null, 'and that is worth a medal');
 }
+{ const { ColumnView } = await at(R + 'view.js'), v = new ColumnView({ noise: null, billows: null }), eye = new Vector3(0, 300, 9000), burns = (t) => { v.update({ t, wx: 3, wz: -1, eye, px: 0.001, end: EVENTS.apart }); return v.flame.mesh.visible; };
+  ok(burns(EVENTS.apart - 0.1) && !burns(EVENTS.apart + 0.1) && !burns(EVENTS.second - 0.05) && burns(EVENTS.second + 0.05) && burns(186), 'the engine of the second stage burns from the second it is said to, and on'); }
 let bytes = 0; const parts = {}; for (const f of ['vehicle', 'pad', 'home']) { const b = fs.readFileSync(new URL(`../../public/finish/rocket/${f}.bin`, import.meta.url)); bytes += b.length; Object.assign(parts, unpack(b.buffer.slice(b.byteOffset, b.byteOffset + b.length))); }
 ok(bytes < 12e6, `its files: ${(bytes / 1e6).toFixed(2)} MB of 12`); ok(new Set([0, 1, 2, 3].map((i) => parts['first' + (i || '')].attributes.position.count)).size === 1, 'the four poses of the first stage have the same points');
 const make = loops(24000); let r, n = 0; while (!(r = make.next()).done) n++; const peak = Math.max(...Object.values(r.value).map((l) => l[0].reduce((m, v) => Math.max(m, Math.abs(v)), 0))); ok(peak > 0.3 && peak <= 1.2 && n > 40, `the roar is made in ${n} slices and does not clip (${peak.toFixed(2)})`);

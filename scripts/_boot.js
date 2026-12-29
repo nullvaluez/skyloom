@@ -231,6 +231,9 @@ async function bootFly(
     window.__flyFinishSteadyOverride = { enabled: false };
     window.__flyFinishWayOverride = { enabled: false };
     window.__flyFinishWholeOverride = { enabled: false };
+    window.__flyFinishEncountersOverride = { enabled: false };
+    window.__flyFinishFlightDetailOverride = { enabled: false };
+    window.__flyFinishXmasOverride = { enabled: false };
     window.__flyFinishRocketOverride = { enabled: false };
     window.__flyFinishSpottersOverride = { enabled: false };
     window.__flyFinishUsOverride = { enabled: false };

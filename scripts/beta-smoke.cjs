@@ -113,11 +113,18 @@ async function ready(){for(let i=0;i<120;i++){try{if((await fetch(base)).ok)retu
   const innsbruck=picker.getByRole('button',{name:/Innsbruck.*LOWI/}).first();
   await innsbruck.or(picker.getByRole('alert')).first().waitFor();
   if(!await innsbruck.count())throw Error('Airport search failed: '+await picker.getByRole('alert').innerText());
-  await press(innsbruck);
-  await page.waitForFunction(()=>document.querySelector('#departure-airport')?.value.startsWith('LOWI:') ||
-    document.querySelector('.airport-picker [role="alert"]'),null,{polling:100});
+  // The picker gives a request 15 s. On software GL the page's own thread stands still for longer than that (CI run on
+  // 29 December: "The user aborted a request. Retry search"), so there, and there only, press the row again as a player would.
   const airportError=picker.getByRole('alert');
-  if(await airportError.count())throw Error('Innsbruck selection failed: '+await airportError.innerText());
+  for(let again=0;;again++){
+    await press(innsbruck);
+    await page.waitForFunction(()=>document.querySelector('#departure-airport')?.value.startsWith('LOWI:') ||
+      document.querySelector('.airport-picker [role="alert"]'),null,{polling:100});
+    if(!await airportError.count())break;
+    const said=await airportError.innerText();
+    if(!software||again===4||!/abort|timed? ?out/i.test(said))throw Error('Innsbruck selection failed: '+said);
+    console.log('NOTE the airport took longer than its 15 s on software GL, pressed again');
+  }
   await waitForDeparture(page,'LOWI:');
   check('regional airport loads into preparation',await departureId(page).then(v=>!!v&&v.startsWith('LOWI:')));
   check('generic airport does not promise apron operations',await page.getByRole('button',{name:'Apron',exact:true}).count()===0);
