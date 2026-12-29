@@ -1,11 +1,11 @@
 /** PACE: who chooses only in every second picture never leaves out what is in this one (lib/fly/finish/pace/turns.js). Hard rolls and turns at 32:9, falls, a head thrown round, a jump, a cut, a new tile, the floating origin.
  * Three's own frustum and the layers' own choice made anew in every picture say what must be there; without the margin, and without the waking, this check is red (it tries both). */
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import { register } from 'node:module';
-register('../_node-resolve.mjs', import.meta.url); globalThis.window ??= { location: { search: '' } };
+register('../_node-resolve.mjs', import.meta.url); globalThis.window ??= { location: { search: '' } }; globalThis.window.__flyFinishSteadyOverride = { enabled: false }; // each part turns the turns on or off by itself
 const { Frustum, Matrix4, PerspectiveCamera, Quaternion, Sphere, Vector3 } = await import('three'), { steady } = await import('../../lib/fly/finish/pace/steady.js'), { Turns, TURNS, whereIs } = await import('../../lib/fly/finish/pace/turns.js');
 const { TreeDraw } = await import('../../lib/fly/finish/nature/tree-draw.js'), { Trees } = await import('../../lib/fly/finish/nature/trees.js'), { createForestUniforms } = await import('../../lib/fly/finish/nature/tree-material.js'), { forestTier } = await import('../../lib/fly/finish/nature/forest-config.js'), { FORM, encodeTrees } = await import('../../lib/fly/finish/nature/guests.js');
 const { FarHomes } = await import('../../lib/fly/finish/homes/far-homes.js'), { FAR_WORDS, PAGE } = await import('../../lib/fly/finish/homes/far-rows.js'), { TowerStore } = await import('../../lib/fly/finish/homes/towers/store.js');
-assert.equal(steady.turns, false, 'off unless FINISH_STEADY is on'); let seed = 7, passed = 0; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff), ok = (s) => { passed++; console.log(`PASS  ${s}`); };
+assert.equal(steady.turns, false, 'off with FINISH_STEADY off'); let seed = 7, passed = 0; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff), ok = (s) => { passed++; console.log(`PASS  ${s}`); };
 
 const { composeTrueScaleMatrix } = await import('../../lib/fly/true-scale.js'); let stretched = false; // the game's own camera: the map is stretched, the picture is not
 // name, where one is, speed (scene units a second), degrees a second of yaw, pitch and roll at most, height, the picture's opening

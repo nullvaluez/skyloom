@@ -12,9 +12,13 @@ import { PbfReader } from 'pbf';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const CACHE = path.resolve(ROOT, '../../../.graphics-review/finish/landmarks/tiles');
+// Share the same offline sheets and tiles in the main checkout and linked worktrees.
+const gitDir = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: ROOT, encoding: 'utf8' }).trim();
+export const review = path.resolve(gitDir, '../.graphics-review/finish');
+const CACHE = path.join(review, 'landmarks/tiles');
 const Z = 14, N = 2 ** Z, R = 6378137, RAD = Math.PI / 180;
 export const merc = (lat, lon) => [R * lon * RAD, -R * Math.asinh(Math.tan(lat * RAD))];
 let template;

@@ -1,8 +1,8 @@
 /** PACE: pictures on a beat (lib/fly/finish/pace/beat.js). What stands on the screen is as far apart as the world in it has moved; without the beat this check is red. A screen of 239 refreshes a second, a page with one thread, scripts of uneven length. */
 import assert from 'node:assert/strict'; import { register } from 'node:module';
-register('../_node-resolve.mjs', import.meta.url);
+register('../_node-resolve.mjs', import.meta.url); globalThis.window ??= { location: { search: '' } }; globalThis.window.__flyFinishSteadyOverride = { enabled: false }; // each part turns the beat on or off by itself
 const { Beat } = await import('../../lib/fly/finish/pace/beat.js'), { steady } = await import('../../lib/fly/finish/pace/steady.js'), { createFrameCadence } = await import('../../lib/fly/frame-cadence.mjs'), { installFrameClock } = await import('../../lib/fly/finish/pace/frame-clock.js');
-let seed = 11, passed = 0; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff), ok = (s) => { passed++; console.log(`PASS  ${s}`); }; assert.equal(steady.beat, false, 'off unless FINISH_STEADY is on');
+let seed = 11, passed = 0; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff), ok = (s) => { passed++; console.log(`PASS  ${s}`); }; assert.equal(steady.beat, false, 'off with FINISH_STEADY off');
 
 /** The page over a list of scripts (ms). shown: script on the canvas; way: from there to the screen. Returns where each picture stood on the screen, and the time its world had been moved to. */
 function play(work, { on = true, hz = 239, shown = 0.7, way = 5, free = () => false, away = () => false } = {}) {

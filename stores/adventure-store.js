@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { emptyProgress, validateProgress } from '@/lib/fly/adventure-controller.mjs';
 import { contentAccess } from '@/lib/fly/content-access.mjs';
 import { validLiveryChoice } from '@/lib/fly/aircraft-liveries.mjs';
+import { PAINTS_OPEN } from '@/lib/fly/finish-line';
 export const ADVENTURE_KEY='fly-adventures-v1';
 export const useAdventureStore=create((set,get)=>({
   progress:emptyProgress(),scenic:null,ready:false,sessionOnly:false,libraryOpen:false,summary:null,preflight:null,selectedRouteId:null,postcard:null,notice:null,
@@ -14,7 +15,7 @@ export const useAdventureStore=create((set,get)=>({
   equip(id,selection){
     const choice=selection===true?'earned':selection===false?'standard':selection;
     const p=get().progress;
-    if(!validLiveryChoice(id,choice)||(choice==='earned'&&!contentAccess(`livery:${id}`,p).allowed))return false;
+    if(!validLiveryChoice(id,choice)||(choice==='earned'&&!PAINTS_OPEN&&!contentAccess(`livery:${id}`,p).allowed))return false;
     get().save({...p,liveries:{...p.liveries,[id]:choice}});return true;
   },
 }));

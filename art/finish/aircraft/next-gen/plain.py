@@ -14,6 +14,11 @@ import livery as v
 slug = sys.argv[1]; bane = slug == 'bane'; v.HERE = study / 'plain'; v.HERE.mkdir(exist_ok=True); base, start, line, poly, save = {}, v.start, v.line, v.poly, v.save
 SIGNS = (v.amber, v.pale, v.white)
 
+def blurred(a, s):
+    reach = range(-3 * s, 3 * s + 1); k = np.exp(-.5 * (np.array(reach) / s) ** 2); k = (k / k.sum()).astype(np.float32)
+    for axis in (0, 1): a = sum(w * np.roll(a, i, axis) for i, w in zip(reach, k))
+    return a
+
 def begins(name, w, l, scale, col, rough, metal):
     start(name, w, l, scale, col, rough, metal); base[name] = col; v.marks = Image.new('L', (v.W, v.H)); v.M = ImageDraw.Draw(v.marks); paste = v.coat.paste
     v.coat.paste = lambda what, box=None, mask=None: None if isinstance(what, str) else paste(what, box, mask)      # a patch of camouflage is a colour through a mask
@@ -47,5 +52,6 @@ sheets = {'top': slug, 'belly': slug + '-lower', 'fin': 'fin', 'inlet': 'inlet'}
 for key, (x, y, w, h) in tiles.items():
     load = lambda s, mode: np.asarray(Image.open(v.HERE / f'{sheets[key]}-{s}.png').convert(mode).resize((w, h), Image.Resampling.LANCZOS), np.float32) / 255
     ground = lin(np.array([int(base[sheets[key]][i:i + 2], 16) for i in (1, 3, 5)]) / 255); d = np.clip(lin(load('coat', 'RGB')) / ground * .5, 0, 1); d = np.where(d <= .0031308, d * 12.92, 1.055 * np.maximum(d, 1e-6) ** (1 / 2.4) - .055)
+    soft = blurred(d, 4); d = d - soft + .729 + .15 * (soft.mean(2, keepdims=True) - .729)      # the joints stay, the clouds and tints of the old coat go: they read as patches under one even colour
     out.paste(Image.fromarray((np.dstack([d, load('marks', 'L')]) * 255 + .5).clip(0, 255).astype('uint8')), (x, y))
 (study / 'game' / slug).mkdir(parents=True, exist_ok=True); out.save(study / 'game' / slug / 'plain.png', compress_level=1); print(slug, 'plain', flush=True)

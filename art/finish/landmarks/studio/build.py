@@ -34,6 +34,21 @@ def paint(name, color, sheet="limestone", size=6, **light):
     return mat
 
 
+def coated(name, color, sheet="limestone", size=6, **light):
+    """Give the editable scene and standard glTF viewers the sheet's base response."""
+    mat = paint(name, color, sheet, size, **light)
+    # Roughness on a Skyloom surface is a multiplier on the packed sheet.
+    base = {"metal": .34, "panes": .15, "lampglass": .12, "copper": .53,
+            "granite": .61, "concrete": .82, "roof_gravel": .91}.get(sheet, .72)
+    mat.roughness = min(1, base * light.get("rough", 1))
+    mat.use_nodes = True
+    shader = mat.node_tree.nodes.get("Principled BSDF")
+    shader.inputs["Base Color"].default_value = mat.diffuse_color
+    shader.inputs["Roughness"].default_value = mat.roughness
+    shader.inputs["Metallic"].default_value = mat.metallic
+    return mat
+
+
 class Model:
     """Keep architecture editable by part. Each object shares the same surveyed origin."""
     def __init__(self, lod):
@@ -42,6 +57,7 @@ class Model:
         self.far = lod == 2
         self.part = "Base"
         self.faces = defaultdict(list)
+        self.curves = set()
         self.transform = lambda p: p
 
     def face(self, mat, *points):
@@ -103,6 +119,11 @@ class Model:
                     p = me.vertices[me.loops[i].vertex_index].co
                     uv.data[i].uv = (p.dot(u) / scales[slot], p.dot(v) / scales[slot])
             me.update()
+            if part in self.curves:
+                # Retain hard seams at ledges, jambs and the edges of folded metal.
+                for face in me.polygons:
+                    face.use_smooth = True
+                me.set_sharp_from_angle(angle=tau / 14)
             me.calc_loop_triangles()
             count += len(me.loop_triangles)
             obj = bpy.data.objects.new(part, me)
@@ -163,6 +184,12 @@ if __name__ == "__main__":
     MODELS["green-point"] = stadium
     import america
     MODELS.update(america.MODELS)
+    import us_towers
+    MODELS.update(us_towers.MODELS)
+    import us_civic
+    MODELS.update(us_civic.MODELS)
+    import us_extra
+    MODELS.update(us_extra.MODELS)
     MODELS.update({"leaning-tower": pisa, "el-castillo": castillo, "artscience": museum})
     for folder in ("export", "edit"):
         (OUT / folder).mkdir(parents=True, exist_ok=True)

@@ -5,7 +5,7 @@ register('../../_node-resolve.mjs', import.meta.url);
 // The switches are read once, at import: this is a desktop browser with nothing saved.
 const saved = new Map();
 globalThis.localStorage ??= { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, String(v)), removeItem: (k) => saved.delete(k) };
-globalThis.window ??= { location: { search: '' }, matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: globalThis.localStorage, addEventListener() {} };
+globalThis.window ??= { __flyFinishUsOverride: { open: false } /* here the paints that medals win have to be won (FINISH_US.open is for now) */, location: { search: '' }, matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: globalThis.localStorage, addEventListener() {} };
 
 export const imp = (p) => import(`../../../lib/fly/${p}`);
 const { PerspectiveCamera, Vector3 } = await import('three');

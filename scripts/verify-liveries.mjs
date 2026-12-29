@@ -6,6 +6,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {ShaderLib,UniformsUtils} from 'three';
 register('./_node-resolve.mjs',import.meta.url);
 const {PRESET_LIVERIES,presetLivery}=await import('../lib/fly/aircraft-liveries.mjs');
+const {AIRLINER_IDS,AIRLINERS}=await import('../lib/fly/finish/aircraft/airliners.js');
+const {US_PAINTS}=await import('../lib/fly/finish/aircraft/us-paints.js');
 const {PLAYER_AIRCRAFT,resolveAircraft}=await import('../lib/fly/player-aircraft.js');
 const {aircraftPresentation}=await import('../lib/fly/cinematic-earth.js');
 const {applyFleetLivery,fleetAnimator,disposeFleetGeometry}=await import('../lib/fly/fleet-animation.js');
@@ -16,10 +18,15 @@ const {createBackup,parseBackup,restoreBackup}=await import('../lib/fly/save-bac
 const {liveryMaterialRole}=await import('../lib/fly/livery-paint.js');
 const storage=()=>{const map=new Map();return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)};};
 
-test('each plane keeps its three originals and commercial additions have stable unique IDs',()=>{
-  assert.deepEqual(Object.keys(PRESET_LIVERIES).sort(),PLAYER_AIRCRAFT.map(a=>a.id).sort());
+test('each plane retains its originals and every added paint has a unique save ID',()=>{
+  // This runner sees the base fleet. The hangar also offers twelve desktop airliners.
+  const fleet=new Set([...PLAYER_AIRCRAFT.map(a=>a.id),...AIRLINER_IDS]);
+  assert.deepEqual(Object.keys(PRESET_LIVERIES).sort(),[...fleet].sort());
   for(const [id,skins]of Object.entries(PRESET_LIVERIES)){
-    assert.equal(skins.filter(s=>!s.operator).length,3);assert.equal(new Set(skins.map(s=>s.id)).size,skins.length);
+    const originals=skins.filter(s=>!s.operator&&!US_PAINTS[id].includes(s));
+    if(AIRLINERS[id])assert.deepEqual(originals.map(s=>s.id),AIRLINERS[id].paints.map(p=>p[0]));
+    else assert.equal(originals.length,3);
+    assert.equal(new Set(skins.map(s=>s.id)).size,skins.length);
     for(const skin of skins){assert.ok(skin.name&&skin.description&&skin.marking&&skin.code);assert.match(skin.id,/^[a-z0-9-]+$/);for(const key of ['hull','trim','accent'])assert.match(skin[key],/^#[0-9a-f]{6}$/);assert.equal(presetLivery(id,skin.id),skin);}
   }
   assert.equal(presetLivery('__proto__','anything'),null);assert.equal(presetLivery('f35','pelagic'),null);

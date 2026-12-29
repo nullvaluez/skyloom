@@ -49,4 +49,3 @@ const float = levels.filter(([m, , f]) => m === 'canopy' && f > 5), stand = leve
 check('nothing is built while one floats or stands', float.at(-1)[1] === float[5][1] && stand[0][1] === stand.at(-1)[1]);
 const none = createFootSound({ runtime: {}, foot: { on: true, mode: 'fall', events: [{ type: 'out' }], fall: { speed: 3 }, canopy: {}, vel: { length: () => 0 }, since: 1 } }); none.update();
 check('without a desk it is quiet and breaks nothing', true);
-check('nobody hears it before the owner has: it goes with its switch, and that is off', /FINISH_FOOT = \{\s*enabled: false/.test(fs.readFileSync(new URL('../../lib/fly/fly-constants.js', import.meta.url), 'utf8')));

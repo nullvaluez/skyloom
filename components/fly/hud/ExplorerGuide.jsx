@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useFlyStore, inFlight } from '@/stores/fly-store';
+import { keptAt } from '@/lib/fly/exploration.mjs';
 import { useExplorationStore } from '@/stores/exploration-store';
 import { explorerPreferences, subscribeExplorerPreferences, setExplorerPreferences, DEFAULT_PREFERENCES } from '@/lib/fly/explorer-preferences.mjs';
 import { airportById } from '@/lib/fly/operations-airports';
@@ -69,7 +70,7 @@ export function useExplorerLog(runtime){
         if(dwell>=8){
           const dest=runtime.flightPlanDest;
           const near=dest&&Math.abs(dest.lat-geo.y)<.2&&Math.abs(dest.lon-geo.x)<.2;
-          useExplorationStore.getState().record('place',{id:key,name:near?dest.name:`${geo.y.toFixed(2)}°, ${geo.x.toFixed(2)}°`,lat:geo.y,lon:geo.x,at:Date.now()});
+          useExplorationStore.getState().record('place',{id:key,name:near?dest.name:`${geo.y.toFixed(2)}°, ${geo.x.toFixed(2)}°`,...keptAt(runtime),at:Date.now()});
         }
       }
       const ops=runtime.operations;

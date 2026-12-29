@@ -107,7 +107,7 @@ const about = (t) => ({ turn: t < 3 ? 0 : t < 7 ? 1 : t < 11 ? -1 : t < 14 ? 0 :
   check('a wide screen gives its middle 16:9 pixel for pixel, a normal one all of itself', wide.x === 1280 && wide.outW === 2560 && wide.outH === 1440 && clipFrame(2560, 1440).x === 0 && four.outW === 3840, `${JSON.stringify(wide)}`);
   // A browser that only counts, and an encoder that is slower than the game.
   const made = { files: [], stamps: [], closed: 0, blob: null };
-  const paper = () => new Proxy({}, { get: () => () => {}, set: () => true });
+  const paper = () => new Proxy({}, { get: (_, k) => (k === 'measureText' ? (s) => ({ width: 8 * s.length }) : () => {}), set: () => true }); // the credits are written in as many lines as they need
   globalThis.document = { createElement: (kind) => (kind === 'a' ? { click() { made.files.push(this.download); } } : { getContext: paper }) };
   globalThis.VideoFrame = class { constructor(_, { timestamp }) { this.timestamp = timestamp; } close() {} };
   const chunk = (n, key) => ({ byteLength: n, type: key ? 'key' : 'delta', copyTo: (to) => to.fill(7) });

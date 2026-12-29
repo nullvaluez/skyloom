@@ -229,6 +229,10 @@ async function bootFly(
     window.__flyFinishFootOverride = { enabled: false };
     window.__flyFinishNumbersOverride = { enabled: false };
     window.__flyFinishSteadyOverride = { enabled: false };
+    window.__flyFinishWayOverride = { enabled: false };
+    window.__flyFinishRocketOverride = { enabled: false };
+    window.__flyFinishSpottersOverride = { enabled: false };
+    window.__flyFinishUsOverride = { enabled: false };
     // Launch Pass gates opt in explicitly. A legacy pin wins over the URL.
     window.__flyFastStartOverride = { enabled: false };
     window.__flyCloudArrivalOverride = { enabled: false };

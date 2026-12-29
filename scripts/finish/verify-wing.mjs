@@ -99,7 +99,7 @@ export function flown(type, kind, { hz = 60, min = 10, y0 = 700, v0 = 180, high 
     }
     const s = stateOf(core, pos, dt, t);
     if (i % 6 === 0) for (let q = 0; q < 4.5; q += 0.45) world.clear?.(pos.x + core.vel.x * K * q, pos.z + core.vel.z * K * q, 45 * K);
-    if (W.away && t > 1) { W.join(s, rnd() < 0.5 ? -1 : 1); r.away++; }
+    if (W.away && t > 1) { W.join(s, rnd() < 0.5 ? -1 : 1, { world }); r.away++; }
     W.step(dt, s, world, { side: 0 });
     if (W.away) { r.lost++; continue; }
     const meant = W.seat === 'close' || W.phase === 'join' || W.phase === 'settle';
@@ -234,7 +234,7 @@ if (main) {
     ['calm cruise', 'fighter', 'calm', { hz: 60 }], ['wild', 'fighter', 'wild', { hz: 60 }], ['wild, 30 pictures', 'fighter', 'wild', { hz: 30, seed: 11 }], ['wild, 144 pictures', 'military', 'wild', { hz: 144, seed: 5 }],
     ['shrike, wild and high', 'shrike', 'wild', { y0: 5000, high: 6200, seed: 3 }], ['low among towers', 'fighter', 'wild', { y0: 160, high: 340, seed: 9 }], ['low and calm', 'f35', 'calm', { y0: 200, high: 420, seed: 21 }],
     ['airliner', 'airliner', 'wild', { y0: 1500, seed: 4 }], ['Mustang', 'warbird-prop', 'wild', { v0: 120, seed: 6, high: 3000 }], ['breaks', 'fighter', 'breaks', { seed: 31 }], ['breaks, 144 pictures', 'shrike', 'breaks', { seed: 32, hz: 144, y0: 2500 }], ['breaks, low', 'military', 'breaks', { seed: 33, y0: 260, high: 700 }], ['breaks, Mustang', 'warbird-prop', 'breaks', { seed: 34, v0: 120, high: 2500 }], ['breaks, airliner', 'airliner', 'breaks', { seed: 35, y0: 1500 }],
-    ['Skylark', 'prop', 'wild', { v0: 60, seed: 8, high: 2500 }], ['bomber', 'bane', 'wild', { v0: 170, seed: 12 }],
+    ['Skylark', 'prop', 'wild', { v0: 60, seed: 8, high: 2500 }], ['Skylark, a slow pilot by the ground', 'prop', 'wild', { v0: 60, seed: 9, high: 2500 }], ['Skylark, a slow pilot before a tower', 'prop', 'wild', { v0: 60, seed: 81, high: 2500 }], /* he lost his speed there and hung in the air for good, in the second one inside the tower */ ['bomber', 'bane', 'wild', { v0: 170, seed: 12 }],
   ];
   for (const [name, type, kind, o] of runs) {
     if (only && !name.includes(only)) continue;

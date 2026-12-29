@@ -20,9 +20,9 @@ import { BLOCK, FACADES, KIND, LIGHT_MAX, PLAIN, POSITION_UNIT, STRIDE, UV_UNIT,
 import { PLACES, SITES } from '../../../lib/fly/finish/landmarks/sites.js';
 import { Kit } from './kit.mjs';
 import { studioModel } from './studio/lighting.mjs';
-import { groundAt } from './measure.mjs';
+import { groundAt, review } from './measure.mjs';
 
-const here = import.meta.dirname, aside = process.argv.find((a) => a.startsWith('--out='))?.slice(6), out = aside ?? path.resolve(here, '../../../public/finish/landmarks'), cache = path.resolve(here, '../../../../../../.graphics-review/finish/landmarks/cache');
+const here = import.meta.dirname, aside = process.argv.find((a) => a.startsWith('--out='))?.slice(6), out = aside ?? path.resolve(here, '../../../public/finish/landmarks'), cache = path.join(review, 'landmarks/cache');
 const [place, ...rest] = process.argv.slice(2), quick = rest.includes('--quick'), only = rest.filter((a) => !a.startsWith('--'));
 await MeshoptEncoder.ready;
 

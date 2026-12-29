@@ -19,7 +19,8 @@ import { BLOCK, FACADES, LIGHT_MAX, PLAIN, POSITION_UNIT, STRIDE, UV_UNIT } from
 import { SITES } from '../../../lib/fly/finish/landmarks/sites.js';
 import { develop, hourLight } from './look.mjs';
 
-const review = path.resolve(import.meta.dirname, '../../../../../../.graphics-review/finish'), cache = path.join(review, 'landmarks/cache');
+import { review } from './measure.mjs';
+const cache = path.join(review, 'landmarks/cache');
 await MeshoptDecoder.ready;
 const RAD = Math.PI / 180, lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), LIN = Float32Array.from({ length: 256 }, (_, i) => lin(i / 255));
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

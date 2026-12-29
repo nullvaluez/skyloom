@@ -94,7 +94,7 @@ function OldAircraft({ runtime, flight, aircraft }) {
 
 function FlyingHero({ runtime, flight, aircraft, aircraftId, slug }) {
   const group = useRef(null);
-  const hero = useHero(slug);
+  const hero = useHero(slug, aircraftId);
   const rig = useMemo(() => createRig(aircraftFacts(aircraftId).gear?.radius, linerOf(aircraftId)), [aircraftId]);
   const marks = useRef({}); // what is drawn in the air beside the airframe: plume, disc
   const titleHidden = useTitleHidden();
@@ -147,6 +147,7 @@ function FlyingHero({ runtime, flight, aircraft, aircraftId, slug }) {
     rig.k.seat = runtime.pilotView ? 1 : 0; // the seat view brings its own cabin and canopy
     rig.k.canopy = runtime.foot?.lid ?? 0; // FINISH_FOOT: open while its pilot climbs out
     rig.k.left = !runtime.foot?.on ? 0 : runtime.foot.mode === 'sill' ? runtime.foot.exit?.crew ?? 0 : Math.max(1, runtime.foot.exit?.crew ?? 0); // and nobody sits in it any more; 3: its canopy is gone too
+    rig.k.blown = (runtime.foot?.on && runtime.foot.exit?.blown) || 0; rig.k.sunk = (runtime.foot?.on && runtime.foot.exit?.sunk) || 0;
     hero.opens(runtime.foot?.hole ?? null); // FOOT: whose door he stands in
     hero.pose(rig.update(s, dt, flight.presentation?.onStrip ? flight.presentation : null), dt);
     const { air } = runtime.sky;

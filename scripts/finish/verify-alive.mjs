@@ -5,7 +5,7 @@ import { register } from 'node:module';
 import { inflateRawSync } from 'node:zlib';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { WORLD_PLACES, WORLD_SITES } from '../../lib/fly/finish/landmarks/world-sites.js';
-import { REPLACED, replaces } from '../../lib/fly/finish/landmarks/outlines.js';
+import { REPLACED, REPLACED_US, replaces } from '../../lib/fly/finish/landmarks/outlines.js';
 import { readVertices, readTriangles } from '../../lib/fly/finish/landmarks/file.js';
 import { FACADES, KIND, PLAIN, STRIDE } from '../../lib/fly/finish/landmarks/surfaces.js';
 import { lampsOf } from '../../lib/fly/finish/landmarks/night.js';
@@ -13,7 +13,7 @@ import { lampsOf } from '../../lib/fly/finish/landmarks/night.js';
 register('../_node-resolve.mjs', import.meta.url);
 globalThis.window = { location: { search: '' }, localStorage: { getItem: () => null } };
 const { Place } = await import('../../lib/fly/finish/landmarks/engine.js');
-const { SITES } = await import('../../lib/fly/finish/landmarks/sites.js');
+const { SITES, US_PLACES } = await import('../../lib/fly/finish/landmarks/sites.js');
 assert.equal(new Set(SITES.map((s) => s.id)).size, SITES.length);
 const publicDir = new URL('../../public/finish/landmarks/', import.meta.url);
 const files = JSON.parse(readFileSync(new URL('places.json', publicDir)));
@@ -32,7 +32,7 @@ for (const [key, place] of Object.entries(WORLD_PLACES)) {
     const s = sites[i];
     const distance = Math.hypot((s.lat-place.lat)*111195, (s.lon-place.lon)*111195*Math.cos(place.lat*Math.PI/180));
     assert(distance < place.radiusM, s.id);
-    for (const name of s.poi ?? []) assert(REPLACED.has(name), name);
+    for (const name of s.poi ?? []) assert((US_PLACES.has(s.place) ? REPLACED_US : REPLACED).has(name), name);
     assert(!replaces(s, 420, 420));
     assert(mark.solids.length && mark.solids.every((q) => q.vertices && q.indices));
     assert(s.foot === 'ground' ? Number.isFinite(mark.ground) : Number.isFinite(s.foot));
@@ -93,4 +93,15 @@ assert(replaces(site('lincoln-memorial'),54,-5) && !replaces(site('lincoln-memor
 assert(replaces(site('jefferson-memorial'),-3,-45));
 assert(replaces(site('parthenon'),23,30) && !replaces(site('parthenon'),52,28));
 assert(replaces(site('hagia-sophia'),65.7,-4.5));
+// Clear the elevator outlines and terminal wings, keep the Dallas hotel,
+// the Hatteras oil house and the separate block north of Griffith.
+assert(replaces(site('reunion-tower'), 9.4, 1.4) && !replaces(site('reunion-tower'), -28, 17));
+assert(replaces(site('sunsphere'), 0, 0) && !replaces(site('sunsphere'), 50, -42));
+assert(replaces(site('cape-hatteras'), 0, 0) && !replaces(site('cape-hatteras'), 3, -25));
+assert(replaces(site('griffith-observatory'), -21, 12) && !replaces(site('griffith-observatory'), 27, -56));
+assert(replaces(site('union-terminal'), -45, 42) && replaces(site('union-terminal'), 10, -66));
+assert(replaces(site('nebraska-capitol'), -29, 27) && !replaces(site('nebraska-capitol'), 90, 0));
+assert(replaces(site('tower-americas'), -5.8, -21.4) && !replaces(site('tower-americas'), -33, -30));
+assert(replaces(site('la-city-hall'), 0, 0) && !replaces(site('la-city-hall'), 52, 64));
+assert(REPLACED_US.has('Griffith Observatory') && !REPLACED.has('Griffith Observatory')); // with FINISH_US off the map keeps its own building there
 console.log('World architecture, replacement footprints and elevator travel OK');

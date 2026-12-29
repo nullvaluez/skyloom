@@ -12,7 +12,7 @@ import { paintLeft } from '@/lib/fly/finish/game/rewards';
 import { performanceFacts } from '@/lib/fly/finish/flight/performance';
 import { thousands } from '@/lib/fly/finish/screens/hud-layout';
 import { useScreen } from '@/lib/fly/finish/screens/focus-stack';
-import { FINISH_ADDRESS_ON } from '@/lib/fly/finish-line';
+import { FINISH_ADDRESS_ON, PAINTS_OPEN, US_PAINTS_ON } from '@/lib/fly/finish-line';
 import { pins } from '@/lib/fly/finish/address/pin';
 import { startOf } from '@/lib/fly/finish/screens/map-places';
 import { useHangar } from '@/lib/fly/finish/screens/use-hangar';
@@ -58,11 +58,12 @@ function Paints({ id }) {
   const [told, setTold] = useState(null); // the one the hand is on
   const now = progress.liveries[id] || 'standard';
   const earned = LIVERIES[id];
-  const open = contentAccess(`livery:${id}`, progress).allowed;
+  const open = PAINTS_OPEN || contentAccess(`livery:${id}`, progress).allowed;
   const from = ADVENTURES.find((a) => a.reward === id);
   // Those that medals open come first: they are the ones to fly for.
   const won = (PAINTS[id] ?? []).map((p) => { const need = paintLeft(p); return { id: p.id, name: p.name, base: p.swatches[0], accent: p.swatches[1], trim: p.swatches[2], note: p.note, need: need.left ? toWin(need) : null }; });
-  const all = [{ id: 'standard', name: 'House colours' }, ...won, ...(PRESET_LIVERIES[id] ?? []), ...(earned ? [{ ...earned, id: 'earned', need: open ? null : from ? `after ${from.place}` : 'not yet' }] : [])];
+  const free = (PRESET_LIVERIES[id] ?? []).map((p) => (US_PAINTS_ON ? { ...p, base: p.hull, accent: p.trim, trim: p.accent, note: p.description } : p));
+  const all = [{ id: 'standard', name: 'House colours' }, ...won, ...free, ...(earned ? [{ ...earned, id: 'earned', need: open ? null : from ? `after ${from.place}` : 'not yet' }] : [])];
   return (
     <>
       {all.map((p) => (

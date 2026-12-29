@@ -27,8 +27,8 @@ high = lambda y: RIM + .030 * max(0, -y) - .055 * max(0, (y - .35)) ** 1.3
 
 def rim(K):
     rows = lambda a, dz: [(x, y, high(y) + dz) for x, y in outline(a)]
-    def skin(mat, list_, **o): K.loft(mat, [rows(a, dz) for a, dz in list_], close=True, sheet=True, **o)
-    skin('gel', [(.085, -.075), (.052, -.026), (.030, -.006), (.012, .0), (.0, -.004), (-.004, -.012)]); skin('seal', [(-.003, -.010), (-.010, -.006), (-.014, -.014), (-.012, -.022)]); skin('shell', [(-.012, -.018), (-.014, -.09), (-.010, -.20), (.004, -.34)])
+    def skin(mat, list_, K=K): K.loft(mat, [rows(a, dz) for a, dz in list_], close=True, sheet=True)
+    skin('gel', [(.085, -.075), (.052, -.026), (.030, -.006), (.012, .0), (.0, -.004), (-.004, -.012)]); skin('seal', [(-.003, -.010), (-.010, -.006), (-.014, -.014), (-.012, -.022)]); skin('shell', [(-.012, -.018), (-.014, -.09), (-.010, -.20), (.004, -.34), (-.016, -.56)], K.frame((0, 0, 0), part='tub'))   # down to under the edge of the floor; tub: what one sees through the opening only
     for s in (-1, 1):                                       # belts, side pockets, the knobs that let the canopy go
         p = K.frame((s * .262, .30, -.300)); p.box('cloth_', (0, 0, 0), (.022, .300, .150), .010, None, 3)
         k = K.on((s * .268, .385, RIM - .030), (0, -s, 0), (0, 0, 1)).frame((0, 0, 0), part='knob%d' % (s > 0)); k.cyl('steel', (0, 0, .010), .006, .050, 14); k.lathe('grip', (0, 0, .030), [(.0, .0), (.013, .002), (.019, .010), (.019, .017), (.012, .025), (0, .027)], 24)
@@ -51,7 +51,8 @@ def panel(K):
 
 
 def seat_(K):
-    K.loft('shell', [[(x, y, z - .30 * (1 - (x / .27) ** 2) * .28) for x in np.linspace(-.27, .27, 9)] for y, z in ((1.0, -.60), (.70, -.66), (.40, -.70), (.10, -.66), (-.15, -.52), (-.36, -.32), (-.50, -.16))], sheet=True); K.loft('cloth_', [[(x, y, z - .30 * (1 - (x / .24) ** 2) * .28) for x in np.linspace(-.22, .22, 9)] for y, z in ((.42, -.665), (.10, -.625), (-.13, -.485), (-.34, -.295))], sheet=True)
+    K = K.frame((0, 0, 0), part='tub')
+    K.loft('shell', [[(x * width(y) - x * .008, y, z - .30 * (1 - x * x) * .28) for x in np.linspace(-1, 1, 9)] for y, z in ((1.0, -.60), (.70, -.66), (.40, -.70), (.10, -.66), (-.15, -.52), (-.36, -.32), (-.50, -.16))], sheet=True); K.loft('cloth_', [[(x, y, z - .30 * (1 - (x / .24) ** 2) * .28) for x in np.linspace(-.22, .22, 9)] for y, z in ((.42, -.665), (.10, -.625), (-.13, -.485), (-.34, -.295))], sheet=True)
     s = K.frame((0, .32, -.66), part='stick'); s.tube('black', [(0, 0, 0), (0, .01, .10), (0, -.005, .20)], .010, 12); s.lathe('black', (0, -.008, .20), [(.014, .0), (.017, .02), (.015, .05), (.018, .09), (.016, .115), (0, .120)], 22, (0, -.12, 1)); s.cyl('grip', (0, -.040, .300), .006, .008, 14, axis=(0, -1, .2))
     for x in (-.105, .105): K.loft('blue_', [[(x - .022, y, z), (x + .022, y, z)] for y, z in ((-.36, -.20), (-.20, -.36), (-.02, -.47), (.10, -.52))], sheet=True)
     K.box('needle', (0, 1.02, -.655), (.16, .02, .05), .006); [K.box('black', (x, 1.00, -.62), (.085, .03, .12), .008, None, 2) for x in (-.09, .09)]

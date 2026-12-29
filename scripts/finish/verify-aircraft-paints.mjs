@@ -1,14 +1,27 @@
 /** FINISH_AIRCRAFT: every aircraft has its two paints to be won, each is complete, and the shader knows how to draw it. No GPU. */
-import { DRAWN, PAINTS, paintById } from '../../lib/fly/finish/aircraft/paints.js';
-import { DRAWN_GLSL } from '../../lib/fly/finish/aircraft/paint-glsl.js';
-import { isAirliner } from '../../lib/fly/finish/aircraft/airliners.js';
-import { MEDALS } from '../../lib/fly/finish/game/medals.js';
-import { PRESET_LIVERIES, presetLivery, validLiveryChoice } from '../../lib/fly/aircraft-liveries.mjs';
+import { register } from 'node:module';
+register('../_node-resolve.mjs', import.meta.url);
+globalThis.window = { __flyFinishUsOverride: { enabled: true }, location: { search: '' }, localStorage: { getItem: () => null } }; // the paints of FINISH_US are listed only while it is on
+const { DRAWN, PAINTS, paintById, patternsOf } = await import('../../lib/fly/finish/aircraft/paints.js');
+const { US_PAINTS } = await import('../../lib/fly/finish/aircraft/us-paints.js');
+const { DRAWN_GLSL } = await import('../../lib/fly/finish/aircraft/paint-glsl.js');
+const { isAirliner } = await import('../../lib/fly/finish/aircraft/airliners.js');
+const { MEDALS } = await import('../../lib/fly/finish/game/medals.js');
+const { PRESET_LIVERIES, presetLivery, validLiveryChoice } = await import('../../lib/fly/aircraft-liveries.mjs');
 
 let bad = 0;
 const check = (name, ok, detail = '') => { if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : `: ${detail}`}`); };
 const hex = /^#[0-9a-f]{6}$/;
 const drawn = new Set(Object.values(DRAWN));
+
+for (const id of Object.keys(PRESET_LIVERIES)) {
+  const rows = US_PAINTS[id];
+  check(`${id}: free paints are selectable without a medal`, rows.length >= 2 && rows.every((r) =>
+    presetLivery(id, r.id) === r && !paintById(id, r.id) && validLiveryChoice(id, r.id)));
+  check(`${id}: fitted markings have a program and a fallback`, rows.every((r) => !r.fit ||
+    (r.fit.length === 4 && r.fit.every(Number.isFinite) && hex.test(r.more) && drawn.has(r.style) &&
+     patternsOf(id, r)[`DRAWN_${r.style}`] && ['tactical', 'airline', 'sport', 'executive', 'camo', 'splinter'].includes(r.pattern))));
+}
 
 check('all hangar aircraft have paints', Object.keys(PAINTS).sort().join() === Object.keys(PRESET_LIVERIES).filter((id) => !isAirliner(id)).sort().join() /* the airliners have no paints to win, theirs are free */, Object.keys(PAINTS).join());
 for (const [id, rows] of Object.entries(PAINTS)) {

@@ -5,7 +5,7 @@ import { register } from 'node:module';
 register('../_node-resolve.mjs', import.meta.url);
 globalThis.window = { __flyFinishCityOverride: { enabled: true }, location: { search: '' }, localStorage: { getItem: () => null } }; // a desktop at Ultra
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
-const { FAMILIES, FAMILY, KIND, ROOFS, familiesIn, familiesOf, heightBand, sheetsOf } = await import('../../lib/fly/finish/city/families.js');
+const { FAMILIES, FAMILY, KIND, ROOFS, familiesIn, familiesOf, heightBand, sheetsOf, crownOf } = await import('../../lib/fly/finish/city/families.js');
 const { characterOf } = await import('../../lib/fly/finish/city/character.js');
 const { correctMap } = await import('../../lib/fly/finish/city/worker/corrections.js');
 let bad = 0;
@@ -27,6 +27,11 @@ const many = (o) => Array.from({ length: 400 }, (_, i) => ask({ id: i * 7919 + 3
 const BRICKY = ['ny_masonry', 'tenement', 'house_us', 'rowhouse_ny', 'postwar', 'slab_brick', 'warehouse'].map((n) => FAMILY[n]), GLASS = ['curtain', 'curtain_fin', 'intl_steel', 'ribbon'].map((n) => FAMILY[n]);
 check('nothing untagged over 150 m is brick', many({ hM: 260 }).every((c) => !BRICKY.includes(c.family)));
 check('mapped glass is a glass front', many({ tag: '#5a81a0', hM: 90 }).every((c) => GLASS.includes(c.family)));
+const highGlass = many({ tag: '#5a81a0', hM: 160, towers: true });
+check('the same towers keep their glass across builds', JSON.stringify(highGlass) === JSON.stringify(many({ tag: '#5a81a0', hM: 160, towers: true })));
+check('towers include warm and cool coatings, steel, fins and ribbon windows',
+  new Set(highGlass.map((c) => c.rgb.join())).size >= 15 && GLASS.every((f) => highGlass.some((c) => c.family === f)) &&
+  [0, 2].every((i) => highGlass.filter(({ rgb }) => rgb[i] > rgb[2-i]*1.25).length > 40));
 check('a green or black tower is glass, a low green shed is not', [{ tag: '#90b993', hM: 80 }, { tag: '#1b1c1e', hM: 80 }].every((q) => many(q).every((c) => GLASS.includes(c.family))) && !GLASS.includes(ask({ tag: '#90b993', hM: 8 }).family));
 check('a dark gold tower is glass between bronze, a low one of that colour is not', many({ tag: '#745e20', hM: 423 }).every((c) => GLASS.includes(c.family) && c.rgb[0] < 0.12) && !GLASS.includes(ask({ tag: '#745e20', hM: 40 }).family));
 // Who maps a mint-green house writes the web's word for it, and that is a signal colour: two houses beside Red Square stood in poison green.
@@ -150,6 +155,15 @@ const ell = plan([0, 0], [60, 0], [60, 20], [20, 20], [20, 60], [0, 60]), slab =
 check('an L-shaped plan is two boxes of its own size, a slab is one', wings.length === 2 && Math.abs(size(wings) - 2000) < 120 && boxesOf(slab, frame(slab), 1).length === 1 && Math.abs(size(boxesOf(slab, frame(slab), 1)) - 980) < 1);
 const square = plan([0, 0], [40, 0], [40, 40], [0, 40]), tower = farBuilding(square, frame(square), 1, 120, { style: { cityFamily: FAMILY.deco, seed: 3, family: 3 }, region: 'manhattan', part: false }).boxes;
 check('a far tower steps back inside its height', tower.length > 1 && tower[0].top < 120 && Math.max(...tower.map((b) => b.top)) === 120 && tower.every((b, i) => !i || b.hu < tower[0].hu));
+const caps = highGlass.map(({ family, seed }) => {
+  const steps = crownOf(family, seed, 160, 40, true);
+  const boxes = farBuilding(square, frame(square), 1, 160, { style: { cityFamily: family, seed, family: 4, towers: true }, region: 'manhattan', part: false }).boxes;
+  return { steps, boxes };
+});
+check('glass crowns vary within one top tier and keep the surveyed height and the same setback near and far',
+  new Set(caps.map(({ steps }) => steps[0]?.inset)).size >= 6 && caps.every(({ steps, boxes }) =>
+    steps.length <= 1 && boxes.length === steps.length + 1 && boxes.at(-1).top === 160 &&
+    (!steps.length || (steps[0].from >= 134 && boxes[0].top === steps[0].from && Math.abs(boxes[1].hu - (20 - steps[0].inset)) < .01))));
 const rowhouses = [plan([0, 0], [6, 0], [6, 14], [0, 14]), plan([6, 0], [12, 0], [12, 14], [6, 14])], bits = partyWalls(rowhouses.map((q) => ({ polys: [q], h: 9 })), 200, 1), left = { ...frame(rowhouses[0]), top: 9 };
 check('a row house knows the side its neighbour stands on, a curtain wall has none', [1, 2, 4, 8].includes(bits(left, 0, FAMILY.tenement)) && bits(left, 0, FAMILY.curtain) === 0);
 

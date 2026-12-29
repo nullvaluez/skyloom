@@ -9,6 +9,7 @@ import { useFlyStore } from '@/stores/fly-store';
 import { adventurePhotoFrame } from '@/lib/fly/adventure-photo';
 import { encounterPhotoFrame } from '@/lib/fly/encounter-photo';
 import { saveMemoryPhoto } from '@/lib/fly/encounter-photo';
+import { keptAt } from '@/lib/fly/exploration.mjs';
 import { useExplorationStore } from '@/stores/exploration-store';
 import { Matrix4, Vector2 } from 'three';
 import { holdGovernor } from '@/lib/fly/frame-api';
@@ -136,7 +137,7 @@ export function PhotoCapture({runtime}) {
       const geo=runtime?.geo;
       const dest=runtime.flightPlanDest;
       const nearby=dest&&geo&&Math.abs(dest.lat-geo.y)<.2&&Math.abs(dest.lon-geo.x)<.2;
-      const memory=Number.isFinite(geo?.x)&&Number.isFinite(geo?.y)?{id:`photo:${Date.now()}:${Math.random().toString(36).slice(2,8)}`,lat:geo.y,lon:geo.x,at:Date.now(),name:nearby?dest.name:`${geo.y.toFixed(2)}°, ${geo.x.toFixed(2)}°`}:null;
+      const memory=Number.isFinite(geo?.x)&&Number.isFinite(geo?.y)?{id:`photo:${Date.now()}:${Math.random().toString(36).slice(2,8)}`,...keptAt(runtime),at:Date.now(),name:nearby?dest.name:`${geo.y.toFixed(2)}°, ${geo.x.toFixed(2)}°`}:null;
       // From here on the pixels are in a 2D canvas — the WebGL buffer may go.
 
       const mapStyle = useFlyStore.getState().mapStyle;

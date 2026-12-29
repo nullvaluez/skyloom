@@ -139,6 +139,17 @@ const HOUSE = { lat: 40.7, lon: -87.7, ground: 200, ring: [[-5, -4], [5, -4], [5
     try { const P = createPins(store); ok &&= P.home === null && P.keep(HOUSE)?.number === '12' && P.home.number === '12' && P.keep(null) === null; } catch { ok = false; }
   }
   check('where nothing can be stored his house is kept for this time', ok);
+  // A browser that is told to keep nothing throws at the very name of the store: the scene that asks for the pins would go down with it.
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage'); let said = '';
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new DOMException('Access is denied for this document.', 'SecurityError'); } });
+  try { const { pins } = await imp('finish/address/pin.js'), P = pins(); ok = P.home === null && P.keep(HOUSE)?.number === '12' && P.home.number === '12' && P.keep(null) === null; } catch (error) { ok = false; said = String(error); } finally { Object.defineProperty(globalThis, 'localStorage', had); }
+  check('and where the browser lets nobody near the store the pins are there all the same', ok, said);
+}
+{ // The journal goes into a backup, and a backup may be handed on: from a picture before his own door nobody shall read which door that is.
+  const { keptAt } = await imp('exploration.mjs'), geo = { x: -87.6512345, y: 40.7098765 }, at = (more) => keptAt?.({ geo, ...more }), far = (p) => apart([geo.y, geo.x], [p.lat, p.lon]), rough = [{ foot: { on: true } }, { address: { phase: 'round' } }, { address: { phase: 'out' }, foot: { on: true } }].map(at), exact = [{}, { foot: { on: false }, address: { phase: null } }].map(at);
+  check('out of the aircraft, or at a house somebody looked up, the journal keeps a place to two decimals', rough.every((p) => p && p.lat === 40.71 && p.lon === -87.65) && exact.every((p) => p && far(p) < 0.01), JSON.stringify(rough[0] ?? null));
+  const files = ['components/fly/PhotoCapture.jsx', 'components/fly/hud/ExplorerGuide.jsx'].map((p) => fs.readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8'));
+  check('and whoever writes where he is into it asks for that', files.every((t) => /\.\.\.keptAt\(runtime\)/.test(t) && !/lat: ?geo\.y, ?lon: ?geo\.x, ?at:/.test(t)));
 }
 
 // ================================================================ the search, and what leaves the computer ================================================================
@@ -285,6 +296,6 @@ workshop.close();
   const root = new URL('../../', import.meta.url), walk = (dir) => fs.readdirSync(new URL(dir, root), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}${e.name}/`) : /\.(js|jsx|mjs)$/.test(e.name) ? [`${dir}${e.name}`] : []));
   const who = ['app/', 'components/', 'lib/', 'stores/'].flatMap(walk).filter((p) => /\baskCensus\b|finish\/address\/census/.test(fs.readFileSync(new URL(p, root), 'utf8'))).sort(); // (lib/fly/census.js is another one: programs of the card)
   check('one file of the page asks it', who.join() === 'components/fly/finish/address/Rows.jsx,lib/fly/finish/address/census.js', who.join(' '));
-  const rowsSrc = fs.readFileSync(new URL('components/fly/finish/address/Rows.jsx', root), 'utf8'), body = /\n  const askThem = \(\) => \{\n[\s\S]*?\n  \};\n/.exec(rowsSrc)?.[0] ?? '', count = (s, re) => (s.match(re) ?? []).length;
+  const rowsSrc = fs.readFileSync(new URL('components/fly/finish/address/Rows.jsx', root), 'utf8').replace(/\r\n/g, '\n'), body = /\n  const askThem = \(\) => \{\n[\s\S]*?\n  \};\n/.exec(rowsSrc)?.[0] ?? '', count = (s, re) => (s.match(re) ?? []).length;
   check('and only when the words that say where it goes are pressed', count(rowsSrc, /\baskCensus\(/g) === 1 && count(body, /\baskCensus\(/g) === 1 && count(rowsSrc, /\baskThem\b/g) === 2 && /<button[^>]*onClick=\{askThem\}><b>Ask the US Census<\/b><span>sends what you typed to \{CENSUS\.host\}<\/span><\/button>/.test(rowsSrc), `${count(rowsSrc, /\baskThem\b/g)} mentions of askThem`);
 }
